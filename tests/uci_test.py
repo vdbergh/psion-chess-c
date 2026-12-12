@@ -456,8 +456,14 @@ class UciTest(unittest.TestCase):
         e.send('stop')
         e.send('go infinite')
         e.send('go infinite')
-        line, _ = e.expect('info string go ignored', 5)
-        bestmove(e, 5)
+        # The two "go" may come while the stopped search is still ending
+        # (as always in psion-uci, where Psion takes a moment to play its
+        # move): bestmove after "go ignored". Or, the port being fast,
+        # after it has ended: the first then starts the next search, the
+        # second is ignored during it, and bestmove comes first.
+        line, before = e.expect('info string go ignored', 5)
+        if not any(l.startswith('bestmove') for l in before):
+            bestmove(e, 5)
         e.silent(1)
         e.send('stop')
         bestmove(e, 5)
