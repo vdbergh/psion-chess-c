@@ -136,12 +136,77 @@ namespace psion {
     static std::deque<std::string> input_lines;
     static bool input_eof = false;
 
+    static void add_input_line(const std::string &line) {
+        std::lock_guard<std::mutex> g(input_lock);
+        input_lines.push_back(line);
+        input_cond.notify_one();
+    }
+
+#ifdef _WIN32
+    // A console echoes what is typed relative to where the cursor was when
+    // the read started, so output written while a read is pending (always,
+    // with this thread) would make the echo jump back. Hence a console is
+    // read key by key, and the thread echoes the keys itself (as in
+    // psion-uci).
+    static void read_console(HANDLE in) {
+        HANDLE out = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                 OPEN_EXISTING, 0, NULL);
+        std::string line;
+        for (;;) {
+            INPUT_RECORD event;
+            DWORD n;
+            if (!ReadConsoleInputA(in, &event, 1, &n)) {
+                return;
+            }
+            if (n == 0 || event.EventType != KEY_EVENT ||
+                !event.Event.KeyEvent.bKeyDown) {
+                continue;
+            }
+            char c = event.Event.KeyEvent.uChar.AsciiChar;
+            const char *echo = NULL;
+            std::string typed;
+            if (event.Event.KeyEvent.wVirtualKeyCode == VK_RETURN ||
+                c == '\r' || c == '\n') {
+                add_input_line(line + "\n");
+                line.clear();
+                echo = "\r\n";
+            } else if (c == '\b' || c == 127) {
+                if (line.empty()) {
+                    continue;
+                }
+                line.erase(line.size() - 1);
+                echo = "\b \b";
+            } else if (c == 26) { // Ctrl-Z: end of input
+                return;
+            } else if ((unsigned char)c >= 32) {
+                line += c;
+                typed = std::string(1, c);
+                echo = typed.c_str();
+            } else {
+                continue;
+            }
+            if (out != INVALID_HANDLE_VALUE) {
+                DWORD written;
+                WriteConsoleA(out, echo, (DWORD)strlen(echo), &written, NULL);
+            }
+        }
+    }
+#endif
+
     static void input_thread() {
-        char line[65536];
-        while (fgets(line, sizeof(line), stdin)) {
-            std::lock_guard<std::mutex> g(input_lock);
-            input_lines.push_back(line);
-            input_cond.notify_one();
+#ifdef _WIN32
+        HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode;
+        if (GetConsoleMode(in, &mode)) {
+            read_console(in);
+        } else
+#endif
+        {
+            char line[65536];
+            while (fgets(line, sizeof(line), stdin)) {
+                add_input_line(line);
+            }
         }
         std::lock_guard<std::mutex> g(input_lock);
         input_eof = true;
