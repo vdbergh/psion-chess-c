@@ -1,0 +1,21 @@
+# Psion Chess engine in C
+
+A port of the chess engine of Psion Chess 2.13 (MS-DOS, 1985, engine by
+Richard Lang) to portable C, so that it runs without DOSBox.
+
+The sister project [psion-uci](../PSION/psion-uci) runs the original
+program under an embedded DOSBox. Its notes on Psion's internals
+(`docs/search-internals.md`, `docs/implementation.md`) are the starting
+point here. It also serves as the reference that the port is checked
+against: the same positions must give the same searches (same nodes and
+principal variation in every iteration).
+
+**Status:** just started. See [docs/plan.md](docs/plan.md).
+
+**Distribution:** this repository is local only and must not be
+published. The C code is derived from Lang's engine. His permission
+covers distributing his part, but it has not been confirmed that it
+covers a modified version. Psion's own code (graphics, input/output) is
+not translated. Psion's files are not in the repository: the tools read
+them from psion-uci's `data` directory (or `$PSION_DIR`) and check their
+SHA-256 first.

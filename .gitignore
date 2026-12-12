@@ -1,0 +1,8 @@
+# Psion's files and anything extracted from them stay out of git.
+*.ovl
+*.OVL
+Chess.exe
+CHESS.EXE
+build/
+extracted/
+__pycache__/
