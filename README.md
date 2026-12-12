@@ -33,7 +33,7 @@ version to test with for now.
 
 ## Building and running
 
-    make                # ./psion and build/psion-harness
+    make                # ./psion
     make check          # unit tests
     make integration    # UCI tests against ./psion
     make TARGET=windows # psion.exe, with MinGW-w64 (32-bit, posix threads)

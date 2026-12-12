@@ -1,6 +1,9 @@
 # Psion Chess engine in C.
 #
-#   make              build ./psion (the UCI engine) and build/psion-harness
+#   make              build ./psion (the UCI engine)
+#   make harness      build build/psion-harness (for the validation; it
+#                     compiles the engine a second time, with the access
+#                     hook)
 #   make check        unit tests of the adapter's chess logic and files
 #   make integration  UCI tests against ./psion
 #   make ref          build the reference: psion-uci with
@@ -52,7 +55,9 @@ HARNESS_OBJS = $(BUILD)/adapter/harness.o $(BUILD)/adapter/game.o \
 	$(BUILD)/adapter/host.o $(BUILD)/adapter/psionmem.o \
 	$(BUILD)/adapter/psion_data.o $(BUILD)/engine/data.o
 
-all: psion$(EXE) $(BUILD)/psion-harness$(EXE)
+all: psion$(EXE)
+
+harness: $(BUILD)/psion-harness$(EXE)
 
 psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
@@ -115,7 +120,7 @@ ref:
 	fi
 	$(MAKE) -C ref/psion-uci
 
-validate: all
+validate: all harness
 	tests/validate.sh
 
 lift:
@@ -128,4 +133,4 @@ clean:
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all check integration ref validate lift clean FORCE
+.PHONY: all harness check integration ref validate lift clean FORCE

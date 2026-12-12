@@ -22,6 +22,10 @@ if [ ! -x "$ref" ]; then
     echo "The reference is missing: make ref" >&2
     exit 1
 fi
+if [ ! -x "$here/build/psion-harness" ] || [ ! -x "$here/psion" ]; then
+    echo "psion or the harness is missing: make all harness" >&2
+    exit 1
+fi
 dir=$(mktemp -d "${TMPDIR:-/tmp}/psion-validate.XXXXXX")
 fail=0
 step() {

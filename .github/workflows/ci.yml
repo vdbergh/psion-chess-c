@@ -92,7 +92,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build
-        run: make -j"$(nproc)"
+        run: make -j"$(nproc)" all harness
 
       - name: Build the reference
         run: make -j"$(nproc)" ref PSION_UCI=https://github.com/vdbergh/psion-chess.git
