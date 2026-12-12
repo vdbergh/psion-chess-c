@@ -8,7 +8,8 @@ in segment `0259` (as loaded by psion-uci), as in psion-uci's
 
 - `tools/extract.py` splits `Chess2.ovl` into its code segment (`0259`,
   image offset `0910`, `8D50` bytes) and data segment (`0B2E`, image
-  offset `9660`, `9BA0` bytes). It also lists the 60 relocations.
+  offset `9B80`, `9680` bytes: the overlay loader moves it there, not to
+  `9660` as the segment numbers suggest). It also lists the 60 relocations.
 - `tools/x86.py` is an 8086 decoder written for this project. It is the
   lifter's front end too. It agrees with objdump on all 15,309
   instructions of a linear disassembly of the code segment, for both
@@ -125,8 +126,11 @@ keyboard poll has an effect that the engine reads:
 - Whether Psion's compiled code writes engine data while Psion thinks.
   (Coverage shows only what runs, not what is written.) A write watch on
   the data segment, by code region, would settle this.
-- Which routines play a game move and start a search, as entry points
-  for the harness. Candidates from the call graph: `0368` (main loop,
-  called from `0079`), `0FFD` (the iteration loop's routine, called from
-  `244A` and `252F`), `3407`/`3483` (board setup, see "Writers of the
-  search board" in search-internals.md).
+- (Answered in [harness.md](harness.md): the game loop from `23B5`
+  plays the moves and starts the searches; the adapter enters it at
+  `25D2` for a key and `2606` for a move.)
+
+Since the code map was first written, `tools/codemap.py` also takes the
+entries of the engine's tables of code addresses as entry points (see
+[lifter.md](lifter.md)): with them, 7,055 engine instructions are
+lifted instead of 6,645.

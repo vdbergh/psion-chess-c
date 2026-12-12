@@ -1,5 +1,5 @@
 diff --git a/src/cpu/core_normal.cpp b/src/cpu/core_normal.cpp
-index ef7682e..b5e127d 100644
+index ef7682e..df41cf8 100644
 --- a/src/cpu/core_normal.cpp
 +++ b/src/cpu/core_normal.cpp
 @@ -17,6 +17,7 @@
@@ -10,7 +10,7 @@ index ef7682e..b5e127d 100644
  
  #include "dosbox.h"
  #include "mem.h"
-@@ -136,9 +137,85 @@ static INLINE Bit32u Fetchd() {
+@@ -136,9 +137,111 @@ static INLINE Bit32u Fetchd() {
  
  #define EALookupTable (core.ea_table)
  
@@ -46,9 +46,35 @@ index ef7682e..b5e127d 100644
 +	fwrite(regs, 2, 13, f);
 +	fclose(f);
 +}
++// With $PSION_SNAP_AT=XXXX,YYYY,...: also dump at the first 50 hits of
++// each of these addresses, as dir/at-XXXX-NNN.bin.
++static void psion2_snap_at(void) {
++	static int n = -1;
++	static Bit16u addrs[16];
++	static int hits[16];
++	if (n < 0) {
++		n = 0;
++		const char *s = getenv("PSION_SNAP_AT");
++		while (s && *s && n < 16) {
++			addrs[n++] = (Bit16u)strtoul(s, (char **)&s, 16);
++			if (*s == ',') s++;
++		}
++	}
++	for (int i = 0; i < n; i++) {
++		if (reg_ip == addrs[i] && hits[i] < 50) {
++			char what[32];
++			snprintf(what, sizeof(what), "at-%04X-%03d", addrs[i], ++hits[i]);
++			int save = psion2_search;
++			psion2_search = 0;
++			psion2_dump(what);
++			psion2_search = save;
++		}
++	}
++}
 +static void psion2_hook(void) {
 +	static const char *dir = getenv("PSION_SNAP");
 +	if (!dir) return;
++	psion2_snap_at();
 +	switch (reg_ip) {
 +	case 0x244A: {
 +		psion2_search++;

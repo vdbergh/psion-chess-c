@@ -20,15 +20,18 @@
 #define LOAD do { ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; \
     si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; \
     zf = r->zf; sf = r->sf; pf = r->pf; df = r->df; } while (0)
+#include "psion_stops.h"
+
 #define HOST(a) do { SAVE; if (!psion_host_call((a), r)) { \
     psion_fault((a), "unknown host address"); } LOAD; } while (0)
 
-void psion_engine_call(uint16_t entry, struct psion_regs *r)
+static uint16_t run(uint16_t entry, uint32_t stops, int call, struct psion_regs *r)
 {
     uint16_t ax, bx, cx, dx, si, di, bp, sp, ip;
     unsigned cf, zf, sf, pf, df;
     LOAD;
-    PUSH(0xFFFF);
+    if (call)
+        PUSH(0xFFFF);
     ip = entry;
     goto dispatch;
 L_0368: /* call 0x3510 */
@@ -82,6 +85,28 @@ L_039C: /* jne 0x386 */
 L_039E: /* mov al,0x0 */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x0));
 L_03A0: /* jmp 0x386 */
+    goto L_0386;
+L_03A2: /* mov al,BYTE PTR ds:0x725a */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x725A)));
+L_03A5: /* or al,al */
+    { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_03A7: /* js 0x3b1 */
+    if (sf) goto L_03B1;
+L_03A9: /* dec al */
+    { uint32_t r = ((uint8_t)ax - 1) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_03AB: /* jns 0x386 */
+    if (!sf) goto L_0386;
+L_03AD: /* mov al,0x9c */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x9C));
+L_03AF: /* jmp 0x386 */
+    goto L_0386;
+L_03B1: /* sub al,0x4 */
+    { uint32_t x = (uint8_t)ax, y = 0x4; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_03B3: /* js 0x386 */
+    if (sf) goto L_0386;
+L_03B5: /* mov al,0xd */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xD));
+L_03B7: /* jmp 0x386 */
     goto L_0386;
 L_03C9: /* mov dl,0x20 */
     dx = (uint16_t)((dx & 0xFF00) | (uint8_t)(0x20));
@@ -192,6 +217,10 @@ L_0432: /* sub ax,ax */
 L_0434: /* mov BYTE PTR ds:0x357,al */
     WB(0x0357, (uint8_t)ax);
 L_0437: /* ret */
+    RET;
+L_0438: /* mov BYTE PTR ds:0x357,0xff */
+    WB(0x0357, 0xFF);
+L_043D: /* ret */
     RET;
 L_043E: /* test BYTE PTR ds:0x725a,0xff */
     { uint32_t r = (RB(0x725A)) & (0xFF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
@@ -1356,6 +1385,24 @@ L_09A6: /* mov WORD PTR ds:0x7266,ax */
     WW(0x7266, ax);
 L_09A9: /* ret */
     RET;
+L_09AA: /* mov al,BYTE PTR ds:0x356 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x0356)));
+L_09AD: /* push ax */
+    { uint16_t v = ax; sp -= 2; WW(sp, v); }
+L_09AE: /* cmp BYTE PTR ds:0x7054,0x1 */
+    { uint32_t x = RB(0x7054), y = 0x1; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_09B3: /* jne 0x9ba */
+    if (!zf) goto L_09BA;
+L_09B5: /* mov BYTE PTR ds:0x356,0x0 */
+    WB(0x0356, 0x0);
+L_09BA: /* call 0x7a0 */
+    PUSH(0x09BD); goto L_07A0;
+L_09BD: /* pop ax */
+    { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
+L_09BE: /* mov BYTE PTR ds:0x356,al */
+    WB(0x0356, (uint8_t)ax);
+L_09C1: /* ret */
+    RET;
 L_09C2: /* mov al,0x2 */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x2));
 L_09C4: /* jmp 0x9cc */
@@ -1498,6 +1545,18 @@ L_0A70: /* call 0x453 */
     PUSH(0x0A73); goto L_0453;
 L_0A73: /* jmp 0x9c6 */
     goto L_09C6;
+L_0A76: /* call 0x499 */
+    PUSH(0x0A79); goto L_0499;
+L_0A79: /* mov BYTE PTR ds:0x725c,0x2 */
+    WB(0x725C, 0x2);
+L_0A7E: /* not BYTE PTR ds:0x7259 */
+    WB(0x7259, (~RB(0x7259)) & 0xFF);
+L_0A82: /* call 0x453 */
+    PUSH(0x0A85); goto L_0453;
+L_0A85: /* mov al,0x81 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x81));
+L_0A87: /* ret */
+    RET;
 L_0A88: /* not BYTE PTR ds:0x725d */
     WB(0x725D, (~RB(0x725D)) & 0xFF);
 L_0A8C: /* jmp 0xa92 */
@@ -1512,6 +1571,12 @@ L_0A98: /* mov al,0x0 */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x0));
 L_0A9A: /* ret */
     RET;
+L_0A9B: /* mov BYTE PTR ds:0x713f,0x0 */
+    WB(0x713F, 0x0);
+L_0AA0: /* call 0xa5e */
+    PUSH(0x0AA3); goto L_0A5E;
+L_0AA3: /* jmp 0xabc */
+    goto L_0ABC;
 L_0AA5: /* test BYTE PTR ds:0x355,0xff */
     { uint32_t r = (RB(0x0355)) & (0xFF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
 L_0AAA: /* jne 0xab0 */
@@ -1581,6 +1646,14 @@ L_0B03: /* call 0x359b */
 L_0B06: /* mov al,0xc */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xC));
 L_0B08: /* jmp 0x35c0 */
+    HOST(0x35C0); RET;
+L_0B0B: /* mov al,0x3 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x3));
+L_0B0D: /* call 0x359b */
+    HOST(0x359B);
+L_0B10: /* mov al,0xd */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xD));
+L_0B12: /* jmp 0x35c0 */
     HOST(0x35C0); RET;
 L_0B15: /* mov bx,WORD PTR ds:0x7c34 */
     bx = (uint16_t)(RW(0x7C34));
@@ -1728,7 +1801,92 @@ L_0BC3: /* mov BYTE PTR ds:0x7144,0x0 */
     WB(0x7144, 0x0);
 L_0BC8: /* jmp 0x3549 */
     HOST(0x3549); RET;
+L_0BCB: /* push si */
+    { uint16_t v = si; sp -= 2; WW(sp, v); }
+L_0BCC: /* call 0xaa5 */
+    PUSH(0x0BCF); goto L_0AA5;
+L_0BCF: /* mov si,0x7216 */
+    si = (uint16_t)(0x7216);
+L_0BD2: /* mov di,0x8078 */
+    di = (uint16_t)(0x8078);
+L_0BD5: /* push di */
+    { uint16_t v = di; sp -= 2; WW(sp, v); }
+L_0BD6: /* mov cx,0x5e */
+    cx = (uint16_t)(0x5E);
+L_0BD9: /* rep movsb */
+    while (cx != 0) { WB(di, RB(si)); si += (df ? -1 : 1); di += (df ? -1 : 1); cx--; }
+L_0BDB: /* lodsw */
+    { ax = RW(si); si += (df ? -2 : 2); }
+L_0BDC: /* stosw */
+    { WW(di, ax); di += (df ? -2 : 2); }
+L_0BDD: /* or ax,ax */
+    { uint32_t r = (ax) | (ax); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_0BDF: /* jne 0xbdb */
+    if (!zf) goto L_0BDB;
+L_0BE1: /* stosw */
+    { WW(di, ax); di += (df ? -2 : 2); }
+L_0BE2: /* mov BYTE PTR ds:0x713f,al */
+    WB(0x713F, (uint8_t)ax);
+L_0BE5: /* pop bx */
+    { uint16_t v = RW(sp); sp += 2; bx = (uint16_t)(v); }
+L_0BE6: /* sub di,bx */
+    { uint32_t x = di, y = bx; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_0BE8: /* sub al,al */
+    { uint32_t x = (uint8_t)ax, y = (uint8_t)ax; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_0BEA: /* call 0x3612 */
+    HOST(0x3612);
+L_0BED: /* or al,al */
+    { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_0BEF: /* jne 0xbfa */
+    if (!zf) goto L_0BFA;
+L_0BF1: /* mov BYTE PTR ds:0x713f,0x2 */
+    WB(0x713F, 0x2);
+L_0BF6: /* sub al,al */
+    { uint32_t x = (uint8_t)ax, y = (uint8_t)ax; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_0BF8: /* pop si */
+    { uint16_t v = RW(sp); sp += 2; si = (uint16_t)(v); }
+L_0BF9: /* ret */
+    RET;
+L_0BFA: /* cmp al,0x2 */
+    { uint32_t x = (uint8_t)ax, y = 0x2; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_0BFC: /* jne 0xc06 */
+    if (!zf) goto L_0C06;
+L_0BFE: /* sub ax,ax */
+    { uint32_t x = ax, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_0C00: /* mov WORD PTR ds:0x7256,ax */
+    WW(0x7256, ax);
+L_0C03: /* jmp 0x8dc */
+    goto L_08DC;
+L_0C06: /* mov di,0x7216 */
+    di = (uint16_t)(0x7216);
+L_0C09: /* mov si,0x8078 */
+    si = (uint16_t)(0x8078);
+L_0C0C: /* mov cx,0x89e */
+    cx = (uint16_t)(0x89E);
+L_0C0F: /* rep movsb */
+    while (cx != 0) { WB(di, RB(si)); si += (df ? -1 : 1); di += (df ? -1 : 1); cx--; }
+L_0C11: /* pop si */
+    { uint16_t v = RW(sp); sp += 2; si = (uint16_t)(v); }
+L_0C12: /* call 0x9d0 */
+    PUSH(0x0C15); goto L_09D0;
+L_0C15: /* call 0x4cd */
+    PUSH(0x0C18); goto L_04CD;
+L_0C18: /* call 0x494 */
+    PUSH(0x0C1B); goto L_0494;
+L_0C1B: /* mov al,0x0 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x0));
+L_0C1D: /* call 0x3565 */
+    HOST(0x3565);
+L_0C20: /* or al,0x80 */
+    { uint32_t r = ((uint8_t)ax) | (0x80); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_0C22: /* mov BYTE PTR ds:0x357,al */
+    WB(0x0357, (uint8_t)ax);
+L_0C25: /* ret */
+    RET;
 L_0C26: /* test BYTE PTR ds:0x5a6b,0xff */
+#ifdef PSION_TRACE
+    SAVE; psion_trace(0x0C26, r); LOAD;
+#endif
     { uint32_t r = (RB(0x5A6B)) & (0xFF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
 L_0C2B: /* je 0xc3e */
     if (zf) goto L_0C3E;
@@ -1887,6 +2045,36 @@ L_0CC6: /* sub cx,cx */
 L_0CC8: /* loop 0xcc8 */
     if (--cx != 0) goto L_0CC8;
 L_0CCA: /* ret */
+    RET;
+L_0CCB: /* mov BYTE PTR ds:0x713f,0x0 */
+    WB(0x713F, 0x0);
+L_0CD0: /* call 0x35e9 */
+    HOST(0x35E9);
+L_0CD3: /* call 0xa9b */
+    PUSH(0x0CD6); goto L_0A9B;
+L_0CD6: /* mov al,0x1 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x1));
+L_0CD8: /* mov BYTE PTR ds:0x713f,al */
+    WB(0x713F, (uint8_t)ax);
+L_0CDB: /* ret */
+    RET;
+L_0CDC: /* mov BYTE PTR ds:0x713f,0x0 */
+    WB(0x713F, 0x0);
+L_0CE1: /* call 0x35f9 */
+    HOST(0x35F9);
+L_0CE4: /* mov al,0x80 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x80));
+L_0CE6: /* mov BYTE PTR ds:0x713f,al */
+    WB(0x713F, (uint8_t)ax);
+L_0CE9: /* ret */
+    RET;
+L_0CEA: /* mov di,0x5a00 */
+    di = (uint16_t)(0x5A00);
+L_0CED: /* call 0x3600 */
+    HOST(0x3600);
+L_0CF0: /* mov al,0x1 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x1));
+L_0CF2: /* ret */
     RET;
 L_0CF3: /* mov cx,0x10 */
     cx = (uint16_t)(0x10);
@@ -3958,6 +4146,224 @@ L_1638: /* inc ax */
     { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
 L_1639: /* ret */
     RET;
+L_163A: /* call 0x1b1d */
+    PUSH(0x163D); goto L_1B1D;
+L_163D: /* mov bx,0x704c */
+    bx = (uint16_t)(0x704C);
+L_1640: /* mov ax,WORD PTR ds:0x7076 */
+    ax = (uint16_t)(RW(0x7076));
+L_1643: /* add bx,ax */
+    { uint32_t t = (uint32_t)bx + ax; cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)(r); }
+L_1645: /* mov dx,WORD PTR [bx-0x2] */
+    dx = (uint16_t)(RW((uint16_t)(bx-0x2)));
+L_1648: /* inc ax */
+    { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_1649: /* ret */
+    RET;
+L_164A: /* jmp 0x1469 */
+    goto L_1469;
+L_164D: /* pop ax */
+    { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
+L_164E: /* call 0x1fb8 */
+    PUSH(0x1651); goto L_1FB8;
+L_1651: /* sub si,0x4 */
+    { uint32_t x = si, y = 0x4; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; si = (uint16_t)(r); }
+L_1654: /* mov dx,WORD PTR [si] */
+    dx = (uint16_t)(RW((uint16_t)(si)));
+L_1656: /* or dx,dx */
+    { uint32_t r = (dx) | (dx); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; dx = (uint16_t)(r); }
+L_1658: /* je 0x164a */
+    if (zf) goto L_164A;
+L_165A: /* mov bx,0x5bee */
+    bx = (uint16_t)(0x5BEE);
+L_165D: /* and bl,dh */
+    { uint32_t r = ((uint8_t)bx) & ((uint8_t)(dx >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(r)); }
+L_165F: /* mov cl,BYTE PTR [bx] */
+    cx = (uint16_t)((cx & 0xFF00) | (uint8_t)(RB((uint16_t)(bx))));
+L_1661: /* mov ax,WORD PTR ds:0x675e */
+    ax = (uint16_t)(RW(0x675E));
+L_1664: /* or cl,cl */
+    { uint32_t r = ((uint8_t)cx) | ((uint8_t)cx); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)((cx & 0xFF00) | (uint8_t)(r)); }
+L_1666: /* js 0x166b */
+    if (sf) goto L_166B;
+L_1668: /* mov al,BYTE PTR ds:0x67de */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x67DE)));
+L_166B: /* mov WORD PTR ds:0x5a4c,ax */
+    WW(0x5A4C, ax);
+L_166E: /* mov al,0x38 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x38));
+L_1670: /* and al,cl */
+    { uint32_t r = ((uint8_t)ax) & ((uint8_t)cx); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_1672: /* je 0x1690 */
+    if (zf) goto L_1690;
+L_1674: /* cmp al,0x28 */
+    { uint32_t x = (uint8_t)ax, y = 0x28; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_1676: /* jne 0x169b */
+    if (!zf) goto L_169B;
+L_1678: /* mov al,0xe0 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xE0));
+L_167A: /* and al,dl */
+    { uint32_t r = ((uint8_t)ax) & ((uint8_t)dx); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_167C: /* je 0x16fb */
+    if (zf) goto L_16FB;
+L_167E: /* cmp al,0xe0 */
+    { uint32_t x = (uint8_t)ax, y = 0xE0; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_1680: /* je 0x16fb */
+    if (zf) goto L_16FB;
+L_1682: /* xchg bx,ax */
+    { uint16_t t = bx; bx = (uint16_t)(ax); ax = (uint16_t)(t); }
+L_1683: /* mov bl,0xee */
+    bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(0xEE));
+L_1685: /* and bl,dl */
+    { uint32_t r = ((uint8_t)bx) & ((uint8_t)dx); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(r)); }
+L_1687: /* mov bl,BYTE PTR [bx] */
+    bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(RB((uint16_t)(bx))));
+L_1689: /* xchg bx,ax */
+    { uint16_t t = bx; bx = (uint16_t)(ax); ax = (uint16_t)(t); }
+L_168A: /* or al,al */
+    { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_168C: /* je 0x16fb */
+    if (zf) goto L_16FB;
+L_168E: /* jmp 0x169b */
+    goto L_169B;
+L_1690: /* cmp dh,bl */
+    { uint32_t x = (uint8_t)(dx >> 8), y = (uint8_t)bx; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_1692: /* jne 0x16fb */
+    if (!zf) goto L_16FB;
+L_1694: /* call 0x2162 */
+    PUSH(0x1697); goto L_2162;
+L_1697: /* je 0x16fb */
+    if (zf) goto L_16FB;
+L_1699: /* jmp 0x1651 */
+    goto L_1651;
+L_169B: /* call 0x2162 */
+    PUSH(0x169E); goto L_2162;
+L_169E: /* je 0x16fb */
+    if (zf) goto L_16FB;
+L_16A0: /* mov ah,0x0 */
+    ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(0x0) << 8));
+L_16A2: /* mov al,BYTE PTR ds:0x5a4c */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x5A4C)));
+L_16A5: /* mov di,0x55d */
+    di = (uint16_t)(0x55D);
+L_16A8: /* add di,ax */
+    { uint32_t t = (uint32_t)di + ax; cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_16AA: /* mov cx,ax */
+    cx = (uint16_t)(ax);
+L_16AC: /* mov al,dl */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)dx));
+L_16AE: /* and al,0xee */
+    { uint32_t r = ((uint8_t)ax) & (0xEE); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_16B0: /* sub di,ax */
+    { uint32_t x = di, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_16B2: /* or ah,BYTE PTR [di] */
+    { uint32_t r = ((uint8_t)(ax >> 8)) | (RB((uint16_t)(di))); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
+L_16B4: /* je 0x1651 */
+    if (zf) goto L_1651;
+L_16B6: /* mov bx,0x5bee */
+    bx = (uint16_t)(0x5BEE);
+L_16B9: /* and bl,dh */
+    { uint32_t r = ((uint8_t)bx) & ((uint8_t)(dx >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(r)); }
+L_16BB: /* mov al,BYTE PTR [bx] */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB((uint16_t)(bx))));
+L_16BD: /* test al,0x12 */
+    { uint32_t r = ((uint8_t)ax) & (0x12); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_16BF: /* jne 0x16da */
+    if (!zf) goto L_16DA;
+L_16C1: /* test al,ah */
+    { uint32_t r = ((uint8_t)ax) & ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_16C3: /* je 0x1651 */
+    if (zf) goto L_1651;
+L_16C5: /* test al,0x28 */
+    { uint32_t r = ((uint8_t)ax) & (0x28); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_16C7: /* je 0x1651 */
+    if (zf) goto L_1651;
+L_16C9: /* jnp 0x16f5 */
+    if (!pf) goto L_16F5;
+L_16CB: /* xor al,BYTE PTR [di-0x1] */
+    { uint32_t r = ((uint8_t)ax) ^ (RB((uint16_t)(di-0x1))); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_16CE: /* jns 0x16f2 */
+    if (!sf) goto L_16F2;
+L_16D0: /* and ah,0x30 */
+    { uint32_t r = ((uint8_t)(ax >> 8)) & (0x30); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
+L_16D3: /* cmp ah,0x30 */
+    { uint32_t x = (uint8_t)(ax >> 8), y = 0x30; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_16D6: /* jne 0x16f2 */
+    if (!zf) goto L_16F2;
+L_16D8: /* jmp 0x16fb */
+    goto L_16FB;
+L_16DA: /* and al,0x12 */
+    { uint32_t r = ((uint8_t)ax) & (0x12); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_16DC: /* and al,ah */
+    { uint32_t r = ((uint8_t)ax) & ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_16DE: /* je 0x16f2 */
+    if (zf) goto L_16F2;
+L_16E0: /* mov al,BYTE PTR [di-0x1] */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB((uint16_t)(di-0x1))));
+L_16E3: /* cbw */
+    ax = (uint16_t)(int16_t)(int8_t)ax;
+L_16E4: /* mov bl,0xee */
+    bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(0xEE));
+L_16E6: /* and bl,dl */
+    { uint32_t r = ((uint8_t)bx) & ((uint8_t)dx); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)((bx & 0xFF00) | (uint8_t)(r)); }
+L_16E8: /* add bx,ax */
+    { uint32_t t = (uint32_t)bx + ax; cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)(r); }
+L_16EA: /* cmp bl,cl */
+    { uint32_t x = (uint8_t)bx, y = (uint8_t)cx; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_16EC: /* je 0x16fb */
+    if (zf) goto L_16FB;
+L_16EE: /* or ch,BYTE PTR [bx] */
+    { uint32_t r = ((uint8_t)(cx >> 8)) | (RB((uint16_t)(bx))); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)((cx & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
+L_16F0: /* je 0x16e8 */
+    if (zf) goto L_16E8;
+L_16F2: /* jmp 0x1651 */
+    goto L_1651;
+L_16F5: /* test BYTE PTR [di-0x1],0xff */
+    { uint32_t r = (RB((uint16_t)(di-0x1))) & (0xFF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_16F9: /* jne 0x16f2 */
+    if (!zf) goto L_16F2;
+L_16FB: /* call 0x1c5c */
+    PUSH(0x16FE); goto L_1C5C;
+L_16FE: /* or bp,bp */
+    { uint32_t r = (bp) | (bp); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; bp = (uint16_t)(r); }
+L_1700: /* je 0x16f2 */
+    if (zf) goto L_16F2;
+L_1702: /* mov ax,0x1520 */
+    ax = (uint16_t)(0x1520);
+L_1705: /* push ax */
+    { uint16_t v = ax; sp -= 2; WW(sp, v); }
+L_1706: /* call 0x1b1d */
+    PUSH(0x1709); goto L_1B1D;
+L_1709: /* mov bx,0x704c */
+    bx = (uint16_t)(0x704C);
+L_170C: /* add bx,WORD PTR ds:0x7076 */
+    { uint32_t t = (uint32_t)bx + RW(0x7076); cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; bx = (uint16_t)(r); }
+L_1710: /* mov dx,WORD PTR [bx-0x2] */
+    dx = (uint16_t)(RW((uint16_t)(bx-0x2)));
+L_1713: /* mov ax,0x8000 */
+    ax = (uint16_t)(0x8000);
+L_1716: /* cmp ax,dx */
+    { uint32_t x = ax, y = dx; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; }
+L_1718: /* jbe 0x1754 */
+    if ((cf || zf)) goto L_1754;
+L_171A: /* and ah,BYTE PTR [si+0x3] */
+    { uint32_t r = ((uint8_t)(ax >> 8)) & (RB((uint16_t)(si+0x0003))); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
+L_171D: /* je 0x172e */
+    if (zf) goto L_172E;
+L_171F: /* not BYTE PTR ds:0x5a72 */
+    WB(0x5A72, (~RB(0x5A72)) & 0xFF);
+L_1723: /* push bx */
+    { uint16_t v = bx; sp -= 2; WW(sp, v); }
+L_1724: /* call 0x206b */
+    PUSH(0x1727); goto L_206B;
+L_1727: /* pop bx */
+    { uint16_t v = RW(sp); sp += 2; bx = (uint16_t)(v); }
+L_1728: /* je 0x173b */
+    if (zf) goto L_173B;
+L_172A: /* not BYTE PTR ds:0x5a72 */
+    WB(0x5A72, (~RB(0x5A72)) & 0xFF);
+L_172E: /* jmp 0x164d */
+    goto L_164D;
 L_1731: /* call 0x17bc */
     PUSH(0x1734); goto L_17BC;
 L_1734: /* pop ax */
@@ -4280,6 +4686,52 @@ L_188F: /* mov ax,0xc */
     ax = (uint16_t)(0xC);
 L_1892: /* jmp 0x17f6 */
     goto L_17F6;
+L_1895: /* call 0x2974 */
+    PUSH(0x1898); goto L_2974;
+L_1898: /* mov di,0x5 */
+    di = (uint16_t)(0x5);
+L_189B: /* mov al,BYTE PTR ds:0x5a71 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x5A71)));
+L_189E: /* test al,0xa8 */
+    { uint32_t r = ((uint8_t)ax) & (0xA8); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_18A0: /* jne 0x18a4 */
+    if (!zf) goto L_18A4;
+L_18A2: /* dec di */
+    { uint32_t r = (di - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_18A3: /* dec di */
+    { uint32_t r = (di - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_18A4: /* sub di,bp */
+    { uint32_t x = di, y = bp; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_18A6: /* cmp di,dx */
+    { uint32_t x = di, y = dx; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; }
+L_18A8: /* ja 0x18b9 */
+    if ((!cf && !zf)) goto L_18B9;
+L_18AA: /* test al,0xc0 */
+    { uint32_t r = ((uint8_t)ax) & (0xC0); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_18AC: /* jns 0x18c8 */
+    if (!sf) goto L_18C8;
+L_18AE: /* jnp 0x18b9 */
+    if (!pf) goto L_18B9;
+L_18B0: /* mov di,0x3c */
+    di = (uint16_t)(0x3C);
+L_18B3: /* sub di,bp */
+    { uint32_t x = di, y = bp; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_18B5: /* cmp di,dx */
+    { uint32_t x = di, y = dx; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; }
+L_18B7: /* jbe 0x18c8 */
+    if ((cf || zf)) goto L_18C8;
+L_18B9: /* mov di,0xa */
+    di = (uint16_t)(0xA);
+L_18BC: /* sub di,cx */
+    { uint32_t x = di, y = cx; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_18BE: /* cmp di,dx */
+    { uint32_t x = di, y = dx; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; }
+L_18C0: /* ja 0x18ff */
+    if ((!cf && !zf)) goto L_18FF;
+L_18C2: /* or BYTE PTR [si+0x3],0x4 */
+    { uint32_t r = (RB((uint16_t)(si+0x0003))) | (0x4); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; WB((uint16_t)(si+0x0003), r); }
+L_18C6: /* jmp 0x18ff */
+    goto L_18FF;
 L_18C8: /* test al,0x8 */
     { uint32_t r = ((uint8_t)ax) & (0x8); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
 L_18CA: /* jne 0x18f4 */
@@ -4328,6 +4780,52 @@ L_18FA: /* inc ax */
     { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
 L_18FB: /* ret */
     RET;
+L_18FC: /* call 0x2974 */
+    PUSH(0x18FF); goto L_2974;
+L_18FF: /* mov di,0x17 */
+    di = (uint16_t)(0x17);
+L_1902: /* mov al,BYTE PTR [si+0x3] */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB((uint16_t)(si+0x0003))));
+L_1905: /* test al,0x40 */
+    { uint32_t r = ((uint8_t)ax) & (0x40); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_1907: /* jne 0x1926 */
+    if (!zf) goto L_1926;
+L_1909: /* mov di,0x40 */
+    di = (uint16_t)(0x40);
+L_190C: /* add di,bp */
+    { uint32_t t = (uint32_t)di + bp; cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_190E: /* cmp di,WORD PTR [bx] */
+    { uint32_t x = di, y = RW((uint16_t)(bx)); cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; }
+L_1910: /* ja 0x1930 */
+    if ((!cf && !zf)) goto L_1930;
+L_1912: /* test al,0xa8 */
+    { uint32_t r = ((uint8_t)ax) & (0xA8); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_1914: /* jne 0x1930 */
+    if (!zf) goto L_1930;
+L_1916: /* sub al,al */
+    { uint32_t x = (uint8_t)ax, y = (uint8_t)ax; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_1918: /* ret */
+    RET;
+L_1919: /* call 0x2974 */
+    PUSH(0x191C); goto L_2974;
+L_191C: /* mov di,0x2c */
+    di = (uint16_t)(0x2C);
+L_191F: /* mov al,BYTE PTR [si+0x3] */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB((uint16_t)(si+0x0003))));
+L_1922: /* test al,0x40 */
+    { uint32_t r = ((uint8_t)ax) & (0x40); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_1924: /* je 0x194e */
+    if (zf) goto L_194E;
+L_1926: /* add di,bp */
+    { uint32_t t = (uint32_t)di + bp; cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_1928: /* cmp di,WORD PTR [bx] */
+    { uint32_t x = di, y = RW((uint16_t)(bx)); cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; }
+L_192A: /* ja 0x1930 */
+    if ((!cf && !zf)) goto L_1930;
+L_192C: /* test al,0xa8 */
+    { uint32_t r = ((uint8_t)ax) & (0xA8); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_192E: /* je 0x1916 */
+    if (zf) goto L_1916;
 L_1930: /* sub ax,ax */
     { uint32_t x = ax, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
 L_1932: /* inc ax */
@@ -6810,6 +7308,7 @@ L_2405: /* call 0x2953 */
 L_2408: /* call 0x416 */
     PUSH(0x240B); goto L_0416;
 L_240B: /* call 0x494 */
+    if (stops & (1u << 0)) { SAVE; return 0x240B; }
     PUSH(0x240E); goto L_0494;
 L_240E: /* call 0xbc3 */
     PUSH(0x2411); goto L_0BC3;
@@ -6824,8 +7323,10 @@ L_2419: /* dec ax */
 L_241A: /* mov WORD PTR ds:0x7e74,ax */
     WW(0x7E74, ax);
 L_241D: /* call 0x907 */
+    if (stops & (1u << 1)) { SAVE; return 0x241D; }
     PUSH(0x2420); goto L_0907;
 L_2420: /* mov sp,0x947c */
+    if (stops & (1u << 2)) { SAVE; return 0x2420; }
     sp = (uint16_t)(0x947C);
 L_2423: /* call 0x41a1 */
     PUSH(0x2426); goto L_41A1;
@@ -6858,8 +7359,10 @@ L_2444: /* mov BYTE PTR ds:0x713f,al */
 L_2447: /* call 0x974 */
     PUSH(0x244A); goto L_0974;
 L_244A: /* call 0xffd */
+    if (stops & (1u << 3)) { SAVE; return 0x244A; }
     PUSH(0x244D); goto L_0FFD;
 L_244D: /* je 0x247a */
+    if (stops & (1u << 4)) { SAVE; return 0x244D; }
     if (zf) goto L_247A;
 L_244F: /* sub ax,ax */
     { uint32_t x = ax, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
@@ -7020,8 +7523,10 @@ L_252A: /* call 0x41a1 */
 L_252D: /* je 0x2556 */
     if (zf) goto L_2556;
 L_252F: /* call 0xffd */
+    if (stops & (1u << 5)) { SAVE; return 0x252F; }
     PUSH(0x2532); goto L_0FFD;
 L_2532: /* je 0x2556 */
+    if (stops & (1u << 6)) { SAVE; return 0x2532; }
     if (zf) goto L_2556;
 L_2534: /* mov al,0xff */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xFF));
@@ -7094,10 +7599,12 @@ L_258C: /* jmp 0x25ac */
 L_258E: /* jmp 0x244f */
     goto L_244F;
 L_2591: /* call 0x9d0 */
+    if (stops & (1u << 7)) { SAVE; return 0x2591; }
     PUSH(0x2594); goto L_09D0;
 L_2594: /* call 0x4cd */
     PUSH(0x2597); goto L_04CD;
 L_2597: /* mov al,BYTE PTR ds:0x5a6a */
+    if (stops & (1u << 8)) { SAVE; return 0x2597; }
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x5A6A)));
 L_259A: /* or al,al */
     { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
@@ -7186,6 +7693,7 @@ L_2601: /* mov bx,0x2621 */
 L_2604: /* jmp 0x25d2 */
     goto L_25D2;
 L_2606: /* mov si,di */
+    if (stops & (1u << 9)) { SAVE; return 0x2606; }
     si = (uint16_t)(di);
 L_2608: /* mov dx,WORD PTR [si] */
     dx = (uint16_t)(RW((uint16_t)(si)));
@@ -7364,6 +7872,24 @@ L_26EB: /* mov sp,0x947c */
     sp = (uint16_t)(0x947C);
 L_26EE: /* jmp 0x2591 */
     goto L_2591;
+L_26F1: /* call 0xbcb */
+    PUSH(0x26F4); goto L_0BCB;
+L_26F4: /* mov al,0x1 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x1));
+L_26F6: /* je 0x2705 */
+    if (zf) goto L_2705;
+L_26F8: /* mov al,0x2 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x2));
+L_26FA: /* jns 0x2705 */
+    if (!sf) goto L_2705;
+L_26FC: /* mov dl,0x10 */
+    dx = (uint16_t)((dx & 0xFF00) | (uint8_t)(0x10));
+L_26FE: /* mov di,WORD PTR ds:0x7264 */
+    di = (uint16_t)(RW(0x7264));
+L_2702: /* jmp 0x279f */
+    goto L_279F;
+L_2705: /* ret */
+    RET;
 L_2706: /* mov BYTE PTR ds:0x7262,0x80 */
     WB(0x7262, 0x80);
 L_270B: /* mov al,0x81 */
@@ -7398,6 +7924,10 @@ L_2734: /* mov al,0x80 */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x80));
 L_2736: /* ret */
     RET;
+L_2737: /* mov al,0x7 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x7));
+L_2739: /* jmp 0x273d */
+    goto L_273D;
 L_273B: /* mov al,0x0 */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x0));
 L_273D: /* mov BYTE PTR ds:0x7262,al */
@@ -7408,6 +7938,312 @@ L_2743: /* mov BYTE PTR ds:0x725c,0xff */
     WB(0x725C, 0xFF);
 L_2748: /* jmp 0x24a6 */
     goto L_24A6;
+L_274B: /* call 0x494 */
+    PUSH(0x274E); goto L_0494;
+L_274E: /* mov ax,WORD PTR ds:0x7e74 */
+    ax = (uint16_t)(RW(0x7E74));
+L_2751: /* inc ax */
+    { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2752: /* je 0x2764 */
+    if (zf) goto L_2764;
+L_2754: /* mov BYTE PTR ds:0x725c,0xff */
+    WB(0x725C, 0xFF);
+L_2759: /* mov dl,0xff */
+    dx = (uint16_t)((dx & 0xFF00) | (uint8_t)(0xFF));
+L_275B: /* dec ax */
+    { uint32_t r = (ax - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_275C: /* jne 0x278f */
+    if (!zf) goto L_278F;
+L_275E: /* call 0xb0b */
+    PUSH(0x2761); goto L_0B0B;
+L_2761: /* jmp 0x240e */
+    goto L_240E;
+L_2764: /* mov al,0x2 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x2));
+L_2766: /* ret */
+    RET;
+L_2767: /* mov ax,WORD PTR ds:0x7276 */
+    ax = (uint16_t)(RW(0x7276));
+L_276A: /* or ax,ax */
+    { uint32_t r = (ax) | (ax); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_276C: /* je 0x278a */
+    if (zf) goto L_278A;
+L_276E: /* or BYTE PTR ds:0x7146,0x80 */
+    { uint32_t r = (RB(0x7146)) | (0x80); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; WB(0x7146, r); }
+L_2773: /* mov BYTE PTR ds:0x725c,0xff */
+    WB(0x725C, 0xFF);
+L_2778: /* call 0x9c6 */
+    PUSH(0x277B); goto L_09C6;
+L_277B: /* call 0x4cd */
+    PUSH(0x277E); goto L_04CD;
+L_277E: /* call 0x438 */
+    PUSH(0x2781); goto L_0438;
+L_2781: /* call 0x494 */
+    PUSH(0x2784); goto L_0494;
+L_2784: /* sub di,di */
+    { uint32_t x = di, y = di; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_2786: /* mov dl,0x0 */
+    dx = (uint16_t)((dx & 0xFF00) | (uint8_t)(0x0));
+L_2788: /* jmp 0x279f */
+    goto L_279F;
+L_278A: /* mov al,0x2 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x2));
+L_278C: /* ret */
+    RET;
+L_278D: /* mov dl,0x1 */
+    dx = (uint16_t)((dx & 0xFF00) | (uint8_t)(0x1));
+L_278F: /* mov di,WORD PTR ds:0x7264 */
+    di = (uint16_t)(RW(0x7264));
+L_2793: /* dec di */
+    { uint32_t r = (di - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_2794: /* dec di */
+    { uint32_t r = (di - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_2795: /* mov ax,WORD PTR [di] */
+    ax = (uint16_t)(RW((uint16_t)(di)));
+L_2797: /* inc ax */
+    { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2798: /* je 0x278a */
+    if (zf) goto L_278A;
+L_279A: /* mov BYTE PTR ds:0x725c,0x2 */
+    WB(0x725C, 0x2);
+L_279F: /* mov WORD PTR ds:0x5a74,di */
+    WW(0x5A74, di);
+L_27A3: /* mov BYTE PTR ds:0x7054,dl */
+    WB(0x7054, (uint8_t)dx);
+L_27A7: /* mov BYTE PTR ds:0x5a6a,0x0 */
+    WB(0x5A6A, 0x0);
+L_27AC: /* mov ax,0x7276 */
+    ax = (uint16_t)(0x7276);
+L_27AF: /* mov WORD PTR ds:0x7264,ax */
+    WW(0x7264, ax);
+L_27B2: /* sub ax,di */
+    { uint32_t x = ax, y = di; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_27B4: /* push ax */
+    { uint16_t v = ax; sp -= 2; WW(sp, v); }
+L_27B5: /* mov cx,0x20 */
+    cx = (uint16_t)(0x20);
+L_27B8: /* mov di,0x5a00 */
+    di = (uint16_t)(0x5A00);
+L_27BB: /* mov si,0x7216 */
+    si = (uint16_t)(0x7216);
+L_27BE: /* rep movsw */
+    while (cx != 0) { WW(di, RW(si)); si += (df ? -2 : 2); di += (df ? -2 : 2); cx--; }
+L_27C0: /* mov ax,WORD PTR ds:0x7256 */
+    ax = (uint16_t)(RW(0x7256));
+L_27C3: /* mov WORD PTR ds:0x7260,ax */
+    WW(0x7260, ax);
+L_27C6: /* mov al,BYTE PTR ds:0x7258 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x7258)));
+L_27C9: /* mov BYTE PTR ds:0x5a72,al */
+    WB(0x5A72, (uint8_t)ax);
+L_27CC: /* sub ax,ax */
+    { uint32_t x = ax, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_27CE: /* mov BYTE PTR ds:0x5a73,al */
+    WB(0x5A73, (uint8_t)ax);
+L_27D1: /* mov di,0x5a6e */
+    di = (uint16_t)(0x5A6E);
+L_27D4: /* push di */
+    { uint16_t v = di; sp -= 2; WW(sp, v); }
+L_27D5: /* stosw */
+    { WW(di, ax); di += (df ? -2 : 2); }
+L_27D6: /* stosw */
+    { WW(di, ax); di += (df ? -2 : 2); }
+L_27D7: /* call 0xafe */
+    PUSH(0x27DA); goto L_0AFE;
+L_27DA: /* call 0x3407 */
+    PUSH(0x27DD); goto L_3407;
+L_27DD: /* pop si */
+    { uint16_t v = RW(sp); sp += 2; si = (uint16_t)(v); }
+L_27DE: /* not BYTE PTR ds:0x5a72 */
+    WB(0x5A72, (~RB(0x5A72)) & 0xFF);
+L_27E2: /* call 0x1b1d */
+    PUSH(0x27E5); goto L_1B1D;
+L_27E5: /* not BYTE PTR ds:0x5a72 */
+    WB(0x5A72, (~RB(0x5A72)) & 0xFF);
+L_27E9: /* pop ax */
+    { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
+L_27EA: /* or ax,ax */
+    { uint32_t r = (ax) | (ax); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_27EC: /* jne 0x2809 */
+    if (!zf) goto L_2809;
+L_27EE: /* call 0xbc3 */
+    PUSH(0x27F1); goto L_0BC3;
+L_27F1: /* jmp 0x2889 */
+    goto L_2889;
+L_27F4: /* mov BYTE PTR ds:0x7054,0x2 */
+    WB(0x7054, 0x2);
+L_27F9: /* mov di,WORD PTR ds:0x7264 */
+    di = (uint16_t)(RW(0x7264));
+L_27FD: /* mov ax,WORD PTR [di] */
+    ax = (uint16_t)(RW((uint16_t)(di)));
+L_27FF: /* or ax,ax */
+    { uint32_t r = (ax) | (ax); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2801: /* je 0x278a */
+    if (zf) goto L_278A;
+L_2803: /* inc di */
+    { uint32_t r = (di + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_2804: /* inc di */
+    { uint32_t r = (di + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; di = (uint16_t)(r); }
+L_2805: /* mov WORD PTR ds:0x5a74,di */
+    WW(0x5A74, di);
+L_2809: /* call 0xbc3 */
+    PUSH(0x280C); goto L_0BC3;
+L_280C: /* mov BYTE PTR ds:0x713f,0x0 */
+    WB(0x713F, 0x0);
+L_2811: /* mov si,WORD PTR ds:0x7264 */
+    si = (uint16_t)(RW(0x7264));
+L_2815: /* lodsw */
+    { ax = RW(si); si += (df ? -2 : 2); }
+L_2816: /* and al,0xef */
+    { uint32_t r = ((uint8_t)ax) & (0xEF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_2818: /* mov sp,0x947c */
+    sp = (uint16_t)(0x947C);
+L_281B: /* test BYTE PTR ds:0x7054,0xff */
+    { uint32_t r = (RB(0x7054)) & (0xFF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_2820: /* jne 0x284d */
+    if (!zf) goto L_284D;
+L_2822: /* push ax */
+    { uint16_t v = ax; sp -= 2; WW(sp, v); }
+L_2823: /* call 0x2953 */
+    PUSH(0x2826); goto L_2953;
+L_2826: /* call 0x416 */
+    PUSH(0x2829); goto L_0416;
+L_2829: /* mov cx,0x280 */
+    cx = (uint16_t)(0x280);
+L_282C: /* push cx */
+    { uint16_t v = cx; sp -= 2; WW(sp, v); }
+L_282D: /* mov BYTE PTR ds:0x713f,0x0 */
+    WB(0x713F, 0x0);
+L_2832: /* call 0x55c */
+    PUSH(0x2835); goto L_055C;
+L_2835: /* jne 0x283c */
+    if (!zf) goto L_283C;
+L_2837: /* pop cx */
+    { uint16_t v = RW(sp); sp += 2; cx = (uint16_t)(v); }
+L_2838: /* loop 0x282c */
+    if (--cx != 0) goto L_282C;
+L_283A: /* jmp 0x2848 */
+    goto L_2848;
+L_283C: /* pop cx */
+    { uint16_t v = RW(sp); sp += 2; cx = (uint16_t)(v); }
+L_283D: /* cmp al,BYTE PTR ds:0x404b */
+    { uint32_t x = (uint8_t)ax, y = RB(0x404B); cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_2841: /* jne 0x2848 */
+    if (!zf) goto L_2848;
+L_2843: /* call 0xe84 */
+    PUSH(0x2846); goto L_0E84;
+L_2846: /* jmp 0x2889 */
+    goto L_2889;
+L_2848: /* pop ax */
+    { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
+L_2849: /* or ax,ax */
+    { uint32_t r = (ax) | (ax); cf = 0; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_284B: /* je 0x2889 */
+    if (zf) goto L_2889;
+L_284D: /* mov si,0x5a80 */
+    si = (uint16_t)(0x5A80);
+L_2850: /* mov WORD PTR [si],ax */
+    WW((uint16_t)(si), ax);
+L_2852: /* xchg dx,ax */
+    { uint16_t t = dx; dx = (uint16_t)(ax); ax = (uint16_t)(t); }
+L_2853: /* sub ax,ax */
+    { uint32_t x = ax, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2855: /* mov WORD PTR [si+0x2],ax */
+    WW((uint16_t)(si+0x0002), ax);
+L_2858: /* call 0x1c5c */
+    PUSH(0x285B); goto L_1C5C;
+L_285B: /* call 0x1b1d */
+    PUSH(0x285E); goto L_1B1D;
+L_285E: /* mov ax,WORD PTR ds:0x7264 */
+    ax = (uint16_t)(RW(0x7264));
+L_2861: /* inc ax */
+    { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2862: /* inc ax */
+    { uint32_t r = (ax + 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2863: /* sub ax,WORD PTR ds:0x5a74 */
+    { uint32_t x = ax, y = RW(0x5A74); cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2867: /* je 0x2880 */
+    if (zf) goto L_2880;
+L_2869: /* test BYTE PTR ds:0x7054,0xff */
+    { uint32_t r = (RB(0x7054)) & (0xFF); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
+L_286E: /* je 0x2875 */
+    if (zf) goto L_2875;
+L_2870: /* add ax,0x10 */
+    { uint32_t t = (uint32_t)ax + 0x10; cf = t >> 16; uint32_t r = t & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
+L_2873: /* js 0x2878 */
+    if (sf) goto L_2878;
+L_2875: /* call 0x9aa */
+    PUSH(0x2878); goto L_09AA;
+L_2878: /* call 0x28d2 */
+    PUSH(0x287B); goto L_28D2;
+L_287B: /* call 0x28af */
+    PUSH(0x287E); goto L_28AF;
+L_287E: /* jmp 0x280c */
+    goto L_280C;
+L_2880: /* call 0x9aa */
+    PUSH(0x2883); goto L_09AA;
+L_2883: /* call 0x28d2 */
+    PUSH(0x2886); goto L_28D2;
+L_2886: /* call 0x28af */
+    PUSH(0x2889); goto L_28AF;
+L_2889: /* mov BYTE PTR ds:0x7146,0x0 */
+    WB(0x7146, 0x0);
+L_288E: /* mov al,BYTE PTR ds:0x7054 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x7054)));
+L_2891: /* or al,al */
+    { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_2893: /* jns 0x28c0 */
+    if (!sf) goto L_28C0;
+L_2895: /* mov al,BYTE PTR ds:0x5a72 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x5A72)));
+L_2898: /* or al,al */
+    { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_289A: /* mov al,0x0 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0x0));
+L_289C: /* js 0x28a0 */
+    if (sf) goto L_28A0;
+L_289E: /* mov al,0xff */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xFF));
+L_28A0: /* mov BYTE PTR ds:0x725b,al */
+    WB(0x725B, (uint8_t)ax);
+L_28A3: /* call 0x9c6 */
+    PUSH(0x28A6); goto L_09C6;
+L_28A6: /* call 0x2953 */
+    PUSH(0x28A9); goto L_2953;
+L_28A9: /* call 0x416 */
+    PUSH(0x28AC); goto L_0416;
+L_28AC: /* jmp 0x241d */
+    goto L_241D;
+L_28AF: /* mov al,BYTE PTR ds:0x7054 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x7054)));
+L_28B2: /* or al,al */
+    { uint32_t r = ((uint8_t)ax) | ((uint8_t)ax); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_28B4: /* jne 0x28bb */
+    if (!zf) goto L_28BB;
+L_28B6: /* mov dx,WORD PTR [si] */
+    dx = (uint16_t)(RW((uint16_t)(si)));
+L_28B8: /* jmp 0xc26 */
+    goto L_0C26;
+L_28BB: /* sub al,0x2 */
+    { uint32_t x = (uint8_t)ax, y = 0x2; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_28BD: /* je 0x28b6 */
+    if (zf) goto L_28B6;
+L_28BF: /* ret */
+    RET;
+L_28C0: /* mov al,BYTE PTR ds:0x5a72 */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB(0x5A72)));
+L_28C3: /* and al,0x80 */
+    { uint32_t r = ((uint8_t)ax) & (0x80); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(r)); }
+L_28C5: /* je 0x28c9 */
+    if (zf) goto L_28C9;
+L_28C7: /* mov al,0xff */
+    ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(0xFF));
+L_28C9: /* mov BYTE PTR ds:0x725b,al */
+    WB(0x725B, (uint8_t)ax);
+L_28CC: /* call 0x9c6 */
+    PUSH(0x28CF); goto L_09C6;
+L_28CF: /* jmp 0x2405 */
+    goto L_2405;
 L_28D2: /* push si */
     { uint16_t v = si; sp -= 2; WW(sp, v); }
 L_28D3: /* mov di,0x5a6e */
@@ -13350,6 +14186,17 @@ dispatch:
     case 0x039C: goto L_039C;
     case 0x039E: goto L_039E;
     case 0x03A0: goto L_03A0;
+    case 0x03A2: goto L_03A2;
+    case 0x03A5: goto L_03A5;
+    case 0x03A7: goto L_03A7;
+    case 0x03A9: goto L_03A9;
+    case 0x03AB: goto L_03AB;
+    case 0x03AD: goto L_03AD;
+    case 0x03AF: goto L_03AF;
+    case 0x03B1: goto L_03B1;
+    case 0x03B3: goto L_03B3;
+    case 0x03B5: goto L_03B5;
+    case 0x03B7: goto L_03B7;
     case 0x03C9: goto L_03C9;
     case 0x03CB: goto L_03CB;
     case 0x03CE: goto L_03CE;
@@ -13405,6 +14252,8 @@ dispatch:
     case 0x0432: goto L_0432;
     case 0x0434: goto L_0434;
     case 0x0437: goto L_0437;
+    case 0x0438: goto L_0438;
+    case 0x043D: goto L_043D;
     case 0x043E: goto L_043E;
     case 0x0443: goto L_0443;
     case 0x0445: goto L_0445;
@@ -13987,6 +14836,15 @@ dispatch:
     case 0x09A5: goto L_09A5;
     case 0x09A6: goto L_09A6;
     case 0x09A9: goto L_09A9;
+    case 0x09AA: goto L_09AA;
+    case 0x09AD: goto L_09AD;
+    case 0x09AE: goto L_09AE;
+    case 0x09B3: goto L_09B3;
+    case 0x09B5: goto L_09B5;
+    case 0x09BA: goto L_09BA;
+    case 0x09BD: goto L_09BD;
+    case 0x09BE: goto L_09BE;
+    case 0x09C1: goto L_09C1;
     case 0x09C2: goto L_09C2;
     case 0x09C4: goto L_09C4;
     case 0x09C6: goto L_09C6;
@@ -14058,6 +14916,12 @@ dispatch:
     case 0x0A6D: goto L_0A6D;
     case 0x0A70: goto L_0A70;
     case 0x0A73: goto L_0A73;
+    case 0x0A76: goto L_0A76;
+    case 0x0A79: goto L_0A79;
+    case 0x0A7E: goto L_0A7E;
+    case 0x0A82: goto L_0A82;
+    case 0x0A85: goto L_0A85;
+    case 0x0A87: goto L_0A87;
     case 0x0A88: goto L_0A88;
     case 0x0A8C: goto L_0A8C;
     case 0x0A8E: goto L_0A8E;
@@ -14065,6 +14929,9 @@ dispatch:
     case 0x0A95: goto L_0A95;
     case 0x0A98: goto L_0A98;
     case 0x0A9A: goto L_0A9A;
+    case 0x0A9B: goto L_0A9B;
+    case 0x0AA0: goto L_0AA0;
+    case 0x0AA3: goto L_0AA3;
     case 0x0AA5: goto L_0AA5;
     case 0x0AAA: goto L_0AAA;
     case 0x0AAC: goto L_0AAC;
@@ -14100,6 +14967,10 @@ dispatch:
     case 0x0B03: goto L_0B03;
     case 0x0B06: goto L_0B06;
     case 0x0B08: goto L_0B08;
+    case 0x0B0B: goto L_0B0B;
+    case 0x0B0D: goto L_0B0D;
+    case 0x0B10: goto L_0B10;
+    case 0x0B12: goto L_0B12;
     case 0x0B15: goto L_0B15;
     case 0x0B19: goto L_0B19;
     case 0x0B1E: goto L_0B1E;
@@ -14173,6 +15044,47 @@ dispatch:
     case 0x0BC2: goto L_0BC2;
     case 0x0BC3: goto L_0BC3;
     case 0x0BC8: goto L_0BC8;
+    case 0x0BCB: goto L_0BCB;
+    case 0x0BCC: goto L_0BCC;
+    case 0x0BCF: goto L_0BCF;
+    case 0x0BD2: goto L_0BD2;
+    case 0x0BD5: goto L_0BD5;
+    case 0x0BD6: goto L_0BD6;
+    case 0x0BD9: goto L_0BD9;
+    case 0x0BDB: goto L_0BDB;
+    case 0x0BDC: goto L_0BDC;
+    case 0x0BDD: goto L_0BDD;
+    case 0x0BDF: goto L_0BDF;
+    case 0x0BE1: goto L_0BE1;
+    case 0x0BE2: goto L_0BE2;
+    case 0x0BE5: goto L_0BE5;
+    case 0x0BE6: goto L_0BE6;
+    case 0x0BE8: goto L_0BE8;
+    case 0x0BEA: goto L_0BEA;
+    case 0x0BED: goto L_0BED;
+    case 0x0BEF: goto L_0BEF;
+    case 0x0BF1: goto L_0BF1;
+    case 0x0BF6: goto L_0BF6;
+    case 0x0BF8: goto L_0BF8;
+    case 0x0BF9: goto L_0BF9;
+    case 0x0BFA: goto L_0BFA;
+    case 0x0BFC: goto L_0BFC;
+    case 0x0BFE: goto L_0BFE;
+    case 0x0C00: goto L_0C00;
+    case 0x0C03: goto L_0C03;
+    case 0x0C06: goto L_0C06;
+    case 0x0C09: goto L_0C09;
+    case 0x0C0C: goto L_0C0C;
+    case 0x0C0F: goto L_0C0F;
+    case 0x0C11: goto L_0C11;
+    case 0x0C12: goto L_0C12;
+    case 0x0C15: goto L_0C15;
+    case 0x0C18: goto L_0C18;
+    case 0x0C1B: goto L_0C1B;
+    case 0x0C1D: goto L_0C1D;
+    case 0x0C20: goto L_0C20;
+    case 0x0C22: goto L_0C22;
+    case 0x0C25: goto L_0C25;
     case 0x0C26: goto L_0C26;
     case 0x0C2B: goto L_0C2B;
     case 0x0C2D: goto L_0C2D;
@@ -14253,6 +15165,21 @@ dispatch:
     case 0x0CC6: goto L_0CC6;
     case 0x0CC8: goto L_0CC8;
     case 0x0CCA: goto L_0CCA;
+    case 0x0CCB: goto L_0CCB;
+    case 0x0CD0: goto L_0CD0;
+    case 0x0CD3: goto L_0CD3;
+    case 0x0CD6: goto L_0CD6;
+    case 0x0CD8: goto L_0CD8;
+    case 0x0CDB: goto L_0CDB;
+    case 0x0CDC: goto L_0CDC;
+    case 0x0CE1: goto L_0CE1;
+    case 0x0CE4: goto L_0CE4;
+    case 0x0CE6: goto L_0CE6;
+    case 0x0CE9: goto L_0CE9;
+    case 0x0CEA: goto L_0CEA;
+    case 0x0CED: goto L_0CED;
+    case 0x0CF0: goto L_0CF0;
+    case 0x0CF2: goto L_0CF2;
     case 0x0CF3: goto L_0CF3;
     case 0x0CF6: goto L_0CF6;
     case 0x0CF7: goto L_0CF7;
@@ -15288,6 +16215,115 @@ dispatch:
     case 0x1636: goto L_1636;
     case 0x1638: goto L_1638;
     case 0x1639: goto L_1639;
+    case 0x163A: goto L_163A;
+    case 0x163D: goto L_163D;
+    case 0x1640: goto L_1640;
+    case 0x1643: goto L_1643;
+    case 0x1645: goto L_1645;
+    case 0x1648: goto L_1648;
+    case 0x1649: goto L_1649;
+    case 0x164A: goto L_164A;
+    case 0x164D: goto L_164D;
+    case 0x164E: goto L_164E;
+    case 0x1651: goto L_1651;
+    case 0x1654: goto L_1654;
+    case 0x1656: goto L_1656;
+    case 0x1658: goto L_1658;
+    case 0x165A: goto L_165A;
+    case 0x165D: goto L_165D;
+    case 0x165F: goto L_165F;
+    case 0x1661: goto L_1661;
+    case 0x1664: goto L_1664;
+    case 0x1666: goto L_1666;
+    case 0x1668: goto L_1668;
+    case 0x166B: goto L_166B;
+    case 0x166E: goto L_166E;
+    case 0x1670: goto L_1670;
+    case 0x1672: goto L_1672;
+    case 0x1674: goto L_1674;
+    case 0x1676: goto L_1676;
+    case 0x1678: goto L_1678;
+    case 0x167A: goto L_167A;
+    case 0x167C: goto L_167C;
+    case 0x167E: goto L_167E;
+    case 0x1680: goto L_1680;
+    case 0x1682: goto L_1682;
+    case 0x1683: goto L_1683;
+    case 0x1685: goto L_1685;
+    case 0x1687: goto L_1687;
+    case 0x1689: goto L_1689;
+    case 0x168A: goto L_168A;
+    case 0x168C: goto L_168C;
+    case 0x168E: goto L_168E;
+    case 0x1690: goto L_1690;
+    case 0x1692: goto L_1692;
+    case 0x1694: goto L_1694;
+    case 0x1697: goto L_1697;
+    case 0x1699: goto L_1699;
+    case 0x169B: goto L_169B;
+    case 0x169E: goto L_169E;
+    case 0x16A0: goto L_16A0;
+    case 0x16A2: goto L_16A2;
+    case 0x16A5: goto L_16A5;
+    case 0x16A8: goto L_16A8;
+    case 0x16AA: goto L_16AA;
+    case 0x16AC: goto L_16AC;
+    case 0x16AE: goto L_16AE;
+    case 0x16B0: goto L_16B0;
+    case 0x16B2: goto L_16B2;
+    case 0x16B4: goto L_16B4;
+    case 0x16B6: goto L_16B6;
+    case 0x16B9: goto L_16B9;
+    case 0x16BB: goto L_16BB;
+    case 0x16BD: goto L_16BD;
+    case 0x16BF: goto L_16BF;
+    case 0x16C1: goto L_16C1;
+    case 0x16C3: goto L_16C3;
+    case 0x16C5: goto L_16C5;
+    case 0x16C7: goto L_16C7;
+    case 0x16C9: goto L_16C9;
+    case 0x16CB: goto L_16CB;
+    case 0x16CE: goto L_16CE;
+    case 0x16D0: goto L_16D0;
+    case 0x16D3: goto L_16D3;
+    case 0x16D6: goto L_16D6;
+    case 0x16D8: goto L_16D8;
+    case 0x16DA: goto L_16DA;
+    case 0x16DC: goto L_16DC;
+    case 0x16DE: goto L_16DE;
+    case 0x16E0: goto L_16E0;
+    case 0x16E3: goto L_16E3;
+    case 0x16E4: goto L_16E4;
+    case 0x16E6: goto L_16E6;
+    case 0x16E8: goto L_16E8;
+    case 0x16EA: goto L_16EA;
+    case 0x16EC: goto L_16EC;
+    case 0x16EE: goto L_16EE;
+    case 0x16F0: goto L_16F0;
+    case 0x16F2: goto L_16F2;
+    case 0x16F5: goto L_16F5;
+    case 0x16F9: goto L_16F9;
+    case 0x16FB: goto L_16FB;
+    case 0x16FE: goto L_16FE;
+    case 0x1700: goto L_1700;
+    case 0x1702: goto L_1702;
+    case 0x1705: goto L_1705;
+    case 0x1706: goto L_1706;
+    case 0x1709: goto L_1709;
+    case 0x170C: goto L_170C;
+    case 0x1710: goto L_1710;
+    case 0x1713: goto L_1713;
+    case 0x1716: goto L_1716;
+    case 0x1718: goto L_1718;
+    case 0x171A: goto L_171A;
+    case 0x171D: goto L_171D;
+    case 0x171F: goto L_171F;
+    case 0x1723: goto L_1723;
+    case 0x1724: goto L_1724;
+    case 0x1727: goto L_1727;
+    case 0x1728: goto L_1728;
+    case 0x172A: goto L_172A;
+    case 0x172E: goto L_172E;
     case 0x1731: goto L_1731;
     case 0x1734: goto L_1734;
     case 0x1735: goto L_1735;
@@ -15449,6 +16485,29 @@ dispatch:
     case 0x188E: goto L_188E;
     case 0x188F: goto L_188F;
     case 0x1892: goto L_1892;
+    case 0x1895: goto L_1895;
+    case 0x1898: goto L_1898;
+    case 0x189B: goto L_189B;
+    case 0x189E: goto L_189E;
+    case 0x18A0: goto L_18A0;
+    case 0x18A2: goto L_18A2;
+    case 0x18A3: goto L_18A3;
+    case 0x18A4: goto L_18A4;
+    case 0x18A6: goto L_18A6;
+    case 0x18A8: goto L_18A8;
+    case 0x18AA: goto L_18AA;
+    case 0x18AC: goto L_18AC;
+    case 0x18AE: goto L_18AE;
+    case 0x18B0: goto L_18B0;
+    case 0x18B3: goto L_18B3;
+    case 0x18B5: goto L_18B5;
+    case 0x18B7: goto L_18B7;
+    case 0x18B9: goto L_18B9;
+    case 0x18BC: goto L_18BC;
+    case 0x18BE: goto L_18BE;
+    case 0x18C0: goto L_18C0;
+    case 0x18C2: goto L_18C2;
+    case 0x18C6: goto L_18C6;
     case 0x18C8: goto L_18C8;
     case 0x18CA: goto L_18CA;
     case 0x18CC: goto L_18CC;
@@ -15473,6 +16532,29 @@ dispatch:
     case 0x18F8: goto L_18F8;
     case 0x18FA: goto L_18FA;
     case 0x18FB: goto L_18FB;
+    case 0x18FC: goto L_18FC;
+    case 0x18FF: goto L_18FF;
+    case 0x1902: goto L_1902;
+    case 0x1905: goto L_1905;
+    case 0x1907: goto L_1907;
+    case 0x1909: goto L_1909;
+    case 0x190C: goto L_190C;
+    case 0x190E: goto L_190E;
+    case 0x1910: goto L_1910;
+    case 0x1912: goto L_1912;
+    case 0x1914: goto L_1914;
+    case 0x1916: goto L_1916;
+    case 0x1918: goto L_1918;
+    case 0x1919: goto L_1919;
+    case 0x191C: goto L_191C;
+    case 0x191F: goto L_191F;
+    case 0x1922: goto L_1922;
+    case 0x1924: goto L_1924;
+    case 0x1926: goto L_1926;
+    case 0x1928: goto L_1928;
+    case 0x192A: goto L_192A;
+    case 0x192C: goto L_192C;
+    case 0x192E: goto L_192E;
     case 0x1930: goto L_1930;
     case 0x1932: goto L_1932;
     case 0x1933: goto L_1933;
@@ -16990,6 +18072,15 @@ dispatch:
     case 0x26E8: goto L_26E8;
     case 0x26EB: goto L_26EB;
     case 0x26EE: goto L_26EE;
+    case 0x26F1: goto L_26F1;
+    case 0x26F4: goto L_26F4;
+    case 0x26F6: goto L_26F6;
+    case 0x26F8: goto L_26F8;
+    case 0x26FA: goto L_26FA;
+    case 0x26FC: goto L_26FC;
+    case 0x26FE: goto L_26FE;
+    case 0x2702: goto L_2702;
+    case 0x2705: goto L_2705;
     case 0x2706: goto L_2706;
     case 0x270B: goto L_270B;
     case 0x270D: goto L_270D;
@@ -17007,11 +18098,166 @@ dispatch:
     case 0x272F: goto L_272F;
     case 0x2734: goto L_2734;
     case 0x2736: goto L_2736;
+    case 0x2737: goto L_2737;
+    case 0x2739: goto L_2739;
     case 0x273B: goto L_273B;
     case 0x273D: goto L_273D;
     case 0x2740: goto L_2740;
     case 0x2743: goto L_2743;
     case 0x2748: goto L_2748;
+    case 0x274B: goto L_274B;
+    case 0x274E: goto L_274E;
+    case 0x2751: goto L_2751;
+    case 0x2752: goto L_2752;
+    case 0x2754: goto L_2754;
+    case 0x2759: goto L_2759;
+    case 0x275B: goto L_275B;
+    case 0x275C: goto L_275C;
+    case 0x275E: goto L_275E;
+    case 0x2761: goto L_2761;
+    case 0x2764: goto L_2764;
+    case 0x2766: goto L_2766;
+    case 0x2767: goto L_2767;
+    case 0x276A: goto L_276A;
+    case 0x276C: goto L_276C;
+    case 0x276E: goto L_276E;
+    case 0x2773: goto L_2773;
+    case 0x2778: goto L_2778;
+    case 0x277B: goto L_277B;
+    case 0x277E: goto L_277E;
+    case 0x2781: goto L_2781;
+    case 0x2784: goto L_2784;
+    case 0x2786: goto L_2786;
+    case 0x2788: goto L_2788;
+    case 0x278A: goto L_278A;
+    case 0x278C: goto L_278C;
+    case 0x278D: goto L_278D;
+    case 0x278F: goto L_278F;
+    case 0x2793: goto L_2793;
+    case 0x2794: goto L_2794;
+    case 0x2795: goto L_2795;
+    case 0x2797: goto L_2797;
+    case 0x2798: goto L_2798;
+    case 0x279A: goto L_279A;
+    case 0x279F: goto L_279F;
+    case 0x27A3: goto L_27A3;
+    case 0x27A7: goto L_27A7;
+    case 0x27AC: goto L_27AC;
+    case 0x27AF: goto L_27AF;
+    case 0x27B2: goto L_27B2;
+    case 0x27B4: goto L_27B4;
+    case 0x27B5: goto L_27B5;
+    case 0x27B8: goto L_27B8;
+    case 0x27BB: goto L_27BB;
+    case 0x27BE: goto L_27BE;
+    case 0x27C0: goto L_27C0;
+    case 0x27C3: goto L_27C3;
+    case 0x27C6: goto L_27C6;
+    case 0x27C9: goto L_27C9;
+    case 0x27CC: goto L_27CC;
+    case 0x27CE: goto L_27CE;
+    case 0x27D1: goto L_27D1;
+    case 0x27D4: goto L_27D4;
+    case 0x27D5: goto L_27D5;
+    case 0x27D6: goto L_27D6;
+    case 0x27D7: goto L_27D7;
+    case 0x27DA: goto L_27DA;
+    case 0x27DD: goto L_27DD;
+    case 0x27DE: goto L_27DE;
+    case 0x27E2: goto L_27E2;
+    case 0x27E5: goto L_27E5;
+    case 0x27E9: goto L_27E9;
+    case 0x27EA: goto L_27EA;
+    case 0x27EC: goto L_27EC;
+    case 0x27EE: goto L_27EE;
+    case 0x27F1: goto L_27F1;
+    case 0x27F4: goto L_27F4;
+    case 0x27F9: goto L_27F9;
+    case 0x27FD: goto L_27FD;
+    case 0x27FF: goto L_27FF;
+    case 0x2801: goto L_2801;
+    case 0x2803: goto L_2803;
+    case 0x2804: goto L_2804;
+    case 0x2805: goto L_2805;
+    case 0x2809: goto L_2809;
+    case 0x280C: goto L_280C;
+    case 0x2811: goto L_2811;
+    case 0x2815: goto L_2815;
+    case 0x2816: goto L_2816;
+    case 0x2818: goto L_2818;
+    case 0x281B: goto L_281B;
+    case 0x2820: goto L_2820;
+    case 0x2822: goto L_2822;
+    case 0x2823: goto L_2823;
+    case 0x2826: goto L_2826;
+    case 0x2829: goto L_2829;
+    case 0x282C: goto L_282C;
+    case 0x282D: goto L_282D;
+    case 0x2832: goto L_2832;
+    case 0x2835: goto L_2835;
+    case 0x2837: goto L_2837;
+    case 0x2838: goto L_2838;
+    case 0x283A: goto L_283A;
+    case 0x283C: goto L_283C;
+    case 0x283D: goto L_283D;
+    case 0x2841: goto L_2841;
+    case 0x2843: goto L_2843;
+    case 0x2846: goto L_2846;
+    case 0x2848: goto L_2848;
+    case 0x2849: goto L_2849;
+    case 0x284B: goto L_284B;
+    case 0x284D: goto L_284D;
+    case 0x2850: goto L_2850;
+    case 0x2852: goto L_2852;
+    case 0x2853: goto L_2853;
+    case 0x2855: goto L_2855;
+    case 0x2858: goto L_2858;
+    case 0x285B: goto L_285B;
+    case 0x285E: goto L_285E;
+    case 0x2861: goto L_2861;
+    case 0x2862: goto L_2862;
+    case 0x2863: goto L_2863;
+    case 0x2867: goto L_2867;
+    case 0x2869: goto L_2869;
+    case 0x286E: goto L_286E;
+    case 0x2870: goto L_2870;
+    case 0x2873: goto L_2873;
+    case 0x2875: goto L_2875;
+    case 0x2878: goto L_2878;
+    case 0x287B: goto L_287B;
+    case 0x287E: goto L_287E;
+    case 0x2880: goto L_2880;
+    case 0x2883: goto L_2883;
+    case 0x2886: goto L_2886;
+    case 0x2889: goto L_2889;
+    case 0x288E: goto L_288E;
+    case 0x2891: goto L_2891;
+    case 0x2893: goto L_2893;
+    case 0x2895: goto L_2895;
+    case 0x2898: goto L_2898;
+    case 0x289A: goto L_289A;
+    case 0x289C: goto L_289C;
+    case 0x289E: goto L_289E;
+    case 0x28A0: goto L_28A0;
+    case 0x28A3: goto L_28A3;
+    case 0x28A6: goto L_28A6;
+    case 0x28A9: goto L_28A9;
+    case 0x28AC: goto L_28AC;
+    case 0x28AF: goto L_28AF;
+    case 0x28B2: goto L_28B2;
+    case 0x28B4: goto L_28B4;
+    case 0x28B6: goto L_28B6;
+    case 0x28B8: goto L_28B8;
+    case 0x28BB: goto L_28BB;
+    case 0x28BD: goto L_28BD;
+    case 0x28BF: goto L_28BF;
+    case 0x28C0: goto L_28C0;
+    case 0x28C3: goto L_28C3;
+    case 0x28C5: goto L_28C5;
+    case 0x28C7: goto L_28C7;
+    case 0x28C9: goto L_28C9;
+    case 0x28CC: goto L_28CC;
+    case 0x28CF: goto L_28CF;
     case 0x28D2: goto L_28D2;
     case 0x28D3: goto L_28D3;
     case 0x28D6: goto L_28D6;
@@ -19969,7 +21215,17 @@ dispatch:
     case 0x438C: goto L_438C;
     case 0x438E: goto L_438E;
     case 0x438F: goto L_438F;
-    case 0xFFFF: SAVE; return;
+    case 0xFFFF: SAVE; return 0;
     default: HOST(ip); RET;
     }
+}
+
+void psion_engine_call(uint16_t entry, struct psion_regs *r)
+{
+    run(entry, 0, 1, r);
+}
+
+uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r)
+{
+    return run(entry, stops, 0, r);
 }

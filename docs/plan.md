@@ -9,7 +9,8 @@ each step.
 
 The engine is in `Chess2.ovl`, an MZ image (512-byte header, 60
 relocations). Under psion-uci its code is at `0259:0000` (image offset
-`0910`, 36 KB) and its data at `0B2E:0000` (image offset `9660`, 39 KB).
+`0910`, 36 KB) and its data at `0B2E:0000` (image offset `9B80`, not `9660`
+as the segment numbers suggest: the overlay loader moves it; 38 KB).
 The code segment also holds Psion's user interface: the screen,
 keyboard, speaker (ports `42`, `43`, `61`) and DOS calls (`int 21h`).
 Only the engine is ported:
@@ -82,7 +83,11 @@ check, and are not in the source.
 3. **Harness.** A small C driver that starts a game, plays moves with
    Psion's own routine, runs a search to a given iteration, and prints
    each line (iteration, nodes, score, PV) in the same form as
-   psion-uci's `info` lines.
+   psion-uci's `info` lines. *Done*, apart from the lines (which come
+   with the UCI front end) and set-up mode: see [harness.md](harness.md).
+   Lang's game loop runs in the lifted code, and the adapter drives it
+   through stop points. Three self-play games (76 searches) recorded
+   with psion-uci replay exactly.
 4. **Validation.** `tests/compare.py` runs the same positions (given as
    moves from the start position) through psion-uci and through the
    port, and compares iteration by iteration. psion-uci's node count is

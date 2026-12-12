@@ -17,8 +17,10 @@ host functions) and `machine/` (the 8086 model the lifted code runs on)
 are this project's own. They are linked together only at the end (see
 [docs/plan.md](docs/plan.md#separation-of-the-engine-and-the-adapter)).
 
-**Status:** the engine is translated (`engine/lifted.c`), and recorded
-searches replay exactly. The UCI front end is not written yet. See [docs/plan.md](docs/plan.md).
+**Status:** the engine is translated (`engine/lifted.c`). The harness
+plays games through Lang's own game loop, and self-play games recorded
+with psion-uci replay exactly, search for search. The UCI front end is
+not written yet. See [docs/plan.md](docs/plan.md).
 
 **Distribution:** this repository is local only and must not be
 published. The C code is derived from Lang's engine. His permission

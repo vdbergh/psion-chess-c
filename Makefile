@@ -8,20 +8,27 @@
 
 CC ?= cc
 CFLAGS ?= -O2 -g
-override CFLAGS += -std=c99 -Wall -Wno-unused-label -DPSION_TRACE
+override CFLAGS += -std=gnu99 -Wall -Wno-unused-label -DPSION_TRACE
 BUILD = build
 
 ENGINE_OBJS = $(BUILD)/engine/lifted.o
 MACHINE_OBJS = $(BUILD)/machine/machine.o
-ADAPTER_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/harness.o
+ADAPTER_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/harness.o $(BUILD)/adapter/game.o \
+	$(BUILD)/adapter/psionfiles.o
 
-all: $(BUILD)/psion-harness
+all: $(BUILD)/libpsionengine.a $(BUILD)/psion-harness
 
 $(BUILD)/libpsionengine.a: $(ENGINE_OBJS)
 	ar rcs $@ $^
 
-$(BUILD)/psion-harness: $(ADAPTER_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
-	$(CC) $(CFLAGS) -o $@ $(ADAPTER_OBJS) $(MACHINE_OBJS) -L$(BUILD) -lpsionengine
+# The harness reports every memory access of the engine (-DPSION_ACCESS),
+# so it links its own build of it.
+$(BUILD)/psion-harness: $(ADAPTER_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
+	$(CC) $(CFLAGS) -o $@ $(ADAPTER_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
+
+$(BUILD)/access/lifted.o: engine/lifted.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DPSION_ACCESS -MMD -MP -c -o $@ $<
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)

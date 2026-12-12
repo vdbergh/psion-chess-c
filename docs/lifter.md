@@ -6,7 +6,21 @@
 
 ## Translation
 
-- **One function.** Every engine instruction (6,645 of them) becomes a
+- **Which code.** The engine's instructions are found as in the code map:
+  a recursive trace from `0000`, plus the addresses that executed in
+  the coverage run, plus every entry of the engine's tables of code
+  addresses (`codemap.table_seeds`):
+  - the piece-type table at `073E` (handlers per piece code & `B8`);
+  - the per-ply routines (`03F0`..`047F`, and each + 3, called at
+    `155B`);
+  - the key tables at `0682` and `06BF`;
+  - immediates loaded into registers that point to engine code.
+
+  Without these, code that the coverage run did not execute (most key
+  handlers, the per-ply routines of the d = 1 iterations, which come
+  only in searches with a clock) would be missing, and the engine would
+  stop with "unknown host address" when it got there.
+- **One function.** Every engine instruction (7,055 of them) becomes a
   label `L_xxxx` in a single function, `psion_engine_call()`, with the
   assembly in a comment. The registers and flags are local variables,
   so the compiler can keep them in machine registers.
@@ -40,7 +54,14 @@
   - a rotate changes only CF;
   - `div` leaves the flags alone. A division fault (which in Psion
     would raise interrupt 0) calls `psion_fault()`.
-- **Trace hooks.** `--trace` (default `1C5C`, the entry of make) gives
+- **Stop points.** `--stops` gives some instructions of the game loop
+  a check, so that `psion_engine_run()` can stop there (see
+  [harness.md](harness.md)). `psion_engine_call()` pushes a return
+  address `FFFF` and runs a routine until it returns there;
+  `psion_engine_run()` pushes nothing and goes on from where the engine
+  was. Each stop point has a bit, in the generated `engine/psion_stops.h`.
+- **Trace hooks.** `--trace` (default `1C5C`, make, and `0C26`, where a
+  move is recorded in the game) gives
   those instructions a call of `psion_trace()`, compiled in only with
   `-DPSION_TRACE`.
 
@@ -111,7 +132,7 @@ psion-uci makes about 130 to 150K nodes/s on DOSBox's recompiler.
   is not proved.
 - The ignored area `8000`..`947B` could hide a difference in a move
   list. A make sequence that matches makes that unlikely.
-- Searches that end other than by MOVE-NOW (mate, single legal move),
-  pondering (the call of `0FFD` at `252F`), and the engine code outside
-  the search: playing moves, the book, set-up mode. The harness will
-  exercise these in phase 3.
+- Pondering (the call of `0FFD` at `252F`) and set-up mode. Searches
+  that end by themselves (a mate, the book) and the code outside the
+  search (playing moves, the game loop) are checked by the self-play
+  games in [harness.md](harness.md).

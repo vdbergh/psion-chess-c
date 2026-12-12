@@ -8,9 +8,8 @@
 
 unsigned long host_calls[0x3620 - 0x3500];
 unsigned long host_polls;
-unsigned long host_key_poll;
-uint8_t host_key;
-void (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
+int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
+void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
 
 static void set_flags_or(struct psion_regs *r, uint8_t al)
 {
@@ -26,23 +25,22 @@ int psion_host_call(uint16_t addr, struct psion_regs *r)
         return 0;
     host_calls[addr - 0x3500]++;
     switch (addr) {
-    case 0x35CD:
+    case 0x35CD: {
         /* The keyboard poll. 02D4 returns AX = 0 without a key; with
-         * one, Psion's code (5B2C) maps it, and the stub does cld and
-         * "or al,al" before it returns. */
+         * one, Psion's code (5B2C) maps it (letters to upper case), and
+         * the stub does cld and "or al,al" before it returns. */
+        int key = 0;
         host_polls++;
         if (host_poll_hook)
-            host_poll_hook(host_polls, r);
-        if (host_key_poll && host_polls == host_key_poll) {
-            r->ax = host_key;
+            key = host_poll_hook(host_polls, r);
+        r->ax = (uint16_t)(uint8_t)key;
+        if (key)
             r->df = 0;
-        } else {
-            r->ax = 0;
-        }
-        set_flags_or(r, (uint8_t)r->ax);
+        set_flags_or(r, (uint8_t)key);
         return 1;
+    }
     case 0x35C9:
-        /* Wait for a key and read it: never called in a search. */
+        /* Wait for a key and read it: not used by the adapter. */
         psion_fault(addr, "key read");
         return 0;
     default:
@@ -50,6 +48,12 @@ int psion_host_call(uint16_t addr, struct psion_regs *r)
         r->df = 0;
         return 1;
     }
+}
+
+void psion_trace(uint16_t addr, const struct psion_regs *r)
+{
+    if (host_trace_hook)
+        host_trace_hook(addr, r);
 }
 
 void psion_fault(uint16_t ip, const char *what)

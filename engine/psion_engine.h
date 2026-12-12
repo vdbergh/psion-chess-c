@@ -12,12 +12,23 @@
 
 #include <stdint.h>
 #include "../machine/machine.h"
+#include "psion_stops.h"
 
 /* Run the engine's routine at the given offset (in Psion's code
  * segment 0259) with the registers in *r, until it returns. A return
  * address is pushed on the engine's stack (at r->sp) first. On return,
  * *r holds the registers as the routine left them. */
 void psion_engine_call(uint16_t entry, struct psion_regs *r);
+
+/* Goes on from the instruction at entry, as if the engine had got
+ * there itself (nothing is pushed: e.g. from a stop point), until it
+ * reaches one of the stop points in the mask `stops` (PSION_STOP_xxxx
+ * from psion_stops.h, made with tools/lift.py --stops). Returns the
+ * address of that stop point, with the registers there in *r. An entry
+ * that is itself a stop point in the mask stops at once. The engine
+ * must not return from where it was entered (that would pop a return
+ * address that is not there). */
+uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r);
 
 /* Implemented by the adapter. */
 
@@ -34,7 +45,8 @@ void psion_fault(uint16_t ip, const char *what);
 
 /* Only when the engine is compiled with -DPSION_TRACE: called at the
  * instructions chosen with tools/lift.py --trace (by default make, at
- * 1C5C), with the registers at that point. */
+ * 1C5C, and the recording of a move in the game, at 0C26), with the
+ * registers at that point. */
 void psion_trace(uint16_t addr, const struct psion_regs *r);
 
 #endif

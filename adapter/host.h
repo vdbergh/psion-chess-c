@@ -4,19 +4,20 @@
 
 #include <stdint.h>
 
+struct psion_regs;
+
 /* Calls of each stub, indexed by address - 0x3500. */
 extern unsigned long host_calls[0x3620 - 0x3500];
 
-/* Keyboard polls (stub 35CD) so far. At poll host_key_poll (if not 0)
- * the poll returns the key host_key (as mapped by Psion's code, e.g.
- * 'M' for MOVE-NOW). */
+/* Keyboard polls (stub 35CD) so far. */
 extern unsigned long host_polls;
-extern unsigned long host_key_poll;
-extern uint8_t host_key;
 
-/* Called at the start of each keyboard poll (if set), with the
- * registers at the poll; for the clock and other timed events. */
-struct psion_regs;
-extern void (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
+/* Called at each keyboard poll (if set), with the registers at the
+ * poll; returns the key to give the engine (as Psion's code maps it:
+ * upper case, e.g. 'M' for MOVE-NOW), or 0 for none. */
+extern int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
+
+/* Called from psion_trace() (if set). */
+extern void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
 
 #endif
