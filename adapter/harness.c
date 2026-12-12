@@ -32,7 +32,7 @@
 #include "../engine/psion_engine.h"
 #include "game.h"
 #include "host.h"
-#include "psionfiles.h"
+#include "psionmem.h"
 
 #define SNAP_SIZE (65536 + 13 * 2)
 

@@ -4,6 +4,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct psion_regs;
 
 /* Calls of each stub, indexed by address - 0x3500. */
@@ -17,7 +21,15 @@ extern unsigned long host_polls;
  * upper case, e.g. 'M' for MOVE-NOW), or 0 for none. */
 extern int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
 
+/* Called at every stub (if set), before it is handled, with the
+ * registers of the call (e.g. 35C0 shows message AL). */
+extern void (*host_stub_hook)(uint16_t stub, const struct psion_regs *r);
+
 /* Called from psion_trace() (if set). */
 extern void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

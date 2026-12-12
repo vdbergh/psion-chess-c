@@ -7,3 +7,7 @@ build/
 extracted/
 __pycache__/
 ref/
+psion
+tests/uci_test.log
+tests/unit/psionfiles_test.tmp/
+__pycache__/

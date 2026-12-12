@@ -10,6 +10,7 @@ unsigned long host_calls[0x3620 - 0x3500];
 unsigned long host_polls;
 int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
 void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
+void (*host_stub_hook)(uint16_t stub, const struct psion_regs *r);
 
 static void set_flags_or(struct psion_regs *r, uint8_t al)
 {
@@ -24,6 +25,8 @@ int psion_host_call(uint16_t addr, struct psion_regs *r)
     if (addr < 0x3510 || addr > 0x361A)
         return 0;
     host_calls[addr - 0x3500]++;
+    if (host_stub_hook)
+        host_stub_hook(addr, r);
     switch (addr) {
     case 0x35CD: {
         /* The keyboard poll. 02D4 returns AX = 0 without a key; with

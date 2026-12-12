@@ -18,7 +18,7 @@
 #include "../engine/psion_engine.h"
 #include "game.h"
 #include "host.h"
-#include "psionfiles.h"
+#include "psionmem.h"
 
 struct psion_regs game_regs;
 unsigned long game_makes;

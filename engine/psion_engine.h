@@ -1,7 +1,8 @@
 /* Interface of the Psion Chess engine.
  *
- * The engine (the C files in engine/) is Richard Lang's chess engine of Psion Chess
- * 2.13, translated to C. This header is the only contact between it and
+ * The engine (the C files in engine/) is Richard Lang's chess engine of
+ * Psion Chess 2.13, translated to C: freely distributable by permission
+ * of Richard Lang, and not under this project's MIT licence. This header is the only contact between it and
  * the code written for this project (adapter/): the adapter calls the
  * engine through psion_engine_call(), and the engine calls out only
  * through the host functions declared below, which the adapter
@@ -14,6 +15,10 @@
 #include "../machine/machine.h"
 #include "psion_stops.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Run the engine's routine at the given offset (in Psion's code
  * segment 0259) with the registers in *r, until it returns. A return
  * address is pushed on the engine's stack (at r->sp) first. On return,
@@ -25,7 +30,9 @@ void psion_engine_call(uint16_t entry, struct psion_regs *r);
  * reaches one of the stop points in the mask `stops` (PSION_STOP_xxxx
  * from psion_stops.h, made with tools/lift.py --stops). Returns the
  * address of that stop point, with the registers there in *r. An entry
- * that is itself a stop point in the mask stops at once. The engine
+ * that is itself a stop point goes on past it (so a run can go on from
+ * the stop point where the last one ended, and stop there again when
+ * the engine gets back to it). The engine
  * must not return from where it was entered (that would pop a return
  * address that is not there). */
 uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r);
@@ -48,5 +55,9 @@ void psion_fault(uint16_t ip, const char *what);
  * 1C5C, and the recording of a move in the game, at 0C26), with the
  * registers at that point. */
 void psion_trace(uint16_t addr, const struct psion_regs *r);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

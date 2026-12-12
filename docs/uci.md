@@ -1,0 +1,129 @@
+# The UCI front end
+
+`./psion` is Psion Chess 2.13 as a UCI engine, like psion-uci, but with
+the engine running in C (`engine/`) instead of under DOSBox. It aims at
+psion-uci's behaviour: the same UCI commands, options, `info` lines,
+time management and handling of positions. It leaves out psion-uci's
+options for the emulated PC (`Cycles`, `Speed`, `UCI_LimitStrength`,
+`UCI_Elo`, `--cycles`, `--speed`, `--elo-options`).
+
+## How it works
+
+psion-uci drives Psion with key presses, reads the game from Psion's
+memory and the rest from its screen, while DOSBox runs Psion in real
+time. The port keeps the keys but replaces the rest:
+
+- **The engine** is Lang's game loop running in the lifted code. It runs
+  only while the adapter calls it (`adapter/psion_io.c`). It stops where
+  Psion waits for a key: its input poll `055C`, or the keyboard poll of
+  the promotion prompt `075C`. It also stops at the call of the search
+  (`244A`) and its return (`244D`).
+- **The keys** are the ones psion-uci presses. Each is given at Psion's
+  next keyboard poll, as Psion's own keyboard code passes it on:
+  - letters in upper case;
+  - F3 as `14`;
+  - Enter as `1E`.
+
+  The cursor keys only move the cursor, which Psion's code keeps in the
+  byte `0352` (0 = a8 .. 63 = h1). The adapter sets that byte itself
+  before an Enter or a piece key.
+- **A move** is entered as psion-uci does:
+  1. F3 F3, which puts the cursor back;
+  2. the cursor on the from-square, then Enter;
+  3. the cursor on the to-square, then Enter;
+  4. at the promotion prompt, the piece letter.
+- **A position from a FEN**: set-up mode (F3), then the keys of
+  `SetupKeys()` from `chess.cpp` (`E`, `C`, `0` and the piece letters,
+  the cursor kept by the adapter), then F3 again. So the piece indices
+  are the same as in psion-uci (see "Piece indices after a FEN" in
+  psion-uci's `search-internals.md`).
+- **The game** is followed through the engine's recording of each move
+  (`0C26`), not through the board. A takeback (`T`) counts when Psion's
+  ply counter `7260` goes down. After setting up a position, the adapter
+  checks Psion's search board against the game.
+- **The screen** is not drawn. Psion's messages come from its message
+  stub (`35C0`, message number in AL): YOUR MOVE, THINKING, CHECKMATE,
+  STALEMATE, DRAW, SET-UP POSITION WHITE/BLACK, PROMOTE TO, ILLEGAL
+  MOVE, and so on. The texts are taken from `Chess7.ovl`. Two-player
+  mode, the level and easy mode are read from memory.
+- **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
+  in a DOSBox page handler. Here the machine model's write watch
+  (`-DPSION_WATCH`) feeds it every write of the engine to
+  `5A67`..`7161`. That covers:
+  - the PV Psion copies for its display;
+  - the iteration counter;
+  - the root window (fail lows and highs);
+  - the ply counter (seldepth);
+  - the writes of 0 to the search board (the node count, as in psion-uci);
+  - Psion's time targets, which the adapter replaces.
+- **During a search** the adapter takes over at every keyboard poll of
+  the search (and every 1,024 makes, for a search that does not poll).
+  There it does what psion-uci does at every tick:
+  - it reads the input (`stop`, `ponderhit`, `isready`, `quit`; other
+    commands wait until the search has ended);
+  - it runs Psion's clock;
+  - it sends the `info` lines;
+  - it decides on MOVE-NOW, which it gives as the key `M` at that poll,
+    with level 11 as psion-uci does.
+- **Psion's clock**: once per Psion's second (1.044 s divided by the
+  clock factor, 300 by default as in psion-uci), the adapter calls the
+  clock routine `0B7B`, as the timer interrupt would.
+- **The rest** is psion-uci's logic, which `adapter/uci.cpp` follows
+  closely:
+  - the time management, Psion's own by default and psion-uci's with
+    `--alt-tm`;
+  - pondering;
+  - the sync of the GUI's position by moves, takebacks or a new game;
+  - book moves and game ends;
+  - the commands deferred during a search.
+
+  `adapter/chess.cpp`, `psionfiles.cpp` and `download.cpp` are
+  psion-uci's own files, copied unchanged.
+
+Differences from psion-uci that a GUI can see:
+
+- **Speed.** It is about 6 to 10 times as fast: 0.6 to 1.6M nodes per
+  second on the test machine, against 130 to 150K.
+- **Node counts in `info` lines.** psion-uci counts the nodes when it
+  sends a line, once per emulated millisecond. The port sends a line at
+  the first poll after Psion copied it, so its counts are closer to the
+  moment the line was found.
+- **Book moves** depend on the time Psion waited for the last key (the
+  counter `714E`). The port adds the time the adapter waited to it, so
+  its book choices are random too, though not the same as psion-uci's.
+
+## Validation
+
+`make ref` builds the reference: psion-uci, at the commit the patch was
+made for, with `validation/reference.patch`. `make validate`
+(`tests/validate.sh`) then runs:
+
+1. **The unit tests** of the adapter's chess logic and file handling
+   (`make check`, psion-uci's `test_chess.cpp`).
+2. **The lifter:** searches recorded in psion-uci are replayed from its
+   memory (`tests/replay.sh`, see [lifter.md](lifter.md)).
+3. **The game loop:** two self-play games recorded in psion-uci are
+   played with the harness's game layer, search for search
+   (`tests/selfplay.sh`, see [harness.md](harness.md)).
+4. **The program:** one UCI session is sent to both
+   (`tests/validate_uci.py`).
+   - The session has 14 positions: from the start and from FENs, with
+     a promotion, an underpromotion, mates and book moves. They come in
+     an order that makes Psion take moves back and start new games
+     between the searches.
+   - Both search with `go infinite` and `PSION_VALIDATE_DEPTH=5`, which
+     stops a search in both at the same keyboard poll: the first one
+     after an iteration of depth 5 has completed. The patch gives
+     psion-uci the key there itself.
+   - Every search must have the same makes, in the same order, with
+     MOVE-NOW at the same make. Since the searches end at the same
+     point, Psion's state after them (killers, move lists) is the same
+     in both, so this checks the whole session, not just each search.
+5. **The `info` lines** of `go depth 6` in seven positions must be the
+   same as psion-uci's (depth, score, PV; `tests/compare_depth.py`).
+6. **psion-uci's UCI integration tests** (`tests/uci_test.py`), less
+   those of the options the port does not have.
+
+Results (2026-12-12): all pass.
+- Step 4: 14 searches and 840,000 makes the same in both.
+- Step 6: all 44 integration tests, in 50 s.

@@ -1,5 +1,5 @@
 diff --git a/src/cpu/core_normal.cpp b/src/cpu/core_normal.cpp
-index ef7682e..df41cf8 100644
+index ef7682e..15ed242 100644
 --- a/src/cpu/core_normal.cpp
 +++ b/src/cpu/core_normal.cpp
 @@ -17,6 +17,7 @@
@@ -10,7 +10,7 @@ index ef7682e..df41cf8 100644
  
  #include "dosbox.h"
  #include "mem.h"
-@@ -136,9 +137,111 @@ static INLINE Bit32u Fetchd() {
+@@ -136,9 +137,159 @@ static INLINE Bit32u Fetchd() {
  
  #define EALookupTable (core.ea_table)
  
@@ -71,14 +71,56 @@ index ef7682e..df41cf8 100644
 +		}
 +	}
 +}
++// With $PSION_KEYLOG=file: every key the engine gets from the poll, as
++// Psion's code (5B2C) has mapped it (AL at 35E6).
++static void psion2_keylog(void) {
++	static FILE *f = NULL;
++	static bool tried = false;
++	if (reg_ip != 0x35E6) return;
++	if (!tried) {
++		tried = true;
++		const char *p = getenv("PSION_KEYLOG");
++		if (p) f = fopen(p, "w");
++	}
++	if (f) { fprintf(f, "%02X\n", reg_al); fflush(f); }
++}
++// With $PSION_VALIDATE_DEPTH=N (for tests/validate_uci.py): MOVE-NOW at
++// the first keyboard poll of a search (35CD) at which the iteration
++// counter (5A67) has changed since the previous poll and the iteration
++// before the change reaches depth N ((counter + 1) / 2), as the port does
++// with the same variable. The key 'm' is put into AL at 35D0.
++static bool psion2_stop_now = false;
++static Bit8u psion2_last_iteration = 0;
++static bool psion2_stopped = false;
++static void psion2_validate_poll(void) {
++	static int depth = -1;
++	if (depth < 0) {
++		const char *d = getenv("PSION_VALIDATE_DEPTH");
++		depth = d ? atoi(d) : 0;
++	}
++	if (!depth || !psion2_trace || psion2_stopped) return;
++	Bit8u it = mem_readb(SegPhys(ds) + 0x5A67);
++	if (it != psion2_last_iteration) {
++		Bit8u completed = psion2_last_iteration;
++		psion2_last_iteration = it;
++		if ((completed + 1) / 2 >= depth) {
++			psion2_stop_now = true;
++			psion2_stopped = true;
++		}
++	}
++}
 +static void psion2_hook(void) {
 +	static const char *dir = getenv("PSION_SNAP");
++	psion2_keylog();
 +	if (!dir) return;
 +	psion2_snap_at();
 +	switch (reg_ip) {
 +	case 0x244A: {
 +		psion2_search++;
 +		psion2_polls = 0;
++		psion2_last_iteration = 0;	// the search starts the counter at 0 (0EB1)
++		psion2_stopped = false;
++		psion2_stop_now = false;
 +		psion2_dump("before");
 +		char path[1024];
 +		snprintf(path, sizeof(path), "%s/%03d-trace.txt", dir, psion2_search);
@@ -98,6 +140,7 @@ index ef7682e..df41cf8 100644
 +	case 0x35CD: {
 +		static Bit8u level = 0;
 +		psion2_polls++;
++		psion2_validate_poll();
 +		Bit8u l = mem_readb(SegPhys(ds) + 0x725A);
 +		if (psion2_trace && l != level)
 +			fprintf(psion2_trace, "l %lu %02X\n", psion2_polls, l);
@@ -105,6 +148,11 @@ index ef7682e..df41cf8 100644
 +		break;
 +	}
 +	case 0x35D0:	// after the poll proper: AL is the key, or 0
++		if (psion2_stop_now) {
++			psion2_stop_now = false;
++			reg_al = 0x6D;	// 'm', mapped to 'M' by Psion's code
++			reg_ah = 0x32;	// its scan code
++		}
 +		if (psion2_trace && reg_al)
 +			fprintf(psion2_trace, "k %lu %02X\n", psion2_polls, reg_al);
 +		break;

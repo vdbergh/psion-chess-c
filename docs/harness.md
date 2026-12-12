@@ -135,13 +135,11 @@ searches differ. A test with several games in one psion-uci session
 therefore matches only its first game; the self-play test checks a
 whole game in one session instead.
 
-## Not done yet
+## Since then
 
-- Set-up mode, for positions from a FEN (psion-uci uses it, and the
-  piece indices then differ from a game, see psion-uci's
-  `search-internals.md`).
-- Psion's own new game (`$`) and takebacks in the adapter's policy.
-- Promotions typed by the user and `game_go` stopped by the make hook
-  have not been exercised by a test.
-- Reading Psion's lines (score, PV, depth) for `info`: the UCI front end
-  (phase 5).
+The harness's game layer (`adapter/game.c`) enters moves straight at
+`2606` and presses keys by calling their handlers. The UCI program goes
+one step further, closer to psion-uci: it gives Psion the very keys
+psion-uci presses, through Psion's own keyboard poll, including set-up
+mode for FEN positions, `$` and takebacks. See [uci.md](uci.md), whose
+validation checks it against psion-uci in whole UCI sessions.

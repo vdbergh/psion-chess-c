@@ -10,6 +10,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct psion_regs {
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     uint8_t cf, zf, sf, pf, df;
@@ -30,6 +34,21 @@ void psion_access(uint16_t a, int write);
 #define PSION_ACC(a, w) ((void)0)
 #endif
 
+/* With -DPSION_WATCH, every write by the engine to DS:5A67..7161 is
+ * reported after it is done (for the adapter's analysis: the iteration
+ * counter, the search board, the ply counter, the root window and the
+ * line Psion copies for its display; see adapter/watch.cpp). size is 1
+ * or 2. */
+#define PSION_WATCH_LO 0x5A67
+#define PSION_WATCH_HI 0x7162
+#ifdef PSION_WATCH
+void psion_watch(uint16_t a, unsigned size);
+#define PSION_WAT(a, n) do { if ((uint16_t)((a) - PSION_WATCH_LO) < \
+    PSION_WATCH_HI - PSION_WATCH_LO) psion_watch((a), (n)); } while (0)
+#else
+#define PSION_WAT(a, n) ((void)0)
+#endif
+
 static inline uint8_t psion_rb(uint16_t a)
 {
     PSION_ACC(a, 0);
@@ -47,6 +66,7 @@ static inline void psion_wb(uint16_t a, uint8_t v)
 {
     PSION_ACC(a, 1);
     psion_mem[a] = v;
+    PSION_WAT(a, 1);
 }
 
 static inline void psion_ww(uint16_t a, uint16_t v)
@@ -55,6 +75,11 @@ static inline void psion_ww(uint16_t a, uint16_t v)
     PSION_ACC((uint16_t)(a + 1), 1);
     psion_mem[a] = (uint8_t)v;
     psion_mem[(uint16_t)(a + 1)] = (uint8_t)(v >> 8);
+    PSION_WAT(a, 2);
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

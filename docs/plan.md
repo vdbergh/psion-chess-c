@@ -56,7 +56,8 @@ The adapter calls in only through the entry points declared there. The
 two meet only when they are linked. Nothing in `engine/` includes a
 header from `adapter/`, and the adapter reads the engine's data only
 through the interface. This keeps the boundary exact, and lets the
-engine's licence be stated separately from the adapter's.
+engine's licence be stated separately from the rest, which is MIT
+(see LICENSE).
 
 The engine's data (tables and opening book) come from Chess2.ovl's data
 segment. They are read from Psion's file at run time, after the SHA-256
@@ -96,10 +97,15 @@ check, and are not in the source.
    tracing patch for psion-uci, kept in this repository under
    `validation/`, is applied to a separate checkout and never to
    psion-uci itself.
-5. **UCI.** A UCI front end in C (time management, pondering, `go`
-   variants), reusing ideas from psion-uci's `chess.cpp` but not
-   DOSBox.
-6. **Refactoring.** Rewrite the lifted routines into readable C
+5. **UCI.** A UCI front end (time management, pondering, `go`
+   variants), reusing psion-uci's `chess.cpp` but not DOSBox. *Done*:
+   `./psion`, in C++ (the user's choice, so that psion-uci's logic and
+   tests are reused), with psion-uci's behaviour less its options for
+   the emulated PC. See [uci.md](uci.md), with the validation
+   (`make validate`).
+6. **Refactoring.** *On hold* (2026-12-12): the lifted engine is the
+   checkpoint to test with first. Rewrite the lifted routines into
+   readable C
    (structs for the board and piece list, named variables instead of
    data offsets), keeping the comparison exact after each step. At the
    end the machine model is gone.
