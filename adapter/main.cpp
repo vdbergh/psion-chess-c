@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include "uci.h"
 #include "version.h"
 
@@ -25,6 +29,12 @@ static void usage(FILE *f) {
 }
 
 int main(int argc, char *argv[]) {
+#ifdef _WIN32
+    // Lines end in "\n" only: "\r\n" breaks GUIs that run the Windows
+    // engine under Wine (as in psion-uci).
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+#endif
     bool alt_tm = false;
     double clock_factor = 0;
     for (int i = 1; i < argc; i++) {

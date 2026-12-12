@@ -478,13 +478,12 @@ namespace psion {
                  uci.info_depth, uci.info_seldepth, time_ms);
         info = buf;
         if (nodes > 0) {
-            snprintf(buf, sizeof(buf), " nodes %lu", nodes);
+            // nps also for a line at time 0 (counted as 1 ms): the port
+            // can find a line within a millisecond, which psion-uci, under
+            // DOSBox, hardly ever does (it leaves nps out then).
+            snprintf(buf, sizeof(buf), " nodes %lu nps %lu", nodes,
+                     (unsigned long)(nodes * 1000.0 / std::max(time_ms, 1u)));
             info += buf;
-            if (time_ms > 0) {
-                snprintf(buf, sizeof(buf), " nps %lu",
-                         (unsigned long)(nodes * 1000.0 / time_ms));
-                info += buf;
-            }
         }
         snprintf(buf, sizeof(buf), " score %s %d", mate ? "mate" : "cp", score);
         return info + buf;

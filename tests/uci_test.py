@@ -259,7 +259,10 @@ class UciTest(unittest.TestCase):
             move = bestmove(e, 10)
             used = time.time() - start
             self.assertTrue(Board(moves).plausible(move), move)
-            self.assertGreater(used, 0.3)
+            # Psion's own time management starts no new iteration after
+            # half its target (0.25 s here): the port, faster than
+            # psion-uci under DOSBox, can complete one and stop soon after.
+            self.assertGreater(used, 0.2)
             self.assertLess(used, 1.0)
             e.send('setoption name Clock Buffer value -1')
             line, _ = e.expect('info string', 5)
