@@ -1,0 +1,40 @@
+/* Interface of the Psion Chess engine.
+ *
+ * The engine (the C files in engine/) is Richard Lang's chess engine of Psion Chess
+ * 2.13, translated to C. This header is the only contact between it and
+ * the code written for this project (adapter/): the adapter calls the
+ * engine through psion_engine_call(), and the engine calls out only
+ * through the host functions declared below, which the adapter
+ * implements.
+ */
+#ifndef PSION_ENGINE_H
+#define PSION_ENGINE_H
+
+#include <stdint.h>
+#include "../machine/machine.h"
+
+/* Run the engine's routine at the given offset (in Psion's code
+ * segment 0259) with the registers in *r, until it returns. A return
+ * address is pushed on the engine's stack (at r->sp) first. On return,
+ * *r holds the registers as the routine left them. */
+void psion_engine_call(uint16_t entry, struct psion_regs *r);
+
+/* Implemented by the adapter. */
+
+/* The engine calls or jumps to an address outside its own code: one of
+ * the stubs that call Psion's compiled code (3510..361A). The registers
+ * are in *r and may be changed. Returns 0 if the address is unknown.
+ * After the call the engine continues as after a near return (for a
+ * call) or returns itself (for a jump). */
+int psion_host_call(uint16_t addr, struct psion_regs *r);
+
+/* The engine hit something the model does not handle (a division
+ * fault, an unknown address). Does not return. */
+void psion_fault(uint16_t ip, const char *what);
+
+/* Only when the engine is compiled with -DPSION_TRACE: called at the
+ * instructions chosen with tools/lift.py --trace (by default make, at
+ * 1C5C), with the registers at that point. */
+void psion_trace(uint16_t addr, const struct psion_regs *r);
+
+#endif

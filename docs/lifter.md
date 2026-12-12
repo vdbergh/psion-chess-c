@@ -1,0 +1,117 @@
+# The lifter
+
+`tools/lift.py` translates the engine's code (see
+[code-map.md](code-map.md)) into C: `engine/lifted.c`, regenerated with
+`make lift`. This note describes the translation and how it was checked.
+
+## Translation
+
+- **One function.** Every engine instruction (6,645 of them) becomes a
+  label `L_xxxx` in a single function, `psion_engine_call()`, with the
+  assembly in a comment. The registers and flags are local variables,
+  so the compiler can keep them in machine registers.
+- **Memory** is the machine model's 64 KB data segment
+  (`machine/machine.h`). The engine uses no segment registers or
+  overrides, and SS = ES = DS, so every address is an offset into that
+  segment, with 16-bit wrap-around. The stack lives there too, exactly
+  as in Psion: make and unmake keep undo data on it and return through
+  `jmp [5A4C]`, and the move generator points SP at the move lists and
+  pushes the moves.
+- **Control flow.** A direct jump or branch is a `goto`. A call pushes
+  the return address and jumps. `ret`, indirect jumps (`jmp ax`, `jmp
+  [5A4C]`) and indirect calls (`call [di]` through the per-ply table)
+  go through `dispatch`, a `switch` over all instruction addresses. So
+  any code address the engine computes or keeps in memory works.
+  `psion_engine_call()` pushes the return address `FFFF`, and returns
+  when dispatch reaches it.
+- **Host calls.** A call or jump to an address outside the engine (the
+  stubs at `3510`..`361A`) stores the registers in a `struct
+  psion_regs`, calls `psion_host_call()` (implemented in `adapter/`),
+  and reloads them. A jump to a stub then returns, as the stub would.
+- **Flags.** The engine reads only CF, ZF, SF and PF (the conditional
+  jumps are je/jne, js/jns, jb/jae/jbe/ja, jp/jnp, loop, jcxz), plus
+  the direction flag. OF and AF are not modelled. Each instruction sets
+  its flags at once. The compiler drops the assignments that are never
+  read.
+- **Undefined cases follow DOSBox**, the reference:
+  - after `mul`, ZF is set from the low half of the result, CF from
+    the high half, and SF and PF are left alone;
+  - shift and rotate counts are masked to 5 bits;
+  - a rotate changes only CF;
+  - `div` leaves the flags alone. A division fault (which in Psion
+    would raise interrupt 0) calls `psion_fault()`.
+- **Trace hooks.** `--trace` (default `1C5C`, the entry of make) gives
+  those instructions a call of `psion_trace()`, compiled in only with
+  `-DPSION_TRACE`.
+
+## Validation
+
+`tests/replay.sh tests/positions.uci` records searches with the
+reference and replays them with the lifted engine:
+
+- **The reference** is psion-uci with `validation/reference.patch`,
+  built in `ref/psion-uci` (a separate clone, so psion-uci itself is
+  not touched), on DOSBox's normal core. With `$PSION_SNAP` set, it
+  writes:
+  - the data segment and the registers just before Psion's call of the
+    search (`244A`: `call 0FFD`) and just after it (`244D`);
+  - the move of every make (DX at `1C5C`);
+  - the keyboard polls at which the clock (`0B7B`, from the timer
+    interrupt) ran, the level changed, or the MOVE-NOW key came in.
+- **The harness** (`build/psion-harness replay`) loads the "before"
+  snapshot and calls `0FFD`. At each poll it sets the level and runs
+  the lifted clock routine as recorded (as the interrupt would: on the
+  engine's stack, with all registers kept). At the recorded poll it
+  returns the MOVE-NOW key. It checks each make against the recording,
+  and at the end it compares the registers and the data segment with
+  the "after" snapshot.
+
+The key and the level: psion-uci stops a search by pressing `m` and
+writing level 11 (`0B`) into `725A`, so that a search that never
+reaches the poll still ends. Psion's code maps the key to `M`, which
+the engine compares with its MOVE-NOW key at `403D`. Everything after
+the poll, including the engine's own handling of the key, runs in the
+lifted code.
+
+Result (2026-12-12): six searches of 2 to 6 s replayed exactly:
+
+| Position | Makes |
+|---|---|
+| 1.a4 h5 | 87,258 |
+| Kiwipete-like middlegame | 266,892 |
+| Pawn race with promotions | 406,016 |
+| Locked pawn ending | 534,528 |
+| WAC.001 | 17,203 |
+| Mate in one | 41 |
+
+For each, every make has the same move in the same order, the registers
+after the search are the same, and the data segment after the search is
+the same, apart from areas outside the engine's state, which
+`tests/filter_diffs.py` leaves out:
+
+- Psion's runtime and keyboard data (`0100`..`03FF`);
+- display text and data (`5140`..`515F`, `5910`..`592F`);
+- the move lists and the stack below SP (`8000`..`947B`), where DOSBox
+  takes its timer interrupts (also while the move generator has SP in
+  the lists);
+- the clock count (`5A7C`, `7268`): the port runs the clock at polls,
+  DOSBox at any instruction, and the search saves and restores `5A7C`
+  around a routine that polls, so the two can lose a tick differently.
+  At level *Infinite* the search does not read the clock.
+
+Speed: the lifted engine, with the trace hooks, made 1.3M makes/s in
+the middlegame and 4.6M/s in the pawn ending on this machine (gcc -O2).
+psion-uci makes about 130 to 150K nodes/s on DOSBox's recompiler.
+
+## Not yet checked
+
+- The display stubs leave the flags as the engine had them, whereas in
+  Psion they are what Psion's C code left. No difference showed, so the
+  engine does not seem to read the flags after these calls, but this
+  is not proved.
+- The ignored area `8000`..`947B` could hide a difference in a move
+  list. A make sequence that matches makes that unlikely.
+- Searches that end other than by MOVE-NOW (mate, single legal move),
+  pondering (the call of `0FFD` at `252F`), and the engine code outside
+  the search: playing moves, the book, set-up mode. The harness will
+  exercise these in phase 3.

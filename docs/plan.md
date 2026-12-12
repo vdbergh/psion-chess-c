@@ -77,7 +77,8 @@ check, and are not in the source.
    store their return address at `5A4C`. A `ret` returns through a
    switch over the known return addresses. The data segment starts as
    a copy of Chess2.ovl's data, which is read at run time, not compiled
-   in.
+   in. *Done*: see [lifter.md](lifter.md). Six recorded searches (1.3M
+   makes) replay exactly.
 3. **Harness.** A small C driver that starts a game, plays moves with
    Psion's own routine, runs a search to a given iteration, and prints
    each line (iteration, nodes, score, PV) in the same form as
