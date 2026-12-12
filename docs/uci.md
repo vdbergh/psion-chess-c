@@ -5,7 +5,28 @@ the engine running in C (`engine/`) instead of under DOSBox. It aims at
 psion-uci's behaviour: the same UCI commands, options, `info` lines,
 time management and handling of positions. It leaves out psion-uci's
 options for the emulated PC (`Cycles`, `Speed`, `UCI_LimitStrength`,
-`UCI_Elo`, `--cycles`, `--speed`, `--elo-options`).
+`UCI_Elo`, `--cycles`, `--speed`, `--elo-options`), and `-d`: it needs
+none of Psion's files.
+
+## Psion's data
+
+Psion's start-up leaves the engine's memory filled from two files:
+`Chess2.ovl`'s data segment, and a block of `Chess7.ovl` at `4038`.
+`tools/gendata.py` copies what the port needs into two generated files.
+Which data is the engine's was found with a build of the program that
+records the engine's reads of bytes that still have their value from
+the file. That build ran psion-uci's integration tests, the seven test
+positions to depth 6 and a 160-ply game with a clock, and read:
+
+| Data | Bytes (non-zero) | Read by the engine |
+|---|---|---|
+| `0360`..`263F`: the per-ply and piece tables, the key table, the evaluation tables, the book | 8,928 | 99% |
+| the rest of `Chess2.ovl`'s data segment (Psion's runtime data, file names, texts, buffers) | 3,142 | 1 byte (at `5A40`) |
+| the block of `Chess7.ovl` (texts, key letters) | 1,942 | 10 bytes (the key letters) |
+
+The first goes to `engine/data.c` (Lang's), the others to
+`adapter/psion_data.c` (Psion's). Together they give the very memory
+Psion's files gave, byte for byte.
 
 ## How it works
 
@@ -77,8 +98,7 @@ time. The port keeps the keys but replaces the rest:
   - book moves and game ends;
   - the commands deferred during a search.
 
-  `adapter/chess.cpp`, `psionfiles.cpp` and `download.cpp` are
-  psion-uci's own files, copied unchanged.
+  `adapter/chess.cpp` is psion-uci's own file, copied unchanged.
 
 Differences from psion-uci that a GUI can see:
 
@@ -98,8 +118,8 @@ Differences from psion-uci that a GUI can see:
 made for, with `validation/reference.patch`. `make validate`
 (`tests/validate.sh`) then runs:
 
-1. **The unit tests** of the adapter's chess logic and file handling
-   (`make check`, psion-uci's `test_chess.cpp`).
+1. **The unit tests** of the adapter's chess logic (`make check`,
+   psion-uci's `test_chess.cpp`).
 2. **The lifter:** searches recorded in psion-uci are replayed from its
    memory (`tests/replay.sh`, see [lifter.md](lifter.md)).
 3. **The game loop:** two self-play games recorded in psion-uci are

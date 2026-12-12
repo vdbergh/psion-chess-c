@@ -6,19 +6,37 @@
 #   make ref          build the reference: psion-uci with
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
-#   make lift         regenerate engine/lifted.c from Chess2.ovl
+#   make lift         regenerate engine/lifted.c, engine/data.c and
+#                     adapter/psion_data.c from Psion's files
+#   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (32-bit,
+#                     posix threads); "make check TARGET=windows" runs
+#                     the unit tests under Wine
 #
 # engine/ (Lang's engine, translated) is built into a library of its
 # own, libpsionengine.a; machine/ and adapter/ are this project's code.
 
+TARGET ?= native
+ifeq ($(TARGET),windows)
+CC = i686-w64-mingw32-gcc-posix
+CXX = i686-w64-mingw32-g++-posix
+BUILD = build-windows
+EXE = .exe
+RUN = wine
+# Statically linked, so that no MinGW DLLs are needed.
+override LDFLAGS += -static
+LIBS =
+else
 CC ?= cc
 CXX ?= c++
+BUILD = build
+EXE =
+RUN =
+LIBS = -lpthread
+endif
 CFLAGS ?= -O2 -g
 CXXFLAGS ?= -O2 -g
 override CFLAGS += -std=gnu99 -Wall -Wno-unused-label
 override CXXFLAGS += -std=gnu++11 -Wall
-BUILD = build
-LIBS = -lpthread
 
 # The engine for the UCI program: with the trace hooks (make, moves
 # recorded) and the write watch (analysis).
@@ -27,19 +45,20 @@ ENGINE_FLAGS = -DPSION_TRACE -DPSION_WATCH
 MACHINE_OBJS = $(BUILD)/machine/machine.o
 IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
 	$(BUILD)/adapter/psionmem.o
+IO_OBJS += $(BUILD)/adapter/psion_data.o
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
-	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o \
-	$(BUILD)/adapter/psionfiles.o $(BUILD)/adapter/download.o
+	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
 HARNESS_OBJS = $(BUILD)/adapter/harness.o $(BUILD)/adapter/game.o \
-	$(BUILD)/adapter/host.o $(BUILD)/adapter/psionmem.o
+	$(BUILD)/adapter/host.o $(BUILD)/adapter/psionmem.o \
+	$(BUILD)/adapter/psion_data.o $(BUILD)/engine/data.o
 
-all: psion $(BUILD)/psion-harness
+all: psion$(EXE) $(BUILD)/psion-harness$(EXE)
 
-psion: $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
+psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
-$(BUILD)/libpsionengine.a: $(BUILD)/engine/lifted.o
+$(BUILD)/libpsionengine.a: $(BUILD)/engine/lifted.o $(BUILD)/engine/data.o
 	ar rcs $@ $^
 
 $(BUILD)/engine/lifted.o: engine/lifted.c
@@ -48,8 +67,8 @@ $(BUILD)/engine/lifted.o: engine/lifted.c
 
 # The harness (validation against psion-uci, see docs/harness.md) links
 # its own build of the engine, which reports every memory access.
-$(BUILD)/psion-harness: $(HARNESS_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
-	$(CC) $(CFLAGS) -o $@ $(HARNESS_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
+$(BUILD)/psion-harness$(EXE): $(HARNESS_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(HARNESS_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
 
 $(BUILD)/access/lifted.o: engine/lifted.c
 	@mkdir -p $(dir $@)
@@ -71,17 +90,17 @@ $(BUILD)/version.h: FORCE
 	@echo '#define PSION_VERSION "$(VERSION)"' > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
-$(BUILD)/test_chess: tests/unit/test_chess.cpp adapter/chess.cpp \
-		adapter/psionfiles.cpp adapter/chess.h adapter/psionfiles.h
+$(BUILD)/test_chess$(EXE): tests/unit/test_chess.cpp adapter/chess.cpp \
+		adapter/chess.h
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -Iadapter -o $@ tests/unit/test_chess.cpp \
-		adapter/chess.cpp adapter/psionfiles.cpp
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -Iadapter -o $@ tests/unit/test_chess.cpp \
+		adapter/chess.cpp
 
-check: $(BUILD)/test_chess
-	cd tests/unit && ../../$(BUILD)/test_chess
+check: $(BUILD)/test_chess$(EXE)
+	cd tests/unit && $(RUN) ../../$(BUILD)/test_chess$(EXE)
 
-integration: psion
-	python3 -I tests/uci_test.py "$(abspath psion)"
+integration: psion$(EXE)
+	python3 -I tests/uci_test.py "$(strip $(RUN) $(abspath psion$(EXE)))"
 
 # The reference for the validation: a clone of psion-uci (from
 # $(PSION_UCI), by default the one next to this repository) at the
@@ -102,9 +121,10 @@ validate: all
 lift:
 	python3 tools/extract.py
 	python3 tools/lift.py
+	python3 tools/gendata.py
 
 clean:
-	rm -rf $(BUILD) psion
+	rm -rf build build-windows psion psion.exe
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 

@@ -31,8 +31,8 @@ struct psion_io_events {
     void *ctx;
 };
 
-/* Starts Psion from its files and runs it to the input loop. Returns 0
- * (with a message) on failure. */
+/* Starts Psion (from the data the port carries, see psionmem.h) and runs
+ * it to the input loop. Returns 0 on failure. */
 int psion_io_start(const struct psion_io_events *events);
 
 /* Where the engine has stopped: */

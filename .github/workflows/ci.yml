@@ -1,0 +1,254 @@
+# Builds the engine for Linux, Windows and macOS, runs the unit tests and
+# the UCI integration tests, and validates the port against psion-uci
+# (make validate, docs/uci.md). The port carries the data it needs; only
+# the reference, psion-uci, needs Psion Chess itself: it is downloaded
+# from the Internet Archive, cached, and installed with the reference's
+# "psion -d", which checks its SHA-256.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PSION_ZIP_URL: https://archive.org/download/psion213/psion213.zip
+  PSION_ZIP_SHA256: f2c50e8d46f09c7434e8a26579483586ef92998a4b9ad632b05e367d3741b2d1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        # With the tags, for the version (git describe).
+        with:
+          fetch-depth: 0
+
+      # Statically linked, so that the executable runs on any x86-64 Linux.
+      - name: Build
+        run: make -j"$(nproc)" LDFLAGS=-static
+
+      - name: Unit tests
+        run: make check
+
+      # A tarball keeps the executable bit, which artifact zips lose.
+      - name: Package
+        run: |
+          name=psion-chess-c-linux-x86_64
+          mkdir -p "$name/docs"
+          cp psion README.md LICENSE "$name/"
+          strip "$name/psion"
+          cp docs/*.md "$name/docs/"
+          tar czf "$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psion-chess-c-linux-x86_64
+          path: psion-chess-c-linux-x86_64.tar.gz
+
+  # The Linux package: the UCI integration tests, on the oldest and the
+  # newest Ubuntu that GitHub offers.
+  integration:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PACKAGE: psion-chess-c-linux-x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: psion-chess-c-linux-x86_64
+
+      - name: Unpack the package
+        run: tar xzf psion-chess-c-linux-x86_64.tar.gz
+
+      - name: Integration tests
+        run: python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
+
+      # The log has the engine's diagnostics, not Psion's files.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: uci-test-log-${{ matrix.os }}
+          path: tests/uci_test.log
+
+  # The port against psion-uci (make validate): psion-uci is cloned from
+  # GitHub at the commit validation/reference.patch was made for, patched
+  # and built (make ref), and both run the same searches.
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Build the reference
+        run: make -j"$(nproc)" ref PSION_UCI=https://github.com/vdbergh/psion-chess.git
+
+      - name: Cache Psion Chess
+        id: psion-cache
+        uses: actions/cache@v4
+        with:
+          path: psion213.zip
+          key: psion213-${{ env.PSION_ZIP_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download Psion Chess
+        if: steps.psion-cache.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 -o psion213.zip "$PSION_ZIP_URL"
+
+      # For the reference, with its own psion -d, into ref/psion-uci/data.
+      - name: Install Psion Chess
+        run: echo y | PSION_ZIP_URL="file://$PWD/psion213.zip" ref/psion-uci/psion -d
+
+      - name: Validate
+        run: PSION_DIR="$PWD/ref/psion-uci/data" tests/validate.sh
+
+  # Cross-compiled with MinGW-w64: a 32-bit executable, which also runs on
+  # 64-bit Windows.
+  build-windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A slow mirror can stall apt for good: give up and retry instead.
+      - name: Install MinGW-w64
+        timeout-minutes: 5
+        run: |
+          apt="sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30"
+          $apt update && $apt install -y g++-mingw-w64-i686
+
+      - name: Build
+        run: |
+          make -j"$(nproc)" TARGET=windows
+          make TARGET=windows build-windows/test_chess.exe
+
+      - name: Package
+        run: |
+          name=psion-chess-c-windows-x86
+          mkdir -p "$name/docs"
+          cp psion.exe README.md LICENSE "$name/"
+          i686-w64-mingw32-strip "$name/psion.exe"
+          cp docs/*.md "$name/docs/"
+          zip -r "$name.zip" "$name"
+          mkdir windows-tests
+          cp -r "$name" build-windows/test_chess.exe windows-tests/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psion-chess-c-windows-x86
+          path: psion-chess-c-windows-x86.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-tests
+          path: windows-tests
+
+  # The Windows build on Windows: the unit tests, a game start, and the UCI
+  # integration tests; on the oldest and the newest Windows that GitHub
+  # offers.
+  test-windows:
+    needs: build-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PACKAGE: psion-chess-c-windows-x86
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-tests
+
+      - name: Unit tests
+        run: ./test_chess.exe
+
+      # Without Psion's files anywhere: the port carries its data.
+      - name: Start-up check
+        run: |
+          (echo uci; echo isready; echo "position startpos moves e2e4"
+           echo "go depth 4"; sleep 5; echo quit) |
+            ./$PACKAGE/psion.exe | tee start.txt
+          grep -q "bestmove [a-h][1-8][a-h][1-8]" start.txt
+
+      - name: Integration tests
+        run: python -I source/tests/uci_test.py "$PACKAGE/psion.exe"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: uci-test-log-${{ matrix.os }}
+          path: source/tests/uci_test.log
+
+  # macOS on Apple Silicon (arm64): built, packaged and tested on the same
+  # runner.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      PACKAGE: psion-chess-c-macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build
+        run: make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Unit tests
+        run: make check
+
+      - name: Package
+        run: |
+          mkdir -p "$PACKAGE/docs"
+          cp psion README.md LICENSE "$PACKAGE/"
+          strip "$PACKAGE/psion"
+          cp docs/*.md "$PACKAGE/docs/"
+          tar czf "$PACKAGE.tar.gz" "$PACKAGE"
+          file "$PACKAGE/psion"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psion-chess-c-macos-arm64
+          path: psion-chess-c-macos-arm64.tar.gz
+
+      # How fast it is: the diagnostics show the nodes of a search.
+      - name: Speed
+        run: |
+          (echo uci; echo "debug on"; echo isready
+           echo "position startpos moves g2g4"; echo "go movetime 3000"
+           sleep 5; echo quit) | "$PACKAGE/psion" 2>&1 |
+            grep -E "Searched|bestmove"
+
+      - name: Integration tests
+        run: python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: uci-test-log-macos
+          path: tests/uci_test.log

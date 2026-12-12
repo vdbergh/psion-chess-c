@@ -307,8 +307,7 @@ static int replay(const char *prefix)
 static int start(const char *snapshot)
 {
     struct psion_regs r;
-    if (!psion_load_memory())
-        return 1;
+    psion_load_memory();
     memset(&r, 0, sizeof r);
     /* The registers as start-up leaves them at 0368 (only SP and BP
      * matter: the game loop sets the others before it uses them). */

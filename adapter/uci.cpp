@@ -35,7 +35,6 @@
 #include "chess.h"
 #include "nodes.h"
 #include "psion_io.h"
-#include "psionfiles.h"
 #include "psionmem.h"
 #include "uci.h"
 
@@ -339,16 +338,6 @@ namespace psion {
     static bool start_psion() {
         static const struct psion_io_events events = {
             ev_poll, ev_make, ev_move, ev_message, NULL};
-        std::string dir = PsionDataDir();
-        std::string error;
-        if (!CheckFiles(dir, PSION_FILES, PSION_FILE_COUNT, error)) {
-            fprintf(stderr,
-                    "Psion Chess in %s is not the version from "
-                    "psion213.zip:\n%sSee data/README.md. Not running it.\n",
-                    dir.c_str(), error.c_str());
-            return false;
-        }
-        psion_set_dir(dir.c_str());
         if (!psion_io_start(&events)) {
             return false;
         }

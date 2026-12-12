@@ -52,8 +52,7 @@ static uint16_t press(uint8_t key, uint16_t handler)
 
 int game_new(void)
 {
-    if (!psion_load_memory())
-        return 0;
+    psion_load_memory();
     memset(&game_regs, 0, sizeof game_regs);
     /* SP and BP as start-up leaves them at 0368. */
     game_regs.sp = 0x988A;

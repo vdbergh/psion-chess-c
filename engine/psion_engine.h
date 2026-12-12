@@ -37,6 +37,12 @@ void psion_engine_call(uint16_t entry, struct psion_regs *r);
  * address that is not there). */
 uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r);
 
+/* The engine's data: the part of its data segment from
+ * psion_engine_data_offset on (engine/data.c), as Psion's files have it
+ * before Psion starts. */
+extern const uint16_t psion_engine_data_offset, psion_engine_data_size;
+extern const uint8_t psion_engine_data[];
+
 /* Implemented by the adapter. */
 
 /* The engine calls or jumps to an address outside its own code: one of

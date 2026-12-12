@@ -25,13 +25,22 @@ SOFTWARE.
 Not covered by this licence:
 
 - engine/: Richard Lang's chess engine of Psion Chess 2.13 (1985), translated
-  to C. Richard Lang kept the copyright of his engine, and in October 2026 gave
-  permission for it to be freely distributable.
+  to C, and its data (engine/data.c). Richard Lang kept the copyright of his
+  engine, and in October 2026 gave permission for it to be freely
+  distributable.
+
+- adapter/psion_data.c: data of Psion's own code (its user interface), copied
+  unmodified from Psion Chess 2.13 (Chess2.ovl, Chess7.ovl), marked
+  "Copyright 1985 PSION Ltd". To the extent that it holds a copyright in
+  them, Zebra Technologies, Psion's successor, gave permission in November
+  2026 to use and redistribute the program in unmodified form for
+  non-commercial purposes, without a warranty that it holds such rights.
 
 - validation/coverage.patch and validation/reference.patch: patches to
   psion-uci and the DOSBox sources it contains, which are under the GNU
   General Public License, version 2. So are these patches.
 
 - Psion Chess itself (Chess.exe, Chess1.ovl ... Chess7.ovl, Chess.hlp,
-  Psion.grt), which is not part of this repository. The programs read some of
-  its files at run time.
+  Psion.grt), which is not part of this repository. Only the tools that
+  generate engine/ and adapter/psion_data.c from it, and the reference of the
+  validation, need its files.

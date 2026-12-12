@@ -11,3 +11,6 @@ psion
 tests/uci_test.log
 tests/unit/psionfiles_test.tmp/
 __pycache__/
+psion.exe
+build-windows/
+data/
