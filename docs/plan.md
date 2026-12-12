@@ -29,12 +29,46 @@ The clock interrupt (`1Ch`, handler `00E1`, Psion's second at `0B7B`)
 is replaced by a call from the host. The keyboard check for MOVE-NOW
 becomes a stop flag.
 
+## Separation of the engine and the adapter
+
+The source makes clear, by directory, which code comes from Richard
+Lang's engine and which was written for this project:
+
+- `engine/` holds only code translated from Lang's engine: the lifted
+  C, and later the readable rewrite of it. Each file says so in its
+  header. Besides that code, the directory holds only the header that
+  declares the engine's interface (`engine/psion_engine.h`). The engine
+  is built as a library of its own (`libpsionengine.a`).
+- `machine/` holds the model of the 8086 that the lifted code runs on:
+  the registers, the flags and the memory. It is written for this
+  project and contains nothing from Lang. It goes away with the
+  refactoring.
+- `adapter/` holds everything else that is compiled: the harness, the
+  UCI front end, and the host functions that replace the engine's calls
+  into Psion's code (the stubs, the keyboard poll, the clock).
+- `tools/`, `tests/` and `validation/` are this project's own tools.
+  The lifter in `tools/` writes `engine/`, but is not part of it.
+
+The engine calls out only through the functions declared in
+`engine/psion_engine.h` as host functions, which `adapter/` implements.
+The adapter calls in only through the entry points declared there. The
+two meet only when they are linked. Nothing in `engine/` includes a
+header from `adapter/`, and the adapter reads the engine's data only
+through the interface. This keeps the boundary exact, and lets the
+engine's licence be stated separately from the adapter's.
+
+The engine's data (tables and opening book) come from Chess2.ovl's data
+segment. They are read from Psion's file at run time, after the SHA-256
+check, and are not in the source.
+
 ## Phases
 
 1. **Code map.** A recursive disassembler from the known entry points,
    which also follows the call tables (`5A92`, `6720`). It lists every
    routine reached, with its callers, and marks engine and interface
-   code. Output: `docs/code-map.md`.
+   code. Output: `docs/code-map.md`. *Done*, apart from the open
+   questions listed there: about 6,700 instructions of engine code, and
+   a boundary of 20 stubs into Psion's code.
 2. **Lifter.** `tools/lift.py`: a decoder for the 8086 instructions
    used, which emits C for the engine routines. The C works on a model
    of the machine: the registers, the flags (computed lazily), and a
@@ -66,8 +100,6 @@ becomes a stop flag.
 
 ## Open questions
 
-- Which routine plays a game move, and which one sets up a search.
 - Whether anything in the search depends on the clock other than
   stopping (`5A7C` is the time of the search).
-- How much of the code segment is reached from the engine's entry
-  points at all.
+- See also the open questions in [code-map.md](code-map.md).

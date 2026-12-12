@@ -10,6 +10,13 @@ point here. It also serves as the reference that the port is checked
 against: the same positions must give the same searches (same nodes and
 principal variation in every iteration).
 
+**Layout:** code that comes from Lang's engine is kept apart from the
+code written for this project. `engine/` holds only the translated
+engine and its interface header. `adapter/` (the UCI front end and the
+host functions) and `machine/` (the 8086 model the lifted code runs on)
+are this project's own. They are linked together only at the end (see
+[docs/plan.md](docs/plan.md#separation-of-the-engine-and-the-adapter)).
+
 **Status:** just started. See [docs/plan.md](docs/plan.md).
 
 **Distribution:** this repository is local only and must not be

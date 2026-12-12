@@ -1,0 +1,77 @@
+diff --git a/src/cpu/core_normal.cpp b/src/cpu/core_normal.cpp
+index ef7682e..1eafefb 100644
+--- a/src/cpu/core_normal.cpp
++++ b/src/cpu/core_normal.cpp
+@@ -136,9 +136,18 @@ static INLINE Bit32u Fetchd() {
+ 
+ #define EALookupTable (core.ea_table)
+ 
++// PSION2 coverage: executions per IP in segment 0259 (all, and while
++// Psion thinks), written to $PSION_COV at exit.
++unsigned long psion_cov_all[65536], psion_cov_think[65536];
++bool psion_cov_thinking = false;
++
+ Bits CPU_Core_Normal_Run(void) {
+ 	while (CPU_Cycles-->0) {
+ 		LOADIP;
++		if (SegValue(cs) == 0x0259) {
++			psion_cov_all[reg_ip]++;
++			if (psion_cov_thinking) psion_cov_think[reg_ip]++;
++		}
+ 		core.opcode_index=cpu.code.big*0x200;
+ 		core.prefixes=cpu.code.big;
+ 		core.ea_table=&EATable[cpu.code.big*256];
+diff --git a/src/psion_mods/psion.cpp b/src/psion_mods/psion.cpp
+index b1cc493..0eafb6d 100644
+--- a/src/psion_mods/psion.cpp
++++ b/src/psion_mods/psion.cpp
+@@ -74,6 +74,18 @@ void Delay(int msec) {
+ #endif
+ }
+ 
++extern unsigned long psion_cov_all[65536], psion_cov_think[65536];
++extern bool psion_cov_thinking;
++static void psion_cov_dump() {
++    const char *path = getenv("PSION_COV");
++    if (!path) return;
++    FILE *f = fopen(path, "w");
++    if (!f) return;
++    for (int i = 0; i < 65536; i++)
++        if (psion_cov_all[i])
++            fprintf(f, "%04X %lu %lu\n", i, psion_cov_all[i], psion_cov_think[i]);
++    fclose(f);
++}
+ namespace psion {
+ 
+     static bool uci_mode = false;
+@@ -329,6 +341,7 @@ namespace psion {
+ 
+     static void count_cycles() {
+         cycles_begun += CPU_CycleMax;
++        psion_cov_thinking = game_state.thinking;
+     }
+ 
+     static double emulated_cycles() {
+@@ -336,6 +349,7 @@ namespace psion {
+     }
+ 
+     bool Psion_Init(DOS_Shell *d) {
++        atexit(psion_cov_dump);
+         char input_line[CMD_MAXLINE] = {0};
+         char args[] = ""; // Chess.exe's command line
+         std::string dir = PsionDataDir();
+diff --git a/src/psion_mods/psionmain.cpp b/src/psion_mods/psionmain.cpp
+index ddfa07d..5375627 100644
+--- a/src/psion_mods/psionmain.cpp
++++ b/src/psion_mods/psionmain.cpp
+@@ -252,6 +252,10 @@ int main(int argc, char *argv[]) {
+         snprintf(line, sizeof(line), "cycles=%d", cycles);
+         control->GetSection("dosbox")->HandleInputline(line);
+     }
++    if (getenv("PSION_CORE")) {
++        std::string line = std::string("core=") + getenv("PSION_CORE");
++        control->GetSection("dosbox")->HandleInputline(line);
++    }
+     psion::IO_Init();
+     LOG_MSG("DOSBox version %s", VERSION);
+     LOG_MSG("Copyright 2002-2013 DOSBox Team, published under GNU GPL.");

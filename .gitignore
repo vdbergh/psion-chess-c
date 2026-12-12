@@ -6,3 +6,4 @@ CHESS.EXE
 build/
 extracted/
 __pycache__/
+ref/
