@@ -7,8 +7,12 @@ code: both sides to move, castling both ways, en passant, promotions
 (with and without captures, and blocked), double steps, pins, pawns
 on the seventh rank in pawn endings, and double check. Measured with gcov (2026-12-13),
 they reach every line of the hand-written files but the checks for
-faults and, in engine/attacked.c, the store of the double-check flag
-(1B41: 1B1D is used only in some iterations and by the game loop).
+faults and:
+- in engine/attacked.c, the store of the double-check flag (1B41: 1B1D
+  is used only in some iterations and by the game loop);
+- in engine/escape.c (90%), taking a checking pawn en passant (2205,
+  2211) and the order "take the checker first" of 206B (2087): the
+  search asks for a reply only at some plies.
 
 Usage: tests/handcheck.py PROGRAM [DEPTH]
 """
@@ -50,6 +54,15 @@ POSITIONS = [
     "fen 4r2k/8/8/4n3/8/8/8/4K3 b - - 0 1",
     "fen 4k3/8/8/8/4N3/8/8/4R2K w - - 0 1 moves e4d6",
     "fen 4r2k/8/8/4n3/8/8/8/4K3 b - - 0 1 moves e5d3",
+    # Check by a pawn's double step, answered by taking it en passant.
+    "fen 8/3p4/8/4P3/4K3/8/8/7k b - - 0 1 moves d7d5",
+    "fen 7K/8/8/4k3/4p3/8/3P4/8 w - - 0 1 moves d2d4",
+    "fen 8/3p4/8/4P3/4K3/8/8/7k b - - 0 1",
+    "fen 7K/8/8/4k3/4p3/8/3P4/8 w - - 0 1",
+    # Checks by captures, and mates.
+    "fen r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
+    "fen rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 0 1",
+    "fen 6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
 ]
 
 
