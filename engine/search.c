@@ -513,7 +513,8 @@ L_12CC:
     set_lo(&r->ax, (uint8_t)(lo(r->ax) - 4));
     goto L_14D2;
 L_12D6:
-    CALL(0x1213, 0x12D9);
+    keep_lines(r->si);
+    r->ax = 2;
 L_12D9:
     /* The ply's bounds: the one two plies up (704A + ply) as the next
      * ply's. */
@@ -726,7 +727,7 @@ L_1444:
     goto L_14A4;
 L_145C:
     /* Back at the root: the iteration is done. */
-    CALL(0x1166, 0x145F);
+    keep_line(r->si);
     set8(0x7076, 2);
     r->ax = (uint16_t)((r->ax & 0xFF00) | 3);
     r->zf = 0;
@@ -766,14 +767,13 @@ L_14A4:
     if (r->bp <= RW(r->di - 2))
         goto L_14EF;
     WW(r->di - 2, r->bp);
-    CALL(0x15CE, 0x14B6);
+    store_line(r->ax, r->si);
     if (lo(r->ax) != 2)
         goto L_14EF;
 L_14BA:
     /* A new best root move: shown (0AEF), first in the list (11A6). */
     CALL(0x0AEF, 0x14BD);
-    CALL(0x11A6, 0x14C0);
-    if (r->zf)
+    if (best_first(r->si))
         goto L_145C;
     r->ax = 2;
     goto L_14EF;
@@ -784,7 +784,7 @@ L_14CA:
      * the root: a fail high, 1466). */
     r->ax = RW(0x7076);
 L_14CD:
-    CALL(0x15FF, 0x14D0);
+    store_move(r->ax, r->si);
     set_lo(&r->ax, (uint8_t)(lo(r->ax) - 2));
 L_14D2:
     if (lo(r->ax) == 0)
@@ -1021,7 +1021,7 @@ L_10EF:
         r->si = (uint16_t)(r->si - 4);
     }
     /* 1134: the move chosen goes first. */
-    CALL(0x11A6, 0x1137);
+    best_first(r->si);
     set16(0x70A4, 0);
     set16(0x7152, 0);
     r->ax = root;
@@ -1039,7 +1039,7 @@ L_1147:
     /* A root move failed high (from 1466): it goes first, and the
      * iteration is searched again with the window from the new score.
      * (The call of 0AFD at 1163 is a bare ret.) */
-    CALL(0x11A6, 0x114A);
+    best_first(r->si);
     set16(V_ALPHA_NEG, 0);
     r->ax = get16(V_WINDOW_LOW);
     set16(V_SCORE, r->ax);

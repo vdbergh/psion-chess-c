@@ -83,10 +83,9 @@ uint32_t psion_en_passant_reply(struct psion_regs *r);   /* 2211 */
 uint32_t psion_block(struct psion_regs *r);              /* 223D */
 
 /* engine/rootlist.c: the root moves and their lines. */
-uint32_t psion_keep_line(struct psion_regs *r);          /* 1166 */
-uint32_t psion_copy_line(struct psion_regs *r);          /* 1192 */
-uint32_t psion_best_first(struct psion_regs *r);         /* 11A6 */
-uint32_t psion_keep_lines(struct psion_regs *r);         /* 1213 */
+void keep_line(uint16_t entry);                          /* 1166 */
+int best_first(uint16_t entry);                          /* 11A6 */
+void keep_lines(uint16_t entry);                         /* 1213 */
 
 /* engine/helpers.c: small helpers of the search. */
 uint32_t psion_square_64(struct psion_regs *r);          /* 0D80 */
@@ -106,8 +105,8 @@ int psion_next_iteration(void);                          /* 0F46 */
 void psion_iteration_window(void);                       /* 0FD8 */
 
 /* engine/lines.c: the killer moves and the lines of the search. */
-uint32_t psion_store_line(struct psion_regs *r);         /* 15CE */
-uint32_t psion_store_move(struct psion_regs *r);         /* 15FF */
+void store_line(uint16_t ply, uint16_t entry);           /* 15CE */
+void store_move(uint16_t ply, uint16_t entry);           /* 15FF */
 uint32_t psion_check_and_bound(struct psion_regs *r);    /* 163A */
 
 /* engine/ply.c: per-ply helpers of the search. */
