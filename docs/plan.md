@@ -235,6 +235,17 @@ check, and are not in the source.
        touched and every register. `tests/handcheck.py` runs searches
        in positions that reach every part of the rewritten code, by
        depth and by Psion's own time management.
+   - **6c, readable C.** *In progress* (2026-12-13). With functional
+     equivalence as the criterion (the same moves, and the same memory
+     outside the stack at every make: `make handdiff`, `make validate`),
+     the hand-written code drops what only mirrors the 8086: values in
+     emulated registers, flags nothing reads, raw data offsets, address
+     labels. A routine called only from hand-written code gets C
+     parameters and a return value; one also called from lifted code
+     keeps its register interface (and its check call by call) until its
+     callers are rewritten. Psion's variables get names
+     (`engine/psion_vars.h`). Done: the time management (`0EB1`,
+     `0F46`, `0FD8` in `engine/schedule.c`).
 
 ## Open questions
 

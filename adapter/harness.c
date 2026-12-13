@@ -258,12 +258,13 @@ static void rec_make(uint16_t move)
     cur->imake++;
 }
 
-/* With $PSION_MEMLOG: at each make, the move, the registers and a hash
+/* With $PSION_MEMLOG: at each make, the move, its entry and a hash
  * of memory, for tests/handdiff.sh. The comparison is functional: the
- * hand-written engine keeps its undo data and frames in C, so SP, the
- * machine stack (9080..947F, above the move lists), the return address
- * that Lang's make kept in 5A4C, and the move generator's saved SP (06FE)
- * are left out. */
+ * move and its entry (DX, SI: what make takes) and memory, but not the
+ * other registers (the readable C does not leave Lang's values in them),
+ * nor the machine stack (9080..947F, above the move lists), the return
+ * address that Lang's make kept in 5A4C and the move generator's saved
+ * SP (06FE): the hand-written engine keeps its undo data and frames in C. */
 static FILE *memlog;
 
 static void log_make(const struct psion_regs *r)
@@ -275,9 +276,8 @@ static void log_make(const struct psion_regs *r)
             continue;
         h = (h ^ psion_mem[i]) * 1099511628211ULL;
     }
-    fprintf(memlog, "%zu %04X %04X %04X %04X %04X %04X %04X %u%u%u%u%u %016llX\n",
-            cur->imake, r->ax, r->bx, r->cx, r->dx, r->si, r->di, r->bp,
-            r->cf, r->zf, r->sf, r->pf, r->df, (unsigned long long)h);
+    fprintf(memlog, "%zu %04X %04X %016llX\n", cur->imake, r->dx, r->si,
+            (unsigned long long)h);
 }
 
 /* With $PSION_MEMDUMP_AT=N and $PSION_MEMDUMP=FILE: all of memory at

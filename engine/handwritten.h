@@ -100,9 +100,10 @@ uint32_t psion_search_start(struct psion_regs *r);       /* 2937 */
 
 /* engine/schedule.c: the time per move and the iterations' steps. */
 uint32_t psion_time_used(struct psion_regs *r);          /* 0E84 */
-uint32_t psion_time_for_move(struct psion_regs *r);      /* 0EB1 */
-uint32_t psion_next_step(struct psion_regs *r);          /* 0F46 */
-uint32_t psion_window(struct psion_regs *r);             /* 0FD8 */
+/* Readable C, called from the hand-written driver only: */
+void psion_time_for_move(uint16_t first);                /* 0EB1 */
+int psion_next_iteration(void);                          /* 0F46 */
+void psion_iteration_window(void);                       /* 0FD8 */
 
 /* engine/lines.c: the killer moves and the lines of the search. */
 uint32_t psion_store_line(struct psion_regs *r);         /* 15CE */

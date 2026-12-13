@@ -1145,13 +1145,12 @@ L_1041:
         r->cx = (uint16_t)(r->cx - 1);
     } while (r->cx != 0);
     r->si = pop(r);
-    CALL(0x0EB1, 0x107E);
+    psion_time_for_move(r->si);
 L_107E:
-    CALL(0x0F46, 0x1081);
-    if (r->zf)
+    if (!psion_next_iteration())
         goto L_10C7;
     CALL(0x195B, 0x1086);
-    CALL(0x0FD8, 0x1089);
+    psion_iteration_window();
 L_1089:
     push(r, r->si);
     {

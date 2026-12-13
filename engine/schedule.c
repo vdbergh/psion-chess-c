@@ -15,18 +15,21 @@
  *         recapture. With a level of its own (725A negative) none.
  *   0F46  the step of the next iteration (5A67, from the table at
  *         0408 into 714C) from the time used so far (5A7C, 713C)
- *         against the time for the move; AL = 0 (ZF set) to stop
+ *         against the time for the move; 0 to stop
  *   0FD8  the window of the next iteration (704C, 704E, 713A): around
  *         the last score, or open
  *
- * The flags of mul and div are those of the lifter (tools/lift.py):
- * mul sets ZF (by AX) and CF (by DX), div none. The memory, the
- * registers and the flags at the return are those of Lang's code.
- * Built with -DPSION_CHECK_HANDWRITTEN, every call runs both versions
- * and compares them (see tools/lift.py).
+ * 0E84 is called from lifted code too (the game loop), and keeps the
+ * registers and flags of Lang's code (the flags of mul and div are those
+ * of the lifter: mul sets ZF (by AX) and CF (by DX), div none); it is
+ * checked call by call (make handcheck). The other three are readable C,
+ * called from the hand-written driver only: they have the same effects
+ * on memory as Lang's code, but not on the registers (make handdiff,
+ * make validate).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -37,19 +40,6 @@
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
 
 static void swap(uint16_t *a, uint16_t *b)
 {
@@ -75,54 +65,6 @@ static void flags16(struct psion_regs *r, uint16_t res, int cf)
     r->pf = EVEN(res);
 }
 
-static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    flags8(r, (uint8_t)(a - b), a < b);
-    return (uint8_t)(a - b);
-}
-
-static uint8_t add8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    unsigned s = (unsigned)a + b;
-    flags8(r, (uint8_t)s, s > 0xFF);
-    return (uint8_t)s;
-}
-
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
-}
-
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
-}
-
-static uint16_t shr16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a >> 1), a & 1);
-    return (uint16_t)(a >> 1);
-}
-
-/* inc and dec keep CF. */
-static uint16_t inc16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a + 1), r->cf);
-    return (uint16_t)(a + 1);
-}
-
-static uint16_t dec16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a - 1), r->cf);
-    return (uint16_t)(a - 1);
-}
-
-/* jbe: below or equal, after a cmp */
-static int below_or_equal(const struct psion_regs *r) { return r->cf || r->zf; }
-
 /* mul with a word: DX:AX = AX * v */
 static void mul16(struct psion_regs *r, uint16_t v)
 {
@@ -131,6 +73,18 @@ static void mul16(struct psion_regs *r, uint16_t v)
     r->dx = (uint16_t)(t >> 16);
     r->zf = r->ax == 0;
     r->cf = r->dx != 0;
+}
+
+static uint16_t shr16(struct psion_regs *r, uint16_t a)
+{
+    flags16(r, (uint16_t)(a >> 1), a & 1);
+    return (uint16_t)(a >> 1);
+}
+
+static uint16_t dec16(struct psion_regs *r, uint16_t a)
+{
+    flags16(r, (uint16_t)(a - 1), r->cf);
+    return (uint16_t)(a - 1);
 }
 
 /* 0E84 */
@@ -161,257 +115,153 @@ uint32_t psion_time_used(struct psion_regs *r)
     return HAND_RET;
 }
 
-/* 0EB1 */
-uint32_t psion_time_for_move(struct psion_regs *r)
+/* --- Readable C (functional: the same memory effects as Lang's code;
+ *     the registers and flags it leaves are not kept). --- */
+
+/* 0E84's effect: the time the level's schedule says has been used (7268):
+ * the level's time per move times the moves played less two, or 0. */
+static void schedule_time_used(void)
 {
+    uint8_t level = get8(V_LEVEL);
+    uint16_t used = 0;
+    if (!(level & 0x80)) {
+        uint8_t per_move = get8(V_LEVEL_TIMES + level);
+        set8(0x7263, per_move);
+        set16(V_LEVEL_TIME_DEF, 0x000F);
+        int16_t moves = (int16_t)((get16(V_GAME_PLY) >> 1) - 2);
+        if (moves >= 0)
+            used = (uint16_t)(per_move * (uint16_t)moves);
+    }
+    set16(V_TIME_USED, used);
+}
+
+/* 0EB1: the time for this move (5A78, the normal time, and 5A7A, the
+ * most), in Psion's seconds, by the level's schedule. The time control
+ * is every 10 moves from move 20 on; the time left for the moves up to
+ * it, by the level's time per move less what the schedule has used,
+ * gives the normal time per move. first is the entry of the move the
+ * search will try first (for the recapture rule). */
+void psion_time_for_move(uint16_t first)
+{
+    set8(V_STEP, 0);
+    uint8_t level = get8(V_LEVEL);
+    if (level & 0x80)
+        return;                         /* a level of its own */
+    uint16_t moves_played = get16(V_GAME_PLY) >> 1;
+    uint16_t per_move, control, to_go, left;
     for (;;) {
-        r->bx = 0x0417;
-        r->cx = shr16(r, RW(0x7260));
-        r->ax = 0;
-        flags16(r, 0, 0);
-        WB(0x5A67, 0);
-        uint8_t level = RB(0x725A);
-        set_lo(&r->ax, level);
-        flags8(r, level, 0);
-        if (level & 0x80)
-            return HAND_RET;                      /* F43: jmp 0AFD (ret) */
-        uint8_t al = RB(r->bx + level);         /* xlat */
-        set_lo(&r->ax, al);
-        flags8(r, al, 0);
-        if (al == 0)
-            r->ax = RW(0x7266);
-        push(r, r->ax);
-        /* The moves to the next time control, by tens (from 20). */
-        r->bp = 0x0A;
-        r->di = r->bp;
-        do {
-            r->di = add16(r, r->di, r->bp);
-            sub16(r, r->di, r->cx);
-        } while (below_or_equal(r));
-        r->bp = r->di;
-        r->bp = sub16(r, r->bp, r->cx);
-        mul16(r, r->di);
-        r->ax = sub16(r, r->ax, RW(0x7268));
-        if (!r->sf)
+        per_move = get8(V_LEVEL_TIMES + level);
+        if (per_move == 0)
+            per_move = get16(V_LEVEL_TIME_DEF);
+        control = 20;
+        while (control <= moves_played)
+            control += 10;
+        to_go = (uint16_t)(control - moves_played);
+        left = (uint16_t)(per_move * control - get16(V_TIME_USED));
+        if (!(left & 0x8000))
             break;
-        /* 0EAD: the schedule is behind: count it again (0E84) and
-         * start over. */
-        r->ax = pop(r);
-        (void)0x0EB1;
-        if (psion_time_used(r) != HAND_RET)
-            psion_fault(0x0EAE, "0E84 returned elsewhere");
+        /* Behind the schedule: count it again. */
+        schedule_time_used();
+        level = get8(V_LEVEL);
+        moves_played = get16(V_GAME_PLY) >> 1;
     }
-    r->dx = 0;
-    flags16(r, 0, 0);
-    if (r->bp == 0)
-        psion_fault(0x0EE7, "division fault");
-    {
-        uint16_t q = (uint16_t)(r->ax / r->bp);
-        r->dx = (uint16_t)(r->ax % r->bp);
-        r->ax = q;
+    /* The normal time: the time left over the moves to go; a quarter less
+     * if that is no more than the level's time per move; at most twice
+     * the level's time per move. */
+    uint16_t normal = (uint16_t)(left / to_go);
+    if (normal <= per_move)
+        normal = (uint16_t)(normal - (normal >> 2));
+    uint16_t uncapped = normal;
+    uint16_t cap = (uint16_t)(2 * per_move);
+    if (normal > cap)
+        normal = cap;
+    set16(V_TIME_NORMAL, normal);
+    /* The most: the uncapped normal time times (the moves to go + 3) / 4,
+     * at most three times the normal time; plus one. */
+    uint16_t most = (uint16_t)((uint16_t)(uncapped * (uint16_t)(to_go + 3)) >> 2);
+    uint16_t most_cap = (uint16_t)(3 * normal);
+    if (most > most_cap)
+        most = most_cap;
+    set16(V_TIME_MOST, (uint16_t)(most + 1));
+    /* Three quarters of the normal time (plus one) for the last move
+     * before the control, and for a recapture: the move tried first a
+     * capture on the square of the opponent's last move, which was not a
+     * capture. */
+    int last_before_control = to_go == 1;
+    if (!last_before_control) {
+        uint8_t m = get8(first);
+        int recapture = (m & 1) && !(get8((uint16_t)(first - 4)) & 1) && get8(V_LAST_MOVE) == m;
+        if (!recapture)
+            return;
     }
-    r->dx = pop(r);
-    sub16(r, r->ax, r->dx);
-    if (below_or_equal(r)) {
-        r->cx = r->ax;
-        r->cx = shr16(r, r->cx);
-        r->cx = shr16(r, r->cx);
-        r->ax = sub16(r, r->ax, r->cx);
-    }
-    /* EF6: the normal time, at most twice the level's. */
-    r->cx = r->ax;
-    r->dx = add16(r, r->dx, r->dx);
-    sub16(r, r->ax, r->dx);
-    if (!below_or_equal(r))
-        r->ax = r->dx;
-    WW(0x5A78, r->ax);
-    /* The most: the normal time (before its cap) times the moves to the
-     * control plus three, over four; at most three times the normal
-     * time. */
-    r->bp = add16(r, r->bp, 3);
-    swap(&r->cx, &r->ax);
-    mul16(r, r->bp);
-    r->ax = shr16(r, r->ax);
-    r->ax = shr16(r, r->ax);
-    r->dx = r->cx;
-    r->cx = add16(r, r->cx, r->cx);
-    r->cx = add16(r, r->cx, r->dx);
-    sub16(r, r->ax, r->cx);
-    if (!below_or_equal(r))
-        r->ax = r->cx;
-    r->ax = inc16(r, r->ax);
-    WW(0x5A7A, r->ax);
-    r->bp = sub16(r, r->bp, 4);
-    if (!r->zf) {
-        /* Not the last move before the control: only for a recapture
-         * (the move at SI a capture, the one before it not, on the
-         * square of 5A6E). */
-        uint8_t m = RB(r->si);
-        set_lo(&r->ax, m);
-        flags8(r, m & 1, 0);
-        if (!(m & 1))
-            return HAND_RET;
-        uint8_t t = RB(r->si - 4) & 1;
-        flags8(r, t, 0);
-        if (t)
-            return HAND_RET;
-        sub8(r, RB(0x5A6E), m);
-        if (!r->zf)
-            return HAND_RET;
-    }
-    /* F34: three quarters of the normal time (plus one). */
-    r->ax = RW(0x5A78);
-    r->cx = r->ax;
-    r->cx = shr16(r, r->cx);
-    r->cx = shr16(r, r->cx);
-    r->ax = sub16(r, r->ax, r->cx);
-    r->ax = inc16(r, r->ax);
-    WW(0x5A78, r->ax);
-    return HAND_RET;
+    normal = get16(V_TIME_NORMAL);
+    set16(V_TIME_NORMAL, (uint16_t)(normal - (normal >> 2) + 1));
 }
 
-/* F56: the step in DL; 714C from the table at 0408. Entered with the
- * step in DL and the registers of F56 (after the xchg of F55, if from
- * there). */
-static uint32_t set_step(struct psion_regs *r)
+/* 0F46: the step of the next iteration (5A67), from the time used so far
+ * against the normal time. Returns 0 to stop searching. The step sets the
+ * depth budget (714C) by the table at 0408; the score the iteration
+ * starts from (5A76) is the root's last. */
+int psion_next_iteration(void)
 {
-    WB(0x5A67, lo(r->dx));
-    r->bx = 0x0408;
-    swap(&r->dx, &r->ax);
-    r->ax = shr16(r, r->ax);
-    uint8_t al = (uint8_t)(lo(r->ax) & 0x0F);
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    al = RB(r->bx + al);                        /* xlat */
-    WB(0x714C, al);
-    r->ax = RW(0x704E);
-    WW(0x5A76, r->ax);
-    al = (uint8_t)(lo(r->ax) | 1);
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    return HAND_RET;
-}
-
-/* F6F: no further iteration. */
-static uint32_t stop(struct psion_regs *r)
-{
-    set_lo(&r->ax, 0);
-    flags8(r, 0, 0);
-    return HAND_RET;
-}
-
-/* 0F46 */
-uint32_t psion_next_step(struct psion_regs *r)
-{
-    uint8_t bl = RB(0x5A67);
-    set_lo(&r->bx, bl);
-    uint8_t al = RB(0x725A);
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    if (al & 0x80) {
+    uint8_t step = get8(V_STEP);
+    uint8_t level = get8(V_LEVEL);
+    uint8_t next;
+    if (level & 0x80) {
         /* A level of its own: one iteration, its step the level. */
-        flags8(r, bl, 0);
-        if (bl != 0)
-            return stop(r);
-        swap(&r->dx, &r->ax);
-        return set_step(r);
-    }
-    /* F72 */
-    set_lo(&r->dx, 3);
-    flags8(r, bl, 0);
-    if (bl == 0) {
-        /* The first iteration: 3, or 5 from the level 2 on (but not
-         * 0Dh). */
-        sub8(r, al, 0x0D);
-        if (r->zf)
-            return set_step(r);
-        al = sub8(r, al, 2);
-        set_lo(&r->ax, al);
-        if (r->sf)
-            return set_step(r);
-        set_lo(&r->dx, 5);
-        return set_step(r);
-    }
-    /* F84 */
-    set_lo(&r->dx, 4);
-    sub8(r, al, 0x0D);
-    if (!r->zf) {
-        r->ax = RW(0x5A7C);
-        r->ax = add16(r, r->ax, RW(0x713C));
-        r->cx = RW(0x5A78);
-        r->cx = shr16(r, r->cx);
-        sub16(r, r->ax, r->cx);
-        if (!r->cf) {
-            /* FC9: half the time used: stop, unless 5A6B says go on
-             * (then a step of 2, noted in 5A6C). */
-            uint8_t t = RB(0x5A6B) & 0x80;
-            flags8(r, t, 0);
-            if (t)
-                return stop(r);
-            set_lo(&r->dx, 2);
-            WB(0x5A6C, 2);
-        } else {
-            /* By the time used against 3/16, then 3/32 of the normal
-             * time: steps of 2, 4, or 2 again after step 9. */
-            set_lo(&r->dx, 2);
-            r->cx = shr16(r, r->cx);
-            r->cx = shr16(r, r->cx);
-            r->cx = shr16(r, r->cx);
-            r->bp = r->cx;
-            r->cx = shr16(r, r->cx);
-            r->cx = add16(r, r->cx, r->bp);
-            sub16(r, r->ax, r->cx);
-            if (r->cf) {
-                set_lo(&r->dx, 4);
-                r->cx = shr16(r, r->cx);
-                sub16(r, r->ax, r->cx);
-                if (!r->cf) {
-                    sub8(r, bl, 9);
-                    if (r->zf)
-                        set_lo(&r->dx, 2);
-                }
+        if (step != 0)
+            return 0;
+        next = level;
+    } else if (step == 0) {
+        /* The first iteration: step 3, or 5 from the level 2 on (but not
+         * at the level Infinite, 0Dh). */
+        next = (level == 0x0D || level < 2) ? 3 : 5;
+    } else {
+        uint8_t add = 4;
+        if (level != 0x0D) {
+            uint16_t used = (uint16_t)(get16(V_SEARCH_TIME) + get16(V_SEARCH_TIME2));
+            uint16_t half = get16(V_TIME_NORMAL) >> 1;
+            if (used >= half) {
+                /* Half the normal time used: stop, unless the adapter's
+                 * search says go on (then a step of 2, noted in 5A6C). */
+                if (get8(V_MODE) & 0x80)
+                    return 0;
+                add = 2;
+                set8(V_STEP_GO_ON, 2);
+            } else {
+                /* Steps of 2 with more than 3/16 of the normal time used,
+                 * of 4 with less than 3/32, else of 2 after step 9. */
+                uint16_t c = (uint16_t)((half >> 3) + (half >> 4));
+                if (used >= c)
+                    add = 2;
+                else if (used >= (c >> 1) && step == 9)
+                    add = 2;
             }
         }
+        next = (uint8_t)(step + add);
+        if (next >= 0x1B)
+            next = 0x1B;
     }
-    /* FBC: the next step, at most 1Bh. */
-    bl = add8(r, bl, lo(r->dx));
-    set_lo(&r->bx, bl);
-    sub8(r, bl, 0x1B);
-    if (!r->cf) {
-        bl = 0x1B;
-        set_lo(&r->bx, bl);
-    }
-    set_lo(&r->dx, bl);
-    return set_step(r);
+    set8(V_STEP, next);
+    set8(V_BUDGET, get8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
+    set16(V_LAST_SCORE, get16(V_SCORE));
+    return 1;
 }
 
-/* 0FD8 */
-uint32_t psion_window(struct psion_regs *r)
+/* 0FD8: the window of the next iteration: around the last score (20 on
+ * each side; scores are biased by 8000h), or open in the iterations of
+ * the even steps. */
+void psion_iteration_window(void)
 {
-    r->di = 0x704C;
-    int step = r->df ? -2 : 2;
-    uint8_t t = RB(0x5A67) & 0x03;
-    flags8(r, t, 0);
-    if (t != 0) {
-        r->ax = add16(r, RW(r->di + 2), 0x14);
-        uint16_t x = r->ax;
-        r->ax = (uint16_t)(0u - x);
-        flags16(r, r->ax, x != 0);
-        WW(r->di, r->ax);
-        r->di = (uint16_t)(r->di + step);
-        x = r->ax;
-        r->ax = (uint16_t)(0u - x);
-        flags16(r, r->ax, x != 0);
-        r->ax = sub16(r, r->ax, 0x28);
+    if (get8(V_STEP) & 0x03) {
+        uint16_t score = get16(V_SCORE);
+        set16(V_ALPHA_NEG, (uint16_t)-(uint16_t)(score + 0x14));
+        uint16_t low = (uint16_t)(score - 0x14);
+        set16(V_WINDOW_LOW, low);
+        set16(V_SCORE, low);
     } else {
-        r->ax = 0;
-        flags16(r, 0, 0);
-        WW(r->di, r->ax);
-        r->di = (uint16_t)(r->di + step);
-        r->ax = 0xF000;
+        set16(V_ALPHA_NEG, 0);
+        set16(V_WINDOW_LOW, 0xF000);
+        set16(V_SCORE, 0xF000);
     }
-    WW(0x713A, r->ax);
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step);
-    return HAND_RET;
 }
