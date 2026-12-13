@@ -129,6 +129,10 @@ HANDWRITTEN = {
     0x3C3C: ("psion_files_ahead_black", "ret"),
     0x3C5A: ("psion_king_table_a", "ret"),
     0x3C62: ("psion_king_table_b", "ret"),
+    0x3D55: ("psion_pawn_pattern", "ret"),
+    0x3D74: ("psion_pawn_pairs", "ret"),
+    0x3DA7: ("psion_pawn_neighbours", "ret"),
+    0x3E00: ("psion_passed_pawn", "ret"),
 }
 
 

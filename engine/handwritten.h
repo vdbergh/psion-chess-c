@@ -133,4 +133,10 @@ uint32_t psion_files_ahead_black(struct psion_regs *r);  /* 3C3C */
 uint32_t psion_king_table_a(struct psion_regs *r);       /* 3C5A */
 uint32_t psion_king_table_b(struct psion_regs *r);       /* 3C62 */
 
+/* engine/pawns.c: the tables for the pawns. */
+uint32_t psion_pawn_pattern(struct psion_regs *r);       /* 3D55 */
+uint32_t psion_pawn_pairs(struct psion_regs *r);         /* 3D74 */
+uint32_t psion_pawn_neighbours(struct psion_regs *r);    /* 3DA7 */
+uint32_t psion_passed_pawn(struct psion_regs *r);        /* 3E00 */
+
 #endif

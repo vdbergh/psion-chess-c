@@ -80,6 +80,10 @@ POSITIONS = [
     # the g-pawn moved (the king tables, engine/kings.c).
     "startpos moves e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 c8f5 g1f3 b8c6 f1e2 e8c8",
     "startpos moves e2e4 e7e5 g1f3 b8c6 f1c4 g7g6 d2d3 f8g7 e1g1 g8f6 b1c3 e8g8",
+    # King, bishop and knight against king, both colours, the bare king
+    # in a corner (3D55, 3D74).
+    "fen k7/8/8/8/8/8/8/1BN1K3 w - - 0 1",
+    "fen 1bn1k3/8/8/8/8/8/8/K7 b - - 0 1",
     # Checks by captures, and mates.
     "fen r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
     "fen rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 0 1",
