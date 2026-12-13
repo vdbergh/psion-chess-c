@@ -177,7 +177,10 @@ check, and are not in the source.
        registers), the hand-written code against the lifted. The
        sub-search (`0D92`), the iteration's search (`1267`, the move
        loop `1244`..`15CB`) and the driver (`0FFD`..`1165`),
-       `engine/search.c`: *done*; the driver's paths for the levels and
+       `engine/search.c`, with the per-ply routines that can leave into
+       the loop (`175A`, `1778`, `1796`), whose exits are now jumps in
+       it: *done*. The whole search is hand-written, with Lang's stack
+       layout; the driver's paths for the levels and
        modes the UCI program does not use (5A6B clear, level 0's random
        choice, the even steps) are checked only by reading; a per-ply
        routine that leaves non-locally is called through

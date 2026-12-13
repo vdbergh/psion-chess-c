@@ -163,10 +163,15 @@ static uint32_t mark(struct psion_regs *r)
 }
 
 /* 1633 */
+static uint32_t evaluate_body(struct psion_regs *r)
+{
+    return deeper(r);
+}
+
 uint32_t psion_ply_evaluate(struct psion_regs *r)
 {
     evaluate(r, 0x1636);
-    return deeper(r);
+    return evaluate_body(r);
 }
 
 /* 194E: within CX more than DI of the bound at BX, and no threats. */
@@ -218,15 +223,20 @@ uint32_t psion_ply_margin_96(struct psion_regs *r)
 }
 
 /* 1919 */
-uint32_t psion_ply_margin_44(struct psion_regs *r)
+static uint32_t margin_44(struct psion_regs *r)
 {
-    evaluate(r, 0x191C);
     r->di = 0x2C;
     uint8_t al = RB(r->si + 3);
     set_lo(&r->ax, al);
     if (test8(r, al, 0x40) == 0)
         return margin_cx(r, al);
     return margin_bp(r, al);
+}
+
+uint32_t psion_ply_margin_44(struct psion_regs *r)
+{
+    evaluate(r, 0x191C);
+    return margin_44(r);
 }
 
 /* 18FF */
@@ -277,9 +287,8 @@ static uint32_t by_threats_18cc(struct psion_regs *r, uint8_t al)
 }
 
 /* 18DA */
-uint32_t psion_ply_margin_8(struct psion_regs *r)
+static uint32_t margin_8(struct psion_regs *r)
 {
-    evaluate(r, 0x18DD);
     r->di = 8;
     r->di = sub16(r, r->di, r->bp);
     r->di = sub16(r, r->di, r->dx);
@@ -295,6 +304,12 @@ uint32_t psion_ply_margin_8(struct psion_regs *r)
     if (!r->sf)
         return deeper(r);
     return mark_deeper(r);
+}
+
+uint32_t psion_ply_margin_8(struct psion_regs *r)
+{
+    evaluate(r, 0x18DD);
+    return margin_8(r);
 }
 
 /* 1898 */
@@ -343,9 +358,8 @@ uint32_t psion_ply_margin_5(struct psion_regs *r)
 }
 
 /* 186D */
-uint32_t psion_ply_quiescence_checks(struct psion_regs *r)
+static uint32_t quiescence_checks(struct psion_regs *r)
 {
-    evaluate(r, 0x1870);
     r->bp = neg16(r, r->bp);
     sub16(r, r->bp, r->dx);
     if (above(r)) {
@@ -363,10 +377,15 @@ uint32_t psion_ply_quiescence_checks(struct psion_regs *r)
     return mark(r);
 }
 
-/* 1821 */
-uint32_t psion_ply_quiescence(struct psion_regs *r)
+uint32_t psion_ply_quiescence_checks(struct psion_regs *r)
 {
-    evaluate(r, 0x1824);
+    evaluate(r, 0x1870);
+    return quiescence_checks(r);
+}
+
+/* 1821 */
+static uint32_t quiescence(struct psion_regs *r)
+{
     r->bp = neg16(r, r->bp);
     sub16(r, r->bp, r->dx);
     if (above(r)) {
@@ -415,3 +434,28 @@ uint32_t psion_ply_quiescence(struct psion_regs *r)
         return deeper(r);
     return mark(r);
 }
+
+uint32_t psion_ply_quiescence(struct psion_regs *r)
+{
+    evaluate(r, 0x1824);
+    return quiescence(r);
+}
+
+/* The routines at their entry + 3, the evaluation done (the search
+ * calls them so at 155B): the address's routine, or 0 if it is not one
+ * of these. */
+uint32_t (*psion_ply_after_evaluation(uint16_t at))(struct psion_regs *)
+{
+    switch (at) {
+    case 0x1636: return evaluate_body;
+    case 0x1824: return quiescence;
+    case 0x1870: return quiescence_checks;
+    case 0x1898: return margin_5;
+    case 0x18DD: return margin_8;
+    case 0x18FF: return margin_23;
+    case 0x191C: return margin_44;
+    case 0x1937: return margin_96;
+    }
+    return 0;
+}
+

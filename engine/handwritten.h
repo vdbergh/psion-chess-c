@@ -168,11 +168,17 @@ uint32_t psion_ply_margin_8(struct psion_regs *r);       /* 18DA */
 uint32_t psion_ply_margin_23(struct psion_regs *r);      /* 18FC */
 uint32_t psion_ply_margin_44(struct psion_regs *r);      /* 1919 */
 uint32_t psion_ply_margin_96(struct psion_regs *r);      /* 1934 */
+/* The routines above at their entry + 3 (the evaluation done): the
+ * function for the address, or 0. */
+uint32_t (*psion_ply_after_evaluation(uint16_t at))(struct psion_regs *);
 
 /* engine/search.c: the search (not checked call by call; see
  * tests/handdiff.sh). */
 uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
 uint32_t psion_iteration_search(struct psion_regs *r);   /* 1267 */
 uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
+uint32_t psion_ply_budget_4(struct psion_regs *r);       /* 175A */
+uint32_t psion_ply_budget(struct psion_regs *r);         /* 1778 */
+uint32_t psion_ply_mate(struct psion_regs *r);           /* 1796 */
 
 #endif

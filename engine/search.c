@@ -353,6 +353,146 @@ static uint32_t pop_frame(struct psion_regs *r, uint16_t ret)
     return psion_lifted_call_res(0x1FB8, ret, r);
 }
 
+/* The per-ply routines that can leave into the search (175A, 1778,
+ * 1796; 1731..1757, 1799..17BB): a score beyond DX is a cutoff (1754);
+ * else, for a check (bits C0h of the move's fourth byte, odd), whether
+ * the side in check has a reply (206B): if not, a mate: the bound and
+ * the line (17BC), the move unmade, and the search goes on at 14BA (at
+ * the root) or at 1470 (below), the routine's return address dropped
+ * (HAND_JUMP | 14BA or 1470). Else 17BC, the new bound. */
+static uint32_t ply_1799(struct psion_regs *r)
+{
+    r->bp = neg16(r, r->bp);
+    sub16(r, r->bp, r->dx);
+    if (below_or_equal(r)) {
+        set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | 0x80)));     /* 1754 */
+        return pop(r);
+    }
+    set_lo(&r->cx, 0);
+    log8(r, RB(r->si + 3) & 0xC0);
+    if (!r->sf || r->pf)
+        return psion_new_bound(r);
+    WB(0x5A72, (uint8_t)~RB(0x5A72));
+    push(r, r->bp);
+    push(r, r->bx);
+    psion_lifted_call(0x206B, 0x17B2, r);
+    r->bx = pop(r);
+    r->bp = pop(r);
+    if (!r->zf) {
+        WB(0x5A72, (uint8_t)~RB(0x5A72));
+        set_lo(&r->cx, 0);
+        return psion_new_bound(r);
+    }
+    /* 173B: no reply: mate */
+    WB(0x5A72, (uint8_t)~RB(0x5A72));
+    r->ax = RW(0x7076);
+    sub8(r, lo(r->ax), 2);
+    xchg(&r->bp, &r->ax);
+    if (r->zf) {
+        psion_lifted_call(0x17BC, 0x1734, r);
+        r->ax = pop(r);
+        psion_lifted_call(0x1FB8, 0x1738, r);
+        return HAND_JUMP | 0x14BA;
+    }
+    psion_lifted_call(0x17BC, 0x174A, r);
+    r->ax = pop(r);
+    psion_lifted_call(0x1FB8, 0x174E, r);
+    r->si = sub16(r, r->si, 4);
+    return HAND_JUMP | 0x1470;
+}
+
+/* 175D, 177B: by the depth budget (714C), less for some moves: the
+ * quiescence (1824) when it runs out, else 1799. */
+static uint32_t ply_budget(struct psion_regs *r, int add4)
+{
+    uint8_t al = RB(0x714C);
+    set_lo(&r->ax, al);
+    log8(r, RB(r->si + 3) & 0xA0);
+    if (!r->zf) {
+        int one = 0;
+        if (!r->sf) {
+            log8(r, RB(r->si) & 0x01);
+            one = r->zf;
+        }
+        if (!one) {
+            al = (uint8_t)(al - 1);
+            flags8(r, al, r->cf);
+        }
+        al = (uint8_t)(al - 1);
+        flags8(r, al, r->cf);
+        set_lo(&r->ax, al);
+    }
+    if (add4) {
+        unsigned t = (unsigned)al + 4;
+        al = (uint8_t)t;
+        flags8(r, al, t > 0xFF);
+    } else {
+        flags8(r, al, 0);
+    }
+    set_lo(&r->ax, al);
+    if (!r->sf)
+        return ply_1799(r);
+    return psion_ply_after_evaluation(0x1824)(r);
+}
+
+static void evaluate(struct psion_regs *r, uint16_t ret)
+{
+    psion_lifted_call(0x2974, ret, r);
+}
+
+/* 175A */
+uint32_t psion_ply_budget_4(struct psion_regs *r)
+{
+    evaluate(r, 0x175D);
+    return ply_budget(r, 1);
+}
+
+/* 1778 */
+uint32_t psion_ply_budget(struct psion_regs *r)
+{
+    evaluate(r, 0x177B);
+    return ply_budget(r, 0);
+}
+
+/* 1796 */
+uint32_t psion_ply_mate(struct psion_regs *r)
+{
+    evaluate(r, 0x1799);
+    return ply_1799(r);
+}
+
+/* A call of the ply's routine at entry (or at entry + 3), returning to
+ * ret: the hand-written routines directly (the + 3 ones and those that
+ * can leave into the search), the others through their wrappers. */
+static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
+{
+    uint32_t (*f)(struct psion_regs *) = 0;
+    switch (entry) {
+    case 0x175A: f = psion_ply_budget_4; break;
+    case 0x175D: push(r, ret); return ply_budget(r, 1);
+    case 0x1778: f = psion_ply_budget; break;
+    case 0x177B: push(r, ret); return ply_budget(r, 0);
+    case 0x1796: f = psion_ply_mate; break;
+    case 0x1799: f = ply_1799; break;
+    default: f = psion_ply_after_evaluation(entry);
+    }
+    if (!f)
+        return psion_lifted_call_res(entry, ret, r);
+    push(r, ret);
+    return f(r);
+}
+
+/* A call of the ply's routine in the loop: its exits are jumps there. */
+#define PER_PLY(entry, ret) do { \
+        uint32_t res_ = per_ply(r, (uint16_t)(entry), (ret)); \
+        if (res_ == (HAND_JUMP | 0x14BA)) \
+            goto L_14BA; \
+        if (res_ == (HAND_JUMP | 0x1470)) \
+            goto L_1470; \
+        if (res_ != (ret)) \
+            return res_; \
+    } while (0)
+
 /* 1267: the iteration's search, from the root's moves (SI at the end of
  * the list) down, by the per-ply routines (docs/stack.md, pattern 4).
  * The frames and the undo blocks stay on the machine stack. */
@@ -601,7 +741,7 @@ L_13C5:
     push(r, r->bp);
     r->di = 0x5A92;
     r->di = add16(r, r->di, RW(0x7076));
-    CALL(RW(r->di), 0x13DB);
+    PER_PLY(RW(r->di), 0x13DB);
     r->bp = pop(r);
     if (r->zf)
         goto L_13E6;
@@ -739,7 +879,8 @@ L_14A4:
     sub8(r, lo(r->ax), 2);
     if (!r->zf)
         goto L_14EF;
-    /* 14BA: a new best root move */
+L_14BA:
+    /* A new best root move */
     CALL(0x0AEF, 0x14BD);
     CALL(0x11A6, 0x14C0);
     if (r->zf)
@@ -793,7 +934,7 @@ L_1511:
         goto L_1530;
     r->di = 0x5A92;
     r->di = add16(r, r->di, RW(0x7076));
-    CALL(RW(r->di), 0x1520);
+    PER_PLY(RW(r->di), 0x1520);
 L_1520:
     if (r->zf)
         goto L_14FB;
@@ -824,7 +965,7 @@ L_1530:
     r->di = add16(r, r->di, RW(0x7076));
     r->ax = RW(r->di);
     r->ax = add16(r, r->ax, 3);
-    CALL(r->ax, 0x155D);
+    PER_PLY(r->ax, 0x155D);
     goto L_1520;
 L_155F:
     /* Under threat (5A71 bit 2): only the moves that matter */
