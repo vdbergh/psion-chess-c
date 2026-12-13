@@ -245,7 +245,8 @@ check, and are not in the source.
      keeps its register interface (and its check call by call) until its
      callers are rewritten. Psion's variables get names
      (`engine/psion_vars.h`). Done: the time management (`0EB1`,
-     `0F46`, `0FD8` in `engine/schedule.c`).
+     `0F46`, `0FD8` in `engine/schedule.c`), the repetition test of the
+     search and the random numbers (`41B5`, `4186`, in `engine/repeat.c`).
 
 ## Open questions
 

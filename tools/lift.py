@@ -138,7 +138,6 @@ HANDWRITTEN = {
     0x4148: ("psion_file_groups", "ret"),
     0x4186: ("psion_random", "ret"),
     0x41A1: ("psion_repetition_twice", "ret"),
-    0x41B5: ("psion_repetition_here", "ret"),
     0x41BC: ("psion_repetition", "ret"),
     0x4373: ("psion_origin_square", "ret"),
     0x1C5C: ("psion_make", "search"),

@@ -16,7 +16,8 @@
  *         piece's square now and then); ZF set (and AL as the parity of
  *         the distance in plies matches 5A4C) for a repetition with the
  *         same side to move
- *   41B5  41BC from the current ply (7264 + 7076)
+ *   41B5  41BC from the current ply (7264 + 7076): psion_repeats(),
+ *         readable C, for the hand-written search
  *   41A1  a second repetition (41BC twice), unless 5A73 is 100 or more
  *         (then AL = 0, ZF set)
  *   4373  the square the piece on AL started from, following the list
@@ -28,6 +29,7 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -245,13 +247,6 @@ uint32_t psion_repetition(struct psion_regs *r)
     return repetition(r);
 }
 
-/* 41B5 */
-uint32_t psion_repetition_here(struct psion_regs *r)
-{
-    r->ax = RW(0x7264);
-    r->ax = add16(r, r->ax, RW(0x7076));
-    return psion_repetition(r);
-}
 
 /* 41A1 */
 uint32_t psion_repetition_twice(struct psion_regs *r)
@@ -298,4 +293,76 @@ uint32_t psion_origin_square(struct psion_regs *r)
     }
     r->cx = pop(r);
     return HAND_RET;
+}
+
+/* --- Readable C, for the hand-written search (the same effects on
+ *     memory; no registers or flags). --- */
+
+/* The test of 41C0: back from the move before *pos in the history of
+ * moves (a word each, from-square high, to-square low), up to the last
+ * irreversible move (any of the bits 1111h), following at most four
+ * pieces: each one's original square (low byte) and its square now
+ * (high byte), or 1 for none. Walking back, a move whose to-square is a
+ * followed piece's square now moves it to the move's from-square; when it
+ * is back on its original square it is no longer followed. When none is,
+ * the position repeats the one at *pos; a repetition counts only with the
+ * same side to move (the bit 1 of the history offset against parity),
+ * else the walk goes on. Returns 1 for a repetition (*pos at it). */
+static int repeats_from(uint16_t *pos, uint8_t parity)
+{
+    uint16_t piece[4];
+restart:
+    piece[0] = piece[1] = piece[2] = piece[3] = 1;
+    for (;;) {
+        *pos = (uint16_t)(*pos - 2);
+        uint16_t move = get16(*pos);
+        if (move & 0x1111)
+            return 0;                   /* irreversible */
+        uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
+        int k;
+        for (k = 0; k < 4; k++) {
+            if (piece[k] == 1)
+                break;                  /* a new piece */
+            if (to == (uint8_t)(piece[k] >> 8))
+                break;                  /* a followed piece */
+            if (k == 3)
+                return 0;               /* a fifth piece */
+        }
+        if (piece[k] == 1) {
+            piece[k] = move;
+            continue;
+        }
+        int back = from == (uint8_t)piece[k];
+        piece[k] = (uint16_t)(from << 8 | (uint8_t)piece[k]);
+        if (!back)
+            continue;
+        if (k == 0 && piece[1] == 1) {
+            /* All pieces back. */
+            if (((*pos ^ parity) & 2) == 0)
+                return 1;
+            goto restart;
+        }
+        for (int j = k; j < 3; j++)
+            piece[j] = piece[j + 1];
+        piece[3] = 1;
+    }
+}
+
+/* 41B5: whether the position after the current ply's move repeats one
+ * since the last irreversible move, with the same side to move. */
+int psion_repeats(void)
+{
+    uint16_t pos = (uint16_t)(get16(0x7264) + get16(0x7076));
+    set8(0x5A4C, (uint8_t)pos);
+    return repeats_from(&pos, (uint8_t)pos);
+}
+
+/* 4186: the next random number (714E). */
+void psion_random_next(void)
+{
+    uint16_t x = get16(0x714E);
+    uint16_t b = (uint16_t)(x + 5);
+    b = (uint16_t)((b >> 7 | b << 9) ^ x);
+    uint16_t a = (uint16_t)((uint16_t)(x << 5 | x >> 11) - b);
+    set16(0x714E, (uint16_t)(x + a));
 }

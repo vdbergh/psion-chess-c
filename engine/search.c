@@ -554,8 +554,7 @@ L_1267:
     if (r->sf)
         goto L_1255;
 L_1276:
-    CALL(0x41B5, 0x1279);
-    if (r->zf)
+    if (psion_repeats())
         goto L_1247;
     r->ax = RW(0x7076);
     sub8(r, lo(r->ax), 2);
@@ -978,8 +977,7 @@ L_1530:
     log8(r, RB(r->bx) & 0x80);
     if (r->sf)
         goto L_14FB;
-    CALL(0x41B5, 0x153F);
-    if (r->zf)
+    if (psion_repeats())
         goto L_152D;
     CALL(0x2974, 0x1544);
     log16(r, r->bp);
@@ -1232,7 +1230,7 @@ L_10EF:
         goto L_10C7;
     push(r, r->si);
     for (;;) {
-        CALL(0x4186, 0x10F8);
+        psion_random_next();
         r->dx = log16(r, RW(r->si));
         if (r->dx == 0) {
             r->si = add16(r, r->si, 4);

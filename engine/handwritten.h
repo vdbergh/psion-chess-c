@@ -164,7 +164,8 @@ uint32_t psion_file_groups(struct psion_regs *r);        /* 4148 */
 /* engine/repeat.c: random numbers, repetitions, a piece's origin. */
 uint32_t psion_random(struct psion_regs *r);             /* 4186 */
 uint32_t psion_repetition_twice(struct psion_regs *r);   /* 41A1 */
-uint32_t psion_repetition_here(struct psion_regs *r);    /* 41B5 */
+int psion_repeats(void);                                 /* 41B5, readable */
+void psion_random_next(void);                            /* 4186, readable */
 uint32_t psion_repetition(struct psion_regs *r);         /* 41BC */
 uint32_t psion_origin_square(struct psion_regs *r);      /* 4373 */
 
