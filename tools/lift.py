@@ -67,6 +67,13 @@ HANDWRITTEN = {
     0x1B4B: ("psion_attacked_side", "ret"),
     0x1B69: ("psion_attacked_list", "ret"),
     0x1B6F: ("psion_attacked_more", "ret"),
+    0x206B: ("psion_check_reply", "ret"),
+    0x20B2: ("psion_king_escape", "ret"),
+    0x2117: ("psion_capture_checker", "ret"),
+    0x2162: ("psion_pinned", "ret"),
+    0x21BA: ("psion_interpose", "ret"),
+    0x2211: ("psion_en_passant_reply", "ret"),
+    0x223D: ("psion_block", "ret"),
 }
 
 

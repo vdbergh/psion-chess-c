@@ -55,4 +55,13 @@ uint32_t psion_attacked_side(struct psion_regs *r);      /* 1B4B */
 uint32_t psion_attacked_list(struct psion_regs *r);      /* 1B69 */
 uint32_t psion_attacked_more(struct psion_regs *r);      /* 1B6F */
 
+/* engine/escape.c: whether a side in check has a reply. */
+uint32_t psion_check_reply(struct psion_regs *r);        /* 206B */
+uint32_t psion_king_escape(struct psion_regs *r);        /* 20B2 */
+uint32_t psion_capture_checker(struct psion_regs *r);    /* 2117 */
+uint32_t psion_pinned(struct psion_regs *r);             /* 2162 */
+uint32_t psion_interpose(struct psion_regs *r);          /* 21BA */
+uint32_t psion_en_passant_reply(struct psion_regs *r);   /* 2211 */
+uint32_t psion_block(struct psion_regs *r);              /* 223D */
+
 #endif
