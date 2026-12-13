@@ -11,8 +11,32 @@
 
 #include "psion_engine.h"
 
+/* What a hand-written handler (one that ends with an indirect jump, see
+ * tools/lift.py) returns: HAND_JUMP | the address it jumps to. */
+#define HAND_JUMP 0x20000u
+/* The cont with which the check calls a handler's lifted version, so that
+ * it returns at its indirect jumps too (no code is at address 1). */
+#define HAND_STOP 0x0001u
+
+/* For hand-written code: call the lifted routine at entry, as the near
+ * call before `ret` would: push ret, run it, and check that it returns
+ * there. The registers are in *r. (engine/lifted.c) */
+void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
+
 /* engine/movegen.c */
 uint32_t psion_gen_moves(struct psion_regs *r);          /* 30B0 */
 uint32_t psion_gen_moves_except(struct psion_regs *r);   /* 30B4 */
+
+/* engine/sliders.c: the evaluation's handlers for the sliding pieces. */
+uint32_t psion_scan_bishop_white(struct psion_regs *r);  /* 2E2E */
+uint32_t psion_scan_queen_white(struct psion_regs *r);   /* 2E36 */
+uint32_t psion_scan_rook_white(struct psion_regs *r);    /* 2E3B */
+uint32_t psion_scan_bishop_black(struct psion_regs *r);  /* 2F6F */
+uint32_t psion_scan_queen_black(struct psion_regs *r);   /* 2F77 */
+uint32_t psion_scan_rook_black(struct psion_regs *r);    /* 2F7C */
+
+/* engine/evalend.c: the end of the evaluation (the black king's
+ * handler). */
+uint32_t psion_eval_finish(struct psion_regs *r);        /* 2A3B */
 
 #endif

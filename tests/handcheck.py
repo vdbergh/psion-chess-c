@@ -4,7 +4,10 @@
 version from the same state at every call, and stops at the first
 difference. The positions are chosen to reach every part of the rewritten
 code: both sides to move, castling both ways, en passant, promotions
-(with and without captures, and blocked), double steps.
+(with and without captures, and blocked), double steps, pins, and pawns
+on the seventh rank in pawn endings. Measured with gcov (2026-12-13),
+they reach every line of engine/movegen.c, sliders.c and evalend.c but
+the checks for faults.
 
 Usage: tests/handcheck.py PROGRAM [DEPTH]
 """
@@ -29,6 +32,18 @@ POSITIONS = [
     "fen 8/5P2/8/8/8/2k5/p7/4K3 w - - 0 1",
     "fen 2rr3k/pp3pp1/1nnqbN1p/3pN3/2pP4/2P3Q1/PPB4P/R4RK1 w - - 0 1",
     "fen 6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+    # Pawns on the seventh rank in pawn endings, the promotion square
+    # attacked by one or both kings; each side to move.
+    "fen k7/1P6/2K5/8/8/8/8/8 w - - 0 1",
+    "fen k7/1P6/2K5/8/8/8/8/8 b - - 0 1",
+    "fen 8/1P6/k7/8/8/8/8/7K w - - 0 1",
+    "fen 8/1P6/k7/8/8/8/8/7K b - - 0 1",
+    "fen 8/8/8/8/8/2k5/1p6/K7 w - - 0 1",
+    "fen 8/8/8/8/8/2k5/1p6/K7 b - - 0 1",
+    "fen 7k/8/8/8/8/K7/1p6/8 w - - 0 1",
+    "fen 7k/8/8/8/8/K7/1p6/8 b - - 0 1",
+    "fen k7/1PK5/8/8/8/8/8/8 b - - 0 1",
+    "fen 8/8/8/8/8/8/1pk5/K7 w - - 0 1",
 ]
 
 

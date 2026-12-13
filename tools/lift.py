@@ -37,14 +37,28 @@ SENTINEL = 0xFFFF   # return address pushed by psion_engine_call
 # takes over (see docs/harness.md).
 STOPS = "055C,075C,2591,2597,240B,241D,2420,244A,244D,252F,2532,2606,25D2"
 
-# Routines rewritten by hand (engine/handwritten.h): entry -> C function.
-# The lifted routine is still generated, as f_xxxx_lifted: f_xxxx calls the
-# hand-written one, except for an entry in the middle of the routine. With
-# -DPSION_CHECK_HANDWRITTEN, it runs both from the same state and checks
-# that they leave the same memory and registers.
+# Routines rewritten by hand (engine/handwritten.h): entry -> (C function,
+# kind). The lifted routine is still generated, as f_xxxx_lifted: f_xxxx
+# calls the hand-written one, except for an entry in the middle of the
+# routine. With -DPSION_CHECK_HANDWRITTEN, it runs both from the same state
+# and checks that they leave the same memory and registers.
+#
+# Kind "ret": a routine that returns (the C function returns the address
+# its ret pops). Kind "jump": a handler that ends with an indirect jump
+# (the threaded code of docs/stack.md, pattern 2): the C function returns
+# HAND_JUMP | the target, and f_xxxx jumps there as the lifted code would.
+# For the check, the lifted version is called with cont = HAND_STOP, and
+# then returns at its indirect jumps too.
 HANDWRITTEN = {
-    0x30B0: "psion_gen_moves",
-    0x30B4: "psion_gen_moves_except",
+    0x30B0: ("psion_gen_moves", "ret"),
+    0x30B4: ("psion_gen_moves_except", "ret"),
+    0x2E2E: ("psion_scan_bishop_white", "jump"),
+    0x2E36: ("psion_scan_queen_white", "jump"),
+    0x2E3B: ("psion_scan_rook_white", "jump"),
+    0x2F6F: ("psion_scan_bishop_black", "jump"),
+    0x2F77: ("psion_scan_queen_black", "jump"),
+    0x2F7C: ("psion_scan_rook_black", "jump"),
+    0x2A3B: ("psion_eval_finish", "ret"),
 }
 
 
@@ -458,7 +472,10 @@ class FuncLifter(Lifter):
                   else "")
 
     def indirect_jump(self, target):
-        return (f"{{ uint16_t t_ = {target}; SAVE; "
+        stop = ""
+        if HANDWRITTEN.get(self.entry, ("", ""))[1] == "jump":
+            stop = "if (cont == HAND_STOP) { return HAND_JUMP | t_; } "
+        return (f"{{ uint16_t t_ = {target}; SAVE; {stop}"
                 f"if (t_ == cont) {{ return t_; }} return enter(t_, r, cont); }}")
 
     def direct_call(self, t, nxt):
@@ -716,13 +733,25 @@ def write_functions(lifter, path):
             f.write("}\n")
         for e in sorted(HANDWRITTEN):
             fn = lifter.fn(e)
-            f.write(f"\n/* Routine {e:04X}, rewritten by hand: {HANDWRITTEN[e]}(). */\n"
+            cfn, kind = HANDWRITTEN[e]
+            f.write(f"\n/* Routine {e:04X}, rewritten by hand: {cfn}(). */\n"
                     f"static uint32_t {fn}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
-                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n"
-                    "#ifdef PSION_CHECK_HANDWRITTEN\n"
-                    f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {HANDWRITTEN[e]}, r, cont);\n"
-                    "#else\n    (void)cont;\n"
-                    f"    return {HANDWRITTEN[e]}(r);\n#endif\n}}\n")
+                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n")
+            if kind == "ret":
+                f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont);\n"
+                        "#else\n    (void)cont;\n"
+                        f"    return {cfn}(r);\n#endif\n}}\n")
+            else:
+                f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        f"    uint32_t res = check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP);\n"
+                        "#else\n"
+                        f"    uint32_t res = {cfn}(r);\n#endif\n"
+                        "    if (res & HAND_JUMP) {\n"
+                        "        uint16_t t = (uint16_t)res;\n"
+                        "        if (t == cont)\n            return t;\n"
+                        "        return enter(t, r, cont);\n    }\n"
+                        "    return res;\n}\n")
         f.write("\n/* Start the code at ip: in the routine that owns it, or a host call\n"
                 " * (a stub) followed by a return. */\n"
                 "static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont)\n{\n"
@@ -747,6 +776,10 @@ def write_functions(lifter, path):
                 "        if (res & STOPPED) {\n            stops_ = outer;\n            return (uint16_t)res;\n        }\n"
                 f"        if (res == 0x{SENTINEL:04X}) {{\n            stops_ = outer;\n            return 0;\n        }}\n"
                 "        res = enter((uint16_t)res, r, 0);\n    }\n}\n\n")
+        f.write("void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r)\n"
+                "{\n    r->sp = (uint16_t)(r->sp - 2);\n    psion_ww(r->sp, ret);\n"
+                "    if (enter(entry, r, ret) != ret)\n"
+                "        psion_fault(entry, \"routine called from hand-written code returned elsewhere\");\n}\n\n")
         f.write("void psion_engine_call(uint16_t entry, struct psion_regs *r)\n"
                 "{\n    run(entry, 0, 1, r);\n}\n\n"
                 "uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r)\n"

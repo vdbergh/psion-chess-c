@@ -126,6 +126,19 @@ check, and are not in the source.
      its lifted version. *In progress* (2026-12-13), in the order of
      [stack.md](stack.md#order-for-phase-6b):
      - the move generator (`30B0`..`33D8`): *done*, `engine/movegen.c`.
+     - the evaluation's handlers for the sliding pieces
+       (`2E2E`..`30AF`): *done*, `engine/sliders.c`;
+     - the end of the evaluation, the black king's handler
+       (`2A3B`..`2CDD` with `2993`..`2A39` and `2CDE`..`2E2D`): *done*,
+       `engine/evalend.c`. It covers king safety, the pinned pieces,
+       the pawn structure, the exchanges and the score;
+     - the start of the evaluation and its small handlers (`2974`,
+       `2989`, `298C`): next. With them, the whole evaluation is one C
+       function, and the threaded code can become a loop.
+
+     The test positions of `tests/handcheck.py` reach every line of the
+     hand-written files except the checks for faults (measured with
+     gcov, with `_exit` wrapped so that the counts are written).
 
      The mechanism is described in [lifter.md](lifter.md):
      - `tools/lift.py` has a table of the routines rewritten by hand

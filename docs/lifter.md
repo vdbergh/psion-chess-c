@@ -66,6 +66,18 @@
   - with `-DPSION_CHECK_HANDWRITTEN` (`make handcheck`), `f_xxxx` runs
     both from the same state, compares all of memory and the
     registers, and stops the program at the first difference.
+
+  A hand-written routine is one of two kinds:
+  - **"ret"**, a routine that returns. Its C function returns the
+    address its `ret` pops.
+  - **"jump"**, a handler of the threaded code that ends with an
+    indirect jump (`lodsw; jmp ax`). Its C function returns
+    `HAND_JUMP` | the target, and `f_xxxx` makes the jump as the lifted
+    code would. For the check, the lifted version is called with
+    `cont` = `HAND_STOP`, so that it returns at its indirect jump too
+    and both are compared at the same point. Otherwise each check would
+    run the rest of the thread twice, and the checks nested inside it
+    would multiply that.
 - **Memory** is the machine model's 64 KB data segment
   (`machine/machine.h`). The engine uses no segment registers or
   overrides, and SS = ES = DS, so every address is an offset into that
