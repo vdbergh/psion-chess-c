@@ -636,9 +636,10 @@ L_13AC:
     r->dx = RW(r->di);
     if (r->bx == r->dx)
         goto L_13EB;
-    CALL(0x1A51, 0x13BA);
-    if (r->zf)
+    if (!move_possible(r->dx)) {
+        r->dx = 0;
         goto L_1399;
+    }
     WW(r->si, r->dx);
     CALL(0x1C5C, 0x13C1);
     if (r->bp == 0)

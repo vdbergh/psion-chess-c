@@ -527,16 +527,14 @@ legal: {
              * other side's move in between can be taken back (1A51). */
             uint16_t between = get16((uint16_t)(hist - 4));
             if (!(between & 0x1111)) {
-                r->ax = back;
-                r->bp = bp;
-                r->si = entry;
-                r->dx = swap_bytes(between);
                 set8(V_SIDE, (uint8_t)~get8(V_SIDE));
-                psion_call(0x1A51, 0x1E7A, r);
+                int back_too = move_possible(swap_bytes(between));
                 set8(V_SIDE, (uint8_t)~get8(V_SIDE));
                 set8(0x5A68, 0x02);
-                r->ax = r->bp;
-                r->bp = r->zf ? 0x0002 : 0xFF02;
+                r->dx = back_too ? swap_bytes(between) : 0;
+                r->zf = !back_too;
+                r->ax = bp;
+                r->bp = back_too ? 0xFF02 : 0x0002;
                 return HAND_RET;
             }
             flags16(r, between & 0x1111, 0);

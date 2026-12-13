@@ -27,16 +27,9 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
 
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 /* jbe and ja, after a cmp */
-static int step(const struct psion_regs *r) { return r->df ? -2 : 2; }
-
 /* 17BC: a score (minus `score`) better than the bound at `bound_at`:
  * the new bound, and the move at `entry` as the ply's killer (if quiet:
  * neither of the bits 3 of its fourth byte) and, below the ply 11h, as
