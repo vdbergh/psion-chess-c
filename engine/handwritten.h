@@ -70,4 +70,14 @@ uint32_t psion_copy_line(struct psion_regs *r);          /* 1192 */
 uint32_t psion_best_first(struct psion_regs *r);         /* 11A6 */
 uint32_t psion_keep_lines(struct psion_regs *r);         /* 1213 */
 
+/* engine/helpers.c: small helpers of the search. */
+uint32_t psion_square_64(struct psion_regs *r);          /* 0D80 */
+uint32_t psion_square_board(struct psion_regs *r);       /* 0D74 */
+uint32_t psion_clear_copy_square(struct psion_regs *r);  /* 0D49 */
+uint32_t psion_next_ply(struct psion_regs *r);           /* 28D2 */
+uint32_t psion_square_tables(struct psion_regs *r);      /* 28FC */
+uint32_t psion_copy_board(struct psion_regs *r);         /* 2956 */
+uint32_t psion_copy_board_5A00(struct psion_regs *r);    /* 2953 */
+uint32_t psion_search_start(struct psion_regs *r);       /* 2937 */
+
 #endif

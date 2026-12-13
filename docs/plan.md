@@ -142,7 +142,10 @@ check, and are not in the source.
        `engine/attacked.c`), and the test whether a side in check has a
        reply (`206B`..`223D`, `engine/escape.c`), and the bookkeeping of
        the root moves and their lines (`1166`..`1213`,
-       `engine/rootlist.c`): *done*. Next: the rest
+       `engine/rootlist.c`), and small helpers: the square conversions
+       (`0D49`..`0D80`), the step to the next ply (`28D2`), the square
+       tables (`28FC`) and the copies of the board (`2937`..`2956`),
+       `engine/helpers.c`: *done*. Next: the rest
        of them (the list: `tools/regsig.py`; done ones are in
        `HANDWRITTEN` in `tools/lift.py`), then make, unmake and the
        search's frames together.
@@ -152,8 +155,11 @@ check, and are not in the source.
      in which bytes are read before being written, which is what the
      validation compares. The test positions of `tests/handcheck.py`
      reach every line of the hand-written files except the checks for
-     faults and one store in `attacked.c` (measured with gcov, with
-     `_exit` wrapped so that the counts are written).
+     faults, one store in `attacked.c`, the en-passant reply and one
+     order of `escape.c`, and the rotation of the root list in
+     `rootlist.c` (`11F8`: the iterations whose counter 5A67 has its low
+     two bits clear), measured with gcov, with `_exit` wrapped so that
+     the counts are written.
 
      The mechanism is described in [lifter.md](lifter.md):
      - `tools/lift.py` has a table of the routines rewritten by hand

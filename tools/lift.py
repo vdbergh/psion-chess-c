@@ -78,6 +78,14 @@ HANDWRITTEN = {
     0x1192: ("psion_copy_line", "ret"),
     0x11A6: ("psion_best_first", "ret"),
     0x1213: ("psion_keep_lines", "ret"),
+    0x0D80: ("psion_square_64", "ret"),
+    0x0D74: ("psion_square_board", "ret"),
+    0x0D49: ("psion_clear_copy_square", "ret"),
+    0x28D2: ("psion_next_ply", "ret"),
+    0x28FC: ("psion_square_tables", "ret"),
+    0x2956: ("psion_copy_board", "ret"),
+    0x2953: ("psion_copy_board_5A00", "ret"),
+    0x2937: ("psion_search_start", "ret"),
 }
 
 
