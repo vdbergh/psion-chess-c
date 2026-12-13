@@ -62,26 +62,72 @@ real stack, so it can be done on its own. The list's layout (4-byte
 entries, filled downwards, ending in 0) stays the same, because the
 search reads it (`sub si,4` at `0DAA`).
 
-### 2. Threaded piece lists (evaluation, attack updates)
+### 2. Threaded piece lists (evaluation, move generation)
 
-`2974`/`298C` start a side's pieces:
-1. They load SI from `5A48` or `5A4A` (the first piece of each side's
-   list) and `lodsw; jmp ax`.
-2. Each list entry starts with the address of the handler for that
-   piece's type (from the table at `073E`).
-3. Each handler deals with its piece (a slider scans its rays,
-   `2E2E`..`2F6F`) and ends with the same `lodsw; jmp ax`, Forth's
-   `NEXT`. So the list is a threaded-code program.
+**The piece lists.** Each side has a list of piece slots:
+- white's at `6700`..`671E`, black's at `6780`..`679E`;
+- each list is filled downwards from its king, which is added first
+  (`3439`, with a check that each side has exactly one king);
+- a slot at `bx` holds four words:
 
-Make and unmake keep the start pointers up to date (`1D47`, `204A`).
+  | Word | Contents | From |
+  |---|---|---|
+  | `[bx]` | the piece's evaluation handler | `073E` table, word 0 |
+  | `[bx+20]` | its move-generation handler | word 1 |
+  | `[bx+40]` | its square | |
+  | `[bx+60]` | a word of flags | word 2 |
+
+  The table at `073E` has one 8-byte row per piece code AND `B8h`.
+  Word 3 of the row is the base of the piece's value table, which
+  set-up uses (`34F6`).
+
+Set-up adds the pieces in a fixed order: the kings, then types `10`,
+`08` and `18`. It then stores the list heads at `5A48` and `5A4A`
+(`345E`), and adds types `20` and `28` after that, below the heads.
+
+**Evaluation runs a list as threaded code.** `2974` pushes SI and a
+zero and enters white's list at its head: `mov si,[5A48]; lodsw; jmp
+ax`. Each handler deals with its piece, for example a slider scans its
+rays (`2E2E`..`2F6F`). It then ends with `lodsw; jmp ax`, Forth's
+`NEXT`, which goes to the next slot's handler. The handlers are:
+- `2989`, a bare `NEXT`: for the piece types that have no evaluation of
+  their own. Make also puts it into a captured piece's slot (`1C99`),
+  so captured pieces are skipped rather than removed. The
+  move-generation word gets `30DA`, which skips the slot the same way.
+- the white king's `298C`: `mov si,[5A4A]; lodsw; jmp ax`, which goes
+  on with black's list;
+- the black king's `2A3B`, which finishes the evaluation.
+
+In a running search, all 3,563 evaluations went through `298C`, `2A3B`
+and `2B29`, and returned to the caller of `2974` with SP back where it
+was. The three apparent exceptions were cases where the log missed a
+return point.
+
+Make and unmake keep the list heads up to date (`1D47`, `204A`), for
+example when a promotion adds a slot. Move generation works the same
+way, from the handlers in the `[bx+20]` words (`3146`..`3213`, and the
+kings' `3320`/`3325`, which end the list).
+
 This accounts for most of the hot routines that are not clean: `2974`,
-`298C`, `2993`..`2A3B`, `2B1E`/`2B62`, `2E2E`..`2F7C`,
-`3146`..`3213`.
+`298C`, `2993`..`2A3B`, `2B1E`/`2B62`, `2E2E`..`2F7C`, `3146`..`3213`.
 
-**In C:** a loop over the list,
-`for (p = start; ; p += n) if (handler[p->type](p)) break;` or a
-`switch` on the piece type. Before converting, the way the list ends
-must be found: the last handler, or the word pushed at `2984`.
+**In C:**
+
+```c
+for (slot = head[side]; ; slot++) {
+    switch (slot->eval) {
+    case SKIP:  break;                        /* 2989 */
+    case KING_W: slot = head[BLACK] - 1; break; /* 298C */
+    case KING_B: finish(); return;            /* 2A3B */
+    case SLIDER_...: ...                      /* 2E2E.. */
+    }
+}
+```
+
+Here the handler addresses become an enum, set from the piece-type
+table, and the threaded order (from the head up to the king) is kept,
+because it decides the order of evaluation. The slot layout stays as
+it is for now, because the rest of the code reads it by address.
 
 ### 3. Make and unmake: undo blocks on the caller's stack
 
