@@ -140,7 +140,9 @@ check, and are not in the source.
        the attack tables (`1F16`, `1F4A`, `engine/attacks.c`) and the
        test whether a square is attacked (`1B1D`..`1B6F`,
        `engine/attacked.c`), and the test whether a side in check has a
-       reply (`206B`..`223D`, `engine/escape.c`): *done*. Next: the rest
+       reply (`206B`..`223D`, `engine/escape.c`), and the bookkeeping of
+       the root moves and their lines (`1166`..`1213`,
+       `engine/rootlist.c`): *done*. Next: the rest
        of them (the list: `tools/regsig.py`; done ones are in
        `HANDWRITTEN` in `tools/lift.py`), then make, unmake and the
        search's frames together.

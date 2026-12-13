@@ -74,6 +74,10 @@ HANDWRITTEN = {
     0x21BA: ("psion_interpose", "ret"),
     0x2211: ("psion_en_passant_reply", "ret"),
     0x223D: ("psion_block", "ret"),
+    0x1166: ("psion_keep_line", "ret"),
+    0x1192: ("psion_copy_line", "ret"),
+    0x11A6: ("psion_best_first", "ret"),
+    0x1213: ("psion_keep_lines", "ret"),
 }
 
 

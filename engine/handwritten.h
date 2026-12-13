@@ -64,4 +64,10 @@ uint32_t psion_interpose(struct psion_regs *r);          /* 21BA */
 uint32_t psion_en_passant_reply(struct psion_regs *r);   /* 2211 */
 uint32_t psion_block(struct psion_regs *r);              /* 223D */
 
+/* engine/rootlist.c: the root moves and their lines. */
+uint32_t psion_keep_line(struct psion_regs *r);          /* 1166 */
+uint32_t psion_copy_line(struct psion_regs *r);          /* 1192 */
+uint32_t psion_best_first(struct psion_regs *r);         /* 11A6 */
+uint32_t psion_keep_lines(struct psion_regs *r);         /* 1213 */
+
 #endif
