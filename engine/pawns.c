@@ -208,7 +208,7 @@ uint32_t psion_pawn_pattern(struct psion_regs *r)
         r->bx = inc16(r, r->bx);
         flags8(r, al, 0);
     } while (al != 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3D74 */
@@ -232,7 +232,7 @@ uint32_t psion_pawn_pairs(struct psion_regs *r)
         r->ax ^= 0xEEEE;
         flags16(r, r->ax, 0);
         if (!(r->ax & 0x8000))
-            return pop(r);
+            return HAND_RET;
     }
     /* 3D8C */
     push(r, r->bx);
@@ -246,7 +246,7 @@ uint32_t psion_pawn_pairs(struct psion_regs *r)
     mem8(r, (uint16_t)(r->bx + 0x6300), add8, 0x0A);
     mem8(r, (uint16_t)(r->bx + 0x6310), sub8, 0x0A);
     r->bx = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3DA7 */
@@ -280,7 +280,7 @@ uint32_t psion_pawn_neighbours(struct psion_regs *r)
         t = test_mem(r, (uint16_t)(si + 2), 0xFF);
         if (t != 0 && EVEN(t)) {
             r->bp = pop(r);
-            return pop(r);
+            return HAND_RET;
         }
     }
     /* 3DE6 */
@@ -291,7 +291,7 @@ uint32_t psion_pawn_neighbours(struct psion_regs *r)
     if (test_mem(r, (uint16_t)(r->bp + si - 0x1E), 0xFF))
         mem8(r, (uint16_t)(r->bp + si - 0x1E), add8, al);
     r->bp = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* xor al,dh; js (the colour's pawn); and al,28h; cmp al,28h */
@@ -501,7 +501,7 @@ uint32_t psion_passed_pawn(struct psion_regs *r)
         flags16(r, r->ax, 0);
     } while (r->ax != 0);
     r->bp = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3F9D */
@@ -512,7 +512,7 @@ uint32_t psion_pawn_file(struct psion_regs *r)
     flags8(r, al, 0);
     if (al != 0) {
         if (EVEN(al))
-            return pop(r);                      /* a piece */
+            return HAND_RET;                      /* a piece */
         al &= 0x28;
         al = sub8(r, al, 0x28);
         set_lo(&r->ax, al);
@@ -538,19 +538,19 @@ uint32_t psion_pawn_file(struct psion_regs *r)
                 flags8(r, al, 0);
                 if (al != 0) {
                     if (EVEN(al))
-                        return pop(r);
+                        return HAND_RET;
                     al &= 0x28;
                     set_lo(&r->ax, al);
                     sub8(r, al, 0x28);
                     if (r->zf)
-                        return pop(r);
+                        return HAND_RET;
                 }
             }
         }
     }
     /* 3FC7 */
     if (!test_mem(r, (uint16_t)(r->bx + r->di), 0xFF))
-        return pop(r);
+        return HAND_RET;
     mem8(r, (uint16_t)(r->bx + r->di), add8, hi(r->ax));
     uint8_t t = test_mem(r, (uint16_t)(r->bx + 2), 0xFF);
     if (t == 0 || !EVEN(t))
@@ -558,7 +558,7 @@ uint32_t psion_pawn_file(struct psion_regs *r)
     t = test_mem(r, (uint16_t)(r->bx - 2), 0xFF);
     if (t == 0 || !EVEN(t))
         mem8(r, (uint16_t)(r->bx + r->di - 2), add8, hi(r->ax));
-    return pop(r);
+    return HAND_RET;
 }
 
 static uint8_t shr8(struct psion_regs *r, uint8_t a)
@@ -639,7 +639,7 @@ done:
         cl = inc8(r, cl);
         set_lo(&r->cx, cl);
     } while (cl != 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 411D: the table at 6C00, then 6B00 from SI and 6A00 from BP. */
@@ -675,8 +675,8 @@ static uint32_t file_tables(struct psion_regs *r)
     } while (cl != 0);
     r->di = 0x6B00;
     push(r, r->si);
-    push(r, 0x4144);
-    if (psion_file_groups(r) != 0x4144)
+    (void)0x4144;
+    if (psion_file_groups(r) != HAND_RET)
         psion_fault(0x4141, "4148 returned elsewhere");
     r->di = 0x6A00;
     r->bp = pop(r);

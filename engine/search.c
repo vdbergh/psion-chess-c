@@ -145,9 +145,10 @@ uint32_t psion_subsearch(struct psion_regs *r)
             continue;
         }
         if (r->sf) {
-            /* 0D99: a cutoff: the caller's cutoff path */
+            /* 0D99: a cutoff: the caller's cutoff path (its two words
+             * dropped; Lang's code drops the return address too) */
             call(r, 0x1FB8, 0x0D9C);
-            r->sp = add16(r, r->sp, 6);
+            r->sp = add16(r, r->sp, 4);
             return HAND_JUMP | 0x14CA;
         }
         /* Deeper: into the sorted list by the score. */
@@ -203,7 +204,7 @@ uint32_t psion_subsearch(struct psion_regs *r)
         r->si = pop(r);
         r->bp = 0;
         flags16(r, 0, 0);
-        return pop(r);
+        return HAND_RET;
     }
     r->bx = 1;
     r->cx = 0x0A;
@@ -289,7 +290,7 @@ uint32_t psion_subsearch(struct psion_regs *r)
     } while (r->cx != 0);
     r->si = r->bx;
     flags16(r, r->bp, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
@@ -382,7 +383,7 @@ static uint32_t ply_1799(struct psion_regs *r)
     sub16(r, r->bp, r->dx);
     if (below_or_equal(r)) {
         set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | 0x80)));     /* 1754 */
-        return pop(r);
+        return HAND_RET;
     }
     set_lo(&r->cx, 0);
     log8(r, RB(r->si + 3) & 0xC0);
@@ -406,12 +407,10 @@ static uint32_t ply_1799(struct psion_regs *r)
     xchg(&r->bp, &r->ax);
     if (r->zf) {
         psion_lifted_call(0x17BC, 0x1734, r);
-        r->ax = pop(r);
         psion_lifted_call(0x1FB8, 0x1738, r);
         return HAND_JUMP | 0x14BA;
     }
     psion_lifted_call(0x17BC, 0x174A, r);
-    r->ax = pop(r);
     psion_lifted_call(0x1FB8, 0x174E, r);
     r->si = sub16(r, r->si, 4);
     return HAND_JUMP | 0x1470;
@@ -482,12 +481,13 @@ uint32_t psion_ply_mate(struct psion_regs *r)
  * can leave into the search), the others through their wrappers. */
 static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
 {
+    uint32_t res = 0;
     uint32_t (*f)(struct psion_regs *) = 0;
     switch (entry) {
     case 0x175A: f = psion_ply_budget_4; break;
-    case 0x175D: push(r, ret); return ply_budget(r, 1);
+    case 0x175D: res = ply_budget(r, 1); break;
     case 0x1778: f = psion_ply_budget; break;
-    case 0x177B: push(r, ret); return ply_budget(r, 0);
+    case 0x177B: res = ply_budget(r, 0); break;
     case 0x1796: f = psion_ply_mate; break;
     case 0x1799: f = ply_1799; break;
     case 0x1706:
@@ -499,10 +499,12 @@ static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
         return 0;
     default: f = psion_ply_after_evaluation(entry);
     }
-    if (!f)
-        return psion_lifted_call_res(entry, ret, r);
-    push(r, ret);
-    return f(r);
+    if (res == 0) {
+        if (!f)
+            return psion_lifted_call_res(entry, ret, r);
+        res = f(r);
+    }
+    return res == HAND_RET ? ret : res;
 }
 
 /* A call of the ply's routine in the loop: its exits are jumps there. */
@@ -593,7 +595,7 @@ L_1276:
         goto L_12D6;
     CALL(0x0AFD, 0x12C8);
     CALL(0x1FB8, 0x12CB);
-    return pop(r);                      /* the time is up */
+    return HAND_RET;                      /* the time is up */
 L_12CC:
     xchg(&r->bp, &r->ax);
     CALL(0x1FB8, 0x12D0);
@@ -800,11 +802,10 @@ L_13EB:
     if (!below_or_equal(r))
         goto L_14FE;
     {
-        push(r, 0x1411);
         uint32_t res = psion_subsearch(r);
         if (res == (HAND_JUMP | 0x14CA))
             goto L_14CA;
-        if (res != 0x1411)
+        if (res != HAND_RET)
             return res;
     }
     if (r->zf)
@@ -859,7 +860,7 @@ L_145C:
     WB(0x7076, 2);
     r->ax = (uint16_t)(r->ax + 1);
     flags16(r, r->ax, r->cf);
-    return pop(r);
+    return HAND_RET;
 L_1466:
     return HAND_JUMP | 0x1147;          /* a root move failed high */
 L_1469:
@@ -1109,7 +1110,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
 L_103B:
     CALL(0x0D8C, 0x103E);
     if (r->zf)
-        return pop(r);                  /* no legal move */
+        return HAND_RET;                  /* no legal move */
 L_1041:
     xchg(&r->bp, &r->ax);
     WW(0x704E, r->ax);
@@ -1154,11 +1155,10 @@ L_107E:
 L_1089:
     push(r, r->si);
     {
-        push(r, 0x108D);
         uint32_t res = psion_iteration_search(r);
         if (res == (HAND_JUMP | 0x1147))
             goto L_1147;
-        if (res != 0x108D)
+        if (res != HAND_RET)
             return res;
     }
     r->si = pop(r);
@@ -1218,13 +1218,13 @@ L_10C7:
     r->di = RW(0x7264);
     stosw(r);
     r->ax = inc16(r, r->ax);
-    return pop(r);
+    return HAND_RET;
 L_10E7:
     r->ax = 0;
     flags16(r, 0, 0);
     r->di = RW(0x7264);
     stosw(r);
-    return pop(r);
+    return HAND_RET;
 L_10EF:
     /* Level 0: a random choice among the moves within reach of the
      * best (4186). */
@@ -1279,8 +1279,6 @@ L_1147:
     /* A root move failed high (from 1466): it goes first, and the
      * iteration is searched again with the window from the new score. */
     CALL(0x11A6, 0x114A);
-    r->sp = inc16(r, r->sp);
-    r->sp = inc16(r, r->sp);
     r->di = 0x704C;
     r->ax = 0;
     flags16(r, 0, 0);

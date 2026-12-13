@@ -57,23 +57,10 @@ static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
 static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
 
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
-
 static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
 {
-    push(r, ret);
-    if (f(r) != ret)
+    (void)ret;
+    if (f(r) != HAND_RET)
         psion_fault(ret, "king tables returned elsewhere");
 }
 
@@ -186,7 +173,7 @@ static uint32_t list_into_table(struct psion_regs *r)
         set_lo(&r->ax, al);
         flags8(r, al, 0);
     } while (al != 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3B22 */
@@ -241,7 +228,7 @@ static uint32_t list_score(struct psion_regs *r)
             set_hi(&r->ax, add8(r, hi(r->ax), lo(r->cx)));
     }
     set_hi(&r->ax, sub8(r, hi(r->ax), 9));
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3B4B */
@@ -271,7 +258,7 @@ static uint32_t files_ahead(struct psion_regs *r,
         set_lo(&r->ax, al);
         flags8(r, al, 0);
         if (al != 0 && EVEN(al))
-            return pop(r);
+            return HAND_RET;
         mem8(r, (uint16_t)(r->bx + r->si), op, hi(r->ax));
         mem8(r, (uint16_t)(r->bx + r->di), op, hi(r->ax));
         al &= 0x28;
@@ -280,7 +267,7 @@ static uint32_t files_ahead(struct psion_regs *r,
         if (r->zf) {
             set_hi(&r->ax, dec8(r, hi(r->ax)));
             if (hi(r->ax) == 0)
-                return pop(r);
+                return HAND_RET;
         }
     }
 }

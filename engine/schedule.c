@@ -152,13 +152,13 @@ uint32_t psion_time_used(struct psion_regs *r)
         if (!r->sf) {
             mul16(r, r->bx);
             WW(0x7268, r->ax);
-            return pop(r);
+            return HAND_RET;
         }
     }
     r->ax = 0;
     flags16(r, 0, 0);
     WW(0x7268, r->ax);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 0EB1 */
@@ -174,7 +174,7 @@ uint32_t psion_time_for_move(struct psion_regs *r)
         set_lo(&r->ax, level);
         flags8(r, level, 0);
         if (level & 0x80)
-            return pop(r);                      /* F43: jmp 0AFD (ret) */
+            return HAND_RET;                      /* F43: jmp 0AFD (ret) */
         uint8_t al = RB(r->bx + level);         /* xlat */
         set_lo(&r->ax, al);
         flags8(r, al, 0);
@@ -197,8 +197,8 @@ uint32_t psion_time_for_move(struct psion_regs *r)
         /* 0EAD: the schedule is behind: count it again (0E84) and
          * start over. */
         r->ax = pop(r);
-        push(r, 0x0EB1);
-        if (psion_time_used(r) != 0x0EB1)
+        (void)0x0EB1;
+        if (psion_time_used(r) != HAND_RET)
             psion_fault(0x0EAE, "0E84 returned elsewhere");
     }
     r->dx = 0;
@@ -250,14 +250,14 @@ uint32_t psion_time_for_move(struct psion_regs *r)
         set_lo(&r->ax, m);
         flags8(r, m & 1, 0);
         if (!(m & 1))
-            return pop(r);
+            return HAND_RET;
         uint8_t t = RB(r->si - 4) & 1;
         flags8(r, t, 0);
         if (t)
-            return pop(r);
+            return HAND_RET;
         sub8(r, RB(0x5A6E), m);
         if (!r->zf)
-            return pop(r);
+            return HAND_RET;
     }
     /* F34: three quarters of the normal time (plus one). */
     r->ax = RW(0x5A78);
@@ -267,7 +267,7 @@ uint32_t psion_time_for_move(struct psion_regs *r)
     r->ax = sub16(r, r->ax, r->cx);
     r->ax = inc16(r, r->ax);
     WW(0x5A78, r->ax);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* F56: the step in DL; 714C from the table at 0408. Entered with the
@@ -289,7 +289,7 @@ static uint32_t set_step(struct psion_regs *r)
     al = (uint8_t)(lo(r->ax) | 1);
     set_lo(&r->ax, al);
     flags8(r, al, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* F6F: no further iteration. */
@@ -297,7 +297,7 @@ static uint32_t stop(struct psion_regs *r)
 {
     set_lo(&r->ax, 0);
     flags8(r, 0, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 0F46 */
@@ -413,5 +413,5 @@ uint32_t psion_window(struct psion_regs *r)
     WW(0x713A, r->ax);
     WW(r->di, r->ax);
     r->di = (uint16_t)(r->di + step);
-    return pop(r);
+    return HAND_RET;
 }

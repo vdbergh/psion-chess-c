@@ -148,7 +148,7 @@ uint32_t psion_new_bound(struct psion_regs *r)
         }
     }
     flags8(r, lo(r->cx), 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 17F6 */
@@ -163,7 +163,7 @@ uint32_t psion_after_move(struct psion_regs *r)
         WB(r->si + 3, b);
         flags8(r, b, 0);
         flags8(r, 4, 0);
-        return pop(r);
+        return HAND_RET;
     }
     uint8_t al = RB(r->si + 3);
     set_lo(&r->ax, al);
@@ -188,13 +188,13 @@ uint32_t psion_after_move(struct psion_regs *r)
             /* 1817 */
             set_lo(&r->ax, 0);
             flags8(r, 0, 0);
-            return pop(r);
+            return HAND_RET;
         }
     }
     /* 181D */
     r->ax = 1;
     flags16(r, 1, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 195B */
@@ -238,7 +238,7 @@ uint32_t psion_ply_schedule(struct psion_regs *r)
             r->di = (uint16_t)(r->di + step(r));
         }
         r->si = pop(r);
-        return pop(r);
+        return HAND_RET;
     }
     /* 1992: the step a multiple of 4: that many /2 plies of 163A, then
      * 1706 and 1754. */
@@ -262,21 +262,21 @@ uint32_t psion_ply_schedule(struct psion_regs *r)
     stosw(r);
     r->ax = 0x1754;
     stosw(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* The two ends of 1A51. */
 static uint32_t possible(struct psion_regs *r)
 {
     flags16(r, r->dx, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 static uint32_t impossible(struct psion_regs *r)
 {
     r->dx = 0;
     flags16(r, 0, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1B16: a capture: the piece on the square must be the other side's. */

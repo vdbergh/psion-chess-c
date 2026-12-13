@@ -49,19 +49,6 @@
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
 
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
-
 static void flags8(struct psion_regs *r, uint8_t res, int cf)
 {
     r->cf = (uint8_t)cf;
@@ -109,8 +96,8 @@ static int above(const struct psion_regs *r) { return !r->cf && !r->zf; }
 /* call 2974, returning to ret */
 static void evaluate(struct psion_regs *r, uint16_t ret)
 {
-    push(r, ret);
-    if (psion_evaluate(r) != ret)
+    (void)ret;
+    if (psion_evaluate(r) != HAND_RET)
         psion_fault(ret, "2974 returned elsewhere");
 }
 
@@ -123,7 +110,7 @@ static uint32_t deeper(struct psion_regs *r)
     flags16(r, 0, 0);
     r->ax = 1;
     flags16(r, 1, r->cf);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1916, 194B, 1958, 1817: done (AL = 0). */
@@ -131,7 +118,7 @@ static uint32_t done(struct psion_regs *r)
 {
     set_lo(&r->ax, 0);
     flags8(r, 0, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 18D7, 17F3: a cutoff (AL bit 7). */
@@ -140,7 +127,7 @@ static uint32_t cutoff(struct psion_regs *r)
     uint8_t al = (uint8_t)(lo(r->ax) | 0x80);
     set_lo(&r->ax, al);
     flags8(r, al, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 18F4: mark the move, and deeper. */
@@ -159,7 +146,7 @@ static uint32_t mark(struct psion_regs *r)
     WB(r->si + 3, b);
     flags8(r, b, 0);
     flags8(r, 4, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1633 */
@@ -406,10 +393,10 @@ static uint32_t quiescence(struct psion_regs *r)
             return done(r);
         if (test8(r, al, 0x40)) {
             test8(r, RB(r->si), 0x01);
-            return pop(r);
+            return HAND_RET;
         }
         test8(r, al, 0x20);
-        return pop(r);
+        return HAND_RET;
     }
     uint8_t al = (uint8_t)(RB(0x5A71) & 0xF8);
     set_lo(&r->ax, al);

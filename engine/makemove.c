@@ -62,8 +62,8 @@ static uint16_t pop(struct psion_regs *r)
 
 static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
 {
-    push(r, ret);
-    if (f(r) != ret)
+    (void)ret;
+    if (f(r) != HAND_RET)
         psion_fault(ret, "make: a routine returned elsewhere");
 }
 
@@ -259,7 +259,7 @@ L_2011:
         goto L_1FBC;
     WW(0x5A42, r->ax);
     end_block();
-    return pop(r);
+    return HAND_RET;
 L_201D:
     /* A promotion taken back: the pawn's handlers again, and the end of
      * the side's piece list (5A48/5A4A) if it was the queen's slot. */
@@ -321,7 +321,7 @@ static uint32_t not_legal(struct psion_regs *r)
 {
     r->bp = 0;
     flags16(r, 0, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 static uint32_t make_move(struct psion_regs *r);
@@ -364,7 +364,7 @@ static uint32_t answer_check(struct psion_regs *r)
         return make_move(r);            /* en passant of the checker */
     r->bp = 0;
     flags16(r, 0, 0);
-    return pop(r);
+    return HAND_RET;
 L_1BEE:
     /* Does the move block the checker's line to the king? */
     r->di = 0x055C;
@@ -622,7 +622,7 @@ L_1DF2:
     r->ax = 2;
     WB(0x5A68, lo(r->ax));
     xchg(&r->bp, &r->ax);
-    return pop(r);
+    return HAND_RET;
 L_1DFD:
     xchg(&r->bx, &r->ax);
     set_hi(&r->cx, hi(r->ax));
@@ -709,7 +709,7 @@ L_1E68:
     WB(0x5A72, (uint8_t)~RB(0x5A72));
     WB(0x5A68, lo(r->ax));
     xchg(&r->bp, &r->ax);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1C5C */

@@ -98,9 +98,23 @@
   once per call either way; it is left out inside the check's two runs
   (the adapter may run Psion's clock from it).
 
-  A hand-written routine is one of two kinds:
-  - **"ret"**, a routine that returns. Its C function returns the
-    address its `ret` pops.
+  A hand-written routine does not use the machine stack for its return
+  address: where Lang's code returns, its C function returns `HAND_RET`.
+  When lifted code calls it, the wrapper takes the return address off
+  the stack first and gives it back after (`call_hand`). Hand-written
+  code calls a routine with `psion_call(entry, ret, r)`: a hand-written
+  one directly (with its hook and, in the check build, its check, in
+  which the lifted run alone gets a return address pushed), a lifted one
+  with `ret` pushed. The check leaves out the stack from the return
+  address down (`300h` bytes): what the two versions leave there is dead
+  after the return, and differs.
+
+  A hand-written routine is one of three kinds:
+  - **"ret"**, a routine that returns (`HAND_RET`).
+  - **"search"**, a part of the search, not checked call by call (its
+    calls reach the clock and the keyboard; `make handdiff` compares
+    whole searches); a non-local exit returns `HAND_JUMP` | the target,
+    where the lifted code goes on.
   - **"jump"**, a handler of the threaded code that ends with an
     indirect jump (`lodsw; jmp ax`). Its C function returns
     `HAND_JUMP` | the target, and `f_xxxx` makes the jump as the lifted

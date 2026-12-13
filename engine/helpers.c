@@ -58,8 +58,8 @@ static uint16_t pop(struct psion_regs *r)
 /* A near call from hand-written code to hand-written code. */
 static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
 {
-    push(r, ret);
-    if (f(r) != ret)
+    (void)ret;
+    if (f(r) != HAND_RET)
         psion_fault(ret, "helper returned elsewhere");
 }
 
@@ -105,7 +105,7 @@ uint32_t psion_square_64(struct psion_regs *r)
     r->ax = (uint16_t)((ah << 8 | al) & 0x3807);
     flags16(r, r->ax, 0);
     set_lo(&r->ax, add8(r, lo(r->ax), hi(r->ax)));
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 0D74 */
@@ -116,7 +116,7 @@ uint32_t psion_square_board(struct psion_regs *r)
     r->ax = (uint16_t)((ah << 8 | al) & 0xE00E);
     flags16(r, r->ax, 0);
     set_lo(&r->ax, add8(r, lo(r->ax), hi(r->ax)));
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 0D49 */
@@ -126,7 +126,7 @@ uint32_t psion_clear_copy_square(struct psion_regs *r)
     r->bx = 0x5A00;
     set_lo(&r->bx, add8(r, lo(r->bx), lo(r->ax)));
     WB(r->bx, 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 28D2 */
@@ -157,7 +157,7 @@ uint32_t psion_next_ply(struct psion_regs *r)
     flags16(r, r->di, 0);
     WW(0x7264, r->di);
     r->si = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 28FC */
@@ -180,7 +180,7 @@ uint32_t psion_square_tables(struct psion_regs *r)
         set_lo(&r->bx, bl);
         flags8(r, bl, 0);
         if (bl == 0)
-            return pop(r);
+            return HAND_RET;
         /* 2904: the first entry of 06EC (three bytes: a mask, a value
          * and a property) whose mask has a bit of n; the first is
          * skipped for n of the form C0h+x. */
@@ -220,7 +220,7 @@ uint32_t psion_copy_board(struct psion_regs *r)
         flags16(r, r->si, s > 0xFFFF);
     }
     r->si = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 2953 */

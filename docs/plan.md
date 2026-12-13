@@ -189,8 +189,13 @@ check, and are not in the source.
        the game loop starts again with an empty stack (`mov sp,947C`: the
        lifter emits `psion_stack_reset()` there). The even steps'
        per-ply routines (`1706`, never used through UCI) have frames of
-       their own on the machine stack and now stop with a fault. Next:
-       the return addresses between hand-written routines. `make handdiff` compares functionally: it leaves out
+       their own on the machine stack and now stop with a fault. And the
+       return addresses: a hand-written routine returns `HAND_RET` and
+       hand-written code calls routines with `psion_call`, so no return
+       addresses are pushed between hand-written routines; only calls
+       between lifted and hand-written code cross the machine stack
+       (`docs/lifter.md`): *done*. The move lists were already plain
+       arrays at fixed addresses in the hand-written move generator. `make handdiff` compares functionally: it leaves out
        SP, the stack (`9080`..`947F`), `5A4C` and `06FE`. The driver's paths for the levels and
        modes the UCI program does not use (5A6B clear, level 0's random
        choice, the even steps) are checked only by reading; a per-ply

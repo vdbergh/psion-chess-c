@@ -125,7 +125,7 @@ uint32_t psion_random(struct psion_regs *r)
     r->ax = sub16(r, r->ax, r->bx);
     WW(0x714E, add16(r, RW(0x714E), r->ax));
     r->bx = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 41C0: the test, with the moves before DI. */
@@ -144,7 +144,7 @@ L_41CA:
     r->ax = RW(r->di);
     flags16(r, r->ax & 0x1111, 0);
     if (r->ax & 0x1111)
-        return pop(r);
+        return HAND_RET;
     /* The first piece (BX): a free slot takes the move. */
     r->bx = dec16(r, r->bx);
     if (r->zf) {
@@ -216,7 +216,7 @@ L_421C:
     xchg(&r->bp, &r->dx);
     cmp8(r, lo(r->ax), hi(r->dx));
     if (!r->zf)
-        return pop(r);                  /* with BP and DX exchanged */
+        return HAND_RET;                  /* with BP and DX exchanged */
     cmp8(r, hi(r->ax), lo(r->dx));
     set_hi(&r->dx, hi(r->ax));
     xchg(&r->bp, &r->dx);
@@ -232,7 +232,7 @@ L_4233:
         set_lo(&r->ax, al);
         flags8(r, al, 0);
         if (al == 0)
-            return pop(r);
+            return HAND_RET;
     }
     goto L_41C0;
 }
@@ -260,14 +260,14 @@ uint32_t psion_repetition_twice(struct psion_regs *r)
     if (!r->cf) {
         set_lo(&r->ax, 0);
         flags8(r, 0, 0);
-        return pop(r);
+        return HAND_RET;
     }
     r->ax = RW(0x7264);
-    push(r, 0x41AE);
-    if (psion_repetition(r) != 0x41AE)
+    (void)0x41AE;
+    if (psion_repetition(r) != HAND_RET)
         psion_fault(0x41AB, "41BC returned elsewhere");
     if (!r->zf)
-        return pop(r);
+        return HAND_RET;
     return repetition(r);
 }
 
@@ -297,5 +297,5 @@ uint32_t psion_origin_square(struct psion_regs *r)
         }
     }
     r->cx = pop(r);
-    return pop(r);
+    return HAND_RET;
 }

@@ -73,8 +73,8 @@ static uint16_t pop(struct psion_regs *r)
 
 static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
 {
-    push(r, ret);
-    if (f(r) != ret)
+    (void)ret;
+    if (f(r) != HAND_RET)
         psion_fault(ret, "table set-up returned elsewhere");
 }
 
@@ -237,7 +237,7 @@ uint32_t psion_value_rows(struct psion_regs *r)
         xchg(&r->dx, &r->ax);
         r->bx = dec16(r, r->bx);
     } while (r->bx != 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3621 */
@@ -262,7 +262,7 @@ uint32_t psion_piece_values(struct psion_regs *r)
     set_lo(&r->cx, 0x10);
     r->di = 0x62E0;
     rep_stosw(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 361C */
@@ -281,7 +281,7 @@ uint32_t psion_bonus_at(struct psion_regs *r)
         mem8(r, (uint16_t)(r->bx + 0x830), add8, hi(r->ax));
     r->bx = inc16(r, r->bx);
     r->bx = inc16(r, r->bx);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 385A */
@@ -291,7 +291,7 @@ uint32_t psion_malus_at(struct psion_regs *r)
         mem8(r, (uint16_t)(r->bx + 0x7E0), sub8, hi(r->ax));
     r->bx = inc16(r, r->bx);
     r->bx = inc16(r, r->bx);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3958 from 395A: DH set. */
@@ -333,7 +333,7 @@ static uint32_t piece_table(struct psion_regs *r)
             break;
     }
     r->bp = sub16(r, r->bp, 8);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3958 */
@@ -479,7 +479,7 @@ uint32_t psion_square_table(struct psion_regs *r)
         r->bx = dec16(r, r->bx);
         set_lo(&r->bx, sub8(r, lo(r->bx), 0x2F));
     } while (!r->cf);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3871 */
@@ -513,7 +513,7 @@ static uint32_t square_tables(struct psion_regs *r)
         set_lo(&r->ax, al);
         flags8(r, al, 0);
     } while (al != 0);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 3869 */
@@ -557,7 +557,7 @@ uint32_t psion_rows_by_bits(struct psion_regs *r)
         test = !carry;
     }
     r->dx = (uint16_t)(r->dx << 8 | r->dx >> 8);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 38C5 */

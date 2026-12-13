@@ -85,7 +85,7 @@ static uint32_t king_captured(struct psion_regs *r, uint16_t sp_entry, int black
     r->sf = (uint8_t)(r->bx >> 15);
     r->pf = psion_parity[(uint8_t)r->bx];
     r->dx = RW(r->bx - 2);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 2974: evaluate the position after the move whose entry in the move

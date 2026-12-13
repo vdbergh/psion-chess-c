@@ -62,7 +62,6 @@ HANDWRITTEN = {
     0x2F6F: ("psion_scan_bishop_black", "jump"),
     0x2F77: ("psion_scan_queen_black", "jump"),
     0x2F7C: ("psion_scan_rook_black", "jump"),
-    0x2A3B: ("psion_eval_finish", "ret"),
     0x2974: ("psion_evaluate", "ret"),
     0x1F16: ("psion_attacks_add", "ret"),
     0x1F4A: ("psion_attacks_remove", "ret"),
@@ -689,6 +688,17 @@ static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
 
 #include "handwritten.h"
 
+/* A call of a routine rewritten by hand from lifted code: its return
+ * address is taken off the machine stack, and given back where the
+ * function returns HAND_RET (handwritten.h). */
+static uint32_t call_hand(uint32_t (*f)(struct psion_regs *), struct psion_regs *r)
+{
+    uint16_t ret = psion_rw(r->sp);
+    r->sp = (uint16_t)(r->sp + 2);
+    uint32_t res = f(r);
+    return res == HAND_RET ? ret : res;
+}
+
 #ifdef PSION_ACCESS
 int psion_lifted_only;
 #endif
@@ -731,7 +741,7 @@ static int reference_, hand_;
 static uint32_t check_handwritten(uint16_t entry,
         uint32_t (*lifted)(struct psion_regs *, uint32_t, uint16_t),
         uint32_t (*hand)(struct psion_regs *), struct psion_regs *r,
-        uint16_t cont)
+        uint16_t cont, int pops_ret)
 {
     static uint8_t after[65536], accessed[65536];
     static unsigned long calls;
@@ -743,7 +753,15 @@ static uint32_t check_handwritten(uint16_t entry,
 #endif
     recording_ = 1;
     reference_ = 1;
+    if (pops_ret == 2) {
+        /* Called from hand-written code (psion_call): no return address
+         * on the stack; the lifted run gets one, to return to. */
+        r->sp = (uint16_t)(r->sp - 2);
+        psion_ww(r->sp, cont);
+    }
     uint32_t a = lifted(r, 0, cont);
+    if (pops_ret == 2 && a == cont)
+        a = HAND_RET;
     reference_ = 0;
     recording_ = 0;
 #ifdef PSION_WATCH
@@ -762,10 +780,14 @@ static uint32_t check_handwritten(uint16_t entry,
     *r = r0;
     recording_ = 1;
     hand_ = 1;
-    uint32_t b = hand(r);
+    uint32_t b = pops_ret == 1 ? call_hand(hand, r) : hand(r);
     hand_ = 0;
     recording_ = 0;
     calls++;
+    /* The stack from the return address down is left out: the
+     * hand-written code takes the return address off first and pushes
+     * none for its own calls, so what the routine leaves there differs
+     * (and is dead after it returns). */
     if (host_calls_ != hosts)
         psion_fault(entry, "host call in a checked routine");
     int bad = a != b;
@@ -785,6 +807,9 @@ static uint32_t check_handwritten(uint16_t entry,
         uint16_t x = touched_[i];
         if (i >= n1 && accessed[x])
             continue;                   /* touched by both: seen */
+        if ((uint16_t)(r0.sp + 1 - x) < 0x302)
+            continue;                   /* the dead stack: the return
+                                         * address and below */
         if (after[x] != psion_mem[x]) {
             if (bad < 20)
                 fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\\n", x, after[x], psion_mem[x]);
@@ -953,15 +978,15 @@ def write_functions(lifter, path):
                         "#endif\n")
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
-                        f"    if (hand_)\n        return {cfn}(r);\n"
-                        f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont);\n"
+                        f"    if (hand_)\n        return call_hand({cfn}, r);\n"
+                        f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont, 1);\n"
                         "#else\n    (void)cont;\n"
-                        f"    return {cfn}(r);\n#endif\n}}\n")
+                        f"    return call_hand({cfn}, r);\n#endif\n}}\n")
             elif kind == "search":
                 # Not checked call by call (its calls reach the clock and
                 # the keyboard): tests/handdiff.sh compares whole searches.
                 # A non-local exit returns HAND_JUMP | target.
-                f.write(f"    uint32_t res = {cfn}(r);\n"
+                f.write(f"    uint32_t res = call_hand({cfn}, r);\n"
                         "    if (res & HAND_JUMP) {\n"
                         "        uint16_t t = (uint16_t)res;\n"
                         "        if (t == cont)\n            return t;\n"
@@ -970,7 +995,7 @@ def write_functions(lifter, path):
             else:
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"    uint32_t res = hand_ ? {cfn}(r)\n"
-                        f"        : check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP);\n"
+                        f"        : check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP, 0);\n"
                         "#else\n"
                         f"    uint32_t res = {cfn}(r);\n#endif\n"
                         "    if (res & HAND_JUMP) {\n"
@@ -1002,13 +1027,43 @@ def write_functions(lifter, path):
                 "        if (res & STOPPED) {\n            stops_ = outer;\n            return (uint16_t)res;\n        }\n"
                 f"        if (res == 0x{SENTINEL:04X}) {{\n            stops_ = outer;\n            return 0;\n        }}\n"
                 "        res = enter((uint16_t)res, r, 0);\n    }\n}\n\n")
+        # A call from hand-written code: a routine rewritten by hand is
+        # called directly, without a return address on the machine stack
+        # (with its hook and, in the check build, its check); another is
+        # entered in the lifted code with ret pushed.
+        f.write("uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)\n{\n"
+                "#ifdef PSION_CHECK_HANDWRITTEN\n"
+                "    if (!reference_) {\n"
+                "#elif defined(PSION_ACCESS)\n"
+                "    if (!psion_lifted_only) {\n"
+                "#else\n    {\n#endif\n"
+                "        switch (entry) {\n")
+        for e in sorted(HANDWRITTEN):
+            cfn, kind = HANDWRITTEN[e]
+            if kind == "jump":
+                continue
+            fn = lifter.fn(e)
+            f.write(f"        case 0x{e:04X}:\n")
+            if e in lifter.trace:
+                f.write("#ifdef PSION_TRACE\n#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        "            if (!hand_)\n#endif\n"
+                        f"                psion_trace(0x{e:04X}, r);\n#endif\n")
+            if kind == "ret":
+                f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        f"            if (!hand_)\n"
+                        f"                return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, ret, 2);\n"
+                        "#endif\n")
+            f.write(f"            return {cfn}(r);\n")
+        f.write("        }\n    }\n"
+                "    r->sp = (uint16_t)(r->sp - 2);\n    psion_ww(r->sp, ret);\n"
+                "    uint32_t res = enter(entry, r, ret);\n"
+                "    return res == ret ? HAND_RET : res;\n}\n\n")
         f.write("void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r)\n"
-                "{\n    r->sp = (uint16_t)(r->sp - 2);\n    psion_ww(r->sp, ret);\n"
-                "    if (enter(entry, r, ret) != ret)\n"
+                "{\n    if (psion_call(entry, ret, r) != HAND_RET)\n"
                 "        psion_fault(entry, \"routine called from hand-written code returned elsewhere\");\n}\n\n")
         f.write("uint32_t psion_lifted_call_res(uint16_t entry, uint16_t ret, struct psion_regs *r)\n"
-                "{\n    r->sp = (uint16_t)(r->sp - 2);\n    psion_ww(r->sp, ret);\n"
-                "    return enter(entry, r, ret);\n}\n\n")
+                "{\n    uint32_t res = psion_call(entry, ret, r);\n"
+                "    return res == HAND_RET ? ret : res;\n}\n\n")
         f.write("void psion_engine_call(uint16_t entry, struct psion_regs *r)\n"
                 "{\n    run(entry, 0, 1, r);\n}\n\n"
                 "uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r)\n"

@@ -114,10 +114,10 @@ uint32_t psion_keep_line(struct psion_regs *r)
     flags_sub(r, r->ax, 8);
     r->ax = (uint16_t)(r->ax - 8);
     if (r->sf)
-        return pop(r);                  /* not a root move */
+        return HAND_RET;                  /* not a root move */
     flags_sub(r, r->ax, 0xA4);
     if (!r->cf && !r->zf)
-        return pop(r);                  /* beyond the table */
+        return HAND_RET;                  /* beyond the table */
     r->di = (uint16_t)(r->di + 3 * r->ax);
     r->si = 0x70B4;
     r->ax = lodsw(r);
@@ -125,14 +125,14 @@ uint32_t psion_keep_line(struct psion_regs *r)
     if (r->ax == 0) {
         flags_add(r, r->di, 0x0C);
         r->di = (uint16_t)(r->di + 0x0C);
-        return pop(r);
+        return HAND_RET;
     }
     stosw(r);
     for (int i = 0; i < 4; i++)
         movsw(r);
     inc_di(r);
     inc_di(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1192 */
@@ -146,11 +146,11 @@ uint32_t psion_copy_line(struct psion_regs *r)
         r->ax = lodsw(r);
         flags16(r, r->ax);
         if (r->ax == 0)
-            return pop(r);
+            return HAND_RET;
         stosw(r);
         r->cx = (uint16_t)(r->cx - 1);  /* loop */
         if (r->cx == 0)
-            return pop(r);
+            return HAND_RET;
     }
 }
 
@@ -211,7 +211,7 @@ uint32_t psion_best_first(struct psion_regs *r)
         r->zf = al == 0;
         r->sf = al >> 7;
         r->pf = EVEN(al);
-        return pop(r);
+        return HAND_RET;
     }
     /* 11F8: find the end of the list (4 bytes per move), then move the
      * entries one place up from the end, backwards. */
@@ -238,18 +238,18 @@ uint32_t psion_best_first(struct psion_regs *r)
     r->df = 0;
     flags16(r, 0);
     r->si = pop(r);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1213 */
 uint32_t psion_keep_lines(struct psion_regs *r)
 {
     push(r, r->si);
-    push(r, 0x1217);
-    if (psion_keep_line(r) != 0x1217)
+    (void)0x1217;
+    if (psion_keep_line(r) != HAND_RET)
         psion_fault(0x1213, "1166 returned elsewhere");
-    push(r, 0x121A);
-    if (psion_copy_line(r) != 0x121A)
+    (void)0x121A;
+    if (psion_copy_line(r) != HAND_RET)
         psion_fault(0x1213, "1192 returned elsewhere");
     r->si = pop(r);
     r->di = RW(0x7264);
@@ -279,5 +279,5 @@ uint32_t psion_keep_lines(struct psion_regs *r)
         }
     }
     r->ax = 2;
-    return pop(r);
+    return HAND_RET;
 }

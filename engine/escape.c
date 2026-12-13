@@ -56,7 +56,7 @@ static uint16_t pop(struct psion_regs *r)
 
 static uint32_t ret(struct psion_regs *r)
 {
-    return pop(r);
+    return HAND_RET;
 }
 
 /* The flags of an 8- or 16-bit result (CF clear: or, and, xor, sub of
@@ -89,8 +89,8 @@ static void inc_dx(struct psion_regs *r)
 /* A near call to a hand-written routine, returning to `back`. */
 static void call(struct psion_regs *r, uint16_t back, uint32_t (*f)(struct psion_regs *))
 {
-    push(r, back);
-    if (f(r) != back)
+    (void)back;
+    if (f(r) != HAND_RET)
         psion_fault(back, "routine returned elsewhere");
 }
 

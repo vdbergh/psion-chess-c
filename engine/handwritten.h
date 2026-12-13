@@ -14,13 +14,26 @@
 /* What a hand-written handler (one that ends with an indirect jump, see
  * tools/lift.py) returns: HAND_JUMP | the address it jumps to. */
 #define HAND_JUMP 0x20000u
+
+/* A routine rewritten by hand returns HAND_RET where Lang's code returns
+ * (ret): its return address is not on the machine stack (the wrapper
+ * f_xxxx takes it off before the call, when the caller is lifted code,
+ * and gives it back after; a hand-written caller calls the function
+ * directly). */
+#define HAND_RET 0x40000u
 /* The cont with which the check calls a handler's lifted version, so that
  * it returns at its indirect jumps too (no code is at address 1). */
 #define HAND_STOP 0x0001u
 
-/* For hand-written code: call the lifted routine at entry, as the near
- * call before `ret` would: push ret, run it, and check that it returns
- * there. The registers are in *r. (engine/lifted.c) */
+/* For hand-written code: call the routine at entry, as a near call
+ * returning to ret would: a routine rewritten by hand directly, without a
+ * return address on the machine stack (with its hook, and in the check
+ * build its check); a lifted one with ret pushed. Returns HAND_RET, or
+ * HAND_JUMP | target, or where a lifted routine returned instead of ret.
+ * (engine/lifted.c) */
+uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
+
+/* The same, checking that it returns. */
 void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
 
 /* The same, returning where the routine went: ret, or the address of a

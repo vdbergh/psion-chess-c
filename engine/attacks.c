@@ -90,9 +90,8 @@ static void at(struct psion_regs *r, uint16_t base)
 
 static uint32_t ret(struct psion_regs *r)
 {
-    uint16_t t = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return t;
+    (void)r;
+    return HAND_RET;
 }
 
 /* inc ah / dec ah: the flags it leaves (CF kept). */

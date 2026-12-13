@@ -34,19 +34,6 @@
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
 
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
-
 static void swap(uint16_t *a, uint16_t *b)
 {
     uint16_t t = *a;
@@ -121,7 +108,7 @@ static uint32_t killer_only(struct psion_regs *r)
         r->dx = RW(r->si);
         WW(r->bx, r->dx);
     }
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 15CE */
@@ -148,7 +135,7 @@ uint32_t psion_store_line(struct psion_regs *r)
         } while (r->ax != 0);
     }
     swap(&r->dx, &r->ax);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 15FF */
@@ -161,14 +148,14 @@ uint32_t psion_store_move(struct psion_regs *r)
     killer(r, &r->bx);
     line_of(r, &r->bx);
     WW(r->bx, r->dx);
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 163A */
 uint32_t psion_check_and_bound(struct psion_regs *r)
 {
-    push(r, 0x163D);
-    if (psion_gives_check(r) != 0x163D)
+    (void)0x163D;
+    if (psion_gives_check(r) != HAND_RET)
         psion_fault(0x163A, "1B1D returned elsewhere");
     r->bx = 0x704C;
     r->ax = RW(0x7076);
@@ -176,5 +163,5 @@ uint32_t psion_check_and_bound(struct psion_regs *r)
     r->dx = RW(r->bx - 2);
     r->ax = (uint16_t)(r->ax + 1);
     flags16(r, r->ax, r->cf);
-    return pop(r);
+    return HAND_RET;
 }

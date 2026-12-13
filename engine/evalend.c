@@ -86,7 +86,7 @@ static void sub_word(uint16_t a, uint16_t v)
  * stack, as Lang's code does). Called from `ret`'s caller. */
 static void call_2E20(struct psion_regs *r, uint16_t ret)
 {
-    push(r, ret);
+    (void)ret;
     push(r, r->bx);
     push(r, r->cx);
     push(r, r->dx);
@@ -97,7 +97,6 @@ static void call_2E20(struct psion_regs *r, uint16_t ret)
     r->dx = pop(r);
     r->cx = pop(r);
     r->bx = pop(r);
-    (void)pop(r);
 }
 
 /* --- 2. The work list --------------------------------------------- */
@@ -765,7 +764,7 @@ done:
     r->sf = (uint8_t)(r->bx >> 15);
     r->pf = EVEN(r->bx);
     r->dx = RW(r->bx - 2);
-    return pop(r);              /* ret */
+    return HAND_RET;              /* ret */
 }
 
 /* 2A3B: the black king's handler, which finishes the evaluation. */

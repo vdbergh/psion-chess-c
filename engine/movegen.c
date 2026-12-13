@@ -348,7 +348,8 @@ uint32_t psion_gen_moves_except(struct psion_regs *r)
     uint16_t slot = (uint16_t)(0x7076 + RW(0x7076));
     uint16_t base = RW(slot);
     slot = (uint16_t)(slot + 2);
-    uint16_t sp = (uint16_t)(r->sp - 2);
+    /* (Lang's SP has the return address on top; ours does not.) */
+    uint16_t sp = (uint16_t)(r->sp - 4);
     WW(sp, slot);
     WW(0x06FE, sp);
     g.list = base;
@@ -455,10 +456,8 @@ uint32_t psion_gen_moves_except(struct psion_regs *r)
     r->zf = (uint8_t)cx == 0;
     r->sf = ((uint8_t)cx) >> 7;
     r->pf = EVEN(cx);
-    /* ret */
-    uint16_t t = RW(sp);
     r->sp = (uint16_t)(sp + 2);
-    return t;
+    return HAND_RET;
 }
 
 /* 30B0: generate all the moves. */

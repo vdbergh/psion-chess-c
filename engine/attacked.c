@@ -69,7 +69,7 @@ static uint32_t leave(struct psion_regs *r)
     uint16_t t = r->si;
     r->si = r->ax;
     r->ax = t;
-    return pop(r);
+    return HAND_RET;
 }
 
 /* 1BA8: no piece attacks the square. */
@@ -263,8 +263,8 @@ uint32_t psion_attacked(struct psion_regs *r)
 /* A near call from hand-written code to one of the entries above. */
 static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
 {
-    push(r, ret);
-    if (f(r) != ret)
+    (void)ret;
+    if (f(r) != HAND_RET)
         psion_fault(ret, "attack test returned elsewhere");
 }
 
@@ -279,7 +279,7 @@ uint32_t psion_gives_check(struct psion_regs *r)
     call(r, 0x1B2D, psion_attacked);
     if (r->zf) {
         WB(r->si + 2, 1);
-        return pop(r);
+        return HAND_RET;
     }
     /* Check: flag it, note the attacker, and look for a second one. */
     {
@@ -290,7 +290,7 @@ uint32_t psion_gives_check(struct psion_regs *r)
     WB(r->si + 2, (uint8_t)r->dx);
     call(r, 0x1B3E, psion_attacked_more);
     if (r->zf)
-        return pop(r);
+        return HAND_RET;
     WB(r->si + 2, 1);
-    return pop(r);
+    return HAND_RET;
 }
