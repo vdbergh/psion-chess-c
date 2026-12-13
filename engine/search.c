@@ -269,15 +269,10 @@ static uint32_t ply_1799(struct psion_regs *r)
     if ((RB(r->si + 3) & 0xC0) != 0x80)
         return bound_done(r);
     /* A check (not a capture): has the other side a reply (206B)? */
-    {
-        uint16_t score = r->bp, bound_at = r->bx;
-        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
-        psion_lifted_call(0x206B, 0x17B2, r);
-        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
-        r->bx = bound_at;
-        r->bp = score;
-    }
-    if (!r->zf)
+    set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+    uint16_t reply = check_reply(r->si);
+    set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+    if (reply)
         return bound_done(r);
     /* 173B: no reply: mate. The bound from the ply (17BC negates it:
      * the mate's score), the move unmade; at the root a new best move
@@ -583,12 +578,10 @@ L_1350: {
     /* The parent's move gives check: a reply (206B, from 5A6E) first;
      * none: the ply is done (mate). */
     WB(r->si + 3, TRY_MOVES);
-    uint16_t list = r->si;
-    r->si = V_LAST_MOVE;
-    CALL(0x206B, 0x135B);
-    r->si = list;
-    if (r->zf)
+    uint16_t reply = check_reply(V_LAST_MOVE);
+    if (!reply)
         goto L_1470;
+    r->dx = reply;
     WW(r->si, r->dx);
     CALL(0x1C5C, 0x1363);
     goto L_13C5;
