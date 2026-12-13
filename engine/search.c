@@ -606,34 +606,32 @@ uint32_t psion_iteration_search(struct psion_regs *r)
 {
     int decision;
     goto L_1267;
-L_1244:
-    goto L_1469;
 L_1247:
-    /* A repetition: score it as a draw (by the iteration's bound). */
+    /* A repetition (41B5): the move unmade, scored as a draw (143B). */
     CALL(0x1FB8, 0x124A);
     r->ax = RW(0x7076);
-    r->di = 0x704E;
-    r->di = add16(r, r->di, r->ax);
+    r->di = (uint16_t)(0x704E + r->ax);
     goto L_143B;
 L_1255:
-    r->di = 0x704D;
-    r->di = add16(r, r->di, RW(0x7076));
-    log8(r, RB(r->di) & 0x80);
-    if (!r->sf)
+    /* A move back (make's BP negative: it takes back the side's move
+     * two plies before): skipped (unmade) when the ply's bound (704C +
+     * ply) is negative. */
+    r->di = (uint16_t)(0x704D + get16(0x7076));
+    if (!(RB(r->di) & 0x80))
         goto L_1276;
     CALL(0x1FB8, 0x1264);
 L_1264:
-    r->si = sub16(r, r->si, 4);
+    r->si = (uint16_t)(r->si - 4);
 L_1267:
-    /* The next move of the ply */
-    r->dx = log16(r, RW(r->si));
+    /* The next move of the ply (its list down from SI, to a 0), made
+     * (1C5C; BP 0: illegal). */
+    r->dx = RW(r->si);
     if (r->dx == 0)
-        goto L_1244;
+        goto L_1469;
     CALL(0x1C5C, 0x1270);
-    log16(r, r->bp);
     if (r->bp == 0)
         goto L_1264;
-    if (r->sf)
+    if (r->bp & 0x8000)
         goto L_1255;
 L_1276:
     if (psion_repeats())
@@ -945,29 +943,27 @@ L_14EF:
     if (lo(r->ax) > get8(0x5A66))
         goto L_14FE;
     goto L_1264;
-L_14F8:
-    goto L_1469;
 L_14FB:
     CALL(0x1FB8, 0x14FE);
 L_14FE:
-    /* Beyond the step's plies: the moves one by one */
-    r->si = sub16(r, r->si, 4);
-    r->dx = log16(r, RW(r->si));
+    /* Beyond the step's plies: the moves one by one, from the list down
+     * (to a 0), made (1C5C), under threat only those that may matter. */
+    r->si = (uint16_t)(r->si - 4);
+    r->dx = RW(r->si);
     if (r->dx == 0)
-        goto L_14F8;
-    log8(r, RB(0x5A71) & 0x04);
-    if (!r->zf)
-        goto L_155F;
-L_150E:
+        goto L_1469;
+    if ((get8(0x5A71) & 0x04) && !matters_under_threat(r->dx, r->si))
+        goto L_14FE;
     CALL(0x1C5C, 0x1511);
 L_1511:
-    log16(r, r->bp);
+    /* The move made (BP: 0 illegal, negative a move back): the ply's
+     * routine (5A92 + ply) decides; deeper: down a ply (12E3), the move's
+     * bound (BX + 2) from the routine's DX. */
     if (r->bp == 0)
         goto L_14FE;
-    if (r->sf)
+    if (r->bp & 0x8000)
         goto L_1530;
-    r->di = 0x5A92;
-    r->di = add16(r, r->di, RW(0x7076));
+    r->di = (uint16_t)(0x5A92 + get16(0x7076));
     PER_PLY(RW(r->di), 0x1520, decision);
 L_1520:
     if (decision == PLY_DONE)
@@ -977,33 +973,24 @@ L_1520:
     r->ax = RW(0x7076);
     WW(r->bx + 2, r->dx);
     goto L_12E3;
-L_152D:
-    goto L_1247;
 L_1530:
-    r->bx = 0x704D;
-    r->bx = add16(r, r->bx, RW(0x7076));
-    log8(r, RB(r->bx) & 0x80);
-    if (r->sf)
+    /* A move back: skipped when the ply's bound is negative (as 1255),
+     * a draw if it repeats (1247); else evaluated (a score at or
+     * above even taken as even, 8000h) and the ply's routine at its entry + 3. */
+    r->bx = (uint16_t)(0x704D + get16(0x7076));
+    if (RB(r->bx) & 0x80)
         goto L_14FB;
     if (psion_repeats())
-        goto L_152D;
+        goto L_1247;
     CALL(0x2974, 0x1544);
-    log16(r, r->bp);
-    if (r->sf) {
+    if (r->bp & 0x8000) {
         r->bp = 0x8000;
-        r->di = r->bp;
-        r->cx = r->bp;
+        r->cx = 0x8000;
     }
-    r->di = 0x5A92;
-    r->di = add16(r, r->di, RW(0x7076));
-    r->ax = RW(r->di);
-    r->ax = add16(r, r->ax, 3);
+    r->di = (uint16_t)(0x5A92 + get16(0x7076));
+    r->ax = (uint16_t)(RW(r->di) + 3);
     PER_PLY(r->ax, 0x155D, decision);
     goto L_1520;
-L_155F:
-    if (matters_under_threat(r->dx, r->si))
-        goto L_150E;
-    goto L_14FE;
 }
 
 
