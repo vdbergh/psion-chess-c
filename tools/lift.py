@@ -60,6 +60,13 @@ HANDWRITTEN = {
     0x2F7C: ("psion_scan_rook_black", "jump"),
     0x2A3B: ("psion_eval_finish", "ret"),
     0x2974: ("psion_evaluate", "ret"),
+    0x1F16: ("psion_attacks_add", "ret"),
+    0x1F4A: ("psion_attacks_remove", "ret"),
+    0x1B1D: ("psion_gives_check", "ret"),
+    0x1B46: ("psion_attacked", "ret"),
+    0x1B4B: ("psion_attacked_side", "ret"),
+    0x1B69: ("psion_attacked_list", "ret"),
+    0x1B6F: ("psion_attacked_more", "ret"),
 }
 
 
@@ -577,10 +584,26 @@ static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
 #include <stdio.h>
 #include <string.h>
 
-/* Set while check_handwritten() runs a lifted routine: the reference is
- * the lifted code only, so a hand-written routine reached from it runs
- * its lifted version, unchecked (it is part of what is compared). */
-static int reference_;
+/* With -DPSION_ACCESS too: how each byte was first accessed in a run (1
+ * read, 2 written), so that the check compares which bytes the two
+ * versions read before writing them (the inputs that the validation
+ * compares), not only what they leave. */
+static uint8_t access_[65536];
+static int recording_;
+#ifdef PSION_ACCESS
+void psion_access(uint16_t a, int write)
+{
+    if (recording_ && !access_[a])
+        access_[a] = write ? 2 : 1;
+}
+#endif
+
+/* While check_handwritten() runs: reference_ in the run of the lifted
+ * routine, hand_ in the run of the hand-written one. A hand-written
+ * routine reached from either is part of what is compared, so it is not
+ * checked again: in the reference it runs its lifted version (the
+ * reference is lifted code only), in the other its hand-written one. */
+static int reference_, hand_;
 
 /* Runs the lifted routine and the hand-written one from the same state,
  * and stops the program if they leave different memory or registers. */
@@ -589,18 +612,27 @@ static uint32_t check_handwritten(uint16_t entry,
         uint32_t (*hand)(struct psion_regs *), struct psion_regs *r,
         uint16_t cont)
 {
-    static uint8_t before[65536], after[65536];
+    static uint8_t before[65536], after[65536], accessed[65536];
     static unsigned long calls;
     struct psion_regs r0 = *r, r1;
     memcpy(before, psion_mem, 65536);
+    memset(access_, 0, sizeof access_);
+    recording_ = 1;
     reference_ = 1;
     uint32_t a = lifted(r, 0, cont);
     reference_ = 0;
+    recording_ = 0;
+    memcpy(accessed, access_, sizeof accessed);
     r1 = *r;
     memcpy(after, psion_mem, 65536);
     memcpy(psion_mem, before, 65536);
     *r = r0;
+    memset(access_, 0, sizeof access_);
+    recording_ = 1;
+    hand_ = 1;
     uint32_t b = hand(r);
+    hand_ = 0;
+    recording_ = 0;
     calls++;
     int bad = a != b;
 #define CMP(f) if (r1.f != r->f) { fprintf(stderr, "  %s: lifted %04X, by hand %04X\\n", \\
@@ -613,6 +645,15 @@ static uint32_t check_handwritten(uint16_t entry,
             if (after[i] != psion_mem[i]) {
                 if (bad < 20)
                     fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\\n", i, after[i], psion_mem[i]);
+                bad++;
+            }
+    if (memcmp(accessed, access_, sizeof accessed) != 0)
+        for (unsigned i = 0; i < 65536; i++)
+            if (accessed[i] != access_[i]) {
+                if (bad < 20)
+                    fprintf(stderr, "  DS:%04X: first %s by the lifted code, %s by hand\\n", i,
+                            accessed[i] == 1 ? "read" : accessed[i] == 2 ? "written" : "not accessed",
+                            access_[i] == 1 ? "read" : access_[i] == 2 ? "written" : "not accessed");
                 bad++;
             }
     if (bad || a != b) {
@@ -751,12 +792,14 @@ def write_functions(lifter, path):
                     "#endif\n")
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        f"    if (hand_)\n        return {cfn}(r);\n"
                         f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont);\n"
                         "#else\n    (void)cont;\n"
                         f"    return {cfn}(r);\n#endif\n}}\n")
             else:
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
-                        f"    uint32_t res = check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP);\n"
+                        f"    uint32_t res = hand_ ? {cfn}(r)\n"
+                        f"        : check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP);\n"
                         "#else\n"
                         f"    uint32_t res = {cfn}(r);\n#endif\n"
                         "    if (res & HAND_JUMP) {\n"

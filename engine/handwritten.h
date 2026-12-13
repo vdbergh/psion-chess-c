@@ -43,4 +43,16 @@ uint32_t psion_eval_finish(struct psion_regs *r);        /* 2A3B */
  * pieces' handlers. */
 uint32_t psion_evaluate(struct psion_regs *r);           /* 2974 */
 
+/* engine/attacks.c: the updates of the attack tables for a piece that
+ * appears on or leaves a square. */
+uint32_t psion_attacks_add(struct psion_regs *r);        /* 1F16 */
+uint32_t psion_attacks_remove(struct psion_regs *r);     /* 1F4A */
+
+/* engine/attacked.c: whether a square is attacked. */
+uint32_t psion_gives_check(struct psion_regs *r);        /* 1B1D */
+uint32_t psion_attacked(struct psion_regs *r);           /* 1B46 */
+uint32_t psion_attacked_side(struct psion_regs *r);      /* 1B4B */
+uint32_t psion_attacked_list(struct psion_regs *r);      /* 1B69 */
+uint32_t psion_attacked_more(struct psion_regs *r);      /* 1B6F */
+
 #endif

@@ -67,9 +67,12 @@
     both from the same state, compares all of memory and the
     registers, and stops the program at the first difference. The
     reference run is lifted code only: a hand-written routine reached
-    from it runs its lifted version, unchecked, since it is part of
-    what is compared. So the checks do not nest, and
-    `tests/handcheck.py` takes about 10 seconds.
+    from it runs its lifted version, and one reached from the
+    hand-written run runs its hand-written version, both unchecked,
+    since they are part of what is compared. So the checks do not nest,
+    and `tests/handcheck.py` takes about 10 seconds. With
+    `-DPSION_ACCESS` (as `make handcheck` builds it), the check also
+    compares how each byte was first accessed in the two runs.
 
   A hand-written routine is one of two kinds:
   - **"ret"**, a routine that returns. Its C function returns the

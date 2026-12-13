@@ -4,10 +4,11 @@
 version from the same state at every call, and stops at the first
 difference. The positions are chosen to reach every part of the rewritten
 code: both sides to move, castling both ways, en passant, promotions
-(with and without captures, and blocked), double steps, pins, and pawns
-on the seventh rank in pawn endings. Measured with gcov (2026-12-13),
-they reach every line of engine/movegen.c, sliders.c and evalend.c but
-the checks for faults.
+(with and without captures, and blocked), double steps, pins, pawns
+on the seventh rank in pawn endings, and double check. Measured with gcov (2026-12-13),
+they reach every line of the hand-written files but the checks for
+faults and, in engine/attacked.c, the store of the double-check flag
+(1B41: 1B1D is used only in some iterations and by the game loop).
 
 Usage: tests/handcheck.py PROGRAM [DEPTH]
 """
@@ -44,6 +45,11 @@ POSITIONS = [
     "fen 7k/8/8/8/8/K7/1p6/8 b - - 0 1",
     "fen k7/1PK5/8/8/8/8/8/8 b - - 0 1",
     "fen 8/8/8/8/8/8/1pk5/K7 w - - 0 1",
+    # Double check (a knight discovering a rook's check), both sides.
+    "fen 4k3/8/8/8/4N3/8/8/4R2K w - - 0 1",
+    "fen 4r2k/8/8/4n3/8/8/8/4K3 b - - 0 1",
+    "fen 4k3/8/8/8/4N3/8/8/4R2K w - - 0 1 moves e4d6",
+    "fen 4r2k/8/8/4n3/8/8/8/4K3 b - - 0 1 moves e5d3",
 ]
 
 
@@ -54,8 +60,11 @@ def main():
                          stderr=subprocess.PIPE, text=True, bufsize=1)
 
     def send(s):
-        p.stdin.write(s + "\n")
-        p.stdin.flush()
+        try:
+            p.stdin.write(s + "\n")
+            p.stdin.flush()
+        except BrokenPipeError:
+            pass                # it stopped: wait() reads what it said
 
     def wait(prefix):
         for line in p.stdout:

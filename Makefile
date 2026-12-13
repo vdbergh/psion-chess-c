@@ -64,7 +64,7 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code: the lifted routines, and those rewritten by hand.
-ENGINE_CODE = lifted movegen sliders evalend evaluate
+ENGINE_CODE = lifted movegen sliders evalend evaluate attacks attacked
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
 	ar rcs $@ $^
@@ -92,7 +92,7 @@ $(BUILD)/psion-check$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(CHECK_OBJS)
 
 $(BUILD)/check/%.o: engine/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -DPSION_CHECK_HANDWRITTEN -MMD -MP -c -o $@ $<
+	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -DPSION_CHECK_HANDWRITTEN -DPSION_ACCESS -MMD -MP -c -o $@ $<
 
 handcheck: $(BUILD)/psion-check$(EXE)
 	tests/handcheck.sh "$(strip $(RUN) $(abspath $(BUILD)/psion-check$(EXE)))"

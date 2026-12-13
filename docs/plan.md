@@ -136,12 +136,19 @@ check, and are not in the source.
        `2989`, `298C`): *done*, `engine/evaluate.c`. The whole
        evaluation is now C, and the threaded code a loop over the
        handlers;
-     - next, by [stack.md](stack.md#order-for-phase-6b): the clean
-       routines, then make, unmake and the search's frames together.
+     - the clean routines, starting with the hot ones: the updates of
+       the attack tables (`1F16`, `1F4A`, `engine/attacks.c`) and the
+       test whether a square is attacked (`1B1D`..`1B6F`,
+       `engine/attacked.c`): *done*. Next: the rest of them, then make,
+       unmake and the search's frames together.
 
-     The test positions of `tests/handcheck.py` reach every line of the
-     hand-written files except the checks for faults (measured with
-     gcov, with `_exit` wrapped so that the counts are written).
+     The check compares memory, the registers, and how each byte was
+     first accessed (read or written), so it also catches a difference
+     in which bytes are read before being written, which is what the
+     validation compares. The test positions of `tests/handcheck.py`
+     reach every line of the hand-written files except the checks for
+     faults and one store in `attacked.c` (measured with gcov, with
+     `_exit` wrapped so that the counts are written).
 
      The mechanism is described in [lifter.md](lifter.md):
      - `tools/lift.py` has a table of the routines rewritten by hand

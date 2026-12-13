@@ -118,8 +118,18 @@ jobs:
       - name: Install Psion Chess
         run: echo y | PSION_ZIP_URL="file://$PWD/psion213.zip" ref/psion-uci/psion -d
 
+      # The recordings (in $TMPDIR) are kept if it fails: the self-play
+      # games depend on timing, so a failing one cannot be played again.
       - name: Validate
-        run: PSION_DIR="$PWD/ref/psion-uci/data" tests/validate.sh
+        run: |
+          mkdir -p validate-tmp
+          TMPDIR="$PWD/validate-tmp" PSION_DIR="$PWD/ref/psion-uci/data" tests/validate.sh
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: validation-recordings
+          path: validate-tmp
 
   # Cross-compiled with MinGW-w64: a 32-bit executable, which also runs on
   # 64-bit Windows.
