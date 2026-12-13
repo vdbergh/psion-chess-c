@@ -148,7 +148,10 @@ check, and are not in the source.
        `engine/helpers.c`, and the time per move and the iterations'
        steps and windows (`0E84`, `0EB1`, `0F46`, `0FD8`,
        `engine/schedule.c`), and the killer moves and the lines (`15CE`,
-       `15FF`, `163A`, `engine/lines.c`): *done*. Next: the rest
+       `15FF`, `163A`, `engine/lines.c`), and per-ply helpers: a new
+       bound (`17BC`), the test after a move (`17F6`), the schedule of
+       the plies (`195B`) and whether a killer or a move of the last
+       line can be played (`1A51`), `engine/ply.c`: *done*. Next: the rest
        of them (the list: `tools/regsig.py`; done ones are in
        `HANDWRITTEN` in `tools/lift.py`), then make, unmake and the
        search's frames together.
@@ -162,7 +165,7 @@ check, and are not in the source.
      order of `escape.c`, what is used only in the iterations whose
      counter 5A67 has its low two bits clear (the rotation of the root
      list in `rootlist.c`, `11F8`; `163A` in `lines.c`; the open window
-     of `0FD8`), which the UCI program's levels never have (their steps
+     of `0FD8`; their schedule in `195B`), which the UCI program's levels never have (their steps
      are odd), and in `schedule.c` the levels that the UCI
      program does not use (725A negative, or without a time in the
      table at 0417) and some rarer timings; measured with gcov, with

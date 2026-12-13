@@ -91,4 +91,10 @@ uint32_t psion_store_line(struct psion_regs *r);         /* 15CE */
 uint32_t psion_store_move(struct psion_regs *r);         /* 15FF */
 uint32_t psion_check_and_bound(struct psion_regs *r);    /* 163A */
 
+/* engine/ply.c: per-ply helpers of the search. */
+uint32_t psion_new_bound(struct psion_regs *r);          /* 17BC */
+uint32_t psion_after_move(struct psion_regs *r);         /* 17F6 */
+uint32_t psion_ply_schedule(struct psion_regs *r);       /* 195B */
+uint32_t psion_move_possible(struct psion_regs *r);      /* 1A51 */
+
 #endif
