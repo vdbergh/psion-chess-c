@@ -412,22 +412,13 @@ uint32_t psion_castled_black(struct psion_regs *r)
     return psion_king_list_b(r);
 }
 
-/* 3C5A */
-uint32_t psion_king_table_a(struct psion_regs *r)
+/* 3C5A, 3C62: the king's table at 6600 (engine/tables.c, 3958). */
+void setup_king_table_a(void)
 {
-    r->bp = 0x08D1;
-    r->si = 0x0921;
-    set_lo(&r->dx, 0x64);
-    r->di = 0x6600;
-    return psion_piece_table(r);
+    setup_piece_table(0x0921, 0x08D1, 0x6600, 0x64, 0);
 }
 
-/* 3C62 */
-uint32_t psion_king_table_b(struct psion_regs *r)
+void setup_king_table_b(void)
 {
-    r->bp = 0x0909;
-    r->si = 0x08D1;
-    set_lo(&r->dx, 0x64);
-    r->di = 0x6600;
-    return psion_piece_table(r);
+    setup_piece_table(0x08D1, 0x0909, 0x6600, 0x64, 0);
 }

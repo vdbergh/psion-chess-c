@@ -190,13 +190,8 @@ static void kings_and_pawns(struct psion_regs *r)
 {
     set16(0x5A62, 1);
     set16(0x5A64, 0xFFFF);
-    r->ax = 0xFFFF;
-    r->si = 0x0901;
-    r->bp = 0x08F9;
-    set_lo(&r->dx, 0x64);
-    r->di = 0x6600;
-    call(r, psion_piece_table, 0x39A7);
-    set_hi(&r->dx, 0);
+    setup_piece_table(0x0901, 0x08F9, 0x6600, 0x64, 0);
+    r->dx = (uint8_t)(0x64 + get8(0x7054));
     r->bx = get16(0x675E);
     if (get8(r->bx) & 0x04)
         call(r, psion_castled_white, 0x39B5);
@@ -255,7 +250,7 @@ static void ending(struct psion_regs *r, uint16_t material)
             /* 3C59: about even: the king's table of 3C5A */
             set_lo(&r->ax, (uint8_t)material);
             set_hi(&r->ax, hi(material));
-            call(r, psion_king_table_a, 0x3C5A);
+            setup_king_table_a();
             return;
         }
         table = r->bx;
@@ -480,8 +475,8 @@ uint32_t psion_setup(struct psion_regs *r)
     set8(V_SIDE, get8(V_SIDE) & 0x80);
     if (material > 0x33) {
         /* the opening */
-        call(r, psion_opening_tables, 0x370B);
-        call(r, psion_square_tables_a, 0x370E);
+        setup_opening_tables();
+        setup_square_tables(0x08D9);
         kings_and_pawns(r);
         return HAND_RET;
     }
@@ -489,8 +484,8 @@ uint32_t psion_setup(struct psion_regs *r)
     set8(V_SIDE, get8(V_SIDE) | 0x40);
     if (material > 0x27 && (material > 0x2C || (hi(r->cx) & 0x80))) {
         /* the middle game */
-        call(r, psion_opening_tables, 0x3727);
-        call(r, psion_square_tables_b, 0x372A);
+        setup_opening_tables();
+        setup_square_tables(0x08E1);
         kings_and_pawns(r);
         return HAND_RET;
     }
@@ -502,9 +497,9 @@ uint32_t psion_setup(struct psion_regs *r)
     r->di = 0x5A66;
     r->bx = 0;
     if (material > 0x23) {
-        call(r, psion_piece_tables_b, 0x3744);
-        call(r, psion_king_table_b, 0x3747);
-        call(r, psion_square_tables_d, 0x374A);
+        setup_piece_tables(0x08A1, 0x0899);
+        setup_king_table_b();
+        setup_square_tables_bits(0x08E9, 0x03, 0x01);
         pawn_files(r);
         /* 4113 */
         set_lo(&r->dx, 5);
@@ -519,9 +514,9 @@ uint32_t psion_setup(struct psion_regs *r)
         set8(V_SIDE, (uint8_t)(get8(V_SIDE) + 1));
     if (hi(r->cx) & 0x20) {
         /* with pawns */
-        call(r, psion_piece_tables_a, 0x3771);
-        call(r, psion_square_tables_c, 0x3774);
-        call(r, psion_king_table_a, 0x3777);
+        setup_piece_tables(0x08D1, 0x08D1);
+        setup_square_tables_bits(0x08F1, 0x04, 0x02);
+        setup_king_table_a();
         r->bp = 0x3E00;                 /* 3FE5: the passed pawns */
         each_pawn(r);
         /* 4107 */
@@ -535,7 +530,7 @@ uint32_t psion_setup(struct psion_regs *r)
     set16(0x714A, 0);
     set8(V_SIDE, (uint8_t)(get8(V_SIDE) + 1));
     uint16_t saved = r->ax;
-    call(r, psion_piece_values, 0x376B);
+    setup_piece_values();
     ending(r, saved);
     return HAND_RET;
 }

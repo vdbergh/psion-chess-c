@@ -7,595 +7,290 @@
  *
  * The tables are indexed by the square's address in the word board at
  * 5B00 (0x88, two bytes a square: 16 words a rank); a white entry at
- * T+n has its black counterpart, negated, at T+F0h-n's rank.
+ * T+n has its black counterpart, negated, at T+F0h-n's rank. The style
+ * (7054: 0, 1 when white is ahead, FFh when black is) shifts some values
+ * towards the side ahead.
  *
- *   361C  3621 with the style (7054) 0
- *   3621  the piece values at 6100 (the words from 082E, each row of
- *         eight squares by 3648), then 5A62, 5A64 and the tables at 6200
+ *   361C  3621 with the style 0 (for the game loop, with Lang's
+ *         registers)
+ *   3621  the piece values at 6100 (the words from 082E, each by rows of
+ *         eight squares: 3648), then 5A62, 5A64 and the tables at 6200
  *         and 62E0 cleared
- *   3648  eight rows of eight words AX and eight of -AX at DI, AX first
- *         adjusted by the style (7054): by AX/16, at most 10
- *   377D  3911, then in the opening (7260 below 15h) the corrections
- *         for the pieces still on their squares, and those for the
- *         pawns on 5BC6.. and 5B26.. (384B, 385A)
- *   384B  if the byte at BX has the bits 28h, add AH at BX+830h; BX+2
- *   385A  the same, subtracting at BX+7E0h
+ *   377D  3911, then in the opening (7260 below 15h) the corrections for
+ *         the pieces still on their squares, and those for the pawns on
+ *         5BC6.. and 5B26..
  *   3869  the square tables of 6200 from 08D9 (3896), then the
  *         corrections from 084C (and, mirrored, for black)
  *   386E  the same from 08E1
- *   3896  the table at 6200 from SI: a byte a rank, as eight words, and
- *         its negation for the mirrored rank (from 62F0 down)
- *   38B7  3896 from 08F1, then DL and DH (0204h) added in the rows by the
- *         bits of 5A53/5A55/5A5C/5A5A (38F1)
- *   38BF  the same from 08E9 with 0103h
- *   38F1  add DL at BX+2n for the bits n (of CL) with neither of the
- *         bits 3 set in the shifted CL; DH and DL exchanged
- *   390A  the tables of the pieces at 6100 and 6300 (3958, 3942) from
- *         the bytes at 08D1..
+ *   38B7  3896 from 08F1, then 2 and 4 added in the rows by the files
+ *         of the pawn masks 5A53/5A55 (and negated, 5A5C/5A5A: 38F1)
+ *   38BF  the same from 08E9 with 1 and 3
+ *   390A  the tables of the pieces at 6100, 6300, 6400 and 6500 (3958,
+ *         3942) from the rows and ranks at 08D1..
  *   3911  the same from 08A1.. and 0899..
- *   3942  3958, with DH from the castling rights (7050)
- *   3958  a table of 8 ranks at DI from the rows at SI and the rank
- *         values at BP, plus DL and the style; and its negation,
- *         mirrored, at DI+F0h
+ *   3958  a table of 8 ranks: for each square the row's value + the
+ *         rank's + a base and the style; and its negation, mirrored
+ *   3C5A  the king's table at 6600 (3958) from the rows at 0921 and the
+ *         ranks at 08D1 (engine/kings.c)
+ *   3C62  the same from 08D1 and 0909
  *
- * The string instructions follow the direction flag, as in Lang's code.
- * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * Only the set-up (engine/setup.c) calls these, but 361C, which the game
+ * loop calls with Lang's registers.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
+#define STYLE 0x7054
 
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
+static void add8(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
 
-static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
-static void push(struct psion_regs *r, uint16_t v)
+/* 3648: eight rows of eight words v and eight of -v at *at, v first
+ * moved by the style (by v/16, at most 10). Returns v as moved; dx the
+ * negation as moved. */
+static uint16_t value_rows(uint16_t *at, uint16_t v, uint16_t *dx)
 {
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
-
-static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
-{
-    (void)ret;
-    if (f(r) != HAND_RET)
-        psion_fault(ret, "table set-up returned elsewhere");
-}
-
-/* The flags of the instructions, as the lifter has them. */
-static void flags8(struct psion_regs *r, uint8_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = res >> 7;
-    r->pf = EVEN(res);
-}
-
-static void flags16(struct psion_regs *r, uint16_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = (uint8_t)(res >> 15);
-    r->pf = EVEN(res);
-}
-
-static uint8_t add8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    unsigned s = (unsigned)a + b;
-    flags8(r, (uint8_t)s, s > 0xFF);
-    return (uint8_t)s;
-}
-
-static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    flags8(r, (uint8_t)(a - b), a < b);
-    return (uint8_t)(a - b);
-}
-
-static uint8_t inc8(struct psion_regs *r, uint8_t a)
-{
-    flags8(r, (uint8_t)(a + 1), r->cf);
-    return (uint8_t)(a + 1);
-}
-
-static uint8_t dec8(struct psion_regs *r, uint8_t a)
-{
-    flags8(r, (uint8_t)(a - 1), r->cf);
-    return (uint8_t)(a - 1);
-}
-
-static uint8_t neg8(struct psion_regs *r, uint8_t a)
-{
-    flags8(r, (uint8_t)(0u - a), a != 0);
-    return (uint8_t)(0u - a);
-}
-
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
-}
-
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
-}
-
-static uint16_t inc16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a + 1), r->cf);
-    return (uint16_t)(a + 1);
-}
-
-static uint16_t dec16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a - 1), r->cf);
-    return (uint16_t)(a - 1);
-}
-
-static uint16_t neg16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(0u - a), a != 0);
-    return (uint16_t)(0u - a);
-}
-
-/* The byte in memory changed by an operation, with its flags. */
-static void mem8(struct psion_regs *r, uint16_t a,
-                 uint8_t (*op)(struct psion_regs *, uint8_t, uint8_t), uint8_t v)
-{
-    WB(a, op(r, RB(a), v));
-}
-
-static void mem_inc(struct psion_regs *r, uint16_t a) { WB(a, inc8(r, RB(a))); }
-static void mem_dec(struct psion_regs *r, uint16_t a) { WB(a, dec8(r, RB(a))); }
-
-/* and al,mask; cmp al,mask: whether the byte at a has all the bits. */
-static int has_bits(struct psion_regs *r, uint16_t a, uint8_t mask)
-{
-    uint8_t al = RB(a) & mask;
-    set_lo(&r->ax, al);
-    sub8(r, al, mask);
-    return r->zf;
-}
-
-static int step1(const struct psion_regs *r) { return r->df ? -1 : 1; }
-static int step2(const struct psion_regs *r) { return r->df ? -2 : 2; }
-
-static uint8_t lodsb(struct psion_regs *r)
-{
-    uint8_t v = RB(r->si);
-    r->si = (uint16_t)(r->si + step1(r));
-    return v;
-}
-
-static void stosw(struct psion_regs *r)
-{
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step2(r));
-}
-
-static void rep_stosw(struct psion_regs *r)
-{
-    while (r->cx != 0) {
-        stosw(r);
-        r->cx = (uint16_t)(r->cx - 1);
-    }
-}
-
-static void xchg(uint16_t *a, uint16_t *b)
-{
-    uint16_t t = *a;
-    *a = *b;
-    *b = t;
-}
-
-/* 3648 */
-uint32_t psion_value_rows(struct psion_regs *r)
-{
-    r->dx = r->ax;
-    r->dx = neg16(r, r->dx);
-    set_lo(&r->cx, 4);
-    r->bx = r->ax;
-    flags16(r, (uint16_t)(r->bx >> 4), (r->bx >> 3) & 1);   /* shr bx,cl */
-    r->bx = (uint16_t)(r->bx >> 4);
-    sub8(r, lo(r->bx), 0x0A);
-    if (!(r->cf || r->zf))
-        set_lo(&r->bx, 0x0A);
-    uint8_t style = RB(0x7054);
-    flags8(r, style, 0);
-    if (style != 0) {
+    uint16_t neg = (uint16_t)-v;
+    uint16_t step = (uint16_t)(v >> 4);
+    if ((uint8_t)step > 0x0A)
+        step = (uint16_t)((step & 0xFF00) | 0x0A);
+    uint8_t style = get8(STYLE);
+    if (style) {
         if (style & 0x80)
-            r->bx = neg16(r, r->bx);
-        r->ax = add16(r, r->ax, r->bx);
-        r->dx = add16(r, r->dx, r->bx);
+            step = (uint16_t)-step;
+        v = (uint16_t)(v + step);
+        neg = (uint16_t)(neg + step);
     }
-    r->bx = 8;
-    do {
-        set_lo(&r->cx, 8);
-        rep_stosw(r);
-        xchg(&r->dx, &r->ax);
-        set_lo(&r->cx, 8);
-        rep_stosw(r);
-        xchg(&r->dx, &r->ax);
-        r->bx = dec16(r, r->bx);
-    } while (r->bx != 0);
-    return HAND_RET;
+    for (int row = 0; row < 8; row++) {
+        for (int k = 0; k < 8; k++, *at = (uint16_t)(*at + 2))
+            set16(*at, v);
+        for (int k = 0; k < 8; k++, *at = (uint16_t)(*at + 2))
+            set16(*at, neg);
+    }
+    *dx = neg;
+    return v;
 }
 
-/* 3621 */
-uint32_t psion_piece_values(struct psion_regs *r)
+/* 3621. Returns where the list of values at 082E ended (SI) and the
+ * last DX of 3648, for 361C. */
+static uint16_t piece_values(uint16_t *dx)
 {
-    r->di = 0x6100;
-    r->si = 0x082E;
-    r->ax = 0x48;
-    r->cx = 0;
-    flags16(r, 0, 0);
+    uint16_t at = 0x6100, si = 0x082E, v = 0x48;
     do {
-        call(r, 0x362F, psion_value_rows);
-        set_lo(&r->ax, lodsb(r));
-        flags16(r, r->ax, 0);
-    } while (r->ax != 0);
-    r->di = 0x5A62;
-    stosw(r);
-    stosw(r);
-    set_lo(&r->cx, 0x10);
-    r->di = 0x6200;
-    rep_stosw(r);
-    set_lo(&r->cx, 0x10);
-    r->di = 0x62E0;
-    rep_stosw(r);
-    return HAND_RET;
+        v = value_rows(&at, v, dx);
+        v = (uint16_t)((v & 0xFF00) | get8(si++));
+    } while (v != 0);
+    set16(0x5A62, 0);
+    set16(0x5A64, 0);
+    for (int k = 0; k < 16; k++) {
+        set16((uint16_t)(0x6200 + 2 * k), 0);
+        set16((uint16_t)(0x62E0 + 2 * k), 0);
+    }
+    return si;
+}
+
+void setup_piece_values(void)
+{
+    uint16_t dx;
+    piece_values(&dx);
 }
 
 /* 361C */
 uint32_t psion_piece_values_plain(struct psion_regs *r)
 {
+    set8(STYLE, 0);
+    r->si = piece_values(&r->dx);
     r->ax = 0;
-    flags16(r, 0, 0);
-    WB(0x7054, 0);
-    return psion_piece_values(r);
-}
-
-/* 384B */
-uint32_t psion_bonus_at(struct psion_regs *r)
-{
-    if (has_bits(r, r->bx, 0x28))
-        mem8(r, (uint16_t)(r->bx + 0x830), add8, hi(r->ax));
-    r->bx = inc16(r, r->bx);
-    r->bx = inc16(r, r->bx);
-    return HAND_RET;
-}
-
-/* 385A */
-uint32_t psion_malus_at(struct psion_regs *r)
-{
-    if (has_bits(r, r->bx, 0x28))
-        mem8(r, (uint16_t)(r->bx + 0x7E0), sub8, hi(r->ax));
-    r->bx = inc16(r, r->bx);
-    r->bx = inc16(r, r->bx);
-    return HAND_RET;
-}
-
-/* 3958 from 395A: DH set. */
-static uint32_t piece_table(struct psion_regs *r)
-{
-    uint8_t style = RB(0x7054);
-    set_lo(&r->ax, style);
-    uint8_t dl = add8(r, lo(r->dx), style);
-    set_lo(&r->dx, dl);
-    uint8_t dh = sub8(r, hi(r->dx), style);
-    dh = sub8(r, dh, style);
-    set_hi(&r->dx, dh);
-    r->bx = (uint16_t)(r->di + 0xF0);
-    for (;;) {
-        r->cx = 8;
-        uint8_t ah = RB(r->bp);
-        r->bp = inc16(r, r->bp);
-        ah = add8(r, ah, lo(r->dx));
-        set_hi(&r->ax, ah);
-        do {
-            uint8_t al = lodsb(r);
-            al = add8(r, al, ah);
-            WB(r->di, al);
-            r->di = (uint16_t)(r->di + step1(r));
-            r->di = inc16(r, r->di);
-            al = add8(r, al, hi(r->dx));
-            al = neg8(r, al);
-            set_lo(&r->ax, al);
-            WB(r->bx, al);
-            r->bx = inc16(r, r->bx);
-            r->bx = inc16(r, r->bx);
-            r->cx = (uint16_t)(r->cx - 1);
-        } while (r->cx != 0);
-        r->di = add16(r, r->di, 0x10);
-        r->si = sub16(r, r->si, 8);
-        r->bx = dec16(r, r->bx);
-        set_lo(&r->bx, sub8(r, lo(r->bx), 0x2F));
-        if (r->cf)
-            break;
-    }
-    r->bp = sub16(r, r->bp, 8);
-    return HAND_RET;
-}
-
-/* 3958 */
-uint32_t psion_piece_table(struct psion_regs *r)
-{
-    set_hi(&r->dx, 0);
-    flags8(r, 0, 0);
-    return piece_table(r);
-}
-
-/* 3942 */
-uint32_t psion_piece_table_castling(struct psion_regs *r)
-{
-    set_hi(&r->dx, 0);
-    flags8(r, 0, 0);
-    r->ax = RW(0x7050);
-    flags8(r, lo(r->ax), 0);
-    if (lo(r->ax) != 0)
-        r->dx = add16(r, r->dx, 0xFE02);
-    flags8(r, hi(r->ax), 0);
-    if (hi(r->ax) != 0)
-        set_hi(&r->dx, add8(r, hi(r->dx), 2));
-    return piece_table(r);
-}
-
-/* 3917 */
-static uint32_t piece_tables(struct psion_regs *r)
-{
-    set_lo(&r->dx, 0x47);
-    r->di = 0x6100;
-    call(r, 0x391F, psion_piece_table);
-    r->si = 0x08B9;
-    r->bp = 0x08C1;
-    set_lo(&r->dx, 0x48);
+    r->bx = 0;
+    r->cx = 0;
     r->di = 0x6300;
-    call(r, 0x392D, psion_piece_table_castling);
-    r->si = 0x08A9;
-    r->bp = 0x08B1;
-    set_lo(&r->dx, 0x7C);
-    call(r, 0x3938, psion_piece_table);
-    r->si = 0x08B9;
-    r->bp = 0x08C9;
-    set_lo(&r->dx, 0xDD);
-    return psion_piece_table(r);
+    r->cf = 0;
+    r->zf = 1;
+    r->sf = 0;
+    r->pf = 1;
+    return HAND_RET;
 }
 
-/* 390A */
-uint32_t psion_piece_tables_a(struct psion_regs *r)
+/* 3958 (3942 with the castling rights): a table of 8 ranks at `table`
+ * (its low byte 0): at file j of rank k, rows[j] + ranks[k] + base + the
+ * style; at the mirrored square (F0h - 20h k + 2j), minus that and dh
+ * (less twice the style). */
+void setup_piece_table(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base, uint8_t dh)
 {
-    r->si = 0x08D1;
-    r->bp = r->si;
-    return piece_tables(r);
+    if ((uint8_t)table != 0)
+        psion_fault(0x3958, "set-up: a table not at a page");
+    uint8_t style = get8(STYLE);
+    uint8_t dl = (uint8_t)(base + style);
+    dh = (uint8_t)(dh - 2 * style);
+    for (int k = 0; k < 8; k++) {
+        uint8_t rank = (uint8_t)(get8((uint16_t)(ranks + k)) + dl);
+        for (int j = 0; j < 8; j++) {
+            uint8_t v = (uint8_t)(get8((uint16_t)(rows + j)) + rank);
+            set8((uint16_t)(table + 0x20 * k + 2 * j), v);
+            set8((uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + dh));
+        }
+    }
 }
 
-/* 3911 */
-uint32_t psion_piece_tables_b(struct psion_regs *r)
+/* 3942: dh 2 less for white's castling rights (7050 low byte, and DL 2
+ * more), 2 more for black's. */
+static void piece_table_castling(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base)
 {
-    r->si = 0x08A1;
-    r->bp = 0x0899;
-    return piece_tables(r);
+    uint16_t dx = base;
+    uint16_t rights = get16(0x7050);
+    if ((uint8_t)rights)
+        dx = (uint16_t)(dx + 0xFE02);
+    if (rights >> 8)
+        dx = (uint16_t)(dx + 0x0200);
+    setup_piece_table(rows, ranks, table, (uint8_t)dx, (uint8_t)(dx >> 8));
 }
+
+/* 390A, 3911 (3917): the pieces' tables at 6100, 6300, 6400, 6500. */
+void setup_piece_tables(uint16_t rows, uint16_t ranks)
+{
+    setup_piece_table(rows, ranks, 0x6100, 0x47, 0);
+    piece_table_castling(0x08B9, 0x08C1, 0x6300, 0x48);
+    setup_piece_table(0x08A9, 0x08B1, 0x6400, 0x7C, 0);
+    setup_piece_table(0x08B9, 0x08C9, 0x6500, 0xDD, 0);
+}
+
+/* 384B, 385A: the pawn (bits 28h) at sq: v more at sq+830h, or less at
+ * sq+7E0h. */
+static void pawn_bonus(uint16_t sq, uint8_t v)
+{
+    if ((get8(sq) & 0x28) == 0x28)
+        add8((uint16_t)(sq + 0x830), v);
+}
+
+static void pawn_malus(uint16_t sq, uint8_t v)
+{
+    if ((get8(sq) & 0x28) == 0x28)
+        add8((uint16_t)(sq + 0x7E0), (uint8_t)-v);
+}
+
+/* The bits all set at sq. */
+static int has(uint16_t sq, uint8_t bits) { return (get8(sq) & bits) == bits; }
 
 /* 377D */
-uint32_t psion_opening_tables(struct psion_regs *r)
+void setup_opening_tables(void)
 {
-    call(r, 0x3780, psion_piece_tables_b);
-    r->dx = 0x15;
-    r->dx = sub16(r, r->dx, RW(0x7260));
-    if (!r->sf) {
+    setup_piece_tables(0x08A1, 0x0899);
+    uint16_t early = (uint16_t)(0x15 - get16(V_GAME_PLY));
+    if (!(early & 0x8000)) {
         /* The opening: the knights and bishops out, the centre pawns. */
-        WW(0x714A, 0);
-        set_hi(&r->ax, 2);
-        mem8(r, 0x616C, sub8, 2);
-        mem8(r, 0x6162, sub8, 2);
-        mem8(r, 0x619C, add8, 2);
-        mem8(r, 0x6192, add8, 2);
-        mem_dec(r, 0x6362);
-        mem_inc(r, 0x6392);
-        mem_inc(r, 0x638E);
-        mem_dec(r, 0x637E);
-        flags16(r, (uint16_t)(r->dx >> 1), r->dx & 1);
-        r->dx = (uint16_t)(r->dx >> 1);
-        if (has_bits(r, 0x5BE6, 0x13)) {
-            mem8(r, 0x61AA, add8, 2);
-            mem8(r, 0x65E6, add8, lo(r->dx));
+        set16(0x714A, 0);
+        add8(0x616C, (uint8_t)-2);
+        add8(0x6162, (uint8_t)-2);
+        add8(0x619C, 2);
+        add8(0x6192, 2);
+        add8(0x6362, (uint8_t)-1);
+        add8(0x6392, 1);
+        add8(0x638E, 1);
+        add8(0x637E, (uint8_t)-1);
+        early >>= 1;
+        if (has(0x5BE6, 0x13)) {
+            add8(0x61AA, 2);
+            add8(0x65E6, (uint8_t)early);
         }
-        if (has_bits(r, 0x5B06, 0x13)) {
-            mem8(r, 0x615A, sub8, 2);
-            mem8(r, 0x6516, sub8, lo(r->dx));
+        if (has(0x5B06, 0x13)) {
+            add8(0x615A, (uint8_t)-2);
+            add8(0x6516, (uint8_t)-(uint8_t)early);
         }
     }
     /* 37D5: the pieces on their squares. */
-    set_hi(&r->ax, 3);
-    if (has_bits(r, 0x5BE4, 0x18)) {
-        mem8(r, 0x65C6, sub8, 3);
-        mem8(r, 0x61C6, sub8, 3);
+    if (has(0x5BE4, 0x18)) {
+        add8(0x65C6, (uint8_t)-3);
+        add8(0x61C6, (uint8_t)-3);
     }
-    if (has_bits(r, 0x5BEA, 0x18)) {
-        mem8(r, 0x65C8, sub8, 3);
-        mem8(r, 0x61C8, sub8, 3);
+    if (has(0x5BEA, 0x18)) {
+        add8(0x65C8, (uint8_t)-3);
+        add8(0x61C8, (uint8_t)-3);
     }
-    if (has_bits(r, 0x5B04, 0x18)) {
-        mem8(r, 0x6536, add8, 3);
-        mem8(r, 0x6136, add8, 3);
+    if (has(0x5B04, 0x18)) {
+        add8(0x6536, 3);
+        add8(0x6136, 3);
     }
-    if (has_bits(r, 0x5B0A, 0x18)) {
-        mem8(r, 0x6538, add8, 3);
-        mem8(r, 0x6138, add8, 3);
+    if (has(0x5B0A, 0x18)) {
+        add8(0x6538, 3);
+        add8(0x6138, 3);
     }
-    mem8(r, 0x63C2, add8, 3);
-    mem8(r, 0x63CC, add8, 3);
-    mem8(r, 0x6332, sub8, 3);
-    mem8(r, 0x633C, sub8, 3);
+    add8(0x63C2, 3);
+    add8(0x63CC, 3);
+    add8(0x6332, (uint8_t)-3);
+    add8(0x633C, (uint8_t)-3);
     /* The pawns. */
-    set_hi(&r->ax, 2);
-    r->bx = 0x5BC6;
-    call(r, 0x3833, psion_malus_at);
-    call(r, 0x3836, psion_malus_at);
-    set_lo(&r->bx, 0x26);
-    call(r, 0x383B, psion_bonus_at);
-    mem_inc(r, 0x64E0);
-    mem_inc(r, 0x64EE);
-    mem_dec(r, 0x6410);
-    mem_dec(r, 0x641E);
-    return psion_bonus_at(r);
+    pawn_malus(0x5BC6, 2);
+    pawn_malus(0x5BC8, 2);
+    pawn_bonus(0x5B26, 2);
+    add8(0x64E0, 1);
+    add8(0x64EE, 1);
+    add8(0x6410, (uint8_t)-1);
+    add8(0x641E, (uint8_t)-1);
+    pawn_bonus(0x5B28, 2);
 }
 
-/* 3896 */
-uint32_t psion_square_table(struct psion_regs *r)
+/* 3896: the table at 6200 from `rows`: a signed byte a rank, as eight
+ * words, and its negation for the mirrored rank. */
+static void square_table(uint16_t rows)
 {
-    r->di = 0x6200;
-    r->bx = 0x62F0;
-    do {
-        r->ax = (uint16_t)(int16_t)(int8_t)lodsb(r);
-        r->cx = 8;
-        rep_stosw(r);
-        xchg(&r->bx, &r->di);
-        r->ax = neg16(r, r->ax);
-        set_lo(&r->cx, 8);
-        rep_stosw(r);
-        xchg(&r->bx, &r->di);
-        r->di = add16(r, r->di, 0x10);
-        r->bx = dec16(r, r->bx);
-        set_lo(&r->bx, sub8(r, lo(r->bx), 0x2F));
-    } while (!r->cf);
-    return HAND_RET;
-}
-
-/* 3871 */
-static uint32_t square_tables(struct psion_regs *r)
-{
-    call(r, 0x3874, psion_square_table);
-    r->si = 0x084C;
-    push(r, r->si);
-    r->bx = 0x6200;
-    uint8_t al = lodsb(r);
-    set_lo(&r->ax, al);
-    do {
-        set_lo(&r->bx, RB(r->si));
-        r->si = inc16(r, r->si);
-        mem8(r, r->bx, add8, al);
-        al = lodsb(r);
-        set_lo(&r->ax, al);
-        flags8(r, al, 0);
-    } while (al != 0);
-    r->si = pop(r);
-    al = lodsb(r);
-    set_lo(&r->ax, al);
-    do {
-        uint8_t bl = RB(r->si);
-        r->si = inc16(r, r->si);
-        bl ^= 0xF0;
-        flags8(r, bl, 0);
-        set_lo(&r->bx, bl);
-        mem8(r, r->bx, sub8, al);
-        al = lodsb(r);
-        set_lo(&r->ax, al);
-        flags8(r, al, 0);
-    } while (al != 0);
-    return HAND_RET;
-}
-
-/* 3869 */
-uint32_t psion_square_tables_a(struct psion_regs *r)
-{
-    r->si = 0x08D9;
-    return square_tables(r);
-}
-
-/* 386E */
-uint32_t psion_square_tables_b(struct psion_regs *r)
-{
-    r->si = 0x08E1;
-    return square_tables(r);
-}
-
-/* 38F1 */
-uint32_t psion_rows_by_bits(struct psion_regs *r)
-{
-    uint8_t al = lo(r->cx);
-    set_lo(&r->ax, al);
-    uint8_t ch = 8;
-    set_hi(&r->cx, ch);
-    int test = 1;
-    for (;;) {
-        if (test) {
-            flags8(r, al & 0x03, 0);
-            if ((al & 0x03) == 0)
-                mem8(r, r->bx, add8, lo(r->dx));
+    for (int k = 0; k < 8; k++) {
+        uint16_t v = (uint16_t)(int16_t)(int8_t)get8((uint16_t)(rows + k));
+        for (int j = 0; j < 8; j++) {
+            set16((uint16_t)(0x6200 + 0x20 * k + 2 * j), v);
+            set16((uint16_t)(0x62F0 - 0x20 * k + 2 * j), (uint16_t)-v);
         }
-        ch = dec8(r, ch);
-        set_hi(&r->cx, ch);
-        if (ch == 0)
-            break;
-        r->bx = inc16(r, r->bx);
-        r->bx = inc16(r, r->bx);
-        flags8(r, (uint8_t)(al >> 1), al & 1);
-        int carry = al & 1;
-        al = (uint8_t)(al >> 1);
-        set_lo(&r->ax, al);
-        test = !carry;
     }
-    r->dx = (uint16_t)(r->dx << 8 | r->dx >> 8);
-    return HAND_RET;
 }
 
-/* 38C5 */
-static uint32_t square_tables_bits(struct psion_regs *r)
+/* 3869, 386E (3871): the table at 6200 from `rows`, then the corrections
+ * of the list at 084C (a value, then squares; ending in 0) for white and,
+ * mirrored and negated, for black. */
+void setup_square_tables(uint16_t rows)
 {
-    call(r, 0x38C8, psion_square_table);
-    r->bx = 0x6240;
-    set_lo(&r->cx, RB(0x5A53));
-    call(r, 0x38D2, psion_rows_by_bits);
-    uint8_t cl = (uint8_t)(lo(r->cx) | RB(0x5A55));
-    set_lo(&r->cx, cl);
-    flags8(r, cl, 0);
-    r->bx = 0x6260;
-    call(r, 0x38DC, psion_rows_by_bits);
-    set_hi(&r->dx, neg8(r, hi(r->dx)));
-    set_lo(&r->dx, neg8(r, lo(r->dx)));
-    r->bx = 0x62B0;
-    set_lo(&r->cx, RB(0x5A5C));
-    call(r, 0x38EA, psion_rows_by_bits);
-    r->bx = 0x6290;
-    cl = (uint8_t)(lo(r->cx) | RB(0x5A5A));
-    set_lo(&r->cx, cl);
-    flags8(r, cl, 0);
-    return psion_rows_by_bits(r);
+    square_table(rows);
+    for (int black = 0; black < 2; black++) {
+        uint16_t si = 0x084C;
+        uint8_t v = get8(si++);
+        do {
+            uint8_t sq = get8(si++);
+            if (black)
+                add8((uint16_t)(0x6200 | (uint8_t)(sq ^ 0xF0)), (uint8_t)-v);
+            else
+                add8((uint16_t)(0x6200 | sq), v);
+            v = get8(si++);
+        } while (v != 0);
+    }
 }
 
-/* 38B7 */
-uint32_t psion_square_tables_c(struct psion_regs *r)
+/* 38F1: dl added at row + 2n for each file n of the eight (the bits of
+ * `bits`) whose bit and the next one's are clear, unless the one before
+ * had its bit set. */
+static void rows_by_bits(uint16_t row, uint8_t bits, uint8_t dl)
 {
-    r->si = 0x08F1;
-    r->dx = 0x0204;
-    return square_tables_bits(r);
+    int test = 1;
+    for (int n = 0;; n++) {
+        if (test && (bits & 0x03) == 0)
+            add8(row, dl);
+        if (n == 7)
+            break;
+        row = (uint16_t)(row + 2);
+        test = !(bits & 0x01);
+        bits = (uint8_t)(bits >> 1);
+    }
 }
 
-/* 38BF */
-uint32_t psion_square_tables_d(struct psion_regs *r)
+/* 38B7, 38BF (38C5): the table at 6200 from `rows`, then dl and dh
+ * added in the rows by the files without white pawns (5A53, 5A55), and
+ * subtracted by those without black pawns (5A5C, 5A5A). */
+void setup_square_tables_bits(uint16_t rows, uint8_t dl, uint8_t dh)
 {
-    r->si = 0x08E9;
-    r->dx = 0x0103;
-    return square_tables_bits(r);
+    square_table(rows);
+    uint8_t bits = get8(0x5A53);
+    rows_by_bits(0x6240, bits, dl);
+    bits |= get8(0x5A55);
+    rows_by_bits(0x6260, bits, dh);
+    bits = get8(0x5A5C);
+    rows_by_bits(0x62B0, bits, (uint8_t)-dl);
+    bits |= get8(0x5A5A);
+    rows_by_bits(0x6290, bits, (uint8_t)-dh);
 }
