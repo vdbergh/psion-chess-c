@@ -44,11 +44,6 @@
 
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
-static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
 static void flags8(struct psion_regs *r, uint8_t res, int cf)
 {
     r->cf = (uint8_t)cf;
@@ -64,36 +59,6 @@ static void flags16(struct psion_regs *r, uint16_t res, int cf)
     r->sf = (uint8_t)(res >> 15);
     r->pf = EVEN(res);
 }
-
-static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    flags8(r, (uint8_t)(a - b), a < b);
-    return (uint8_t)(a - b);
-}
-
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
-}
-
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
-}
-
-static uint8_t log8(struct psion_regs *r, uint8_t res) { flags8(r, res, 0); return res; }
-
-static void xchg(uint16_t *a, uint16_t *b)
-{
-    uint16_t t = *a;
-    *a = *b;
-    *b = t;
-}
-
-static uint16_t cbw(uint8_t al) { return (uint16_t)(int16_t)(int8_t)al; }
 
 /* The undo stack (Lang kept it on the machine stack, below the
  * caller's SP: docs/stack.md, pattern 3). Each make adds a block: the
@@ -248,9 +213,11 @@ uint32_t psion_unmake(struct psion_regs *r)
     return unmake_records(r);
 }
 
-/* 1C1F: the move does not answer the check. */
-static uint32_t not_legal(struct psion_regs *r)
+/* 1C1F: the move does not answer the check: BP 0, and BX as Lang's
+ * code leaves it (the search reads it: the move tried before). */
+static uint32_t not_legal(struct psion_regs *r, uint16_t bx)
 {
+    r->bx = bx;
     r->bp = 0;
     flags16(r, 0, 0);
     return HAND_RET;
@@ -258,73 +225,51 @@ static uint32_t not_legal(struct psion_regs *r)
 
 static uint32_t make_move(struct psion_regs *r);
 
-/* 1C22: in check (5A71): the move must take the checker (5A70), block
- * its line, or move the king (5A6E: the checker's line is not where the
- * king goes). Entered with the flags of add al,al. */
+/* 1C22: in check (5A71): the move must move the king, take the checker
+ * (5A70: its square, bit 0 for a double check), take it en passant, or
+ * block its line to the king. Not in a double check (bit 6 of 5A71:
+ * the moves that matter), the entry is marked (bit 5). */
 static uint32_t answer_check(struct psion_regs *r)
 {
-    if (!r->sf) {
-        uint8_t b = log8(r, (uint8_t)(RB(r->si + 3) | 0x20));
-        WB(r->si + 3, b);
-    }
-    r->bx = 0x5BEE;
-    set_lo(&r->bx, log8(r, lo(r->bx) & hi(r->dx)));
-    set_lo(&r->ax, RB(r->bx));
-    log8(r, lo(r->ax) & 0x3A);
-    if ((lo(r->ax) & 0x3A) == 0)
+    uint16_t entry = r->si, move = r->dx;
+    uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
+    if (!(get8(0x5A71) & 0x40))
+        set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
+    uint16_t from_at = (uint16_t)(0x5B00 | (from & 0xEE));
+    uint8_t piece = get8(from_at);
+    if ((piece & 0x3A) == 0)
         return make_move(r);            /* the king moves */
-    xchg(&r->cx, &r->ax);
-    set_lo(&r->ax, RB(0x5A70));
-    log8(r, lo(r->ax) & 0x01);
-    if (lo(r->ax) & 0x01)
-        return not_legal(r);            /* a double check */
-    set_lo(&r->ax, log8(r, lo(r->ax) & 0xEE));
-    set_lo(&r->bx, lo(r->ax));
-    r->bp = r->bx;
-    set_lo(&r->bx, log8(r, (uint8_t)(0xEE & lo(r->dx))));
-    sub8(r, lo(r->bx), lo(r->dx));
-    if (r->zf)
-        goto L_1BEE;
-    sub8(r, lo(r->ax), lo(r->bx));
-    if (r->zf)
-        return make_move(r);            /* it takes the checker */
-    set_hi(&r->ax, log8(r, RB(r->bx)));
-    if (hi(r->ax) != 0)
-        return not_legal(r);
-    sub8(r, lo(r->ax), RB(0x5A6E));
-    if (r->zf)
-        return make_move(r);            /* en passant of the checker */
-    r->bp = 0;
-    flags16(r, 0, 0);
-    return HAND_RET;
-L_1BEE:
-    /* Does the move block the checker's line to the king? */
-    r->di = 0x055C;
-    r->ax = RW(0x67DE);
-    log8(r, lo(r->cx));
-    if (!(lo(r->cx) & 0x80))
-        set_lo(&r->ax, RB(0x675E));
-    r->bx = sub16(r, r->bx, r->ax);
-    set_lo(&r->cx, log8(r, RB(r->bx + 0x055C)));
-    if (lo(r->cx) == 0)
-        return not_legal(r);
-    r->bp = sub16(r, r->bp, r->ax);
-    sub8(r, lo(r->cx), RB(r->bp + 0x055C));
-    if (!r->zf)
-        return not_legal(r);
-    r->bx = add16(r, r->bx, r->ax);
-    xchg(&r->di, &r->ax);
-    set_lo(&r->ax, lo(r->cx));
-    r->ax = cbw(lo(r->ax));
-    set_lo(&r->cx, sub8(r, lo(r->cx), lo(r->cx)));
-    for (;;) {
-        r->di = add16(r, r->di, r->ax);
-        sub16(r, r->di, r->bx);
-        if (r->zf)
+    uint8_t checker = get8(0x5A70);
+    if (checker & 0x01)
+        return not_legal(r, from_at);   /* a double check */
+    checker &= 0xEE;
+    uint16_t to_at = (uint16_t)(0x5B00 | (to & 0xEE));
+    if ((uint8_t)to_at != to) {
+        /* a capture (or a special move) */
+        if (checker == (uint8_t)to_at)
+            return make_move(r);        /* it takes the checker */
+        if (get8(to_at) != 0)
+            return not_legal(r, to_at);
+        if (checker == get8(V_LAST_MOVE))
+            return make_move(r);        /* en passant of the checker */
+        return not_legal(r, to_at);
+    }
+    /* 1BEE: does the move block the checker's line to the king? */
+    uint16_t king = get16(0x67DE);
+    if (!(piece & 0x80))
+        king = (uint16_t)((king & 0xFF00) | get8(0x675E));
+    uint16_t d = (uint16_t)(to_at - king);
+    int8_t step = (int8_t)get8((uint16_t)(0x055C + d));
+    if (step == 0)
+        return not_legal(r, d);
+    if ((uint8_t)step != get8((uint16_t)(0x055C + (uint16_t)((0x5B00 | checker) - king))))
+        return not_legal(r, d);
+    for (uint16_t at = (uint16_t)(king + (uint16_t)(int16_t)step);;
+         at = (uint16_t)(at + (uint16_t)(int16_t)step)) {
+        if (at == to_at)
             return make_move(r);
-        set_lo(&r->cx, log8(r, (uint8_t)(lo(r->cx) | RB(r->di))));
-        if (lo(r->cx) != 0)
-            return not_legal(r);
+        if (get8(at) != 0)
+            return not_legal(r, to_at);
     }
 }
 
@@ -593,12 +538,7 @@ king: {
 /* 1C5C */
 uint32_t psion_make(struct psion_regs *r)
 {
-    uint8_t al = RB(0x5A71);
-    set_lo(&r->ax, al);
-    unsigned s = (unsigned)al + al;
-    flags8(r, (uint8_t)s, s > 0xFF);
-    set_lo(&r->ax, (uint8_t)s);
-    if (r->cf)
-        return answer_check(r);
+    if (get8(0x5A71) & 0x80)
+        return answer_check(r);         /* in check */
     return make_move(r);
 }
