@@ -98,10 +98,17 @@ handcheck: $(BUILD)/psion-check$(EXE)
 	tests/handcheck.sh "$(strip $(RUN) $(abspath $(BUILD)/psion-check$(EXE)))"
 
 # The searches recorded by make validate (RECORDINGS: its "replay"
-# directory), replayed with the hand-written routines and with their
-# lifted versions only, compared make by make (a few minutes).
+# directory, by default the latest), replayed with the hand-written
+# routines and with their lifted versions only, compared make by make
+# (seconds; the lifted logs are kept with the recordings).
+RECORDINGS ?= $(shell ls -dt $${TMPDIR:-/tmp}/psion-validate.*/replay 2>/dev/null | head -1)
 handdiff: harness
 	tests/handdiff.sh "$(RECORDINGS)"
+
+# The quick checks for a change to the hand-written engine: the build,
+# the check of each call, and whole recorded searches (under a minute).
+# make validate and make integration are the full ones.
+quick: all handcheck handdiff
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -157,4 +164,4 @@ clean:
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff
+.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff quick

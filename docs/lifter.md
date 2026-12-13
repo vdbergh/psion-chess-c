@@ -90,7 +90,11 @@
   `$PSION_LIFTED_ONLY`), and compares the registers and a hash of all
   of memory at every make. It covers what the check of each call
   cannot: routines whose calls reach the clock or the keyboard (the
-  search). It takes a few minutes.
+  search). It replays the recordings in parallel and keeps the lifted
+  code's logs with them (`--fresh` to recompute them after a change to
+  the lifter): seconds. `make quick` runs the build, `make handcheck`
+  and `make handdiff`, the checks for each change; `make validate` and
+  `make integration` are the full ones.
 
   A hook of `--trace` (`psion_trace()`, for the adapter) at the entry
   of a hand-written routine is called by its wrapper before the

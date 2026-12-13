@@ -267,15 +267,29 @@ static void rec_make(uint16_t move)
  * SP (06FE): the hand-written engine keeps its undo data and frames in C. */
 static FILE *memlog;
 
+/* A hash of memory from lo to hi (exclusive, multiples of 2), 8 bytes at
+ * a time. */
+static uint64_t hash_range(uint64_t h, unsigned lo, unsigned hi)
+{
+    unsigned i = lo;
+    for (; i + 8 <= hi; i += 8) {
+        uint64_t w;
+        memcpy(&w, psion_mem + i, 8);
+        h = (h ^ w) * 0x9E3779B97F4A7C15ULL;
+        h ^= h >> 29;
+    }
+    for (; i < hi; i++)
+        h = (h ^ psion_mem[i]) * 1099511628211ULL;
+    return h;
+}
+
 static void log_make(const struct psion_regs *r)
 {
     uint64_t h = 1469598103934665603ULL;
-    for (unsigned i = 0; i < 65536; i++) {
-        if ((i >= 0x9080 && i <= 0x947F) || i == 0x5A4C || i == 0x5A4D ||
-            i == 0x06FE || i == 0x06FF)
-            continue;
-        h = (h ^ psion_mem[i]) * 1099511628211ULL;
-    }
+    h = hash_range(h, 0x0000, 0x06FE);
+    h = hash_range(h, 0x0700, 0x5A4C);
+    h = hash_range(h, 0x5A4E, 0x9080);
+    h = hash_range(h, 0x9480, 0x10000);
     fprintf(memlog, "%zu %04X %04X %016llX\n", cur->imake, r->dx, r->si,
             (unsigned long long)h);
 }
