@@ -123,7 +123,20 @@ check, and are not in the source.
        and the search's frames).
    - **6b, by hand.** Loops and conditions instead of `goto`s, names and
      types for the data, one routine at a time, each checked against
-     its lifted version.
+     its lifted version. *In progress* (2026-12-13), in the order of
+     [stack.md](stack.md#order-for-phase-6b):
+     - the move generator (`30B0`..`33D8`): *done*, `engine/movegen.c`.
+
+     The mechanism is described in [lifter.md](lifter.md):
+     - `tools/lift.py` has a table of the routines rewritten by hand
+       (`HANDWRITTEN`). Each one's lifted version is still generated,
+       as `f_xxxx_lifted`, and is used for an entry in the middle of the
+       routine.
+     - `make handcheck` builds the UCI program with
+       `-DPSION_CHECK_HANDWRITTEN`. In it, every call runs both
+       versions from the same state and compares all 64 KB of memory
+       and every register. `tests/handcheck.py` runs searches in
+       positions that reach every part of the rewritten code.
 
 ## Open questions
 

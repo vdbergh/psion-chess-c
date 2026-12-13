@@ -33,6 +33,11 @@ jobs:
       - name: Unit tests
         run: make check
 
+      # Each routine rewritten by hand against its lifted version, at every
+      # call in a few searches (tests/handcheck.py).
+      - name: Hand-written routines
+        run: make -j"$(nproc)" handcheck
+
       # A tarball keeps the executable bit, which artifact zips lose.
       - name: Package
         run: |

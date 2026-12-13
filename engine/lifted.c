@@ -42,6 +42,51 @@
  * call the engine from a host call). */
 static uint32_t stops_;
 static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
+
+#include "handwritten.h"
+
+#ifdef PSION_CHECK_HANDWRITTEN
+#include <stdio.h>
+#include <string.h>
+
+/* Runs the lifted routine and the hand-written one from the same state,
+ * and stops the program if they leave different memory or registers. */
+static uint32_t check_handwritten(uint16_t entry,
+        uint32_t (*lifted)(struct psion_regs *, uint32_t, uint16_t),
+        uint32_t (*hand)(struct psion_regs *), struct psion_regs *r,
+        uint16_t cont)
+{
+    static uint8_t before[65536], after[65536];
+    static unsigned long calls;
+    struct psion_regs r0 = *r, r1;
+    memcpy(before, psion_mem, sizeof before);
+    uint32_t a = lifted(r, 0, cont);
+    r1 = *r;
+    memcpy(after, psion_mem, sizeof after);
+    memcpy(psion_mem, before, sizeof before);
+    *r = r0;
+    uint32_t b = hand(r);
+    calls++;
+    int bad = a != b;
+#define CMP(f) if (r1.f != r->f) { fprintf(stderr, "  %s: lifted %04X, by hand %04X\n", \
+        #f, (unsigned)r1.f, (unsigned)r->f); bad = 1; }
+    CMP(ax) CMP(bx) CMP(cx) CMP(dx) CMP(si) CMP(di) CMP(bp) CMP(sp)
+    CMP(cf) CMP(zf) CMP(sf) CMP(pf) CMP(df)
+#undef CMP
+    for (unsigned i = 0; i < sizeof after; i++)
+        if (after[i] != psion_mem[i]) {
+            if (bad < 20)
+                fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\n", i, after[i], psion_mem[i]);
+            bad++;
+        }
+    if (bad || a != b) {
+        fprintf(stderr, "routine %04X differs at call %lu (returns %04X, %04X)\n",
+                entry, calls, (unsigned)a, (unsigned)b);
+        psion_fault(entry, "hand-written routine differs from the lifted one");
+    }
+    return b;
+}
+#endif
 static uint32_t f_0368(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_036F(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0378(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -188,7 +233,9 @@ static uint32_t f_2F6F(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2F77(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2F7C(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_30B0(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_30B0_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_30B4(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_30B4_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_312D(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_3146(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_314B(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -31933,7 +31980,7 @@ L_30AD: /* jmp 0x2f89 */
 
 /* Routine 30B0, not clean:
  * - calls or jumps to a routine that is not clean: 30B4 */
-static uint32_t f_30B0(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_30B0_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     REGS;
     LOAD;
@@ -31946,13 +31993,13 @@ L_30B0: /* sub ax,ax */
     { uint32_t x = ax, y = ax; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)(r); }
 L_30B2: /* sub bp,bp */
     { uint32_t x = bp, y = bp; cf = x < y; uint32_t r = (x - y) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; bp = (uint16_t)(r); }
-    /* -> */ { SAVE; return f_30B4(r, 0, cont); }
+    /* -> */ { SAVE; return f_30B4_lifted(r, 0, cont); }
 }
 
 /* Routine 30B4, not clean:
  * - indirect jmp: 30DB, 312B
  * - writes SP: 30BE */
-static uint32_t f_30B4(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_30B4_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     REGS;
     LOAD;
@@ -41025,6 +41072,32 @@ L_438E: /* pop cx */
     { uint16_t v = RW(sp); sp += 2; cx = (uint16_t)(v); }
 L_438F: /* ret */
     { uint16_t t_ = RW(sp); sp += 2; r->ax = ax; r->bx = bx; r->cx = cx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; return t_; }
+}
+
+/* Routine 30B0, rewritten by hand: psion_gen_moves(). */
+static uint32_t f_30B0(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_30B0_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    return check_handwritten(0x30B0, f_30B0_lifted, psion_gen_moves, r, cont);
+#else
+    (void)cont;
+    return psion_gen_moves(r);
+#endif
+}
+
+/* Routine 30B4, rewritten by hand: psion_gen_moves_except(). */
+static uint32_t f_30B4(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_30B4_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    return check_handwritten(0x30B4, f_30B4_lifted, psion_gen_moves_except, r, cont);
+#else
+    (void)cont;
+    return psion_gen_moves_except(r);
+#endif
 }
 
 /* Start the code at ip: in the routine that owns it, or a host call

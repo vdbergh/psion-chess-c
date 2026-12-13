@@ -55,6 +55,17 @@
   measurable time: the board updates and ray scans end with a jump
   through a table, make returns through `[5A4C]`, and the search keeps
   its frames on the stack.
+- **Routines rewritten by hand** (phase 6b). `HANDWRITTEN` in
+  `tools/lift.py` maps a routine's entry to a C function in `engine/`
+  (declared in `engine/handwritten.h`). The function takes the
+  registers in a `struct psion_regs`, leaves memory and the registers
+  as the lifted routine would, and returns the address its `ret` pops.
+  The lifted routine is still generated, as `f_xxxx_lifted`:
+  - `f_xxxx` calls the hand-written function, except for an entry in
+    the middle of the routine, which goes to the lifted version;
+  - with `-DPSION_CHECK_HANDWRITTEN` (`make handcheck`), `f_xxxx` runs
+    both from the same state, compares all of memory and the
+    registers, and stops the program at the first difference.
 - **Memory** is the machine model's 64 KB data segment
   (`machine/machine.h`). The engine uses no segment registers or
   overrides, and SS = ES = DS, so every address is an offset into that

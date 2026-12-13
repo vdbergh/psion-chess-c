@@ -37,6 +37,16 @@ SENTINEL = 0xFFFF   # return address pushed by psion_engine_call
 # takes over (see docs/harness.md).
 STOPS = "055C,075C,2591,2597,240B,241D,2420,244A,244D,252F,2532,2606,25D2"
 
+# Routines rewritten by hand (engine/handwritten.h): entry -> C function.
+# The lifted routine is still generated, as f_xxxx_lifted: f_xxxx calls the
+# hand-written one, except for an entry in the middle of the routine. With
+# -DPSION_CHECK_HANDWRITTEN, it runs both from the same state and checks
+# that they leave the same memory and registers.
+HANDWRITTEN = {
+    0x30B0: "psion_gen_moves",
+    0x30B4: "psion_gen_moves_except",
+}
+
 
 class LiftError(Exception):
     pass
@@ -410,6 +420,12 @@ class FuncLifter(Lifter):
             entries.add(rest[0])
 
     def fn(self, e):
+        # Inside a lifted routine that is also rewritten by hand, calls to
+        # the others go to their lifted versions too, so that the lifted
+        # version stays the original.
+        if e in HANDWRITTEN and getattr(self, "entry", None) in HANDWRITTEN \
+                and getattr(self, "lifting", False):
+            return f"f_{e:04X}_lifted"
         return f"f_{e:04X}"
 
     # A clean routine (see tools/regsig.py) passes only the registers and
@@ -462,6 +478,7 @@ class FuncLifter(Lifter):
 
     def run(self):
         self.functions = []
+        self.lifting = True
         for e in sorted(self.entries):
             self.entry, self.body = e, self.bodies[e]
             addrs = sorted(self.body)
@@ -485,6 +502,8 @@ class FuncLifter(Lifter):
             owned = [a for a in addrs if self.owner[a] == e and a != e]
             resume = [a for a in addrs if a in self.stops and self.owner[a] == e]
             self.functions.append((e, addrs, owned, resume, self.out))
+        self.lifting = False
+        self.entry = None
         return sorted(self.insns)
 
 
@@ -533,6 +552,51 @@ FUNC_HEADER = """\
  * call the engine from a host call). */
 static uint32_t stops_;
 static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
+
+#include "handwritten.h"
+
+#ifdef PSION_CHECK_HANDWRITTEN
+#include <stdio.h>
+#include <string.h>
+
+/* Runs the lifted routine and the hand-written one from the same state,
+ * and stops the program if they leave different memory or registers. */
+static uint32_t check_handwritten(uint16_t entry,
+        uint32_t (*lifted)(struct psion_regs *, uint32_t, uint16_t),
+        uint32_t (*hand)(struct psion_regs *), struct psion_regs *r,
+        uint16_t cont)
+{
+    static uint8_t before[65536], after[65536];
+    static unsigned long calls;
+    struct psion_regs r0 = *r, r1;
+    memcpy(before, psion_mem, sizeof before);
+    uint32_t a = lifted(r, 0, cont);
+    r1 = *r;
+    memcpy(after, psion_mem, sizeof after);
+    memcpy(psion_mem, before, sizeof before);
+    *r = r0;
+    uint32_t b = hand(r);
+    calls++;
+    int bad = a != b;
+#define CMP(f) if (r1.f != r->f) { fprintf(stderr, "  %s: lifted %04X, by hand %04X\\n", \\
+        #f, (unsigned)r1.f, (unsigned)r->f); bad = 1; }
+    CMP(ax) CMP(bx) CMP(cx) CMP(dx) CMP(si) CMP(di) CMP(bp) CMP(sp)
+    CMP(cf) CMP(zf) CMP(sf) CMP(pf) CMP(df)
+#undef CMP
+    for (unsigned i = 0; i < sizeof after; i++)
+        if (after[i] != psion_mem[i]) {
+            if (bad < 20)
+                fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\\n", i, after[i], psion_mem[i]);
+            bad++;
+        }
+    if (bad || a != b) {
+        fprintf(stderr, "routine %04X differs at call %lu (returns %04X, %04X)\\n",
+                entry, calls, (unsigned)a, (unsigned)b);
+        psion_fault(entry, "hand-written routine differs from the lifted one");
+    }
+    return b;
+}
+#endif
 """
 
 
@@ -617,13 +681,16 @@ def write_functions(lifter, path):
         f.write(FUNC_HEADER)
         for e, *_ in lifter.functions:
             f.write(f"static uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont);\n")
+            if e in HANDWRITTEN:
+                f.write(f"static uint32_t {lifter.fn(e)}_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);\n")
         for e, body, owned, resume, out in lifter.functions:
             regs = lifter.regs(e)
             r16 = [x for x in regsig.REGS if x in regs]
             fl = [x for x in regsig.FLAGS if x in regs]
             lines = lifter.sig.comment(e)
             f.write("\n/* " + "\n * ".join(lines) + " */")
-            f.write(f"\nstatic uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n")
+            name = lifter.fn(e) + ("_lifted" if e in HANDWRITTEN else "")
+            f.write(f"\nstatic uint32_t {name}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n")
             if set(regs) == regsig.ALL:
                 f.write("    REGS;\n    LOAD;\n")
             else:
@@ -647,6 +714,15 @@ def write_functions(lifter, path):
                     ind = "" if line.startswith(("L_", "B_", "#")) else "    "
                     f.write(ind + line + "\n")
             f.write("}\n")
+        for e in sorted(HANDWRITTEN):
+            fn = lifter.fn(e)
+            f.write(f"\n/* Routine {e:04X}, rewritten by hand: {HANDWRITTEN[e]}(). */\n"
+                    f"static uint32_t {fn}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
+                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n"
+                    "#ifdef PSION_CHECK_HANDWRITTEN\n"
+                    f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {HANDWRITTEN[e]}, r, cont);\n"
+                    "#else\n    (void)cont;\n"
+                    f"    return {HANDWRITTEN[e]}(r);\n#endif\n}}\n")
         f.write("\n/* Start the code at ip: in the routine that owns it, or a host call\n"
                 " * (a stub) followed by a return. */\n"
                 "static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont)\n{\n"

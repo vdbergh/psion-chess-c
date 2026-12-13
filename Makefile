@@ -63,21 +63,39 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
-$(BUILD)/libpsionengine.a: $(BUILD)/engine/lifted.o $(BUILD)/engine/data.o
+# The engine's code: the lifted routines, and those rewritten by hand.
+ENGINE_CODE = lifted movegen
+
+$(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
 	ar rcs $@ $^
 
-$(BUILD)/engine/lifted.o: engine/lifted.c
+$(BUILD)/engine/%.o: engine/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -MMD -MP -c -o $@ $<
 
 # The harness (validation against psion-uci, see docs/harness.md) links
 # its own build of the engine, which reports every memory access.
-$(BUILD)/psion-harness$(EXE): $(HARNESS_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(HARNESS_OBJS) $(MACHINE_OBJS) $(BUILD)/access/lifted.o
+ACCESS_OBJS = $(ENGINE_CODE:%=$(BUILD)/access/%.o)
+$(BUILD)/psion-harness$(EXE): $(HARNESS_OBJS) $(MACHINE_OBJS) $(ACCESS_OBJS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(HARNESS_OBJS) $(MACHINE_OBJS) $(ACCESS_OBJS)
 
-$(BUILD)/access/lifted.o: engine/lifted.c
+$(BUILD)/access/%.o: engine/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -DPSION_TRACE -DPSION_ACCESS -MMD -MP -c -o $@ $<
+
+# The UCI program with each routine rewritten by hand checked against its
+# lifted version at every call (tools/lift.py, HANDWRITTEN).
+CHECK_OBJS = $(ENGINE_CODE:%=$(BUILD)/check/%.o) $(BUILD)/engine/data.o
+$(BUILD)/psion-check$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(CHECK_OBJS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
+		$(MACHINE_OBJS) $(CHECK_OBJS) $(LIBS)
+
+$(BUILD)/check/%.o: engine/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -DPSION_CHECK_HANDWRITTEN -MMD -MP -c -o $@ $<
+
+handcheck: $(BUILD)/psion-check$(EXE)
+	tests/handcheck.sh "$(strip $(RUN) $(abspath $(BUILD)/psion-check$(EXE)))"
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -133,4 +151,4 @@ clean:
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all harness check integration ref validate lift clean FORCE
+.PHONY: all harness check integration ref validate handcheck lift clean FORCE

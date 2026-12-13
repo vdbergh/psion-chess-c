@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Searches through the UCI program built with -DPSION_CHECK_HANDWRITTEN
+(make handcheck), which runs each routine rewritten by hand and its lifted
+version from the same state at every call, and stops at the first
+difference. The positions are chosen to reach every part of the rewritten
+code: both sides to move, castling both ways, en passant, promotions
+(with and without captures, and blocked), double steps.
+
+Usage: tests/handcheck.py PROGRAM [DEPTH]
+"""
+import subprocess
+import sys
+
+POSITIONS = [
+    "startpos",
+    "startpos moves e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6",
+    # Castling both ways, for both sides (kiwipete).
+    "fen r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "fen r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R b KQkq - 0 1",
+    # En passant, white and black.
+    "startpos moves e2e4 a7a6 e4e5 d7d5",
+    "startpos moves a2a3 e7e5 a3a4 e5e4 d2d4",
+    # Promotions: quiet, capturing, blocked; both sides.
+    "fen 1r2k3/2P5/8/8/8/8/5p2/3K2R1 w - - 0 1",
+    "fen 1r2k3/2P5/8/8/8/8/5p2/3K2R1 b - - 0 1",
+    "fen 2n1k3/2P5/8/8/8/8/8/3K4 w - - 0 1",
+    # Pawn endings and checks.
+    "fen 8/8/4k3/3p1p2/3P1P2/4K3/8/8 w - - 0 1",
+    "fen 8/5P2/8/8/8/2k5/p7/4K3 w - - 0 1",
+    "fen 2rr3k/pp3pp1/1nnqbN1p/3pN3/2pP4/2P3Q1/PPB4P/R4RK1 w - - 0 1",
+    "fen 6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+]
+
+
+def main():
+    prog = sys.argv[1].split()
+    depth = sys.argv[2] if len(sys.argv) > 2 else "6"
+    p = subprocess.Popen(prog, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, text=True, bufsize=1)
+
+    def send(s):
+        p.stdin.write(s + "\n")
+        p.stdin.flush()
+
+    def wait(prefix):
+        for line in p.stdout:
+            if line.startswith(prefix):
+                return line.strip()
+        return None
+
+    send("uci")
+    wait("uciok")
+    for pos in POSITIONS:
+        send("ucinewgame")
+        send("position " + pos)
+        send("isready")
+        if wait("readyok") is None:
+            break
+        send("go depth " + depth)
+        best = wait("bestmove")
+        if best is None:
+            break
+        print(f"{best:20} {pos}")
+    else:
+        send("quit")
+        p.wait()
+        print("handcheck: OK")
+        return 0
+    p.kill()
+    print(p.stderr.read(), end="")
+    print("handcheck: FAILED")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

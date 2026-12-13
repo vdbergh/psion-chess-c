@@ -3,6 +3,7 @@
  * Written for this project. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "../engine/psion_engine.h"
 #include "host.h"
 
@@ -62,5 +63,9 @@ void psion_trace(uint16_t addr, const struct psion_regs *r)
 void psion_fault(uint16_t ip, const char *what)
 {
     fprintf(stderr, "engine fault at %04X: %s\n", ip, what);
-    exit(2);
+    /* Not exit(): the UCI program's input thread may hold the lock on
+     * stdin, which exit() waits for (as in quit_now() in uci.cpp). */
+    fflush(stdout);
+    fflush(stderr);
+    _exit(2);
 }
