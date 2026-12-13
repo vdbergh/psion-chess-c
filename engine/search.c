@@ -295,9 +295,7 @@ uint32_t psion_subsearch(struct psion_regs *r)
 }
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
 
 static void xchg(uint16_t *a, uint16_t *b)
 {
@@ -313,7 +311,6 @@ static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
 }
 
 static uint8_t log8(struct psion_regs *r, uint8_t res) { flags8(r, res, 0); return res; }
-static uint16_t log16(struct psion_regs *r, uint16_t res) { flags16(r, res, 0); return res; }
 
 static uint16_t neg16(struct psion_regs *r, uint16_t a)
 {
@@ -1004,88 +1001,77 @@ L_1530:
  * 0D8C finds no move. */
 uint32_t psion_search_driver(struct psion_regs *r)
 {
+    uint16_t root;                      /* the root's first move (SI) */
     nframes = 0;
     CALL(0x3679, 0x1000);
-    log8(r, RB(0x5A6B) & 0x80);
-    if (!r->sf) {
+    if (!(get8(V_MODE) & 0x80)) {
         CALL(0x30B0, 0x103B);
         goto L_103B;
     }
     /* With the adapter's search (5A6B bit 7): the moves generated; when
      * the table at 7C78 holds a move list (7E74 not FFFF), it is taken
-     * and its first move evaluated. */
+     * (over the 200h bytes below SI) and its first move evaluated. */
     r->ax = 0;
-    flags16(r, 0, 0);
-    WW(0x7152, r->ax);
+    set16(0x7152, 0);
     CALL(0x3407, 0x100F);
     CALL(0x30B0, 0x1012);
-    r->ax = RW(0x7E74);
-    r->ax = inc16(r, r->ax);
-    if (r->zf)
+    r->ax = (uint16_t)(get16(0x7E74) + 1);
+    if (r->ax == 0)
         goto L_103B;
-    push(r, r->si);
-    r->di = (uint16_t)(r->si - 0x200);
-    r->si = 0x7C78;
-    r->cx = 0x100;
-    while (r->cx != 0) {
-        movsw(r);
-        r->cx = (uint16_t)(r->cx - 1);
-    }
-    r->si = pop(r);
-    push(r, r->si);
-    r->si = sub16(r, r->si, 4);
+    for (unsigned k = 0; k < 0x200; k += 2)
+        set16((uint16_t)(r->si - 0x200 + k), get16((uint16_t)(0x7C78 + k)));
+    r->di = r->si;
+    r->cx = 0;
+    root = r->si;
+    r->si = (uint16_t)(r->si - 4);
     r->dx = RW(r->si);
     CALL(0x1C5C, 0x102F);
     CALL(0x2974, 0x1032);
     CALL(0x1FB8, 0x1035);
-    r->si = pop(r);
+    r->si = root;
     goto L_1041;
 L_103B:
     CALL(0x0D8C, 0x103E);
     if (r->zf)
         return HAND_RET;                  /* no legal move */
 L_1041:
-    xchg(&r->bp, &r->ax);
-    WW(0x704E, r->ax);
-    WW(0x5A76, r->ax);
+    /* The root's score (BP) as the iteration's start; the clock and
+     * MOVE-NOW cleared, no line (70A2). */
+    r->ax = r->bp;
+    set16(V_SCORE, r->ax);
+    set16(V_LAST_SCORE, r->ax);
+    set8(0x5A6D, 0);
+    set16(V_SEARCH_TIME, 0);
+    set16(V_SEARCH_TIME2, 0);
+    set16(0x70A2, 0);
+    set16(0x70A4, 0);
     r->ax = 0;
-    flags16(r, 0, 0);
-    WB(0x5A6D, 0);
-    WW(0x5A7C, 0);
-    WW(0x713C, 0);
-    r->di = 0x70A2;
-    stosw(r);
-    stosw(r);
+    r->di = 0x70A6;
     CALL(0x4249, 0x105B);
-    if (!r->zf) {
-        /* A book move */
-        r->si = sub16(r, r->si, 4);
-        push(r, r->si);
-        goto L_1141;
+    r->si = (uint16_t)(r->si - 4);
+    root = r->si;
+    if (!r->zf)
+        goto L_1141;                      /* a book move */
+    /* The root moves' table at 6E00 (for each move: its word, a 0, then
+     * 8 bytes; 2Ah moves), from the list down. */
+    for (unsigned k = 0; k < 0x2A; k++) {
+        set16((uint16_t)(0x6E00 + 12 * k), get16(r->si));
+        set16((uint16_t)(0x6E02 + 12 * k), 0);
+        r->si = (uint16_t)(r->si - 4);
     }
-    /* The root moves' table at 6E00 (6 bytes a move, 10 bytes apart) */
-    r->si = sub16(r, r->si, 4);
-    push(r, r->si);
-    r->cx = 0x2A;
-    r->di = 0x6E00;
-    r->ax = 0;
-    flags16(r, 0, 0);
-    do {
-        movsw(r);
-        stosw(r);
-        r->di = add16(r, r->di, 8);
-        r->si = sub16(r, r->si, 6);
-        r->cx = (uint16_t)(r->cx - 1);
-    } while (r->cx != 0);
-    r->si = pop(r);
+    r->cx = 0;
+    r->di = (uint16_t)(0x6E00 + 12 * 0x2A);
+    r->si = root;
     psion_time_for_move(r->si);
 L_107E:
+    /* The next iteration: its step (0F46; none: the end), the per-ply
+     * table (195B), the window (0FD8). */
     if (!psion_next_iteration())
         goto L_10C7;
     CALL(0x195B, 0x1086);
     psion_iteration_window();
 L_1089:
-    push(r, r->si);
+    root = r->si;
     {
         uint32_t res = psion_iteration_search(r);
         if (res == (HAND_JUMP | 0x1147))
@@ -1093,135 +1079,114 @@ L_1089:
         if (res != HAND_RET)
             return res;
     }
-    r->si = pop(r);
-    /* 108E: what the iteration found */
-    r->ax = RW(0x704E);
-    WW(0x5A76, r->ax);
+    r->si = root;
     {
-        uint8_t ah = (uint8_t)(hi(r->ax) + 1);
-        flags8(r, ah, r->cf);
-        set_hi(&r->ax, ah);
+        /* 108E: what the iteration found: the score; stop at a mate (the
+         * score's high byte FFh or 0), after an iteration of the even
+         * steps (10E7), at MOVE-NOW, or with one move only; a score at
+         * the window's lower bound (failing low): searched again from 0
+         * (1125). */
+        uint16_t score = get16(V_SCORE);
+        set16(V_LAST_SCORE, score);
+        r->ax = score;
+        if ((score >> 8) == 0xFF)
+            goto L_10C7;
+        if ((get8(V_STEP) & 0x03) == 0)
+            goto L_10E7;
+        if ((score >> 8) == 0)
+            goto L_10C7;
+        if (get8(0x5A6D))
+            goto L_10C7;
+        if (get16(V_WINDOW_LOW) == score)
+            goto L_1125;
+        r->cx = RW(r->si - 4);
+        if (r->cx == 0)
+            goto L_10C7;
+        /* Level 0: a random move (10EF); else on but at step 1Bh, unless
+         * at level 0Dh. */
+        set_lo(&r->ax, get8(V_LEVEL));
+        if (lo(r->ax) == 0)
+            goto L_10EF;
+        if (get8(V_STEP) != 0x1B)
+            goto L_107E;
+        if (lo(r->ax) == 0x0D)
+            goto L_107E;
     }
-    if (r->zf)
-        goto L_10C7;
-    log8(r, RB(0x5A67) & 0x03);
-    if (r->zf)
-        goto L_10E7;
-    {
-        uint8_t ah = (uint8_t)(hi(r->ax) - 1);
-        flags8(r, ah, r->cf);
-        set_hi(&r->ax, ah);
-    }
-    if (r->zf)
-        goto L_10C7;
-    log8(r, RB(0x5A6D));
-    if (!r->zf)
-        goto L_10C7;
-    sub16(r, RW(0x713A), r->ax);
-    if (r->zf)
-        goto L_1125;
-    r->cx = RW(r->si - 4);
-    if (r->cx == 0)
-        goto L_10C7;
-    set_lo(&r->ax, log8(r, RB(0x725A)));
-    if (r->zf)
-        goto L_10EF;
-    sub8(r, RB(0x5A67), 0x1B);
-    if (!r->zf)
-        goto L_107E;
-    sub8(r, lo(r->ax), 0x0D);
-    if (r->zf)
-        goto L_107E;
 L_10C7:
     /* The end: the search's time into the clock account (7268, half of
      * it after MOVE-NOW), AX = 1. */
-    log8(r, RB(0x5A6B) & 0x80);
-    if (r->sf) {
-        r->ax = RW(0x5A7C);
-        log8(r, RB(0x7262));
-        if (!r->zf) {
-            flags16(r, (uint16_t)(r->ax >> 1), r->ax & 1);
-            r->ax = (uint16_t)(r->ax >> 1);
-        }
-        WW(0x7268, add16(r, RW(0x7268), r->ax));
+    if (get8(V_MODE) & 0x80) {
+        uint16_t t = get16(V_SEARCH_TIME);
+        if (get8(0x7262))
+            t >>= 1;
+        set16(V_TIME_USED, (uint16_t)(get16(V_TIME_USED) + t));
     }
-    r->ax = 0;
-    flags16(r, 0, 0);
-    r->di = RW(0x7264);
-    stosw(r);
-    r->ax = inc16(r, r->ax);
+    r->di = get16(0x7264);
+    set16(r->di, 0);
+    r->di = (uint16_t)(r->di + 2);
+    r->ax = 1;
+    flags16(r, 1, 0);
     return HAND_RET;
 L_10E7:
+    r->di = get16(0x7264);
+    set16(r->di, 0);
+    r->di = (uint16_t)(r->di + 2);
     r->ax = 0;
     flags16(r, 0, 0);
-    r->di = RW(0x7264);
-    stosw(r);
     return HAND_RET;
 L_10EF:
-    /* Level 0: a random choice among the moves within reach of the
-     * best (4186). */
-    log8(r, RB(r->si) & 0x01);
-    if (!r->zf)
+    /* Level 0: a random choice (4186) among the moves within reach of
+     * the best (6, or 14 with 725E, the margin): the first move whose
+     * score with the margin is below even and the random bits (714E)
+     * clear, else the last; the best if its score is not below. */
+    if (RB(r->si) & 0x01)
         goto L_10C7;
-    push(r, r->si);
     for (;;) {
         psion_random_next();
-        r->dx = log16(r, RW(r->si));
+        r->dx = RW(r->si);
         if (r->dx == 0) {
-            r->si = add16(r, r->si, 4);
-            goto L_1134;
+            r->si = (uint16_t)(r->si + 4);
+            break;
         }
         CALL(0x1C5C, 0x1101);
         CALL(0x2974, 0x1104);
         CALL(0x1FB8, 0x1107);
-        set_lo(&r->ax, 1);
-        log8(r, RB(0x725E));
-        if (!r->zf) {
-            set_lo(&r->ax, 3);
-            r->bp = add16(r, r->bp, 8);
-        }
-        r->bp = add16(r, r->bp, 6);
-        if (!r->sf)
+        uint8_t bits = get8(0x725E) ? 3 : 1;
+        set_lo(&r->ax, bits);
+        r->bp = (uint16_t)(r->bp + (get8(0x725E) ? 14 : 6));
+        if (!(r->bp & 0x8000)) {
+            r->si = root;
             goto L_1141;
-        log8(r, RB(0x714E) & lo(r->ax));
-        if (r->zf)
-            goto L_1134;
-        r->si = sub16(r, r->si, 4);
+        }
+        if ((get8(0x714E) & bits) == 0)
+            break;
+        r->si = (uint16_t)(r->si - 4);
     }
-L_1125:
-    r->ax = 0;
-    flags16(r, 0, 0);
-    WW(0x713A, 0);
-    WW(0x704E, 0);
-    set_lo(&r->dx, 0x2A);
-    goto L_1159;
-L_1134:
+    /* 1134: the move chosen goes first. */
     CALL(0x11A6, 0x1137);
-    r->ax = 0;
-    flags16(r, 0, 0);
-    WW(0x70A4, 0);
-    WW(0x7152, 0);
-    r->ax = pop(r);
-    push(r, r->si);
+    set16(0x70A4, 0);
+    set16(0x7152, 0);
+    r->ax = root;
 L_1141:
-    r->si = pop(r);
     CALL(0x0632, 0x1145);
     goto L_10C7;
+L_1125:
+    /* Failing low: the window from 0. */
+    r->ax = 0;
+    set16(V_WINDOW_LOW, 0);
+    set16(V_SCORE, 0);
+    set_lo(&r->dx, 0x2A);
+    goto L_1089;
 L_1147:
     /* A root move failed high (from 1466): it goes first, and the
-     * iteration is searched again with the window from the new score. */
+     * iteration is searched again with the window from the new score.
+     * (The call of 0AFD at 1163 is a bare ret.) */
     CALL(0x11A6, 0x114A);
-    r->di = 0x704C;
-    r->ax = 0;
-    flags16(r, 0, 0);
-    stosw(r);
-    r->ax = RW(0x713A);
-    stosw(r);
+    set16(V_ALPHA_NEG, 0);
+    r->ax = get16(V_WINDOW_LOW);
+    set16(V_SCORE, r->ax);
+    r->di = 0x7050;
     set_lo(&r->dx, 0x25);
-    r->si = pop(r);
-L_1159:
-    log8(r, RB(0x5A6B) & 0x80);
-    if (!r->zf)
-        CALL(0x0AFD, 0x1163);
+    r->si = root;
     goto L_1089;
 }
