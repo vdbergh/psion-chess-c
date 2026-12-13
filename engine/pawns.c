@@ -25,6 +25,19 @@
  *         squares ahead): its value by the distance of the enemy king
  *         and by 7059, the squares ahead of it, its neighbours, and the
  *         squares of the table at 0876 around the square in front of it
+ *   3F9D  the square BX, unless it holds a piece other than a pawn, or a
+ *         pawn beside a pawn: AH added at DI+BX, and beside it as far as
+ *         the squares there are empty or hold pawns
+ *   40EA  the tables at 6C00, 6B00 and 6A00, indexed by a byte of eight
+ *         files' bits: 6C00 by the groups of adjacent bits (DL for the
+ *         first bit of a group, DL+2 for each further one), 6B00 and
+ *         6A00 (4148) from
+ *         the values per file at SI and BP (for the kings' wings: 0929
+ *         or 0931) and at 0950
+ *   4148  a table at DI by a byte of eight files' bits: the values per
+ *         file at BP for each group of adjacent bits, less the value at
+ *         BX for each gap between groups, less one more after the first;
+ *         at least 0
  *
  * The memory, the registers and the flags at the return are those of
  * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
@@ -490,3 +503,203 @@ uint32_t psion_passed_pawn(struct psion_regs *r)
     r->bp = pop(r);
     return pop(r);
 }
+
+/* 3F9D */
+uint32_t psion_pawn_file(struct psion_regs *r)
+{
+    uint8_t al = RB(r->bx);
+    set_lo(&r->ax, al);
+    flags8(r, al, 0);
+    if (al != 0) {
+        if (EVEN(al))
+            return pop(r);                      /* a piece */
+        al &= 0x28;
+        al = sub8(r, al, 0x28);
+        set_lo(&r->ax, al);
+        if (al == 0) {
+            /* A pawn: not beside another pawn. */
+            al = RB(r->bx + 2);
+            set_lo(&r->ax, al);
+            flags8(r, al, 0);
+            int check_left = 0;
+            if (al != 0) {
+                if (EVEN(al)) {
+                    check_left = 1;
+                } else {
+                    al &= 0x28;
+                    set_lo(&r->ax, al);
+                    sub8(r, al, 0x28);
+                    check_left = r->zf;
+                }
+            }
+            if (check_left) {
+                al = RB(r->bx - 2);
+                set_lo(&r->ax, al);
+                flags8(r, al, 0);
+                if (al != 0) {
+                    if (EVEN(al))
+                        return pop(r);
+                    al &= 0x28;
+                    set_lo(&r->ax, al);
+                    sub8(r, al, 0x28);
+                    if (r->zf)
+                        return pop(r);
+                }
+            }
+        }
+    }
+    /* 3FC7 */
+    if (!test_mem(r, (uint16_t)(r->bx + r->di), 0xFF))
+        return pop(r);
+    mem8(r, (uint16_t)(r->bx + r->di), add8, hi(r->ax));
+    uint8_t t = test_mem(r, (uint16_t)(r->bx + 2), 0xFF);
+    if (t == 0 || !EVEN(t))
+        mem8(r, (uint16_t)(r->bx + r->di + 2), add8, hi(r->ax));
+    t = test_mem(r, (uint16_t)(r->bx - 2), 0xFF);
+    if (t == 0 || !EVEN(t))
+        mem8(r, (uint16_t)(r->bx + r->di - 2), add8, hi(r->ax));
+    return pop(r);
+}
+
+static uint8_t shr8(struct psion_regs *r, uint8_t a)
+{
+    flags8(r, (uint8_t)(a >> 1), a & 1);
+    return (uint8_t)(a >> 1);
+}
+
+static void stosb(struct psion_regs *r, uint8_t v)
+{
+    WB(r->di, v);
+    r->di = (uint16_t)(r->di + (r->df ? -1 : 1));
+}
+
+/* 4148 */
+uint32_t psion_file_groups(struct psion_regs *r)
+{
+    uint8_t cl = 0;
+    set_lo(&r->cx, cl);
+    do {
+        r->si = 0;
+        flags16(r, 0, 0);
+        uint8_t ch = cl;
+        r->ax = 0;
+        for (;;) {
+            /* 4151: skip the clear bits */
+            ch = shr8(r, ch);
+            if (r->cf)
+                break;
+            if (r->zf)
+                goto done;
+            r->si = inc16(r, r->si);
+        }
+        for (;;) {
+            /* 415A: a group: its first file */
+            uint8_t al = add8(r, lo(r->ax), RB(r->bp + r->si));
+            set_lo(&r->ax, al);
+            r->si = inc16(r, r->si);
+            ch = shr8(r, ch);
+            if (r->cf) {
+                /* 416A: its other files */
+                do {
+                    al = add8(r, lo(r->ax), RB(r->bp + r->si));
+                    set_lo(&r->ax, al);
+                    r->si = inc16(r, r->si);
+                    ch = shr8(r, ch);
+                } while (r->cf);
+                if (r->zf)
+                    goto done;
+                r->si = inc16(r, r->si);        /* 4157 */
+            } else {
+                /* The gap after a single file. */
+                al = sub8(r, al, hi(r->ax));
+                al = sub8(r, al, RB(r->bx + r->si));
+                set_lo(&r->ax, al);
+                set_hi(&r->ax, 1);
+                r->si = inc16(r, r->si);
+            }
+            for (;;) {
+                ch = shr8(r, ch);
+                if (r->cf)
+                    break;
+                if (r->zf)
+                    goto done;
+                r->si = inc16(r, r->si);
+            }
+        }
+done:
+        set_hi(&r->cx, ch);
+        {
+            uint8_t al = lo(r->ax);
+            flags8(r, al, 0);
+            if (al & 0x80)
+                al = 0;
+            set_lo(&r->ax, al);
+            stosb(r, al);
+        }
+        cl = inc8(r, cl);
+        set_lo(&r->cx, cl);
+    } while (cl != 0);
+    return pop(r);
+}
+
+/* 411D: the table at 6C00, then 6B00 from SI and 6A00 from BP. */
+static uint32_t file_tables(struct psion_regs *r)
+{
+    r->di = 0x6C00;
+    uint8_t cl = 0;
+    set_lo(&r->cx, cl);
+    do {
+        uint8_t ah = cl;
+        uint8_t al = 0;
+        /* 4132: the groups of bits: DL for a group's first bit, DL+2 for
+         * each further one. */
+        for (;;) {
+            ah = shr8(r, ah);
+            if (r->cf) {
+                for (;;) {
+                    al = add8(r, al, lo(r->dx));         /* 4128 */
+                    ah = shr8(r, ah);
+                    if (!r->cf)
+                        break;
+                    al = add8(r, al, 2);
+                }
+                continue;
+            }
+            if (r->zf)
+                break;
+        }
+        r->ax = (uint16_t)(ah << 8 | al);
+        stosb(r, al);
+        cl = inc8(r, cl);
+        set_lo(&r->cx, cl);
+    } while (cl != 0);
+    r->di = 0x6B00;
+    push(r, r->si);
+    push(r, 0x4144);
+    if (psion_file_groups(r) != 0x4144)
+        psion_fault(0x4141, "4148 returned elsewhere");
+    r->di = 0x6A00;
+    r->bp = pop(r);
+    return psion_file_groups(r);
+}
+
+/* 40EA */
+uint32_t psion_file_tables(struct psion_regs *r)
+{
+    set_lo(&r->dx, 4);
+    r->bp = 0x0929;
+    r->si = r->bp;
+    uint8_t al = RB(0x67DE) & 0x08;
+    set_lo(&r->ax, al);
+    flags8(r, al, 0);
+    if (al == 0)
+        r->si = 0x0931;
+    al = RB(0x675E) & 0x08;
+    set_lo(&r->ax, al);
+    flags8(r, al, 0);
+    if (al == 0)
+        r->bp = 0x0931;
+    r->bx = 0x0950;
+    return file_tables(r);
+}
+

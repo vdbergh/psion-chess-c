@@ -138,5 +138,15 @@ uint32_t psion_pawn_pattern(struct psion_regs *r);       /* 3D55 */
 uint32_t psion_pawn_pairs(struct psion_regs *r);         /* 3D74 */
 uint32_t psion_pawn_neighbours(struct psion_regs *r);    /* 3DA7 */
 uint32_t psion_passed_pawn(struct psion_regs *r);        /* 3E00 */
+uint32_t psion_pawn_file(struct psion_regs *r);          /* 3F9D */
+uint32_t psion_file_tables(struct psion_regs *r);        /* 40EA */
+uint32_t psion_file_groups(struct psion_regs *r);        /* 4148 */
+
+/* engine/repeat.c: random numbers, repetitions, a piece's origin. */
+uint32_t psion_random(struct psion_regs *r);             /* 4186 */
+uint32_t psion_repetition_twice(struct psion_regs *r);   /* 41A1 */
+uint32_t psion_repetition_here(struct psion_regs *r);    /* 41B5 */
+uint32_t psion_repetition(struct psion_regs *r);         /* 41BC */
+uint32_t psion_origin_square(struct psion_regs *r);      /* 4373 */
 
 #endif

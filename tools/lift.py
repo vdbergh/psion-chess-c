@@ -133,6 +133,14 @@ HANDWRITTEN = {
     0x3D74: ("psion_pawn_pairs", "ret"),
     0x3DA7: ("psion_pawn_neighbours", "ret"),
     0x3E00: ("psion_passed_pawn", "ret"),
+    0x3F9D: ("psion_pawn_file", "ret"),
+    0x40EA: ("psion_file_tables", "ret"),
+    0x4148: ("psion_file_groups", "ret"),
+    0x4186: ("psion_random", "ret"),
+    0x41A1: ("psion_repetition_twice", "ret"),
+    0x41B5: ("psion_repetition_here", "ret"),
+    0x41BC: ("psion_repetition", "ret"),
+    0x4373: ("psion_origin_square", "ret"),
 }
 
 

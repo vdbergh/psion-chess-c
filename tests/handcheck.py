@@ -18,6 +18,9 @@ faults and:
   steps are odd): the rotation of the root list (11F8, engine/
   rootlist.c), 163A (engine/lines.c), the open window (0FD8,
   engine/schedule.c) and their schedule (195B, engine/ply.c);
+- in engine/repeat.c, the fifty-move limit of 41A1 (100 plies without
+  an irreversible move within the search) and a piece moved twice in
+  a transposition into the book (4373);
 - in engine/schedule.c (90%), the levels the UCI program does not use
   (725A negative, or without a time in the table at 0417), the time
   per move when the schedule is behind (0EAD) or the time left is
@@ -84,6 +87,15 @@ POSITIONS = [
     # in a corner (3D55, 3D74).
     "fen k7/8/8/8/8/8/8/1BN1K3 w - - 0 1",
     "fen 1bn1k3/8/8/8/8/8/8/K7 b - - 0 1",
+    # The queens off, with a pawn and a piece in front of the kings
+    # (3F9D).
+    "fen 2b1kb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/2B1KB1R w Kk - 0 1",
+    "fen 2b1k2r/ppppbppp/5n2/4p3/4P3/5N2/PPPPBPPP/2B1K2R w Kk - 0 1",
+    # Transpositions into the book (4373), and a repeated position
+    # (41A1).
+    "startpos moves g1f3 d7d5 d2d4",
+    "startpos moves g1f3 g8f6 c2c4 e7e6 d2d4",
+    "startpos moves g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8",
     # Checks by captures, and mates.
     "fen r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
     "fen rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 0 1",

@@ -155,7 +155,10 @@ check, and are not in the source.
        evaluation's tables before a search (`361C`..`3678`,
        `377D`..`398E`, `engine/tables.c`; the tables around the castled
        kings, `3AC8`..`3C6F`, `engine/kings.c`; the tables for the
-       pawns, `3D55`..`3F76`, `engine/pawns.c`): *done*. Next: the rest of the
+       pawns and the files, `3D55`..`3F76`, `3F9D`, `40EA`, `4148`,
+       `engine/pawns.c`; the random numbers, the repetitions and a
+       piece's origin for the book, `4186`..`4206`, `4373`,
+       `engine/repeat.c`): *done*. Next: the rest of the
        clean routines of the upper code (`3679`..`43C9`: the king
        tables, the book, the repetitions; the list: `tools/regsig.py`;
        done ones are in `HANDWRITTEN` in `tools/lift.py`), then make,
