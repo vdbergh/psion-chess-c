@@ -110,6 +110,10 @@ static unsigned inputs_diff(const uint8_t *pre, const uint8_t *snap)
             continue;
         if (a == 0x5A7C || a == 0x5A7D || a == 0x7268 || a == 0x7269)
             continue;
+        /* The time targets, from the time account (7268): off by as much
+         * as it is (a clock tick lost differently in DOSBox). */
+        if (a >= 0x5A78 && a <= 0x5A7B)
+            continue;
         if (a >= 0x8000 && a <= 0x947B)
             continue;
         if (n++ < 20)
