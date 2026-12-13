@@ -103,12 +103,20 @@ check, and are not in the source.
    tests are reused), with psion-uci's behaviour less its options for
    the emulated PC. See [uci.md](uci.md), with the validation
    (`make validate`).
-6. **Refactoring.** *On hold* (2026-12-12): the lifted engine is the
-   checkpoint to test with first. Rewrite the lifted routines into
-   readable C
-   (structs for the board and piece list, named variables instead of
-   data offsets), keeping the comparison exact after each step. At the
-   end the machine model is gone.
+6. **Refactoring.** Rewrite the lifted engine into readable C (structs
+   for the board and piece list, named variables instead of data
+   offsets), keeping the comparison exact after each step. At the end
+   the machine model is gone. In two parts:
+   - **6a, mechanical.** *In progress* (2026-12-13). The lifter
+     recovers structure that both speed and the rewrite need:
+     - each routine as a C function, with native calls and returns.
+       *Done*: about 1.19 times as fast, validated
+       (see [lifter.md](lifter.md));
+     - next, each routine's real inputs and outputs (registers and
+       flags), so that calls pass only those.
+   - **6b, by hand.** Loops and conditions instead of `goto`s, names and
+     types for the data, one routine at a time, each checked against
+     its lifted version.
 
 ## Open questions
 

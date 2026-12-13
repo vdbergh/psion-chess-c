@@ -29,9 +29,10 @@ psion-uci, make by make. The speed is worth about 190 Elo: v4.0 rates
 
 The engine is Lang's code translated mechanically to C
 (`engine/lifted.c`), running on a small model of the 8086
-(`machine/`). A rewrite into readable C (phase 6 of
-[docs/plan.md](docs/plan.md)) is on hold: the lifted engine is the
-version to test with for now.
+(`machine/`), one C function per routine of Lang's. A rewrite into
+readable C (phase 6 of [docs/plan.md](docs/plan.md)) has started with
+the mechanical part: recovering the routines and their interfaces in
+the lifter.
 
 ## Building and running
 

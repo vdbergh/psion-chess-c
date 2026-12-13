@@ -20,10 +20,20 @@
   handlers, the per-ply routines of the d = 1 iterations, which come
   only in searches with a clock) would be missing, and the engine would
   stop with "unknown host address" when it got there.
-- **One function.** Every engine instruction (7,055 of them) becomes a
-  label `L_xxxx` in a single function, `psion_engine_call()`, with the
-  assembly in a comment. The registers and flags are local variables,
-  so the compiler can keep them in machine registers.
+- **Routines.** Each routine of Lang's code becomes a C function
+  `f_xxxx`, named after its entry, with every instruction a label
+  `L_xxxx` and its assembly in a comment. The entries are the targets of
+  direct calls. Code that no entry reaches without following calls (it
+  is reached only by indirect jumps or calls) becomes an entry too. That
+  gives 207 routines for the 7,055 instructions. A routine's body is the
+  code its entry reaches by jumps and fall-through, and reaching another
+  entry is a tail call. Code shared by several routines is translated
+  into each of them: 15,520 instructions in all. The registers and flags
+  are local variables of each function, so the compiler can keep them
+  in machine registers. At a call, all of them go through a `struct
+  psion_regs`. `--flat` gives the first version instead: one function
+  with a label per instruction, whose returns go through a `switch` over
+  all addresses.
 - **Memory** is the machine model's 64 KB data segment
   (`machine/machine.h`). The engine uses no segment registers or
   overrides, and SS = ES = DS, so every address is an offset into that
@@ -31,13 +41,32 @@
   as in Psion: make and unmake keep undo data on it and return through
   `jmp [5A4C]`, and the move generator points SP at the move lists and
   pushes the moves.
-- **Control flow.** A direct jump or branch is a `goto`. A call pushes
-  the return address and jumps. `ret`, indirect jumps (`jmp ax`, `jmp
-  [5A4C]`) and indirect calls (`call [di]` through the per-ply table)
-  go through `dispatch`, a `switch` over all instruction addresses. So
-  any code address the engine computes or keeps in memory works.
-  `psion_engine_call()` pushes the return address `FFFF`, and returns
-  when dispatch reaches it.
+- **Control flow.**
+  - A direct jump or branch is a `goto`.
+  - A call pushes the return address on the emulated stack, as in
+    Psion, and calls the function. Its `ret` pops an address and
+    returns it. The caller goes on if that is its own return address.
+    Otherwise it passes the address up unchanged.
+  - An indirect jump (`jmp ax`, `jmp [5A4C]`) to the address the caller
+    waits for (`cont`, passed down) returns it. Any other indirect jump,
+    and any indirect call (`call [di]` through the per-ply table), goes
+    through `enter()`, which starts the routine that owns the address
+    at that label.
+  - An address that no frame goes on from (a routine that returns two
+    levels up, or the stack reset by the game loop) reaches the loop in
+    `run()`, which starts it with `enter()`. `psion_engine_call()`
+    pushes the return address `FFFF`, and returns when it comes back.
+
+  This is exact whatever Lang's code does with the stack. A frame holds
+  only the address to go on from, and all the registers, SP too, come
+  from the machine state, so going on in any frame that waits for an
+  address is the same as jumping there. It is also needed: 49 of the
+  207 routines are not plain call/return routines. They pop their
+  return address (make, `1C5C`, keeps it at `5A4C` and jumps back
+  through it), return with data left on the stack, keep the search's
+  frames on the stack (`0D92`..`174A`), jump through tables (`jmp ax`,
+  `jmp di`, `jmp [si]` in the move generator and evaluation,
+  `2974`..`3325`), or reset SP (`mov sp,947C` in the game loop).
 - **Host calls.** A call or jump to an address outside the engine (the
   stubs at `3510`..`361A`) stores the registers in a `struct
   psion_regs`, calls `psion_host_call()` (implemented in `adapter/`),
@@ -123,6 +152,19 @@ the same, apart from areas outside the engine's state, which
 Speed: the lifted engine, with the trace hooks, made 1.3M makes/s in
 the middlegame and 4.6M/s in the pawn ending on this machine (gcc -O2).
 psion-uci makes about 130 to 150K nodes/s on DOSBox's recompiler.
+
+The routines as functions (2026-12-13) are about 1.19 times as fast
+as the single function, in the UCI program: 836K against 704K nodes/s
+in a 27M-node search from a middlegame position, with the same nodes and
+line. A sampling profile of the single function showed:
+- 12% of the time going to the one indirect jump that all the returns
+  shared;
+- the registers kept on the stack, because the function was too large
+  for the compiler to keep them in machine registers.
+
+With functions, 77% of the time is in the lifted routines, 20% in the
+adapter's write watch (`psion_watch()`, for the analysis output) and 2%
+in `enter()`.
 
 ## Not yet checked
 

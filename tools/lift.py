@@ -114,6 +114,18 @@ class Lifter:
             return f"goto L_{a:04X};"
         raise LiftError(f"jump to {a:04X} outside the engine")
 
+    # Control transfers; FuncLifter overrides them.
+    call_falls_through = False
+
+    def indirect_jump(self, target):
+        return f"ip = {target}; goto dispatch;"
+
+    def direct_call(self, t, nxt):
+        return f"PUSH(0x{nxt:04X}); {self.goto(t)}"
+
+    def indirect_call(self, target, nxt):
+        return f"ip = {target}; PUSH(0x{nxt:04X}); goto dispatch;"
+
     def lift(self, ins):
         m, ops = ins.mnem, ins.ops
         nxt = ins.next
@@ -215,17 +227,21 @@ class Lifter:
                 else:   # tail jump to a stub
                     e(f"HOST(0x{o[1]:04X}); RET;")
                 return
-            e(f"ip = {rd(o)}; goto dispatch;")
+            e(self.indirect_jump(rd(o)))
             return
         elif m == "call":
             o = ops[0]
             if o[0] == "rel":
                 if self.is_engine(o[1]):
-                    e(f"PUSH(0x{nxt:04X}); {self.goto(o[1])}")
+                    e(self.direct_call(o[1], nxt))
+                    if self.call_falls_through:
+                        self.fallthrough(ins)
                     return
                 e(f"HOST(0x{o[1]:04X});")
             else:
-                e(f"ip = {rd(o)}; PUSH(0x{nxt:04X}); goto dispatch;")
+                e(self.indirect_call(rd(o), nxt))
+                if self.call_falls_through:
+                    self.fallthrough(ins)
                 return
         elif m == "ret":
             if ops:
@@ -314,6 +330,179 @@ class Lifter:
         return addrs
 
 
+class FuncLifter(Lifter):
+    """Each routine as a C function, with native calls and returns.
+
+    The entries are the targets of direct calls; code that no entry
+    reaches without following calls (reached only by indirect jumps or
+    calls) becomes an entry too. A routine's body is the code its entry
+    reaches by jumps and fall-through; reaching another entry is a tail
+    call. A call still pushes its return address on the emulated stack;
+    the callee's ret pops an address and returns it, and the caller goes
+    on if it is its own continuation. Anything else (a routine that
+    returns through a different address, a stop point) is passed up
+    unchanged, and run() starts the code at the returned address in the
+    routine that owns it (enter()). Going on in any frame that waits for
+    the address is exact: all the registers, SP too, come from the
+    machine state, and a frame holds only where to go on.
+
+    Lang's code often pops its return address and later jumps back
+    through it (make, 1C5C: pop [5A4C] ... jmp [5A4C]). So each function
+    gets cont, the address its caller waits for, and an indirect jump to
+    it returns instead of starting a nested call.
+    """
+
+    call_falls_through = True
+
+    def __init__(self, code, insns, trace=(), stops=()):
+        super().__init__(code, insns, trace, stops)
+        self.entries, self.bodies = self.find_routines()
+        self.owner = {}
+        for e in sorted(self.entries):
+            for a in self.bodies[e]:
+                if a in self.entries:
+                    self.owner[a] = a
+                else:
+                    self.owner.setdefault(a, e)
+
+    def succ(self, ins):
+        m, ops = ins.mnem, ins.ops
+        if m == "ret":
+            return []
+        if m == "jmp":
+            o = ops[0]
+            return [o[1]] if o[0] == "rel" and self.is_engine(o[1]) else []
+        if m in x86.JCC or m in ("loop", "jcxz"):
+            return [ops[0][1], ins.next]
+        return [ins.next]
+
+    def body_of(self, e, entries):
+        seen, todo = set(), [e]
+        while todo:
+            a = todo.pop()
+            if a in seen or (a in entries and a != e):
+                continue
+            if a not in self.insns:
+                raise LiftError(f"flow from routine {e:04X} leaves the engine at {a:04X}")
+            seen.add(a)
+            todo.extend(self.succ(self.insns[a]))
+        return seen
+
+    def find_routines(self):
+        entries = set()
+        for ins in self.insns.values():
+            if ins.mnem == "call" and ins.ops[0][0] == "rel" and self.is_engine(ins.ops[0][1]):
+                entries.add(ins.ops[0][1])
+        while True:
+            bodies = {e: self.body_of(e, entries) for e in entries}
+            covered = set().union(*bodies.values())
+            rest = sorted(set(self.insns) - covered)
+            if not rest:
+                return entries, bodies
+            entries.add(rest[0])
+
+    def fn(self, e):
+        return f"f_{e:04X}"
+
+    def goto(self, a):
+        if a in self.body:
+            return f"goto L_{a:04X};"
+        if a in self.entries:
+            return f"{{ SAVE; return {self.fn(a)}(r, 0, cont); }}"
+        raise LiftError(f"jump to {a:04X} outside routine {self.entry:04X}")
+
+    def fallthrough(self, ins):
+        self.emit(f"/* -> */ {self.goto(ins.next)}" if ins.next != self.following
+                  else "")
+
+    def indirect_jump(self, target):
+        return (f"{{ uint16_t t_ = {target}; SAVE; "
+                f"if (t_ == cont) {{ return t_; }} return enter(t_, r, cont); }}")
+
+    def direct_call(self, t, nxt):
+        return (f"PUSH(0x{nxt:04X}); SAVE; {{ uint32_t res_ = {self.fn(t)}(r, 0, 0x{nxt:04X}); "
+                f"CONTINUE(res_, 0x{nxt:04X}); }}")
+
+    def indirect_call(self, target, nxt):
+        return (f"{{ uint16_t t_ = {target}; PUSH(0x{nxt:04X}); SAVE; "
+                f"uint32_t res_ = enter(t_, r, 0x{nxt:04X}); CONTINUE(res_, 0x{nxt:04X}); }}")
+
+    def run(self):
+        self.functions = []
+        for e in sorted(self.entries):
+            self.entry, self.body = e, self.bodies[e]
+            addrs = sorted(self.body)
+            self.out = []
+            for idx, a in enumerate(addrs):
+                ins = self.insns[a]
+                self.following = addrs[idx + 1] if idx + 1 < len(addrs) else None
+                self.emit(f"L_{a:04X}: /* {ins.text()} */")
+                if a in self.stops:
+                    bit = sorted(self.stops).index(a)
+                    self.emit(f"if (stops_ & (1u << {bit})) {{ SAVE; return STOPPED | 0x{a:04X}; }}")
+                    self.emit(f"B_{a:04X}:")
+                if a in self.trace:
+                    self.emit("#ifdef PSION_TRACE")
+                    self.emit(f"SAVE; psion_trace(0x{a:04X}, r); LOAD;")
+                    self.emit("#endif")
+                try:
+                    self.lift(ins)
+                except LiftError as ex:
+                    raise LiftError(f"{a:04X} {ins.text()}: {ex}") from None
+            owned = [a for a in addrs if self.owner[a] == e and a != e]
+            resume = [a for a in addrs if a in self.stops and self.owner[a] == e]
+            self.functions.append((e, addrs, owned, resume, self.out))
+        return sorted(self.insns)
+
+
+FUNC_HEADER = """\
+/* Richard Lang's chess engine of Psion Chess 2.13 (1985), translated to C.
+ *
+ * Freely distributable by permission of Richard Lang; not under this
+ * project's MIT licence (see LICENSE).
+ *
+ * Generated by tools/lift.py from Chess2.ovl (code segment 0259);
+ * do not edit. Each routine of Lang's code is a C function f_xxxx (its
+ * entry at 0259:xxxx); each label L_xxxx in it is the instruction at
+ * 0259:xxxx, whose assembly is given in the comment. A function returns
+ * the address its ret popped from the emulated stack (or an indirect
+ * jump went to), or STOPPED | the address of a stop point; cont is the
+ * address its caller goes on from. The code runs on the machine model in
+ * machine/; it calls out only through psion_host_call() (see
+ * psion_engine.h).
+ */
+#include "psion_engine.h"
+
+#define RB(a) psion_rb(a)
+#define RW(a) psion_rw(a)
+#define WB(a, v) psion_wb((a), (uint8_t)(v))
+#define WW(a, v) psion_ww((a), (uint16_t)(v))
+#define PUSH(v) do { sp -= 2; WW(sp, (v)); } while (0)
+#define SAVE do { r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; \\
+    r->si = si; r->di = di; r->bp = bp; r->sp = sp; r->cf = cf; \\
+    r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; } while (0)
+#define LOAD do { ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; \\
+    si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; \\
+    zf = r->zf; sf = r->sf; pf = r->pf; df = r->df; } while (0)
+#define REGS uint16_t ax, bx, cx, dx, si, di, bp, sp; unsigned cf, zf, sf, pf, df
+#define RET do { uint16_t t_ = RW(sp); sp += 2; SAVE; return t_; } while (0)
+/* After a call: go on if the callee returned to this call's continuation,
+ * else pass the result up. */
+#define CONTINUE(res, nxt) do { if ((res) != (nxt)) { return (res); } LOAD; } while (0)
+#define STOPPED 0x10000u
+#define RESUME 0x10000u
+#include "psion_stops.h"
+
+#define HOST(a) do { SAVE; if (!psion_host_call((a), r)) { \\
+    psion_fault((a), "unknown host address"); } LOAD; } while (0)
+
+/* The stop points of the innermost psion_engine_run() (the adapter can
+ * call the engine from a host call). */
+static uint32_t stops_;
+static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
+"""
+
+
 HEADER = """\
 /* Richard Lang's chess engine of Psion Chess 2.13 (1985), translated to C.
  *
@@ -372,6 +561,9 @@ def main():
     ap.add_argument("--trace", default="1C5C,0C26",
                     help="comma-separated addresses that get a psion_trace() "
                     "hook (compiled with -DPSION_TRACE)")
+    ap.add_argument("--flat", action="store_true",
+                    help="one function with a label per instruction and a "
+                    "dispatch switch for returns (the first version)")
     args = ap.parse_args()
     code = codemap.load()
     cov = codemap.load_cov(args.cov)
@@ -379,9 +571,74 @@ def main():
     eng = {a: i for a, i in insns.items() if codemap.region(a) == "engine"}
     trace = [int(x, 16) for x in args.trace.split(",") if x]
     stops = [int(x, 16) for x in args.stops.split(",") if x]
-    lifter = Lifter(code, eng, trace, stops)
+    if not args.flat:
+        write_functions(FuncLifter(code, eng, trace, stops), args.o)
+    else:
+        write_flat(Lifter(code, eng, trace, stops), args.o, stops)
+    write_stops(args.stops_header, stops)
+
+
+def write_functions(lifter, path):
     addrs = lifter.run()
-    with open(args.o, "w") as f:
+    with open(path, "w") as f:
+        f.write(FUNC_HEADER)
+        for e, *_ in lifter.functions:
+            f.write(f"static uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont);\n")
+        for e, body, owned, resume, out in lifter.functions:
+            f.write(f"\nstatic uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
+                    "    REGS;\n    LOAD;\n")
+            if owned or resume:
+                f.write("    switch (at) {\n    case 0: break;\n")
+                for a in owned:
+                    f.write(f"    case 0x{a:04X}: goto L_{a:04X};\n")
+                for a in resume:
+                    f.write(f"    case RESUME | 0x{a:04X}: goto B_{a:04X};\n")
+                f.write("    default: psion_fault((uint16_t)at, \"bad entry\");\n    }\n")
+            else:
+                f.write("    (void)at;\n")
+            if body[0] != e:
+                f.write(f"    goto L_{e:04X};\n")
+            for line in out:
+                if line:
+                    ind = "" if line.startswith(("L_", "B_", "#")) else "    "
+                    f.write(ind + line + "\n")
+            f.write("}\n")
+        f.write("\n/* Start the code at ip: in the routine that owns it, or a host call\n"
+                " * (a stub) followed by a return. */\n"
+                "static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont)\n{\n"
+                "    switch (ip) {\n")
+        for a in addrs:
+            o = lifter.owner[a]
+            f.write(f"    case 0x{a:04X}: return {lifter.fn(o)}(r, {0 if o == a else f'0x{a:04X}'}, cont);\n")
+        f.write("    }\n"
+                "    if (!psion_host_call(ip, r))\n"
+                "        psion_fault(ip, \"unknown host address\");\n"
+                "    uint16_t t = psion_rw(r->sp);\n    r->sp += 2;\n    return t;\n}\n\n")
+        f.write("static uint16_t run(uint16_t entry, uint32_t stops, int call, struct psion_regs *r)\n"
+                "{\n    uint32_t res, outer = stops_;\n    stops_ = stops;\n"
+                f"    if (call) {{\n        r->sp -= 2;\n        psion_ww(r->sp, 0x{SENTINEL:04X});\n    }}\n"
+                "    /* Going on from a stop point: past its own check. */\n"
+                "    switch (entry) {\n")
+        for a in sorted(lifter.stops):
+            f.write(f"    case 0x{a:04X}: res = {lifter.fn(lifter.owner[a])}(r, RESUME | 0x{a:04X}, 0); break;\n")
+        f.write("    default: res = enter(entry, r, 0);\n    }\n"
+                "    /* A stop, or an address that no caller went on from. */\n"
+                "    for (;;) {\n"
+                "        if (res & STOPPED) {\n            stops_ = outer;\n            return (uint16_t)res;\n        }\n"
+                f"        if (res == 0x{SENTINEL:04X}) {{\n            stops_ = outer;\n            return 0;\n        }}\n"
+                "        res = enter((uint16_t)res, r, 0);\n    }\n}\n\n")
+        f.write("void psion_engine_call(uint16_t entry, struct psion_regs *r)\n"
+                "{\n    run(entry, 0, 1, r);\n}\n\n"
+                "uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r)\n"
+                "{\n    return run(entry, stops, 0, r);\n}\n")
+    n = len(lifter.functions)
+    dup = sum(len(b) for _, b, *_ in lifter.functions) - len(addrs)
+    print(f"{len(addrs)} instructions in {n} routines ({dup} lifted more than once) -> {path}")
+
+
+def write_flat(lifter, path, stops):
+    addrs = lifter.run()
+    with open(path, "w") as f:
         cases = "".join(f"    case 0x{a:04X}: goto B_{a:04X};\n" for a in sorted(stops))
         f.write((HEADER % SENTINEL) % cases)
         for line in lifter.out:
@@ -397,14 +654,17 @@ def main():
                 "{\n    run(entry, 0, 1, r);\n}\n\n"
                 "uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r)\n"
                 "{\n    return run(entry, stops, 0, r);\n}\n")
-    with open(args.stops_header, "w") as f:
+    print(f"{len(addrs)} instructions -> {path}")
+
+
+def write_stops(path, stops):
+    with open(path, "w") as f:
         f.write("/* Stop points of psion_engine_run(), generated by tools/lift.py.\n"
                 " * Each is an instruction in Lang's game loop (see docs/harness.md). */\n"
                 "#ifndef PSION_STOPS_H\n#define PSION_STOPS_H\n\n")
         for bit, a in enumerate(sorted(stops)):
             f.write(f"#define PSION_STOP_{a:04X} (1u << {bit})\n")
         f.write("\n#endif\n")
-    print(f"{len(addrs)} instructions -> {args.o}")
 
 
 if __name__ == "__main__":
