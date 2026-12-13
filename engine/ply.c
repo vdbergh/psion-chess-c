@@ -10,7 +10,8 @@
  *         engine/lines.c); ZF and SF by CL at the return
  *   195B  the schedule of the plies for the next iteration: the words at
  *         5A94 (the routine of each ply, see docs/stack.md), from the
- *         iteration's step (5A67) and the table at 0416
+ *         iteration's step (5A67) and the table at 0416 (plain C: only
+ *         the driver calls it)
  *   1A51  whether the move in DX (DH from, DL to: the low bytes of their
  *         addresses in the word board at 5B00, with the bits 11h for the
  *         special moves) can be played in the position: DX kept and ZF
@@ -24,6 +25,7 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -36,19 +38,6 @@ static uint8_t lo(uint16_t x) { return (uint8_t)x; }
 static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
 static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
 
 static void flags8(struct psion_regs *r, uint8_t res, int cf)
 {
@@ -148,72 +137,36 @@ uint32_t psion_new_bound(struct psion_regs *r)
     return HAND_RET;
 }
 
-/* 195B */
-uint32_t psion_ply_schedule(struct psion_regs *r)
+/* 195B: the routine of each ply (the words at 5A94) for the next
+ * iteration, by its step (5A67). With a step not a multiple of 4: the
+ * step's plies (its bits 1Ch, kept at 5A66) from the row of the table
+ * at 0416 for the step's low bits, the plies beyond them 1633 (the
+ * evaluation), and three more words. Else that many /2 plies of 163A,
+ * then 1706 and 1754 (5A66: 2, or 0 without them). */
+void ply_schedule(void)
 {
-    r->di = 0x5A94;
-    set_lo(&r->ax, RB(0x5A67));
-    r->dx = (uint16_t)(3 & r->ax);
-    flags16(r, r->dx, 0);
-    if (r->dx != 0) {
-        /* 16 plies from the table at 0416, by the step: the routine of
-         * the plies beyond the step's end 1633 (the evaluation); then
-         * three more words. */
-        r->ax &= 0x1C;
-        flags16(r, r->ax, 0);
-        WB(0x5A66, lo(r->ax));
-        push(r, r->si);
-        r->si = 0x0416;
-        set_lo(&r->cx, 4);
-        {
-            uint16_t x = r->dx;
-            r->dx = (uint16_t)(x << 4);
-            flags16(r, r->dx, (x >> 12) & 1);
+    uint8_t step = get8(V_STEP);
+    uint16_t at = 0x5A94;
+    uint8_t plies = step & 0x1C;
+    if (step & 0x03) {
+        set8(0x5A66, plies);
+        uint16_t row = (uint16_t)(0x0416 + ((step & 0x03) << 4));
+        uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
+        for (int k = 0; k < 16; k++, at = (uint16_t)(at + 2)) {
+            uint16_t w = get16(from);
+            from = (uint16_t)(from + 2);
+            set16(at, from <= row ? 0x1633 : w);
         }
-        r->cx = 0x10;
-        r->si = add16(r, r->si, r->dx);
-        r->bp = r->si;
-        r->ax = sub16(r, r->ax, 8);
-        r->si = sub16(r, r->si, r->ax);
-        do {
-            r->ax = lodsw(r);
-            sub16(r, r->si, r->bp);
-            if (below_or_equal(r))
-                r->ax = 0x1633;
-            stosw(r);
-            r->cx = (uint16_t)(r->cx - 1);
-        } while (r->cx != 0);
-        for (int i = 0; i < 3; i++) {
-            WW(r->di, RW(r->si));
-            r->si = (uint16_t)(r->si + step(r));
-            r->di = (uint16_t)(r->di + step(r));
-        }
-        r->si = pop(r);
-        return HAND_RET;
+        for (int k = 0; k < 3; k++, at = (uint16_t)(at + 2), from = (uint16_t)(from + 2))
+            set16(at, get16(from));
+        return;
     }
-    /* 1992: the step a multiple of 4: that many /2 plies of 163A, then
-     * 1706 and 1754. */
-    r->ax &= 0x1C;
-    flags16(r, r->ax, 0);
-    if (r->ax != 0) {
-        uint16_t t = r->cx;
-        r->cx = r->ax;
-        r->ax = t;
-        flags16(r, (uint16_t)(r->cx >> 1), r->cx & 1);
-        r->cx = (uint16_t)(r->cx >> 1);
-        r->ax = 0x163A;
-        while (r->cx != 0) {
-            stosw(r);
-            r->cx = (uint16_t)(r->cx - 1);
-        }
-        set_lo(&r->ax, 2);
-    }
-    WB(0x5A66, lo(r->ax));
-    r->ax = 0x1706;
-    stosw(r);
-    r->ax = 0x1754;
-    stosw(r);
-    return HAND_RET;
+    /* 1992 */
+    for (int k = 0; k < plies / 2; k++, at = (uint16_t)(at + 2))
+        set16(at, 0x163A);
+    set8(0x5A66, plies ? 2 : 0);
+    set16(at, 0x1706);
+    set16((uint16_t)(at + 2), 0x1754);
 }
 
 /* The two ends of 1A51. */

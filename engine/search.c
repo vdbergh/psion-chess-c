@@ -926,7 +926,7 @@ L_107E:
      * table (195B), the window (0FD8). */
     if (!psion_next_iteration())
         goto L_10C7;
-    CALL(0x195B, 0x1086);
+    ply_schedule();
     psion_iteration_window();
 L_1089:
     root = r->si;

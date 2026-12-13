@@ -112,7 +112,7 @@ uint32_t psion_check_and_bound(struct psion_regs *r);    /* 163A */
 
 /* engine/ply.c: per-ply helpers of the search. */
 uint32_t psion_new_bound(struct psion_regs *r);          /* 17BC */
-uint32_t psion_ply_schedule(struct psion_regs *r);       /* 195B */
+void ply_schedule(void);                                 /* 195B */
 uint32_t psion_move_possible(struct psion_regs *r);      /* 1A51 */
 
 /* engine/tables.c: the set-up of the evaluation's tables. */
