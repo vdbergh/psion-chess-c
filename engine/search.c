@@ -507,8 +507,13 @@ static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
     return res == HAND_RET ? ret : res;
 }
 
-/* A call of the ply's routine in the loop: its exits are jumps there. */
-#define PER_PLY(entry, ret) do { \
+/* The per-ply routine's decision (engine/plies.c): the move is done, to
+ * be searched deeper, or a cutoff. */
+enum { PLY_DONE, PLY_DEEPER, PLY_CUTOFF };
+
+/* A call of the ply's routine in the loop, its decision into d; its exits
+ * (a mate found, 173B) are jumps there. */
+#define PER_PLY(entry, ret, d) do { \
         uint32_t res_ = per_ply(r, (uint16_t)(entry), (ret)); \
         if (res_ == (HAND_JUMP | 0x14BA)) \
             goto L_14BA; \
@@ -516,6 +521,7 @@ static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
             goto L_1470; \
         if (res_ != (ret)) \
             return res_; \
+        d = r->zf ? PLY_DONE : r->sf ? PLY_CUTOFF : PLY_DEEPER; \
     } while (0)
 
 /* 1267: the iteration's search, from the root's moves (SI at the end of
@@ -523,6 +529,7 @@ static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
  * The frames and the undo blocks stay on the machine stack. */
 uint32_t psion_iteration_search(struct psion_regs *r)
 {
+    int decision;
     goto L_1267;
 L_1244:
     goto L_1469;
@@ -768,16 +775,12 @@ L_13C5:
     push(r, r->bp);
     r->di = 0x5A92;
     r->di = add16(r, r->di, RW(0x7076));
-    PER_PLY(RW(r->di), 0x13DB);
+    PER_PLY(RW(r->di), 0x13DB, decision);
     r->bp = pop(r);
-    if (r->zf)
+    if (decision == PLY_DONE)
         goto L_13E6;
-    if (r->sf)
+    if (decision == PLY_CUTOFF)
         goto L_14C7;
-    goto L_1274;
-L_1274:
-    if (r->sf)
-        goto L_1255;
     goto L_1276;
 L_13E6:
     CALL(0x1FB8, 0x13E9);
@@ -960,11 +963,11 @@ L_1511:
         goto L_1530;
     r->di = 0x5A92;
     r->di = add16(r, r->di, RW(0x7076));
-    PER_PLY(RW(r->di), 0x1520);
+    PER_PLY(RW(r->di), 0x1520, decision);
 L_1520:
-    if (r->zf)
+    if (decision == PLY_DONE)
         goto L_14FB;
-    if (r->sf)
+    if (decision == PLY_CUTOFF)
         goto L_14C7;
     r->ax = RW(0x7076);
     WW(r->bx + 2, r->dx);
@@ -990,7 +993,7 @@ L_1530:
     r->di = add16(r, r->di, RW(0x7076));
     r->ax = RW(r->di);
     r->ax = add16(r, r->ax, 3);
-    PER_PLY(r->ax, 0x155D);
+    PER_PLY(r->ax, 0x155D, decision);
     goto L_1520;
 L_155F:
     /* Under threat (5A71 bit 2): only the moves that matter */
