@@ -373,6 +373,37 @@ adapter already drives the game loop through stop points, so in C this
 becomes a return to the adapter, or a restart of the loop. It is
 outside the engine core, and the C port could keep it as it is.
 
+### 7. Smaller cases
+
+- **A callback in BP.** `3679`, `3F77` and `3FE5` share a helper that
+  calls the routine whose address is in BP (`call bp` at `3FF5`). In C
+  this is a function-pointer parameter.
+- **The book lookup's own stack.** `4249` (called from the iteration
+  driver at `1058`, and from the game loop at `2548`) walks the book tree
+  at `095C` depth first. It pushes its position when it follows a move
+  of the game (`push di`, `42CA`), and pops it when it backtracks
+  (`pop di`, `4271`). BX counts the depth, and it pops only while BX is
+  not negative. So the stack stays balanced, though the static analysis
+  cannot see that and reports "pops its return address". In C this is
+  a small array used as a stack.
+- **The key handlers.** The game loop calls them through the key table
+  (`call bx` at `25D2`). In C this is a table of function pointers.
+
+## All routines accounted for
+
+Of the 207 routines, 95 are clean. The other 112 are covered as follows:
+
+| Routines | Why not clean | Pattern |
+|---|---|---|
+| 17: `0D8C`..`1934` | the search, the iteration driver, the per-ply routines | 3, 4 |
+| 2: `1C5C`, `1FB8` | make and unmake | 3 |
+| 15: `2974`..`2B62`, `2E2E`..`2F7C` | evaluation | 2, 5 |
+| 11: `30B0`..`3325` | move generation | 1, 2 |
+| 49 | only host calls, stop points or trace hooks, or calls to routines that are not clean | none: their own code uses the stack plainly |
+| 14: `0368`, `0861`, `0BCB`, `0CF3`, `267A`..`27F4`, `3407`, `3483` | the game loop and the key handlers, which share its code | 6, 7 |
+| 3: `3679`, `3F77`, `3FE5` | the callback in BP | 7 |
+| 1: `4249` | the book lookup | 7 |
+
 ## Order for phase 6b
 
 - **Can be done alone:** the 95 clean routines; move generation
