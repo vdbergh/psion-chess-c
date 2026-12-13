@@ -157,6 +157,7 @@ HANDWRITTEN = {
     0x1934: ("psion_ply_margin_96", "ret"),
     0x0D92: ("psion_subsearch", "search"),
     0x1267: ("psion_iteration_search", "search"),
+    0x0FFD: ("psion_search_driver", "search"),
 }
 
 

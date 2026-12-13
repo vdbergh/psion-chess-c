@@ -175,8 +175,11 @@ check, and are not in the source.
        the clock and the keyboard, `make handdiff` compares whole
        recorded searches make by make (all of memory and the
        registers), the hand-written code against the lifted. The
-       sub-search (`0D92`) and the iteration's search (`1267`, the move
-       loop `1244`..`15CB`), `engine/search.c`: *done*; a per-ply
+       sub-search (`0D92`), the iteration's search (`1267`, the move
+       loop `1244`..`15CB`) and the driver (`0FFD`..`1165`),
+       `engine/search.c`: *done*; the driver's paths for the levels and
+       modes the UCI program does not use (5A6B clear, level 0's random
+       choice, the even steps) are checked only by reading; a per-ply
        routine that leaves non-locally is called through
        `psion_lifted_call_res`, and where it ends is passed up; parts of the
        search are a kind of their own (`search` in `HANDWRITTEN`): not

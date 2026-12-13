@@ -173,5 +173,6 @@ uint32_t psion_ply_margin_96(struct psion_regs *r);      /* 1934 */
  * tests/handdiff.sh). */
 uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
 uint32_t psion_iteration_search(struct psion_regs *r);   /* 1267 */
+uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
 
 #endif
