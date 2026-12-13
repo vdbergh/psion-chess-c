@@ -39,4 +39,8 @@ uint32_t psion_scan_rook_black(struct psion_regs *r);    /* 2F7C */
  * handler). */
 uint32_t psion_eval_finish(struct psion_regs *r);        /* 2A3B */
 
+/* engine/evaluate.c: the evaluation, its start and the loop over the
+ * pieces' handlers. */
+uint32_t psion_evaluate(struct psion_regs *r);           /* 2974 */
+
 #endif

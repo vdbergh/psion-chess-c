@@ -59,6 +59,7 @@ HANDWRITTEN = {
     0x2F77: ("psion_scan_queen_black", "jump"),
     0x2F7C: ("psion_scan_rook_black", "jump"),
     0x2A3B: ("psion_eval_finish", "ret"),
+    0x2974: ("psion_evaluate", "ret"),
 }
 
 
@@ -576,6 +577,11 @@ static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
 #include <stdio.h>
 #include <string.h>
 
+/* Set while check_handwritten() runs a lifted routine: the reference is
+ * the lifted code only, so a hand-written routine reached from it runs
+ * its lifted version, unchecked (it is part of what is compared). */
+static int reference_;
+
 /* Runs the lifted routine and the hand-written one from the same state,
  * and stops the program if they leave different memory or registers. */
 static uint32_t check_handwritten(uint16_t entry,
@@ -586,11 +592,13 @@ static uint32_t check_handwritten(uint16_t entry,
     static uint8_t before[65536], after[65536];
     static unsigned long calls;
     struct psion_regs r0 = *r, r1;
-    memcpy(before, psion_mem, sizeof before);
+    memcpy(before, psion_mem, 65536);
+    reference_ = 1;
     uint32_t a = lifted(r, 0, cont);
+    reference_ = 0;
     r1 = *r;
-    memcpy(after, psion_mem, sizeof after);
-    memcpy(psion_mem, before, sizeof before);
+    memcpy(after, psion_mem, 65536);
+    memcpy(psion_mem, before, 65536);
     *r = r0;
     uint32_t b = hand(r);
     calls++;
@@ -600,12 +608,13 @@ static uint32_t check_handwritten(uint16_t entry,
     CMP(ax) CMP(bx) CMP(cx) CMP(dx) CMP(si) CMP(di) CMP(bp) CMP(sp)
     CMP(cf) CMP(zf) CMP(sf) CMP(pf) CMP(df)
 #undef CMP
-    for (unsigned i = 0; i < sizeof after; i++)
-        if (after[i] != psion_mem[i]) {
-            if (bad < 20)
-                fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\\n", i, after[i], psion_mem[i]);
-            bad++;
-        }
+    if (memcmp(after, psion_mem, 65536) != 0)
+        for (unsigned i = 0; i < 65536; i++)
+            if (after[i] != psion_mem[i]) {
+                if (bad < 20)
+                    fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\\n", i, after[i], psion_mem[i]);
+                bad++;
+            }
     if (bad || a != b) {
         fprintf(stderr, "routine %04X differs at call %lu (returns %04X, %04X)\\n",
                 entry, calls, (unsigned)a, (unsigned)b);
@@ -736,7 +745,10 @@ def write_functions(lifter, path):
             cfn, kind = HANDWRITTEN[e]
             f.write(f"\n/* Routine {e:04X}, rewritten by hand: {cfn}(). */\n"
                     f"static uint32_t {fn}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
-                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n")
+                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n"
+                    "#ifdef PSION_CHECK_HANDWRITTEN\n"
+                    f"    if (reference_)\n        return {fn}_lifted(r, 0, cont);\n"
+                    "#endif\n")
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont);\n"

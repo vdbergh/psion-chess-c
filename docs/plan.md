@@ -133,8 +133,11 @@ check, and are not in the source.
        `engine/evalend.c`. It covers king safety, the pinned pieces,
        the pawn structure, the exchanges and the score;
      - the start of the evaluation and its small handlers (`2974`,
-       `2989`, `298C`): next. With them, the whole evaluation is one C
-       function, and the threaded code can become a loop.
+       `2989`, `298C`): *done*, `engine/evaluate.c`. The whole
+       evaluation is now C, and the threaded code a loop over the
+       handlers;
+     - next, by [stack.md](stack.md#order-for-phase-6b): the clean
+       routines, then make, unmake and the search's frames together.
 
      The test positions of `tests/handcheck.py` reach every line of the
      hand-written files except the checks for faults (measured with
