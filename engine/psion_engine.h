@@ -61,6 +61,11 @@ int psion_host_call(uint16_t addr, struct psion_regs *r);
  * fault, an unknown address). Does not return. */
 void psion_fault(uint16_t ip, const char *what);
 
+/* The engine met a case that Lang's code does not handle, and went on in
+ * a way of its own (e.g. a king captured in the search: see
+ * engine/evaluate.c). For the adapter to report. */
+void psion_notice(const char *what);
+
 /* Only when the engine is compiled with -DPSION_TRACE: called at the
  * instructions chosen with tools/lift.py --trace (by default make, at
  * 1C5C, and the recording of a move in the game, at 0C26), with the

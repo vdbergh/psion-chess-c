@@ -11,6 +11,7 @@ unsigned long host_calls[0x3620 - 0x3500];
 unsigned long host_polls;
 int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
 void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
+void (*host_notice_hook)(const char *what);
 void (*host_stub_hook)(uint16_t stub, const struct psion_regs *r);
 
 static void set_flags_or(struct psion_regs *r, uint8_t al)
@@ -58,6 +59,12 @@ void psion_trace(uint16_t addr, const struct psion_regs *r)
 {
     if (host_trace_hook)
         host_trace_hook(addr, r);
+}
+
+void psion_notice(const char *what)
+{
+    if (host_notice_hook)
+        host_notice_hook(what);
 }
 
 void psion_fault(uint16_t ip, const char *what)

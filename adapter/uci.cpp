@@ -33,6 +33,7 @@
 
 #include "../engine/psion_engine.h"
 #include "chess.h"
+#include "host.h"
 #include "nodes.h"
 #include "psion_io.h"
 #include "psionmem.h"
@@ -400,12 +401,26 @@ namespace psion {
 
     static bool psion_started = false;
 
+    // The engine's notices (psion_notice: a case Lang's code does not
+    // handle, e.g. a king captured in the search), as an info string,
+    // once per search.
+    static bool notice_sent = false;
+
+    static void notice_hook(const char *what) {
+        if (notice_sent) {
+            return;
+        }
+        notice_sent = true;
+        uci_send("info string Psion: %s\n", what);
+    }
+
     static bool start_psion() {
         static const struct psion_io_events events = {
             ev_poll, ev_make, ev_move, ev_message, NULL};
         if (!psion_io_start(&events)) {
             return false;
         }
+        host_notice_hook = notice_hook;
         game_state.start = StandardStart();
         game_state.moves.clear();
         game_state.thinking = false;
@@ -1447,6 +1462,7 @@ namespace psion {
 
     // Psion searches the target position and plays its move.
     static void run_search() {
+        notice_sent = false;
         uci.own_tm = authentic_tm && uci.clock_search &&
                      (!uci.infinite || uci.ponder);
         if (!uci.own_tm) {

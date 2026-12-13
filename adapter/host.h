@@ -28,6 +28,9 @@ extern void (*host_stub_hook)(uint16_t stub, const struct psion_regs *r);
 /* Called from psion_trace() (if set). */
 extern void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
 
+/* Called from psion_notice() (if set). */
+extern void (*host_notice_hook)(const char *what);
+
 #ifdef __cplusplus
 }
 #endif

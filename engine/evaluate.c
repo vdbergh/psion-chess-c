@@ -26,6 +26,7 @@
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
+#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
 #define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
 
 static void push(struct psion_regs *r, uint16_t v)
@@ -34,11 +35,57 @@ static void push(struct psion_regs *r, uint16_t v)
     WW(r->sp, v);
 }
 
+static uint16_t pop(struct psion_regs *r)
+{
+    uint16_t v = RW(r->sp);
+    r->sp = (uint16_t)(r->sp + 2);
+    return v;
+}
+
 static uint16_t lodsw(struct psion_regs *r)
 {
     uint16_t v = RW(r->si);
     r->si = (uint16_t)(r->si + 2);
     return v;
+}
+
+/* A king has been captured: a case Lang's code does not handle. Psion
+ * lets a king move next to the other king when the square is defended
+ * (1BD7: the enemy king does not count as an attacker of a defended
+ * square, and the moving king defends the squares around it), and the
+ * other king can then be taken. Make takes the king's slot out of its
+ * list (the handler 2989, the square 5ABA), and the walk above runs past
+ * the end of the list, into the move generator's handlers (6720 or
+ * 67A0): in Lang's code a jump into whatever is there.
+ *
+ * Here the evaluation ends with a decisive score against the side whose
+ * king is gone (black: whose list ran past 67A0): for the side that
+ * moved, E000h if it took the king, 2000h if its own king is gone
+ * (scores are biased by 8000h). The registers are those of the normal
+ * end (2CCB: SI the move's entry, BX 704C + the ply, DX the bound below
+ * it, CX and DI the score; the move's flags 0), the stack as at the
+ * start, and the adapter is told (psion_notice). */
+static uint32_t king_captured(struct psion_regs *r, uint16_t sp_entry, int black_king)
+{
+    psion_notice("a king was captured in the search (Psion 2.13 allows a king "
+                 "next to the other king); scored as lost for its side");
+    r->sp = sp_entry;
+    r->si = pop(r);
+    uint8_t to = (uint8_t)(RB(r->si) & 0xEE);
+    int mover_black = (RB(0x5B00 + to) & 0x80) != 0;
+    r->bp = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);
+    r->cx = r->bp;
+    r->di = r->bp;
+    WB(r->si + 2, 0);
+    uint16_t ply = RW(0x7076);
+    uint32_t sum = (uint32_t)0x704C + ply;
+    r->bx = (uint16_t)sum;
+    r->cf = (uint8_t)(sum >> 16);
+    r->zf = r->bx == 0;
+    r->sf = (uint8_t)(r->bx >> 15);
+    r->pf = psion_parity[(uint8_t)r->bx];
+    r->dx = RW(r->bx - 2);
+    return pop(r);
 }
 
 /* 2974: evaluate the position after the move whose entry in the move
@@ -61,6 +108,7 @@ uint32_t psion_evaluate(struct psion_regs *r)
     r->di = 0x070A;
     r->bp = 0;
     push(r, r->bp);             /* the end of the work list */
+    uint16_t sp_entry = (uint16_t)(r->sp + 2);  /* the move's entry on top */
 
     /* The pieces. */
     r->si = RW(0x5A48);
@@ -96,6 +144,10 @@ uint32_t psion_evaluate(struct psion_regs *r)
         case 0x2A3B:
             return psion_eval_finish(r);
         default:
+            if ((uint16_t)(r->si - 2 - 0x6720) < 0x20)
+                return king_captured(r, sp_entry, 0);
+            if ((uint16_t)(r->si - 2 - 0x67A0) < 0x20)
+                return king_captured(r, sp_entry, 1);
             psion_fault(r->ax, "evaluation: unknown handler");
             return 0;
         }

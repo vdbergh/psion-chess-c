@@ -112,6 +112,31 @@ Differences from psion-uci that a GUI can see:
   counter `714E`). The port adds the time the adapter waited to it, so
   its book choices are random too, though not the same as psion-uci's.
 
+## A bug in Psion 2.13: a captured king
+
+Psion lets a king move next to the other king when the square is
+defended: in its attack test (`1BD7`) the enemy king does not count as
+an attacker of a square that is defended, and the moving king itself
+defends the squares around it. Kings do not give check in Psion, so the
+other side may then make any move, and the king can be taken. This
+happens only deep in the search, and rarely: it was found when the
+Lichess bot (v4.0) stopped with `engine fault at 5BCE: unknown host
+address` (2026-12-13), and it did not come up in the calibration match.
+
+When a king has been captured, Lang's code walks past the end of the
+side's piece list into the next table and jumps to whatever is there
+(in DOSBox, data run as code). The port does this instead:
+- the evaluation (`engine/evaluate.c`) scores the position as lost for
+  the side whose king is gone;
+- the move generator (`engine/movegen.c`) ends that side's list without
+  king moves;
+- the engine reports it (`psion_notice()`), and the UCI program sends
+  `info string Psion: a king was captured in the search ...` once per
+  search.
+
+Nothing else changes: searches that do not capture a king are the same,
+make by make (`make validate`, `make handdiff`).
+
 ## Validation
 
 `make ref` builds the reference: psion-uci, at the commit the patch was

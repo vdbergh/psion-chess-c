@@ -19,7 +19,8 @@
  *   and castling: + 1; promotions: + 0, 1, 10h, 11h).
  * - The pieces are visited in the order of the side's piece list, by
  *   the handler in each slot's move-generation word (pattern 2). The
- *   king's handler comes last and ends the list.
+ *   king's handler comes last and ends the list (or, if the king has
+ *   been captured in the search, the end of the table).
  * - Two moves can be left out: BP and the word at 6FC (the entry at
  *   30B4, for the moves the search has already tried).
  *
@@ -415,6 +416,16 @@ uint32_t psion_gen_moves_except(struct psion_regs *r)
             cx = king(&g, si, 0x0480);
             break;
         default:
+            if ((uint16_t)(si - 2 - 0x6740) < 0x20 || (uint16_t)(si - 2 - 0x67C0) < 0x20) {
+                /* The side's king has been captured (see
+                 * engine/evaluate.c): its handler, which ends the list,
+                 * is gone, and the walk has run past the table. The
+                 * list ends here, without king moves. */
+                psion_notice("a king was captured in the search (Psion 2.13 allows "
+                             "a king next to the other king); scored as lost for its side");
+                cx = 0;
+                break;
+            }
             psion_fault(handler, "move generator: unknown handler");
             continue;
         }
