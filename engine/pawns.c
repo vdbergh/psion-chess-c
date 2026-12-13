@@ -642,8 +642,9 @@ done:
     return HAND_RET;
 }
 
-/* 411D: the table at 6C00, then 6B00 from SI and 6A00 from BP. */
-static uint32_t file_tables(struct psion_regs *r)
+/* 411D: the table at 6C00, then 6B00 from SI and 6A00 from BP (also
+ * the end of the set-up, engine/setup.c). */
+uint32_t psion_file_tables_411D(struct psion_regs *r)
 {
     r->di = 0x6C00;
     uint8_t cl = 0;
@@ -700,6 +701,6 @@ uint32_t psion_file_tables(struct psion_regs *r)
     if (al == 0)
         r->bp = 0x0931;
     r->bx = 0x0950;
-    return file_tables(r);
+    return psion_file_tables_411D(r);
 }
 

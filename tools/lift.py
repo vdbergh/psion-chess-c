@@ -111,6 +111,7 @@ HANDWRITTEN = {
     0x195B: ("psion_ply_schedule", "ret"),
     0x1A51: ("psion_move_possible", "ret"),
     0x361C: ("psion_piece_values_plain", "ret"),
+    0x3679: ("psion_setup", "ret", "sp df"),
     0x3621: ("psion_piece_values", "ret"),
     0x3648: ("psion_value_rows", "ret"),
     0x377D: ("psion_opening_tables", "ret"),
@@ -690,6 +691,33 @@ static unsigned long host_calls_;
 #define HOST(a) do { SAVE; HOST_NOTE; if (!psion_host_call((a), r)) { \\
     psion_fault((a), "unknown host address"); } LOAD; } while (0)
 
+/* Which lifted functions run (the harness's build): their entries are
+ * counted, and written at exit to the file $PSION_LIFTED_COVERAGE names
+ * (each line: the entry, "lifted" for the lifted body of a routine
+ * rewritten by hand, and the count). */
+#if defined(PSION_ACCESS) && !defined(PSION_CHECK_HANDWRITTEN)
+#include <stdio.h>
+#include <stdlib.h>
+static unsigned long lifted_hits_[2][0x10000];
+static void lifted_dump_(void)
+{
+    const char *path = getenv("PSION_LIFTED_COVERAGE");
+    FILE *f = path ? fopen(path, "w") : NULL;
+    if (!f)
+        return;
+    for (int k = 0; k < 2; k++)
+        for (unsigned e = 0; e < 0x10000; e++)
+            if (lifted_hits_[k][e])
+                fprintf(f, "%04X %s %lu\\n", e, k ? "lifted" : "only", lifted_hits_[k][e]);
+    fclose(f);
+}
+static int lifted_reg_;
+#define LIFTED_HIT(e, k) do { if (!lifted_reg_) { lifted_reg_ = 1; \\
+    atexit(lifted_dump_); } lifted_hits_[k][e]++; } while (0)
+#else
+#define LIFTED_HIT(e, k) ((void)0)
+#endif
+
 /* The stop points of the innermost psion_engine_run() (the adapter can
  * call the engine from a host call). */
 static uint32_t stops_;
@@ -941,6 +969,7 @@ def write_functions(lifter, path):
             f.write("\n/* " + "\n * ".join(lines) + " */")
             name = lifter.fn(e) + ("_lifted" if e in HANDWRITTEN else "")
             f.write(f"\nstatic uint32_t {name}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n")
+            f.write(f"    LIFTED_HIT(0x{e:04X}, {1 if e in HANDWRITTEN else 0});\n")
             if set(regs) == regsig.ALL:
                 f.write("    REGS;\n    LOAD;\n")
             else:

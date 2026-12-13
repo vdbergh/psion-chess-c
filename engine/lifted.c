@@ -44,6 +44,33 @@ static unsigned long host_calls_;
 #define HOST(a) do { SAVE; HOST_NOTE; if (!psion_host_call((a), r)) { \
     psion_fault((a), "unknown host address"); } LOAD; } while (0)
 
+/* Which lifted functions run (the harness's build): their entries are
+ * counted, and written at exit to the file $PSION_LIFTED_COVERAGE names
+ * (each line: the entry, "lifted" for the lifted body of a routine
+ * rewritten by hand, and the count). */
+#if defined(PSION_ACCESS) && !defined(PSION_CHECK_HANDWRITTEN)
+#include <stdio.h>
+#include <stdlib.h>
+static unsigned long lifted_hits_[2][0x10000];
+static void lifted_dump_(void)
+{
+    const char *path = getenv("PSION_LIFTED_COVERAGE");
+    FILE *f = path ? fopen(path, "w") : NULL;
+    if (!f)
+        return;
+    for (int k = 0; k < 2; k++)
+        for (unsigned e = 0; e < 0x10000; e++)
+            if (lifted_hits_[k][e])
+                fprintf(f, "%04X %s %lu\n", e, k ? "lifted" : "only", lifted_hits_[k][e]);
+    fclose(f);
+}
+static int lifted_reg_;
+#define LIFTED_HIT(e, k) do { if (!lifted_reg_) { lifted_reg_ = 1; \
+    atexit(lifted_dump_); } lifted_hits_[k][e]++; } while (0)
+#else
+#define LIFTED_HIT(e, k) ((void)0)
+#endif
+
 /* The stop points of the innermost psion_engine_run() (the adapter can
  * call the engine from a host call). */
 static uint32_t stops_;
@@ -423,6 +450,7 @@ static uint32_t f_3621_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_3648(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_3648_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_3679(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_3679_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_377D(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_377D_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_384B(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -516,6 +544,7 @@ static uint32_t f_4373_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
  * - writes SP: 2420 */
 static uint32_t f_0368(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0368, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1261,6 +1290,7 @@ L_261E: /* jmp 0x240b */
 /* Routine 036F: in ax cx sp zf; out -; touches ax cx sp zf. */
 static uint32_t f_036F(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x036F, 0);
     uint16_t ax, cx, sp;
     unsigned zf;
     ax = r->ax; cx = r->cx; sp = r->sp; zf = r->zf;
@@ -1299,6 +1329,7 @@ L_0397: /* ret */
 /* Routine 0378: in ax bx dx sp; out -; touches ax bx cx dx sp cf zf sf pf. */
 static uint32_t f_0378(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0378, 0);
     uint16_t ax, bx, cx, dx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -1362,6 +1393,7 @@ L_03A0: /* jmp 0x386 */
 /* Routine 03A2: in ax bx dx sp; out -; touches ax bx cx dx sp cf zf sf pf. */
 static uint32_t f_03A2(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x03A2, 0);
     uint16_t ax, bx, cx, dx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -1421,6 +1453,7 @@ L_03B7: /* jmp 0x386 */
 /* Routine 03C9: in ax bx dx si di sp df; out bx cx dx si di sp df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_03C9(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x03C9, 0);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -1565,6 +1598,7 @@ L_0415: /* ret */
  * - host call: 0425, 042F */
 static uint32_t f_0416(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0416, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1608,6 +1642,7 @@ L_0437: /* ret */
 /* Routine 0438: in sp; out sp; touches sp. */
 static uint32_t f_0438(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0438, 0);
     uint16_t sp;
     sp = r->sp;
     switch (at) {
@@ -1625,6 +1660,7 @@ L_043D: /* ret */
  * - calls or jumps to a routine that is not clean: 0453 */
 static uint32_t f_043E(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x043E, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1667,6 +1703,7 @@ L_0493: /* ret */
  * - host call: 046E, 048F */
 static uint32_t f_0453(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0453, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1770,6 +1807,7 @@ L_0493: /* ret */
  * - calls or jumps to a routine that is not clean: 0499 */
 static uint32_t f_0494(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0494, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1788,6 +1826,7 @@ L_0496: /* mov WORD PTR ds:0x7152,ax */
  * - host call: 049B, 04AA */
 static uint32_t f_0499(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0499, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1819,6 +1858,7 @@ L_04AA: /* jmp 0x35a4 */
 /* Routine 04AD: in ax sp df; out cx di sp df; touches ax cx di sp df. */
 static uint32_t f_04AD(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x04AD, 0);
     uint16_t ax, cx, di, sp;
     unsigned df;
     ax = r->ax; cx = r->cx; di = r->di; sp = r->sp; df = r->df;
@@ -1852,6 +1892,7 @@ L_04B9: /* ret */
  * - host call: 04C0, 04C4 */
 static uint32_t f_04BA(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x04BA, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1881,6 +1922,7 @@ L_04C4: /* jmp 0x35c0 */
  * - host call: 04CA */
 static uint32_t f_04C7(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x04C7, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -1898,6 +1940,7 @@ L_04CA: /* jmp 0x351d */
  * - host call: 04E4, 04E9, 050C, 051D, 053F, 0546 */
 static uint32_t f_04CD(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x04CD, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -2065,6 +2108,7 @@ L_054C: /* ret */
  * - calls or jumps to a routine that is not clean: 0599, 0861 */
 static uint32_t f_054D(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x054D, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -2182,6 +2226,7 @@ L_0598: /* ret */
  * - stop point: 055C */
 static uint32_t f_055C(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x055C, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -2258,6 +2303,7 @@ L_0598: /* ret */
  * - host call: 05DD, 05E9, 0629 */
 static uint32_t f_0599(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0599, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -2479,6 +2525,7 @@ L_0631: /* ret */
  * - host call: 0632, 0B78 */
 static uint32_t f_0632(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0632, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -2786,6 +2833,7 @@ L_0B78: /* jmp 0x3536 */
  * - stop point: 075C */
 static uint32_t f_0703(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0703, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -3024,6 +3072,7 @@ L_079F: /* ret */
  * - host call: 07B3, 07D0, 07F1, 07FE, 0803 */
 static uint32_t f_07A0(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x07A0, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -3161,6 +3210,7 @@ L_0803: /* jmp 0x3583 */
  * - host call: 080F, 081F */
 static uint32_t f_0806(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0806, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -3207,6 +3257,7 @@ L_081F: /* jmp 0x3583 */
 /* Routine 0822: in bx cx dx di sp; out bx cx dx di sp; touches bx cx dx di sp cf zf sf pf. */
 static uint32_t f_0822(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0822, 0);
     uint16_t bx, cx, dx, di, sp;
     unsigned cf, zf, sf, pf;
     bx = r->bx; cx = r->cx; dx = r->dx; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -3269,6 +3320,7 @@ L_0843: /* ret */
 /* Routine 0844: in bx cx dx di sp; out bx cx dx di sp; touches bx cx dx di sp cf zf sf pf. */
 static uint32_t f_0844(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0844, 0);
     uint16_t bx, cx, dx, di, sp;
     unsigned cf, zf, sf, pf;
     bx = r->bx; cx = r->cx; dx = r->dx; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -3330,6 +3382,7 @@ L_0860: /* ret */
  * - writes SP: 2420 */
 static uint32_t f_0861(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0861, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -3990,6 +4043,7 @@ L_261E: /* jmp 0x240b */
  * - host call: 0909, 0923, 092A, 0933, 093A, 0942, 0954 */
 static uint32_t f_0907(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0907, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4118,6 +4172,7 @@ L_0959: /* ret */
  * - host call: 0971 */
 static uint32_t f_095A(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x095A, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4156,6 +4211,7 @@ L_0971: /* jmp 0x3536 */
  * - calls or jumps to a routine that is not clean: 04CD, 09D0 */
 static uint32_t f_0974(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0974, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4185,6 +4241,7 @@ L_097E: /* jmp 0x4cd */
  * - calls or jumps to a routine that is not clean: 07A0, 09C6 */
 static uint32_t f_0981(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0981, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4202,6 +4259,7 @@ L_0984: /* jmp 0x7a0 */
  * - calls or jumps to a routine that is not clean: 07A0, 09C6, 0BC3 */
 static uint32_t f_0987(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0987, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4258,6 +4316,7 @@ L_09A9: /* ret */
  * - calls or jumps to a routine that is not clean: 07A0 */
 static uint32_t f_09AA(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x09AA, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4296,6 +4355,7 @@ L_09C1: /* ret */
  * - host call: 09CC */
 static uint32_t f_09C2(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x09C2, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4319,6 +4379,7 @@ L_09CF: /* ret */
  * - host call: 09CC */
 static uint32_t f_09C6(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x09C6, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4340,6 +4401,7 @@ L_09CF: /* ret */
  * - host call: 09CC */
 static uint32_t f_09CA(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x09CA, 0);
     REGS;
     LOAD;
     (void)at;
@@ -4355,6 +4417,7 @@ L_09CF: /* ret */
  * - host call: 09D2, 09EF, 09F4, 0A09, 0A16, 0A24, 0A31, 0A48, 0A4D, 0A5B */
 static uint32_t f_09D0(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x09D0, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4537,6 +4600,7 @@ L_0A5B: /* jmp 0x35c0 */
  * - host call: 0A5E */
 static uint32_t f_0A5E(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0A5E, 0);
     REGS;
     LOAD;
     (void)at;
@@ -4548,6 +4612,7 @@ L_0A5E: /* jmp 0x352f */
  * - calls or jumps to a routine that is not clean: 0453, 0499 */
 static uint32_t f_0A76(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0A76, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4577,6 +4642,7 @@ L_0A87: /* ret */
  * - host call: 0ABF, 0AE3, 0AE6 */
 static uint32_t f_0A9B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0A9B, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4648,6 +4714,7 @@ L_0AEE: /* ret */
  * - host call: 0ABF, 0AE3, 0AE6 */
 static uint32_t f_0AA5(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0AA5, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4711,6 +4778,7 @@ L_0AEE: /* ret */
  * - host call: 0ABF, 0AE3, 0AE6 */
 static uint32_t f_0AAD(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0AAD, 0);
     REGS;
     LOAD;
     (void)at;
@@ -4762,6 +4830,7 @@ L_0AEE: /* ret */
  * - calls or jumps to a routine that is not clean: 043E */
 static uint32_t f_0AEF(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0AEF, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4787,6 +4856,7 @@ L_0AFC: /* ret */
 /* Routine 0AFD: in sp; out sp; touches sp. */
 static uint32_t f_0AFD(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0AFD, 0);
     uint16_t sp;
     sp = r->sp;
     (void)at;
@@ -4798,6 +4868,7 @@ L_0AFD: /* ret */
  * - host call: 0AFE */
 static uint32_t f_0AFE(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0AFE, 0);
     REGS;
     LOAD;
     (void)at;
@@ -4809,6 +4880,7 @@ L_0AFE: /* jmp 0x357c */
  * - host call: 0B03, 0B08 */
 static uint32_t f_0B01(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0B01, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4832,6 +4904,7 @@ L_0B08: /* jmp 0x35c0 */
  * - host call: 0B0D, 0B12 */
 static uint32_t f_0B0B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0B0B, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4855,6 +4928,7 @@ L_0B12: /* jmp 0x35c0 */
  * - calls or jumps to a routine that is not clean: 0416, 09D0 */
 static uint32_t f_0B2F(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0B2F, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -4950,6 +5024,7 @@ L_0B68: /* ret */
  * - host call: 0BB9, 0BBE */
 static uint32_t f_0B7B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0B7B, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -5042,6 +5117,7 @@ L_0BC2: /* ret */
  * - host call: 0BC8 */
 static uint32_t f_0BC3(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0BC3, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -5063,6 +5139,7 @@ L_0BC8: /* jmp 0x3549 */
  * - writes SP: 2420 */
 static uint32_t f_0BCB(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0BCB, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -5696,6 +5773,7 @@ L_261E: /* jmp 0x240b */
  * - trace hook: 0C26 */
 static uint32_t f_0C26(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0C26, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -5831,6 +5909,7 @@ L_0C8D: /* ret */
  * - host call: 0C92 */
 static uint32_t f_0C80(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0C80, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -5954,6 +6033,7 @@ L_0CC4: /* jmp 0xc91 */
 /* Routine 0CC6: in cx sp; out cx sp cf zf sf pf; touches cx sp cf zf sf pf. */
 static uint32_t f_0CC6(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0CC6, 0);
     uint16_t cx, sp;
     unsigned cf, zf, sf, pf;
     cx = r->cx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -5975,6 +6055,7 @@ L_0CCA: /* ret */
  * - host call: 0CD0 */
 static uint32_t f_0CCB(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0CCB, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6004,6 +6085,7 @@ L_0CDB: /* ret */
  * - host call: 0CE1 */
 static uint32_t f_0CDC(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0CDC, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6030,6 +6112,7 @@ L_0CE9: /* ret */
  * - host call: 0CED */
 static uint32_t f_0CEA(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0CEA, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6056,6 +6139,7 @@ L_0CF2: /* ret */
  * - writes SP: 2420 */
 static uint32_t f_0CF3(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0CF3, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6637,6 +6721,7 @@ L_261E: /* jmp 0x240b */
 /* Routine 0D49: in ax sp; out ax bx sp cf zf sf pf; touches ax bx sp cf zf sf pf. */
 static uint32_t f_0D49_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D49, 1);
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -6664,6 +6749,7 @@ L_0D54: /* ret */
  * - calls or jumps to a routine that is not clean: 055C */
 static uint32_t f_0D55(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D55, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6705,6 +6791,7 @@ L_0D6B: /* ret */
  * - host call: 0D6E */
 static uint32_t f_0D6C(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D6C, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6727,6 +6814,7 @@ L_0D73: /* ret */
 /* Routine 0D74: in ax sp; out ax sp; touches ax sp cf zf sf pf. */
 static uint32_t f_0D74_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D74, 1);
     uint16_t ax, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -6756,6 +6844,7 @@ L_0D7F: /* ret */
 /* Routine 0D80: in ax sp; out ax sp; touches ax sp cf zf sf pf. */
 static uint32_t f_0D80_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D80, 1);
     uint16_t ax, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -6786,6 +6875,7 @@ L_0D8B: /* ret */
  * - calls or jumps to a routine that is not clean: 0D92 */
 static uint32_t f_0D8C(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D8C, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -6809,6 +6899,7 @@ L_0D8F: /* mov WORD PTR ds:0x5a94,ax */
  * - writes SP: 0D9C, 114A, 114B */
 static uint32_t f_0D92_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0D92, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -8536,6 +8627,7 @@ L_15CB: /* jmp 0x14fe */
 /* Routine 0E84: in ax bx dx sp; out ax bx dx sp cf zf sf pf; touches ax bx dx sp cf zf sf pf. */
 static uint32_t f_0E84_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0E84, 1);
     uint16_t ax, bx, dx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; dx = r->dx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -8604,6 +8696,7 @@ L_0EAB: /* jmp 0xea5 */
 /* Routine 0EB1: in ax si sp; out ax bx cx dx si di bp sp cf zf sf pf; touches ax bx cx dx si di bp sp cf zf sf pf. */
 static uint32_t f_0EB1(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0EB1, 0);
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -8823,6 +8916,7 @@ L_0F43: /* jmp 0xafd */
 /* Routine 0F46: in ax bx cx dx bp sp; out ax bx cx dx bp sp cf zf sf pf; touches ax bx cx dx bp sp cf zf sf pf. */
 static uint32_t f_0F46(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0F46, 0);
     uint16_t ax, bx, cx, dx, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -9029,6 +9123,7 @@ L_0FD6: /* jmp 0xfbc */
 /* Routine 0FD8: in ax sp df; out ax di sp cf zf sf pf df; touches ax di sp cf zf sf pf df. */
 static uint32_t f_0FD8(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0FD8, 0);
     uint16_t ax, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -9089,6 +9184,7 @@ L_0FFC: /* ret */
  * - calls or jumps to a routine that is not clean: 0632, 0D8C, 1267, 1C5C, 1FB8, 2974, 30B0, 3407, 3679, 4249 */
 static uint32_t f_0FFD_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x0FFD, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -9150,7 +9246,7 @@ static uint32_t f_0FFD_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
     default: psion_fault((uint16_t)at, "bad entry");
     }
 L_0FFD: /* call 0x3679 */
-    PUSH(0x1000); SAVE; { uint32_t res_ = f_3679(r, 0, 0x1000); CONTINUE(res_, 0x1000); }
+    PUSH(0x1000); SAVE; { uint32_t res_ = f_3679_lifted(r, 0, 0x1000); CONTINUE(res_, 0x1000); }
 L_1000: /* test BYTE PTR ds:0x5a6b,0x80 */
     { uint32_t r = (RB(0x5A6B)) & (0x80); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
 L_1005: /* jns 0x1038 */
@@ -9432,6 +9528,7 @@ L_1163: /* jmp 0x1089 */
 /* Routine 1166: in si sp df; out ax si di sp cf df; touches ax si di sp cf zf sf pf df. */
 static uint32_t f_1166_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1166, 1);
     uint16_t ax, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -9515,6 +9612,7 @@ L_1191: /* ret */
 /* Routine 1192: in di sp df; out ax cx sp df; touches ax cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1192_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1192, 1);
     uint16_t ax, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -9559,6 +9657,7 @@ L_11A5: /* ret */
 /* Routine 11A6: in cx dx si bp sp df; out ax cx dx si di bp sp cf zf df; touches ax cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_11A6_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x11A6, 1);
     uint16_t ax, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; cx = r->cx; dx = r->dx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -9753,6 +9852,7 @@ L_1212: /* ret */
 /* Routine 1213: in ax cx dx si di sp df; out ax cx si di sp df; touches ax cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1213_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1213, 1);
     uint16_t ax, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -9822,6 +9922,7 @@ L_1243: /* ret */
  * - writes SP: 114A, 114B */
 static uint32_t f_1267_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1267, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -10764,6 +10865,7 @@ L_15CB: /* jmp 0x14fe */
 /* Routine 15CE: in ax bx dx si di sp df; out ax bx dx si di sp df; touches ax bx dx si di sp cf zf sf pf df. */
 static uint32_t f_15CE_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x15CE, 1);
     uint16_t ax, bx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -10868,6 +10970,7 @@ L_1632: /* ret */
 /* Routine 15FF: in ax bx dx si sp; out ax bx dx si sp; touches ax bx dx si sp cf zf sf pf. */
 static uint32_t f_15FF_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x15FF, 1);
     uint16_t ax, bx, dx, si, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -10942,6 +11045,7 @@ L_1632: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_1633_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1633, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -10964,6 +11068,7 @@ L_1639: /* ret */
 /* Routine 163A: in ax bx cx dx si di sp df; out -; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_163A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x163A, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -11002,6 +11107,7 @@ L_1649: /* ret */
  * - writes SP: 114A, 114B */
 static uint32_t f_164A(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x164A, 0);
     REGS;
     LOAD;
     (void)at;
@@ -11930,6 +12036,7 @@ L_164A: /* jmp 0x1469 */
  * - writes SP: 114A, 114B */
 static uint32_t f_164D(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x164D, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -13209,6 +13316,7 @@ L_1756: /* ret */
  * - writes SP: 114A, 114B */
 static uint32_t f_175A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x175A, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -14377,6 +14485,7 @@ L_186C: /* ret */
  * - writes SP: 114A, 114B */
 static uint32_t f_1778_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1778, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -15488,6 +15597,7 @@ L_186C: /* ret */
  * - writes SP: 114A, 114B */
 static uint32_t f_1796_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1796, 1);
     REGS;
     LOAD;
     (void)at;
@@ -16475,6 +16585,7 @@ L_17BA: /* mov cl,0x0 */
 /* Routine 17BC: in ax bx cx si di bp sp df; out ax bx cx si di bp sp cf zf sf pf df; touches ax bx cx si di bp sp cf zf sf pf df. */
 static uint32_t f_17BC_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x17BC, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -16564,6 +16675,7 @@ L_17F2: /* ret */
 /* Routine 17F6: in ax bx cx dx si di bp sp; out ax bx cx dx si di bp sp cf zf sf pf; touches ax bx cx dx si di bp sp cf zf sf pf. */
 static uint32_t f_17F6(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x17F6, 0);
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -16645,6 +16757,7 @@ L_1844: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_1821_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1821, 1);
     REGS;
     LOAD;
     (void)at;
@@ -16739,6 +16852,7 @@ L_186C: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_186D_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x186D, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -16849,6 +16963,7 @@ L_18FB: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_1895_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1895, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -17015,6 +17130,7 @@ L_1933: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_18DA_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x18DA, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -17132,6 +17248,7 @@ L_195A: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_18FC_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x18FC, 1);
     REGS;
     LOAD;
     (void)at;
@@ -17183,6 +17300,7 @@ L_1933: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_1919_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1919, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -17244,6 +17362,7 @@ L_195A: /* ret */
  * - calls or jumps to a routine that is not clean: 2974 */
 static uint32_t f_1934_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1934, 1);
     REGS;
     LOAD;
     (void)at;
@@ -17297,6 +17416,7 @@ L_195A: /* ret */
 /* Routine 195B: in ax cx si bp sp df; out ax cx dx si di bp sp cf zf sf pf df; touches ax cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_195B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x195B, 1);
     uint16_t ax, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; cx = r->cx; dx = r->dx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -17428,6 +17548,7 @@ L_19AC: /* ret */
 /* Routine 1A51: in cx dx si di bp sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_1A51_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1A51, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -17973,6 +18094,7 @@ L_1B1C: /* ret */
 /* Routine 1B1D: in ax bx cx dx si di sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1B1D_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1B1D, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -18032,6 +18154,7 @@ L_1B45: /* ret */
 /* Routine 1B46: in ax bx cx dx si di sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1B46_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1B46, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -18053,6 +18176,7 @@ L_1B49: /* and cl,BYTE PTR [bx] */
 /* Routine 1B4B: in bx cx dx si di sp zf df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1B4B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1B4B, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -18293,6 +18417,7 @@ L_1BED: /* ret */
 /* Routine 1B69: in ax bx cx dx si di sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1B69_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1B69, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -18434,6 +18559,7 @@ L_1BED: /* ret */
 /* Routine 1B6F: in ax bx cx dx si di sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_1B6F_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1B6F, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -18579,6 +18705,7 @@ L_1BED: /* ret */
  * - trace hook: 1C5C */
 static uint32_t f_1C5C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1C5C, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -19739,6 +19866,7 @@ L_2069: /* jmp 0x2011 */
 /* Routine 1F16: in ax sp sf pf; out ax bx sp; touches ax bx sp cf zf sf pf. */
 static uint32_t f_1F16(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1F16, 0);
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -19964,6 +20092,7 @@ L_1FB7: /* ret */
 /* Routine 1F4A: in ax sp sf pf; out ax bx sp; touches ax bx sp cf zf sf pf. */
 static uint32_t f_1F4A(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1F4A, 0);
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -20178,6 +20307,7 @@ L_1FB7: /* ret */
  * - stack depth differs by path: 1FBC */
 static uint32_t f_1FB8_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x1FB8, 1);
     REGS;
     LOAD;
     (void)at;
@@ -20352,6 +20482,7 @@ L_2069: /* jmp 0x2011 */
 /* Routine 206B: in bx dx si di bp sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_206B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x206B, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -20449,6 +20580,7 @@ L_20B1: /* ret */
 /* Routine 20B2: in ax dx si bp sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_20B2_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x20B2, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -20600,6 +20732,7 @@ L_2116: /* ret */
 /* Routine 2117: in ax bx cx dx si di bp sp cf zf sf pf df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_2117_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2117, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -20718,6 +20851,7 @@ L_2161: /* ret */
 /* Routine 2162: in ax bx cx di bp sp; out ax bx cx di bp sp cf zf sf pf; touches ax bx cx di bp sp cf zf sf pf. */
 static uint32_t f_2162_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2162, 1);
     uint16_t ax, bx, cx, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -20882,6 +21016,7 @@ L_21B8: /* jmp 0x21a4 */
 /* Routine 21BA: in dx si bp sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_21BA_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x21BA, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -21025,6 +21160,7 @@ L_220E: /* sub bx,0x4 */
 /* Routine 2211: in ax bx cx dx si di bp sp; out ax bx cx dx si di bp sp cf zf sf pf; touches ax bx cx dx si di bp sp cf zf sf pf. */
 static uint32_t f_2211_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2211, 1);
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -21105,6 +21241,7 @@ L_223C: /* ret */
 /* Routine 223D: in ax bx cx dx si di bp sp df; out bx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_223D_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x223D, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -21265,6 +21402,7 @@ L_229E: /* ret */
 /* Routine 22A0: in ax sp; out -; touches ax sp. */
 static uint32_t f_22A0(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x22A0, 0);
     uint16_t ax, sp;
     ax = r->ax; sp = r->sp;
     switch (at) {
@@ -21555,6 +21693,7 @@ L_23B4: /* ret */
  * - calls or jumps to a routine that is not clean: 0416, 09C6, 0AFE */
 static uint32_t f_2621(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2621, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -21662,6 +21801,7 @@ L_2736: /* ret */
  * - calls or jumps to a routine that is not clean: 0416, 09C6, 0AFE */
 static uint32_t f_2654(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2654, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -21700,6 +21840,7 @@ L_2736: /* ret */
 /* Routine 266F: in ax sp; out -; touches ax sp. */
 static uint32_t f_266F(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x266F, 0);
     uint16_t ax, sp;
     ax = r->ax; sp = r->sp;
     switch (at) {
@@ -21726,6 +21867,7 @@ L_2679: /* ret */
  * - writes SP: 2420, 26EB */
 static uint32_t f_267A(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x267A, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -22300,6 +22442,7 @@ L_26EE: /* jmp 0x2591 */
  * - writes SP: 2420, 2818 */
 static uint32_t f_26F1(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x26F1, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -23072,6 +23215,7 @@ L_28CF: /* jmp 0x2405 */
 /* Routine 2706: in ax sp; out -; touches ax sp. */
 static uint32_t f_2706(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2706, 0);
     uint16_t ax, sp;
     ax = r->ax; sp = r->sp;
     switch (at) {
@@ -23092,6 +23236,7 @@ L_270D: /* ret */
  * - calls or jumps to a routine that is not clean: 0494, 095A, 09C6, 0BC3 */
 static uint32_t f_270E(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x270E, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -23139,6 +23284,7 @@ L_272E: /* ret */
  * - writes SP: 2420 */
 static uint32_t f_2737(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2737, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -23592,6 +23738,7 @@ L_2748: /* jmp 0x24a6 */
  * - writes SP: 2420 */
 static uint32_t f_273B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x273B, 0);
     REGS;
     LOAD;
     (void)at;
@@ -24035,6 +24182,7 @@ L_2748: /* jmp 0x24a6 */
  * - writes SP: 2420, 2818 */
 static uint32_t f_274B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x274B, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -24744,6 +24892,7 @@ L_28CF: /* jmp 0x2405 */
  * - writes SP: 2420, 2818 */
 static uint32_t f_2767(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2767, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -25430,6 +25579,7 @@ L_28CF: /* jmp 0x2405 */
  * - writes SP: 2420, 2818 */
 static uint32_t f_278D(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x278D, 0);
     REGS;
     LOAD;
     (void)at;
@@ -26094,6 +26244,7 @@ L_28CF: /* jmp 0x2405 */
  * - writes SP: 2420, 2818 */
 static uint32_t f_27F4(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x27F4, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -26701,6 +26852,7 @@ L_28CF: /* jmp 0x2405 */
  * - calls or jumps to a routine that is not clean: 0C26 */
 static uint32_t f_28AF(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x28AF, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -26735,6 +26887,7 @@ L_28BF: /* ret */
 /* Routine 28D2: in ax si sp df; out ax si di sp cf zf sf pf df; touches ax si di sp cf zf sf pf df. */
 static uint32_t f_28D2_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x28D2, 1);
     uint16_t ax, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -26797,6 +26950,7 @@ L_28FB: /* ret */
 /* Routine 28FC: in ax si sp df; out ax bx si di sp cf zf sf pf df; touches ax bx si di sp cf zf sf pf df. */
 static uint32_t f_28FC_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x28FC, 1);
     uint16_t ax, bx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -26901,6 +27055,7 @@ L_2936: /* ret */
 /* Routine 2937: in si sp df; out ax cx si di sp cf zf sf pf df; touches ax cx si di sp cf zf sf pf df. */
 static uint32_t f_2937_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2937, 1);
     uint16_t ax, cx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -26942,6 +27097,7 @@ L_2951: /* jmp 0x2956 */
 /* Routine 2953: in si sp df; out cx si di sp cf zf sf pf df; touches cx si di sp cf zf sf pf df. */
 static uint32_t f_2953_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2953, 1);
     uint16_t cx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -26954,6 +27110,7 @@ L_2953: /* mov di,0x5a00 */
 /* Routine 2956: in si di sp df; out cx si di sp cf zf sf pf df; touches cx si di sp cf zf sf pf df. */
 static uint32_t f_2956_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2956, 1);
     uint16_t cx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -27035,6 +27192,7 @@ L_2973: /* ret */
  * - indirect jmp: 298A */
 static uint32_t f_2974_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2974, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -27091,6 +27249,7 @@ L_298A: /* jmp ax */
  * - indirect jmp: 2991 */
 static uint32_t f_298C(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x298C, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -27113,6 +27272,7 @@ L_2991: /* jmp ax */
  * - stack depth differs by path: 2A27 */
 static uint32_t f_2993(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2993, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -27813,6 +27973,7 @@ L_2E1D: /* jmp 0x2ab3 */
  * - stack depth differs by path: 2A27 */
 static uint32_t f_29C4(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x29C4, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -28275,6 +28436,7 @@ L_2E1D: /* jmp 0x2ab3 */
  * - stack depth differs by path: 2A27 */
 static uint32_t f_29DF(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x29DF, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -28764,6 +28926,7 @@ L_2E1D: /* jmp 0x2ab3 */
  * - stack depth differs by path: 2A2A, 2A8A */
 static uint32_t f_2A3B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2A3B, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -29345,6 +29508,7 @@ L_2E1D: /* jmp 0x2ab3 */
  * - indirect jmp: 2B60, 2C1A, 2C26, 2C3D, 2C48 */
 static uint32_t f_2B1E(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2B1E, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -29675,6 +29839,7 @@ L_2C48: /* jmp di */
  * - returns with data on the stack: 2CDD */
 static uint32_t f_2B4D(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2B4D, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -29908,6 +30073,7 @@ L_2CDD: /* ret */
  * - indirect jmp: 2C1A, 2C26, 2C3D, 2C48 */
 static uint32_t f_2B62(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2B62, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -30133,6 +30299,7 @@ L_2C48: /* jmp di */
 /* Routine 2E20: in ax bx cx dx si di sp cf zf sf pf df; out ax bx cx dx di sp zf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_2E20(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2E20, 0);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -30179,6 +30346,7 @@ L_2E2D: /* ret */
  * - stack depth differs by path: 2EC1, 2F41 */
 static uint32_t f_2E2E_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2E2E, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -30608,6 +30776,7 @@ L_2F6C: /* jmp 0x2e48 */
  * - stack depth differs by path: 2EC1, 2F41 */
 static uint32_t f_2E36_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2E36, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -30907,6 +31076,7 @@ L_2F6C: /* jmp 0x2e48 */
  * - stack depth differs by path: 2EC1, 2F41 */
 static uint32_t f_2E3B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2E3B, 1);
     REGS;
     LOAD;
     (void)at;
@@ -31197,6 +31367,7 @@ L_2F6C: /* jmp 0x2e48 */
  * - stack depth differs by path: 3002, 3082 */
 static uint32_t f_2F6F_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2F6F, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -31626,6 +31797,7 @@ L_30AD: /* jmp 0x2f89 */
  * - stack depth differs by path: 3002, 3082 */
 static uint32_t f_2F77_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2F77, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -31925,6 +32097,7 @@ L_30AD: /* jmp 0x2f89 */
  * - stack depth differs by path: 3002, 3082 */
 static uint32_t f_2F7C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x2F7C, 1);
     REGS;
     LOAD;
     (void)at;
@@ -32214,6 +32387,7 @@ L_30AD: /* jmp 0x2f89 */
  * - calls or jumps to a routine that is not clean: 30B4 */
 static uint32_t f_30B0_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x30B0, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -32233,6 +32407,7 @@ L_30B2: /* sub bp,bp */
  * - writes SP: 30BE */
 static uint32_t f_30B4_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x30B4, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -32408,6 +32583,7 @@ L_312B: /* jmp ax */
  * - stack depth differs by path: 3144 */
 static uint32_t f_312D(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x312D, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -32459,6 +32635,7 @@ L_3144: /* jmp di */
  * - stack depth differs by path: 316E, 318B, 319F, 31BC */
 static uint32_t f_3146(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3146, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -32657,6 +32834,7 @@ L_31C6: /* jmp ax */
  * - stack depth differs by path: 316E, 318B, 319F, 31BC */
 static uint32_t f_314B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x314B, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -32796,6 +32974,7 @@ L_31C6: /* jmp ax */
  * - stack depth differs by path: 316E, 318B, 319F, 31BC */
 static uint32_t f_3153(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3153, 0);
     REGS;
     LOAD;
     (void)at;
@@ -32928,6 +33107,7 @@ L_31C6: /* jmp ax */
  * - stack depth differs by path: 31E3, 3207 */
 static uint32_t f_31C8(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x31C8, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -33057,6 +33237,7 @@ L_3211: /* jmp ax */
  * - stack depth differs by path: 3236, 3253, 3271, 3286, 3290, 32CF, 32EE, 32FE, 330D, 331B */
 static uint32_t f_3213(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3213, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -33478,6 +33659,7 @@ L_331E: /* jmp di */
  * - stack depth differs by path: 32EE, 32FE, 330D, 331B */
 static uint32_t f_32DC(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x32DC, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -33562,6 +33744,7 @@ L_331E: /* jmp di */
  * - writes SP: 33CF */
 static uint32_t f_3320(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3320, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -33836,6 +34019,7 @@ L_33D8: /* ret */
  * - writes SP: 33CF */
 static uint32_t f_3325(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3325, 0);
     REGS;
     LOAD;
     (void)at;
@@ -34017,6 +34201,7 @@ L_33D8: /* ret */
  * - calls or jumps to a routine that is not clean: 3407 */
 static uint32_t f_33D9(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x33D9, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -34101,6 +34286,7 @@ L_3405: /* rep movsb */
  * - writes SP: 2420, 26EB */
 static uint32_t f_3407(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3407, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -34681,6 +34867,7 @@ L_3480: /* jmp 0x26e0 */
  * - writes SP: 2420, 26EB */
 static uint32_t f_3483(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3483, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -35316,6 +35503,7 @@ L_350C: /* jmp 0x3486 */
 /* Routine 361C: in ax bx cx dx sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_361C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x361C, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -35334,6 +35522,7 @@ L_361E: /* mov BYTE PTR ds:0x7054,al */
 /* Routine 3621: in bx cx dx sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_3621_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3621, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -35399,6 +35588,7 @@ L_3647: /* ret */
 /* Routine 3648: in ax cx di sp df; out ax bx cx dx di sp df; touches ax bx cx dx di sp cf zf sf pf df. */
 static uint32_t f_3648_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3648, 1);
     uint16_t ax, bx, cx, dx, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -35481,8 +35671,9 @@ L_3678: /* ret */
 
 /* Routine 3679, not clean:
  * - indirect call: 3FF5 */
-static uint32_t f_3679(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_3679_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3679, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -36118,9 +36309,9 @@ L_3704: /* cmp al,0x33 */
 L_3706: /* jbe 0x3711 */
     if ((cf || zf)) goto L_3711;
 L_3708: /* call 0x377d */
-    PUSH(0x370B); SAVE; if (f_377D(r, 0, 0x370B) != 0x370B) { psion_fault(0x370B, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x370B); SAVE; if (f_377D_lifted(r, 0, 0x370B) != 0x370B) { psion_fault(0x370B, "clean routine returned elsewhere"); } LOAD;
 L_370B: /* call 0x3869 */
-    PUSH(0x370E); r->ax = ax; r->bx = bx; r->cx = cx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3869(r, 0, 0x370E) != 0x370E) { psion_fault(0x370E, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x370E); r->ax = ax; r->bx = bx; r->cx = cx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3869_lifted(r, 0, 0x370E) != 0x370E) { psion_fault(0x370E, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_370E: /* jmp 0x398f */
     goto L_398F;
 L_3711: /* inc WORD PTR ds:0x714a */
@@ -36140,9 +36331,9 @@ L_3720: /* or ch,ch */
 L_3722: /* jns 0x372d */
     if (!sf) goto L_372D;
 L_3724: /* call 0x377d */
-    PUSH(0x3727); SAVE; if (f_377D(r, 0, 0x3727) != 0x3727) { psion_fault(0x3727, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x3727); SAVE; if (f_377D_lifted(r, 0, 0x3727) != 0x3727) { psion_fault(0x3727, "clean routine returned elsewhere"); } LOAD;
 L_3727: /* call 0x386e */
-    PUSH(0x372A); r->ax = ax; r->bx = bx; r->cx = cx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_386E(r, 0, 0x372A) != 0x372A) { psion_fault(0x372A, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x372A); r->ax = ax; r->bx = bx; r->cx = cx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_386E_lifted(r, 0, 0x372A) != 0x372A) { psion_fault(0x372A, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_372A: /* jmp 0x398f */
     goto L_398F;
 L_372D: /* inc WORD PTR ds:0x714a */
@@ -36166,11 +36357,11 @@ L_373D: /* cmp al,0x23 */
 L_373F: /* jbe 0x3750 */
     if ((cf || zf)) goto L_3750;
 L_3741: /* call 0x3911 */
-    PUSH(0x3744); SAVE; if (f_3911(r, 0, 0x3744) != 0x3744) { psion_fault(0x3744, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x3744); SAVE; if (f_3911_lifted(r, 0, 0x3744) != 0x3744) { psion_fault(0x3744, "clean routine returned elsewhere"); } LOAD;
 L_3744: /* call 0x3c62 */
-    PUSH(0x3747); SAVE; if (f_3C62(r, 0, 0x3747) != 0x3747) { psion_fault(0x3747, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x3747); SAVE; if (f_3C62_lifted(r, 0, 0x3747) != 0x3747) { psion_fault(0x3747, "clean routine returned elsewhere"); } LOAD;
 L_3747: /* call 0x38bf */
-    PUSH(0x374A); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_38BF(r, 0, 0x374A) != 0x374A) { psion_fault(0x374A, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x374A); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_38BF_lifted(r, 0, 0x374A) != 0x374A) { psion_fault(0x374A, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_374A: /* call 0x3f77 */
     PUSH(0x374D); SAVE; { uint32_t res_ = f_3F77(r, 0, 0x374D); CONTINUE(res_, 0x374D); }
 L_374D: /* jmp 0x4113 */
@@ -36194,15 +36385,15 @@ L_3765: /* inc BYTE PTR [si] */
 L_3767: /* push ax */
     { uint16_t v = ax; sp -= 2; WW(sp, v); }
 L_3768: /* call 0x3621 */
-    PUSH(0x376B); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3621(r, 0, 0x376B) != 0x376B) { psion_fault(0x376B, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x376B); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3621_lifted(r, 0, 0x376B) != 0x376B) { psion_fault(0x376B, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_376B: /* jmp 0x3c70 */
     goto L_3C70;
 L_376E: /* call 0x390a */
-    PUSH(0x3771); SAVE; if (f_390A(r, 0, 0x3771) != 0x3771) { psion_fault(0x3771, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x3771); SAVE; if (f_390A_lifted(r, 0, 0x3771) != 0x3771) { psion_fault(0x3771, "clean routine returned elsewhere"); } LOAD;
 L_3771: /* call 0x38b7 */
-    PUSH(0x3774); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_38B7(r, 0, 0x3774) != 0x3774) { psion_fault(0x3774, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3774); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_38B7_lifted(r, 0, 0x3774) != 0x3774) { psion_fault(0x3774, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3774: /* call 0x3c5a */
-    PUSH(0x3777); SAVE; if (f_3C5A(r, 0, 0x3777) != 0x3777) { psion_fault(0x3777, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x3777); SAVE; if (f_3C5A_lifted(r, 0, 0x3777) != 0x3777) { psion_fault(0x3777, "clean routine returned elsewhere"); } LOAD;
 L_3777: /* call 0x3fe5 */
     PUSH(0x377A); SAVE; { uint32_t res_ = f_3FE5(r, 0, 0x377A); CONTINUE(res_, 0x377A); }
 L_377A: /* jmp 0x4107 */
@@ -36226,7 +36417,7 @@ L_399F: /* mov dl,0x64 */
 L_39A1: /* mov di,0x6600 */
     di = (uint16_t)(0x6600);
 L_39A4: /* call 0x3958 */
-    PUSH(0x39A7); SAVE; if (f_3958(r, 0, 0x39A7) != 0x39A7) { psion_fault(0x39A7, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x39A7); SAVE; if (f_3958_lifted(r, 0, 0x39A7) != 0x39A7) { psion_fault(0x39A7, "clean routine returned elsewhere"); } LOAD;
 L_39A7: /* sub dh,dh */
     { uint32_t x = (uint8_t)(dx >> 8), y = (uint8_t)(dx >> 8); cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; dx = (uint16_t)((dx & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_39A9: /* mov bx,WORD PTR ds:0x675e */
@@ -36236,11 +36427,11 @@ L_39AD: /* test BYTE PTR [bx],0x4 */
 L_39B0: /* je 0x39b7 */
     if (zf) goto L_39B7;
 L_39B2: /* call 0x3ac8 */
-    PUSH(0x39B5); SAVE; if (f_3AC8(r, 0, 0x39B5) != 0x39B5) { psion_fault(0x39B5, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x39B5); SAVE; if (f_3AC8_lifted(r, 0, 0x39B5) != 0x39B5) { psion_fault(0x39B5, "clean routine returned elsewhere"); } LOAD;
 L_39B5: /* jmp 0x39ed */
     goto L_39ED;
 L_39B7: /* call 0x3b50 */
-    PUSH(0x39BA); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B50(r, 0, 0x39BA) != 0x39BA) { psion_fault(0x39BA, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x39BA); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B50_lifted(r, 0, 0x39BA) != 0x39BA) { psion_fault(0x39BA, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_39BA: /* add BYTE PTR ds:0x66ec,ah */
     { uint32_t t = (uint32_t)RB(0x66EC) + (uint8_t)(ax >> 8); cf = t >> 8; uint32_t r = t & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; WB(0x66EC, r); }
 L_39BE: /* xchg cx,ax */
@@ -36250,9 +36441,9 @@ L_39BF: /* or ch,ch */
 L_39C1: /* js 0x39c6 */
     if (sf) goto L_39C6;
 L_39C3: /* call 0x3b27 */
-    PUSH(0x39C6); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B27(r, 0, 0x39C6) != 0x39C6) { psion_fault(0x39C6, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x39C6); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B27_lifted(r, 0, 0x39C6) != 0x39C6) { psion_fault(0x39C6, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_39C6: /* call 0x3b4b */
-    PUSH(0x39C9); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B4B(r, 0, 0x39C9) != 0x39C9) { psion_fault(0x39C9, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x39C9); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B4B_lifted(r, 0, 0x39C9) != 0x39C9) { psion_fault(0x39C9, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_39C9: /* sub ah,0x2 */
     { uint32_t x = (uint8_t)(ax >> 8), y = 0x2; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_39CC: /* add BYTE PTR ds:0x66e4,ah */
@@ -36268,7 +36459,7 @@ L_39D8: /* ja 0x39df */
 L_39DA: /* push ax */
     { uint16_t v = ax; sp -= 2; WW(sp, v); }
 L_39DB: /* call 0x3b22 */
-    PUSH(0x39DE); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B22(r, 0, 0x39DE) != 0x39DE) { psion_fault(0x39DE, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x39DE); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B22_lifted(r, 0, 0x39DE) != 0x39DE) { psion_fault(0x39DE, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_39DE: /* pop cx */
     { uint16_t v = RW(sp); sp += 2; cx = (uint16_t)(v); }
 L_39DF: /* mov al,ch */
@@ -36294,11 +36485,11 @@ L_39F3: /* test BYTE PTR [bx],0x4 */
 L_39F6: /* je 0x39fd */
     if (zf) goto L_39FD;
 L_39F8: /* call 0x3af6 */
-    PUSH(0x39FB); SAVE; if (f_3AF6(r, 0, 0x39FB) != 0x39FB) { psion_fault(0x39FB, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x39FB); SAVE; if (f_3AF6_lifted(r, 0, 0x39FB) != 0x39FB) { psion_fault(0x39FB, "clean routine returned elsewhere"); } LOAD;
 L_39FB: /* jmp 0x3a35 */
     goto L_3A35;
 L_39FD: /* call 0x3b50 */
-    PUSH(0x3A00); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B50(r, 0, 0x3A00) != 0x3A00) { psion_fault(0x3A00, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3A00); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B50_lifted(r, 0, 0x3A00) != 0x3A00) { psion_fault(0x3A00, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3A00: /* sub BYTE PTR ds:0x661c,ah */
     { uint32_t x = RB(0x661C), y = (uint8_t)(ax >> 8); cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; WB(0x661C, r); }
 L_3A04: /* xchg cx,ax */
@@ -36308,9 +36499,9 @@ L_3A05: /* or ch,ch */
 L_3A07: /* js 0x3a0c */
     if (sf) goto L_3A0C;
 L_3A09: /* call 0x3b27 */
-    PUSH(0x3A0C); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B27(r, 0, 0x3A0C) != 0x3A0C) { psion_fault(0x3A0C, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3A0C); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B27_lifted(r, 0, 0x3A0C) != 0x3A0C) { psion_fault(0x3A0C, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3A0C: /* call 0x3b4b */
-    PUSH(0x3A0F); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B4B(r, 0, 0x3A0F) != 0x3A0F) { psion_fault(0x3A0F, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3A0F); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B4B_lifted(r, 0, 0x3A0F) != 0x3A0F) { psion_fault(0x3A0F, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3A0F: /* sub ah,0x2 */
     { uint32_t x = (uint8_t)(ax >> 8), y = 0x2; cf = x < y; uint32_t r = (x - y) & 0xFF; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_3A12: /* sub BYTE PTR ds:0x6614,ah */
@@ -36326,7 +36517,7 @@ L_3A1E: /* ja 0x3a25 */
 L_3A20: /* push ax */
     { uint16_t v = ax; sp -= 2; WW(sp, v); }
 L_3A21: /* call 0x3b22 */
-    PUSH(0x3A24); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B22(r, 0, 0x3A24) != 0x3A24) { psion_fault(0x3A24, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3A24); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3B22_lifted(r, 0, 0x3A24) != 0x3A24) { psion_fault(0x3A24, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3A24: /* pop cx */
     { uint16_t v = RW(sp); sp += 2; cx = (uint16_t)(v); }
 L_3A25: /* mov al,ch */
@@ -36346,7 +36537,7 @@ L_3A30: /* neg ax */
 L_3A32: /* mov WORD PTR ds:0x5a64,ax */
     WW(0x5A64, ax);
 L_3A35: /* call 0x40ea */
-    PUSH(0x3A38); SAVE; if (f_40EA(r, 0, 0x3A38) != 0x3A38) { psion_fault(0x3A38, "clean routine returned elsewhere"); } LOAD;
+    PUSH(0x3A38); SAVE; if (f_40EA_lifted(r, 0, 0x3A38) != 0x3A38) { psion_fault(0x3A38, "clean routine returned elsewhere"); } LOAD;
 L_3A38: /* mov ax,WORD PTR ds:0x67de */
     ax = (uint16_t)(RW(0x67DE));
 L_3A3B: /* xchg bx,ax */
@@ -36467,7 +36658,7 @@ L_3AC5: /* jmp 0x3fe8 */
     goto L_3FE8;
 L_3C59: /* pop ax */
     { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
-    /* -> */ { SAVE; return f_3C5A(r, 0, cont); }
+    /* -> */ { SAVE; return f_3C5A_lifted(r, 0, cont); }
 L_3C70: /* mov si,0x911 */
     si = (uint16_t)(0x911);
 L_3C73: /* mov di,0x6600 */
@@ -36663,7 +36854,7 @@ L_3D38: /* sub bx,bx */
 L_3D3A: /* mov si,0x867 */
     si = (uint16_t)(0x867);
 L_3D3D: /* call 0x3d74 */
-    PUSH(0x3D40); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3D74(r, 0, 0x3D40) != 0x3D40) { psion_fault(0x3D40, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3D40); r->ax = ax; r->bx = bx; r->dx = dx; r->si = si; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3D74_lifted(r, 0, 0x3D40) != 0x3D40) { psion_fault(0x3D40, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3D40: /* mov cl,0x4 */
     cx = (uint16_t)((cx & 0xFF00) | (uint8_t)(0x4));
 L_3D42: /* mov si,0x86c */
@@ -36671,7 +36862,7 @@ L_3D42: /* mov si,0x86c */
 L_3D45: /* push bx */
     { uint16_t v = bx; sp -= 2; WW(sp, v); }
 L_3D46: /* call 0x3d55 */
-    PUSH(0x3D49); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3D55(r, 0, 0x3D49) != 0x3D49) { psion_fault(0x3D49, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3D49); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3D55_lifted(r, 0, 0x3D49) != 0x3D49) { psion_fault(0x3D49, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3D49: /* pop bx */
     { uint16_t v = RW(sp); sp += 2; bx = (uint16_t)(v); }
 L_3D4A: /* xor bl,0x22 */
@@ -36679,7 +36870,7 @@ L_3D4A: /* xor bl,0x22 */
 L_3D4D: /* mov si,0x873 */
     si = (uint16_t)(0x873);
 L_3D50: /* call 0x3d55 */
-    PUSH(0x3D53); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3D55(r, 0, 0x3D53) != 0x3D53) { psion_fault(0x3D53, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x3D53); r->ax = ax; r->bx = bx; r->cx = cx; r->dx = dx; r->si = si; r->di = di; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_3D55_lifted(r, 0, 0x3D53) != 0x3D53) { psion_fault(0x3D53, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_3D53: /* pop si */
     { uint16_t v = RW(sp); sp += 2; si = (uint16_t)(v); }
 L_3D54: /* ret */
@@ -36987,17 +37178,18 @@ L_413D: /* mov di,0x6b00 */
 L_4140: /* push si */
     { uint16_t v = si; sp -= 2; WW(sp, v); }
 L_4141: /* call 0x4148 */
-    PUSH(0x4144); r->ax = ax; r->bx = bx; r->cx = cx; r->si = si; r->di = di; r->bp = bp; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_4148(r, 0, 0x4144) != 0x4144) { psion_fault(0x4144, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
+    PUSH(0x4144); r->ax = ax; r->bx = bx; r->cx = cx; r->si = si; r->di = di; r->bp = bp; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; r->df = df; if (f_4148_lifted(r, 0, 0x4144) != 0x4144) { psion_fault(0x4144, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
 L_4144: /* mov di,0x6a00 */
     di = (uint16_t)(0x6A00);
 L_4147: /* pop bp */
     { uint16_t v = RW(sp); sp += 2; bp = (uint16_t)(v); }
-    /* -> */ { SAVE; return f_4148(r, 0, cont); }
+    /* -> */ { SAVE; return f_4148_lifted(r, 0, cont); }
 }
 
 /* Routine 377D: in ax dx sp df; out ax cx dx di sp df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_377D_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x377D, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -37207,6 +37399,7 @@ L_3847: /* dec BYTE PTR ds:0x641e */
 /* Routine 384B: in ax bx sp; out ax bx sp; touches ax bx sp cf zf sf pf. */
 static uint32_t f_384B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x384B, 1);
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -37242,6 +37435,7 @@ L_3859: /* ret */
 /* Routine 385A: in ax bx sp; out ax bx sp; touches ax bx sp cf zf sf pf. */
 static uint32_t f_385A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x385A, 1);
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -37277,6 +37471,7 @@ L_3868: /* ret */
 /* Routine 3869: in ax cx di sp df; out cx sp df; touches ax bx cx si di sp cf zf sf pf df. */
 static uint32_t f_3869_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3869, 1);
     uint16_t ax, bx, cx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -37357,6 +37552,7 @@ L_3895: /* ret */
 /* Routine 386E: in ax cx di sp df; out cx sp df; touches ax bx cx si di sp cf zf sf pf df. */
 static uint32_t f_386E_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x386E, 1);
     uint16_t ax, bx, cx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -37410,6 +37606,7 @@ L_3895: /* ret */
 /* Routine 3896: in ax si sp df; out ax cx sp df; touches ax bx cx si di sp cf zf sf pf df. */
 static uint32_t f_3896_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3896, 1);
     uint16_t ax, bx, cx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -37469,6 +37666,7 @@ L_38B6: /* ret */
 /* Routine 38B7: in ax cx sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_38B7_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x38B7, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -37532,6 +37730,7 @@ L_38ED: /* or cl,BYTE PTR ds:0x5a5a */
 /* Routine 38BF: in ax cx sp df; out ax bx cx dx si di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_38BF_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x38BF, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -37578,6 +37777,7 @@ L_38ED: /* or cl,BYTE PTR ds:0x5a5a */
 /* Routine 38F1: in ax bx cx dx sp; out ax bx cx dx sp cf zf sf pf; touches ax bx cx dx sp cf zf sf pf. */
 static uint32_t f_38F1_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x38F1, 1);
     uint16_t ax, bx, cx, dx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -37631,6 +37831,7 @@ L_3909: /* ret */
 /* Routine 390A: in ax dx sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_390A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x390A, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -37698,6 +37899,7 @@ L_3940: /* jmp 0x3958 */
 /* Routine 3911: in ax dx sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3911_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3911, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -37746,6 +37948,7 @@ L_3940: /* jmp 0x3958 */
 /* Routine 3942: in dx si di bp sp df; out ax dx di sp df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3942_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3942, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -37861,6 +38064,7 @@ L_398E: /* ret */
 /* Routine 3958: in ax dx si di bp sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3958_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3958, 1);
     REGS;
     LOAD;
     (void)at;
@@ -37923,6 +38127,7 @@ L_398E: /* ret */
 /* Routine 3AC8: in ax bx dx sp df; out ax cx dx di sp df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3AC8_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3AC8, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -37981,6 +38186,7 @@ L_3AF4: /* jmp 0x3b22 */
 /* Routine 3AF6: in ax bx dx sp df; out ax bx cx dx di sp df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3AF6_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3AF6, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -38037,6 +38243,7 @@ L_3B1F: /* call 0x3bf2 */
 /* Routine 3B22: in ax dx sp df; out ax bx dx sp df; touches ax bx dx si sp cf zf sf pf df. */
 static uint32_t f_3B22_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3B22, 1);
     uint16_t ax, bx, dx, si, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -38111,6 +38318,7 @@ L_3B4A: /* ret */
 /* Routine 3B27: in ax dx sp df; out ax bx dx sp df; touches ax bx dx si sp cf zf sf pf df. */
 static uint32_t f_3B27_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3B27, 1);
     uint16_t ax, bx, dx, si, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -38160,6 +38368,7 @@ L_3B4A: /* ret */
 /* Routine 3B4B: in ax cx dx sp df; out ax bx cx dx sp df; touches ax bx cx dx si sp cf zf sf pf df. */
 static uint32_t f_3B4B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3B4B, 1);
     uint16_t ax, bx, cx, dx, si, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -38270,6 +38479,7 @@ L_3B8A: /* ret */
 /* Routine 3B50: in ax cx dx sp df; out ax bx cx dx sp df; touches ax bx cx dx si sp cf zf sf pf df. */
 static uint32_t f_3B50_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3B50, 1);
     uint16_t ax, bx, cx, dx, si, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -38343,6 +38553,7 @@ L_3B8A: /* ret */
 /* Routine 3B8B: in ax sp; out ax sp; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3B8B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3B8B, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38382,6 +38593,7 @@ L_3BA4: /* inc bp */
 /* Routine 3B94: in ax sp; out ax sp; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3B94_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3B94, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38412,6 +38624,7 @@ L_3BA4: /* inc bp */
 /* Routine 3BA5: in ax bp sp; out ax bp sp; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3BA5_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3BA5, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38472,6 +38685,7 @@ L_3BD3: /* mov cl,0xe2 */
 /* Routine 3BD5: in ax cx si di bp sp; out ax cx si di bp sp; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3BD5_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3BD5, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38528,6 +38742,7 @@ L_3BF1: /* ret */
 /* Routine 3BF2: in ax sp; out ax bx cx si di bp sp cf zf sf pf; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3BF2_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3BF2, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38567,6 +38782,7 @@ L_3C0B: /* inc bp */
 /* Routine 3BFB: in ax sp; out ax sp; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3BFB_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3BFB, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38597,6 +38813,7 @@ L_3C0B: /* inc bp */
 /* Routine 3C0C: in ax bp sp; out ax bx cx si di bp sp cf zf sf pf; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3C0C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3C0C, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38654,6 +38871,7 @@ L_3C3A: /* mov cl,0x1e */
 /* Routine 3C3C: in ax cx si di bp sp; out ax bx cx si di bp sp cf zf sf pf; touches ax bx cx si di bp sp cf zf sf pf. */
 static uint32_t f_3C3C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3C3C, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -38710,6 +38928,7 @@ L_3C58: /* ret */
 /* Routine 3C5A: in ax dx sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3C5A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3C5A, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -38738,6 +38957,7 @@ L_3C6D: /* jmp 0x3958 */
 /* Routine 3C62: in ax dx sp df; out ax bx cx dx si di bp sp cf zf sf pf df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_3C62_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3C62, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -38760,6 +38980,7 @@ L_3C6D: /* jmp 0x3958 */
 /* Routine 3D55: in ax bx cx dx si di sp df; out ax bx cx dx di sp cf zf sf pf df; touches ax bx cx dx si di sp cf zf sf pf df. */
 static uint32_t f_3D55_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3D55, 1);
     uint16_t ax, bx, cx, dx, si, di, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -38825,6 +39046,7 @@ L_3D73: /* ret */
 /* Routine 3D74: in bx dx si sp df; out ax bx dx sp df; touches ax bx dx si sp cf zf sf pf df. */
 static uint32_t f_3D74_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3D74, 1);
     uint16_t ax, bx, dx, si, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; dx = r->dx; si = r->si; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -38902,6 +39124,7 @@ L_3DA6: /* ret */
 /* Routine 3DA7: in ax si bp sp sf; out -; touches ax bx si bp sp cf zf sf pf. */
 static uint32_t f_3DA7_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3DA7, 1);
     uint16_t ax, bx, si, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; si = r->si; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -39015,6 +39238,7 @@ L_3DFF: /* ret */
 /* Routine 3E00: in ax dx si bp sp sf; out -; touches ax bx cx dx si di bp sp cf zf sf pf. */
 static uint32_t f_3E00_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3E00, 1);
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -39486,6 +39710,7 @@ L_3F76: /* ret */
  * - indirect call: 3FF5 */
 static uint32_t f_3F77(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3F77, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -39783,6 +40008,7 @@ L_40E9: /* ret */
 /* Routine 3F9D: in ax bx di sp; out ax di sp; touches ax bx di sp cf zf sf pf. */
 static uint32_t f_3F9D_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3F9D, 1);
     uint16_t ax, bx, di, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; di = r->di; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -39891,6 +40117,7 @@ L_3FE4: /* ret */
  * - indirect call: 3FF5 */
 static uint32_t f_3FE5(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x3FE5, 0);
     REGS;
     LOAD;
     (void)at;
@@ -40149,6 +40376,7 @@ L_40E9: /* ret */
 /* Routine 40EA: in ax cx dx sp df; out bx dx di sp df; touches ax bx cx dx si di bp sp cf zf sf pf df. */
 static uint32_t f_40EA_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x40EA, 1);
     REGS;
     LOAD;
     switch (at) {
@@ -40240,6 +40468,7 @@ L_4147: /* pop bp */
 /* Routine 4148: in bx cx si di bp sp df; out ax bx cx si di bp sp cf zf sf pf df; touches ax bx cx si di bp sp cf zf sf pf df. */
 static uint32_t f_4148_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x4148, 1);
     uint16_t ax, bx, cx, si, di, bp, sp;
     unsigned cf, zf, sf, pf, df;
     ax = r->ax; bx = r->bx; cx = r->cx; si = r->si; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf; df = r->df;
@@ -40341,6 +40570,7 @@ L_417E: /* ret */
 /* Routine 4186: in bx cx sp; out ax bx cx sp; touches ax bx cx sp cf zf sf pf. */
 static uint32_t f_4186_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x4186, 1);
     uint16_t ax, bx, cx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -40391,6 +40621,7 @@ L_41A0: /* ret */
 /* Routine 41A1: in ax bx cx dx di bp sp; out ax bx cx dx di bp sp cf zf sf pf; touches ax bx cx dx di bp sp cf zf sf pf. */
 static uint32_t f_41A1_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x41A1, 1);
     uint16_t ax, bx, cx, dx, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -40633,6 +40864,7 @@ L_423D: /* jmp 0x41c0 */
 /* Routine 41B5: in di sp; out ax bx cx dx di bp sp cf zf sf pf; touches ax bx cx dx di bp sp cf zf sf pf. */
 static uint32_t f_41B5(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x41B5, 0);
     uint16_t ax, bx, cx, dx, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -40651,6 +40883,7 @@ L_41B8: /* add ax,WORD PTR ds:0x7076 */
 /* Routine 41BC: in ax di sp; out ax bx cx dx di bp sp cf zf sf pf; touches ax bx cx dx di bp sp cf zf sf pf. */
 static uint32_t f_41BC_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x41BC, 1);
     uint16_t ax, bx, cx, dx, di, bp, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; dx = r->dx; di = r->di; bp = r->bp; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -40808,6 +41041,7 @@ L_423D: /* jmp 0x41c0 */
  * - stack depth differs by path: 4272, 4297, 4299 */
 static uint32_t f_4249(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x4249, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -41254,6 +41488,7 @@ L_4370: /* jmp 0x4272 */
 /* Routine 4373: in ax bx cx sp; out ax cx sp; touches ax bx cx sp cf zf sf pf. */
 static uint32_t f_4373_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
+    LIFTED_HIT(0x4373, 1);
     uint16_t ax, bx, cx, sp;
     unsigned cf, zf, sf, pf;
     ax = r->ax; bx = r->bx; cx = r->cx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
@@ -42641,6 +42876,28 @@ static uint32_t f_3648(struct psion_regs *r, uint32_t at, uint16_t cont)
 #else
     (void)cont;
     return call_hand(psion_value_rows, r);
+#endif
+}
+
+/* Routine 3679, rewritten by hand: psion_setup(). */
+static uint32_t f_3679(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_3679_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (reference_)
+        return f_3679_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3679_lifted(r, 0, cont);
+#endif
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (hand_)
+        return call_hand(psion_setup, r);
+    return check_handwritten(0x3679, f_3679_lifted, psion_setup, r, cont, 1, 0x1080);
+#else
+    (void)cont;
+    return call_hand(psion_setup, r);
 #endif
 }
 
@@ -50933,6 +51190,12 @@ uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)
                 return check_handwritten(0x3648, f_3648_lifted, psion_value_rows, r, ret, 2, 0x1FFF);
 #endif
             return psion_value_rows(r);
+        case 0x3679:
+#ifdef PSION_CHECK_HANDWRITTEN
+            if (!hand_)
+                return check_handwritten(0x3679, f_3679_lifted, psion_setup, r, ret, 2, 0x1080);
+#endif
+            return psion_setup(r);
         case 0x377D:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)

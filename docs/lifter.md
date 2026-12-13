@@ -97,6 +97,12 @@
   registers and memory, filtered as in `make validate`): the game loop
   after the search reads registers that make and unmake leave.
 
+  The harness's build counts the entries of the lifted functions: with
+  `$PSION_LIFTED_COVERAGE` set to a file, `psion-harness replay` writes
+  them there at exit (an entry, "lifted" for the lifted body of a
+  routine rewritten by hand or "only", and the count): what of the
+  lifted code still runs.
+
   `make nodes` (`tests/nodes.py`) searches six positions to depth 7
   with the UCI program and compares the node counts with
   `tests/nodes.expected` (a book move, castling and en passant,

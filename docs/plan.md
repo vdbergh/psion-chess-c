@@ -267,7 +267,14 @@ check, and are not in the source.
      kind) as plain C; make and unmake still end with Lang's registers,
      which their callers read. `make quick` also checks each replay's
      end state and the node counts of six searches (`make nodes`): the
-     logs at each make missed a change in the registers make leaves.
+     logs at each make missed a change in the registers make leaves. The set-up of the
+     evaluation before a search (`3679`, `3F77`, `3FE5`:
+     `engine/setup.c`), hand-written and checked at each call on memory
+     (the driver reads none of its registers). The harness's build
+     counts the lifted functions that run (`$PSION_LIFTED_COVERAGE`):
+     in the recorded searches, only the board's set-up from the
+     adapter's position (`3407`, `3483`, and `1F16` from there), the
+     root list (`0D8C`), the book (`4249`) and the host's routines.
 
 ## Open questions
 

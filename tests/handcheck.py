@@ -45,6 +45,11 @@ POSITIONS = [
     "fen 1r2k3/2P5/8/8/8/8/5p2/3K2R1 w - - 0 1",
     "fen 1r2k3/2P5/8/8/8/8/5p2/3K2R1 b - - 0 1",
     "fen 2n1k3/2P5/8/8/8/8/8/3K4 w - - 0 1",
+    # The set-up (3679): the kings castled on opposite wings (the pawn
+    # storms); endings without pawns, about even (3C59) and not.
+    "startpos moves e2e4 d7d5 g1f3 c8g4 f1e2 b8c6 e1g1 d8d7 d2d3 e8c8",
+    "fen 8/8/3k4/8/8/2KR4/8/3r4 w - - 0 1",
+    "fen 8/8/3k4/8/8/2KR4/8/3b4 b - - 0 1",
     # Pawn endings and checks.
     "fen 8/8/4k3/3p1p2/3P1P2/4K3/8/8 w - - 0 1",
     "fen 8/5P2/8/8/8/2k5/p7/4K3 w - - 0 1",

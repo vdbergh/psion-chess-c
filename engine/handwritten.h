@@ -158,6 +158,7 @@ uint32_t psion_pawn_neighbours(struct psion_regs *r);    /* 3DA7 */
 uint32_t psion_passed_pawn(struct psion_regs *r);        /* 3E00 */
 uint32_t psion_pawn_file(struct psion_regs *r);          /* 3F9D */
 uint32_t psion_file_tables(struct psion_regs *r);        /* 40EA */
+uint32_t psion_file_tables_411D(struct psion_regs *r);     /* 411D */
 uint32_t psion_file_groups(struct psion_regs *r);        /* 4148 */
 
 /* engine/repeat.c: random numbers, repetitions, a piece's origin. */
@@ -201,5 +202,8 @@ uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
 uint32_t psion_ply_budget_4(struct psion_regs *r);       /* 175A */
 uint32_t psion_ply_budget(struct psion_regs *r);         /* 1778 */
 uint32_t psion_ply_mate(struct psion_regs *r);           /* 1796 */
+
+/* engine/setup.c: the set-up of the evaluation before a search. */
+uint32_t psion_setup(struct psion_regs *r);              /* 3679 */
 
 #endif
