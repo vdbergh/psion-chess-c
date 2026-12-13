@@ -243,8 +243,8 @@ Result (2026-12-12): six searches of 2 to 6 s replayed exactly:
 | WAC.001 | 17,203 |
 | Mate in one | 41 |
 
-For each, every make has the same move in the same order, the registers
-after the search are the same, and the data segment after the search is
+For each, every make has the same move in the same order, the live
+registers after the search are the same, and the data segment after the search is
 the same, apart from areas outside the engine's state, which
 `tests/filter_diffs.py` leaves out:
 
@@ -257,6 +257,11 @@ the same, apart from areas outside the engine's state, which
   DOSBox at any instruction, and the search saves and restores `5A7C`
   around a routine that polls, so the two can lose a tick differently.
   At level *Infinite* the search does not read the clock.
+
+Of the registers after the search, only those the game loop reads at
+`244D` before it writes them are compared (since 2026-12-14): AX, SI,
+SP, ZF and DF. The others are dead there, and the hand-written code
+need not leave the values Lang's code leaves in them.
 
 Speed: the lifted engine, with the trace hooks, made 1.3M makes/s in
 the middlegame and 4.6M/s in the pawn ending on this machine (gcc -O2).

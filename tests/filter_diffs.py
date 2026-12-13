@@ -13,6 +13,12 @@ Known differences, which the port does not model:
   5A7C, 7268   the time of the search and the time account: the clock
                runs at the polls in the port, but at any instruction in
                DOSBox, so a tick can be lost differently (off by a few)
+
+Of the registers at the end of a search (244D, the return of 0FFD) only
+those the game loop reads before it writes them are compared: AX (read
+on the path of 247A..2497), SI (the root list), SP, ZF (244D) and DF.
+BX, CX, DX, DI, BP and the other flags are dead there: the C code need
+not leave the values Lang's code leaves in them.
 """
 import re
 import sys
@@ -27,5 +33,5 @@ for line in sys.stdin:
         if any(lo <= a and b <= hi for lo, hi in IGNORE):
             continue
         print(line.rstrip())
-    elif re.match(r"(ax|bx|cx|dx|si|di|bp|sp|cf|zf|sf|pf|df) ", line):
+    elif re.match(r"(ax|si|sp|zf|df) ", line):
         print(line.rstrip())
