@@ -13,7 +13,11 @@ faults and:
 - in engine/escape.c (90%), taking a checking pawn en passant (2205,
   2211) and the order "take the checker first" of 206B (2087): the
   search asks for a reply only at some plies;
-- in engine/rootlist.c (89%), the rotation of the root list (11F8);
+- what is used only in the iterations whose counter 5A67 has its low
+  two bits clear, which the UCI program's levels never have (their
+  steps are odd): the rotation of the root list (11F8, engine/
+  rootlist.c), 163A (engine/lines.c) and the open window (0FD8,
+  engine/schedule.c);
 - in engine/schedule.c (90%), the levels the UCI program does not use
   (725A negative, or without a time in the table at 0417), the time
   per move when the schedule is behind (0EAD) or the time left is

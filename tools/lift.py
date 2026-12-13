@@ -90,6 +90,9 @@ HANDWRITTEN = {
     0x0EB1: ("psion_time_for_move", "ret"),
     0x0F46: ("psion_next_step", "ret"),
     0x0FD8: ("psion_window", "ret"),
+    0x15CE: ("psion_store_line", "ret"),
+    0x15FF: ("psion_store_move", "ret"),
+    0x163A: ("psion_check_and_bound", "ret"),
 }
 
 

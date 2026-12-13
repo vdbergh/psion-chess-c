@@ -86,4 +86,9 @@ uint32_t psion_time_for_move(struct psion_regs *r);      /* 0EB1 */
 uint32_t psion_next_step(struct psion_regs *r);          /* 0F46 */
 uint32_t psion_window(struct psion_regs *r);             /* 0FD8 */
 
+/* engine/lines.c: the killer moves and the lines of the search. */
+uint32_t psion_store_line(struct psion_regs *r);         /* 15CE */
+uint32_t psion_store_move(struct psion_regs *r);         /* 15FF */
+uint32_t psion_check_and_bound(struct psion_regs *r);    /* 163A */
+
 #endif
