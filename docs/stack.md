@@ -100,9 +100,12 @@ Unmake, `1FB8`:
 2. It stops at the first flag that is not 0 (the saved `5A42`), writes
    it back and returns through `[5A4C]`.
 
-So the end of the block is marked by `5A42` being non-zero. That holds
-if `5A42` is never 0, which still has to be checked: it is set at
-`3470`, and make subtracts a value from it at `1CB2`.
+So the end of the block is marked by `5A42` being non-zero. It is
+never 0: set-up (`3428`..`34FE`) starts BP at `8000h` and adds each
+piece's value from the table at `0744`, stores the sum at `5A42`
+(`3470`), and make subtracts captured values (`1CB2`). So `5A42` is a
+balance biased by `8000h`, which could be 0 only at a balance of
+−32768.
 
 **In C:** an explicit undo stack: `push_undo(addr, old)` per square,
 with a mark per move, and unmake pops back to the mark. This can only
@@ -152,9 +155,49 @@ struct ply {
 
 Going down becomes `++ply`, going back up becomes `--ply` and unmake to
 the mark, and a cutoff drops fields. Later, perhaps (b), a recursive
-search. The frame's exact layout per entry point (the per-ply routines
-`175A`..`1934`, which go on through `2974`) is the next thing to work
-out. It decides the fields of `struct ply`.
+search.
+
+**The frame.** Going down a ply (`12F4`..`1305`) pushes four words:
+1. `714C`, the remaining depth budget. Right after the push it is
+   reduced by 1 or 2, depending on the move (`test dh,0A0h`, `1306`):
+   an extension rule.
+2. SI, the position in the parent's move list.
+3. `5A6E` and `5A70`. The current move's list entry is then copied into
+   them, and the adapter reads the move being searched from there.
+
+Going back up (`147A`..`1481`, `14DA`..`14E1`) pops them in reverse.
+So:
+
+```c
+struct ply {
+    uint16_t cur[2];      /* 5A6E, 5A70: the move being searched */
+    move_entry *next;     /* SI: position in the parent's move list */
+    uint16_t budget;      /* 714C: depth budget */
+    undo_mark undo;       /* where this ply's undo block starts */
+};
+```
+
+To be added: the other words that some paths keep around a ply's
+routine, such as BP pushed at `13D1` before `call [di]`, and the return
+address of that call. The paths that drop part of a frame (`0D9C`,
+`114A`) show which words they are.
+
+**The per-ply routines.** The table at `5A94` holds a routine for each
+ply. At the start of each iteration, `195B` builds it from the
+iteration counter `5A67`, out of two sequences at DS `0424` and `044E`:
+- `1919, 18FC, 1895, 1778, 186D, 175A, 1796`;
+- `1633, 1934, 18DA, 1821, 186D, 1778, 175A, 1796`;
+
+with `1633` (evaluate and return) where the sequence runs out. In
+iterations whose counter has its low two bits clear, it uses another
+scheme: `163A` for a number of plies, then `1706` and `1754`. Each
+routine starts with `call 2974`, the threaded evaluation (pattern 2).
+The entry + 3, used at `155B`, skips that evaluation. Then each routine
+compares the evaluation with its own margins (`2C` in `1919`, `17` and
+`40` in `18FC`, `60` in `1934`, `08` in `18DA`) to decide whether to
+stop, prune or go on. This is Lang's selective search, ply by ply. In C
+it becomes a table of per-ply functions, or a `switch` on the routine,
+indexed by the ply.
 
 ### 5. Returning past the caller, and jumps to constants
 
