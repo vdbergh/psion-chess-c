@@ -288,13 +288,44 @@ stop, prune or go on. This is Lang's selective search, ply by ply. In C
 it becomes a table of per-ply functions, or a `switch` on the routine,
 indexed by the ply.
 
-### 5. Returning past the caller, and jumps to constants
+### 5. The end of the evaluation: a work list on the stack, and loops through DI
 
-- `2B4D` and `2B62` pop a word and return, so they go back to their
-  caller's caller (exit: "the word at caller's SP+0").
-- `2A3B` pushes a constant (`2B29`) and returns to it.
+The black king's handler (`2A3B`) finishes the evaluation, using two
+more devices.
 
-**In C:** return a flag that the caller acts on, or a direct call.
+**A work list on the stack.**
+1. `2974` pushes SI and then a zero before it starts the thread.
+2. Handlers in the thread can push items on top of that zero. The
+   sliders' ray scans (`2E2E`..`2F7C`) push conditionally, which is why
+   their stack depth differs by path.
+3. At `2A27` the finishing code pops items (`pop cx; jcxz`) until it
+   reaches the zero. Each item is handled through the table at `077E`
+   (rows `0786`..`07A6`, `jmp [si]` at `2A22`), by `2993`, `29C4` or
+   `29DF`.
+
+In a running search, 3,430 of 3,565 evaluations had no item and 135 had
+one (handled by `29C4` 81 times, `29DF` 52 times, `2993` twice).
+
+**Loops continued through DI.** The finishing code then loops over each
+side's list: from `5A44`, with DI = `2B29` (`2B19`); then from `5A46`,
+with DI = `2B6D` (`2B5D`). The loop body ends its many branches with
+`jmp di` (`2C1A`, `2C26`, `2C3D`, `2C48`), which is a `continue` whose
+target depends on the side. The lifter makes `2B1E`, `2B4D` and `2B62`
+entries only because they are reached this way. They are pieces of this
+loop, not routines, so `tools/stackfx.py`'s "goes to the caller's
+caller" for them, and "goes to #2B29" for `2A3B`, mean only that.
+
+**The end.** At `2CCB`..`2CDD` it pops the two words that `2974`
+pushed (the zero, and SI) and returns to `2974`'s caller. In the same
+search, 3,564 of the 3,565 evaluations ended there with SP back at the
+return address. The other one was probably the last, cut off when the
+search stopped.
+
+**In C:**
+- the work list becomes a small array that the handlers append to and
+  the finishing code empties in reverse order;
+- the two DI loops become one loop over the two sides, with `continue`;
+- the evaluation is one function, `evaluate()`, from `2974` to `2CDD`.
 
 ### 6. The game loop resets SP
 
@@ -306,9 +337,13 @@ outside the engine core, and the C port could keep it as it is.
 
 ## Order for phase 6b
 
-- **Can be done alone:** patterns 1, 2 and 5, and the 95 clean
-  routines. They use no stack across routine boundaries, so the
-  make-by-make validation stays exact.
+- **Can be done alone:** the 95 clean routines; move generation
+  (pattern 1); and the evaluation, `2974`..`2CDD` (patterns 2 and 5
+  together, as one function). Each leaves the stack as it found it, so
+  the make-by-make validation stays exact. This is true for the
+  evaluation's work list too, as long as it stays on the machine stack.
+  Moving it to an array changes memory only below SP, which the
+  validation could be told to ignore.
 - **Must change together:** patterns 3 and 4, make, unmake and the
   search's frames, because they share the machine stack. The
   validation must then leave out the stack's memory (around `947C`
