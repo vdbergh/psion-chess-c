@@ -1,28 +1,31 @@
-/* Richard Lang's search (Psion Chess 2.13, 0259:0D92..0E83), rewritten by
- * hand from the lifted code (engine/lifted.c). See docs/stack.md,
- * pattern 4.
+/* Richard Lang's search (Psion Chess 2.13, 0259:0D92..0E83, 0FFD..1165,
+ * 1244..15CD, 1731..17BB), rewritten by hand from the lifted code
+ * (engine/lifted.c). See docs/stack.md, pattern 4.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- *   0D92  the sub-search: each move of the list ending at SI (4 bytes a
- *         move, backwards to a 0 word) is made and given to the ply's
- *         routine ([5A92+ply], the table built by 195B). A move found
- *         illegal gets the score 1; one the routine sends deeper gets
- *         its score (-BP after unmake, 8 more for a capture or a move
- *         with bit 7 of its fourth byte) and goes into the list at 03E0,
- *         sorted, the best first (its end is the word on top of the
- *         stack). At the end the best ten moves are moved to the end of
- *         the move list, in order, and the list at 03E0 is copied
- *         below it. A cutoff from the ply's routine leaves through the
- *         caller's cutoff path (14CA): unmake, drop the two words and
- *         the return address, and jump there.
+ *   0FFD  the driver: the root moves (or a book move), then the
+ *         iterations (the time, the step, the per-ply table, the
+ *         window, 1267) until the step, the clock or the score says stop
+ *   1267  an iteration's search: the moves of each ply made and given to
+ *         the ply's routine (engine/plies.c, and 175A/1778/1796 here),
+ *         which decides: done, deeper, or a cutoff; going down keeps a
+ *         frame, backing up compares the ply's score with its bounds
+ *   0D92  the sub-search, at the plies of the step (5A66): each move of
+ *         the ply made and given to the ply's routine; those sent deeper
+ *         sorted by their score (03E0), the best ten put first in the
+ *         move list, the others closed up below; a cutoff leaves through
+ *         the caller's cutoff path (14CA)
  *
- * Lang's use of the stack is kept: the parts of the search still
- * lifted, make and unmake share it (docs/stack.md). The search is not
- * checked call by call (its calls reach the clock and the keyboard):
- * tests/handdiff.sh compares whole recorded searches, make by make, with
- * the lifted code.
+ * The code keeps Lang's control flow (the labels are his addresses) but
+ * not his registers where nothing reads them: the values he kept on the
+ * machine stack are C locals, and the search's frames are a C array
+ * (docs/stack.md). The registers the routines it calls read (make,
+ * unmake, the per-ply routines, the evaluation) are Lang's. The search
+ * is not checked call by call (its calls reach the clock and the
+ * keyboard): tests/handdiff.sh compares whole recorded searches, make by
+ * make, with the lifted code.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -34,19 +37,6 @@
 #define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
 
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
-
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
 
 static void flags8(struct psion_regs *r, uint8_t res, int cf)
 {
@@ -64,232 +54,129 @@ static void flags16(struct psion_regs *r, uint16_t res, int cf)
     r->pf = EVEN(res);
 }
 
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
-}
-
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
-}
-
-static uint16_t inc16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a + 1), r->cf);
-    return (uint16_t)(a + 1);
-}
-
-static uint16_t dec16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a - 1), r->cf);
-    return (uint16_t)(a - 1);
-}
-
-static int below_or_equal(const struct psion_regs *r) { return r->cf || r->zf; }
-
-static int step2(const struct psion_regs *r) { return r->df ? -2 : 2; }
-
-static void stosw(struct psion_regs *r)
-{
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step2(r));
-}
-
-static void movsw(struct psion_regs *r)
-{
-    WW(r->di, RW(r->si));
-    r->si = (uint16_t)(r->si + step2(r));
-    r->di = (uint16_t)(r->di + step2(r));
-}
-
 /* A near call to a routine (through its wrapper: hooks, checks). */
 static void call(struct psion_regs *r, uint16_t entry, uint16_t ret)
 {
     psion_lifted_call(entry, ret, r);
 }
 
+/* The sub-search's list at 03E0: the moves sent deeper, 4 bytes each
+ * (the score, the move's entry), the best first, ten at most; the word
+ * at 03DC above it stops the sort. */
+#define SUB_LIST     0x03E0
+#define SUB_LIST_END 0x0408
+#define SUB_MOVES    10
+
 /* 0D92 */
 uint32_t psion_subsearch(struct psion_regs *r)
 {
-    push(r, r->si);
-    r->di = 0x03E0;
-    push(r, r->di);
+    const uint16_t list = r->si;        /* the end of the ply's move list */
+    uint16_t end = SUB_LIST;            /* the end of the sorted list */
     for (;;) {
-        /* 0DAA: the next move */
-        r->si = sub16(r, r->si, 4);
+        /* 0DAA: the next move, made */
+        r->si = (uint16_t)(r->si - 4);
         r->dx = RW(r->si);
-        flags16(r, r->dx, 0);
         if (r->dx == 0)
             break;
         call(r, 0x1C5C, 0x0DB6);
-        flags16(r, r->bp, 0);
         if (r->bp == 0) {
-            /* 0DA7: illegal */
-            r->bp = inc16(r, r->bp);
-            WW(r->si, r->bp);
+            WW(r->si, 1);               /* 0DA7: illegal */
             continue;
         }
-        r->di = 0x5A92;
-        r->di = add16(r, r->di, RW(0x7076));
+        r->di = (uint16_t)(0x5A92 + get16(0x7076));
         call(r, RW(r->di), 0x0DC3);
-        if (r->zf) {
-            /* 0DA2: done with it: the score 1 */
-            call(r, 0x1FB8, 0x0DA5);
-            r->bp = 0;
-            flags16(r, 0, 0);
-            r->bp = inc16(r, r->bp);
-            WW(r->si, r->bp);
+        int done = r->zf, cutoff = r->sf;
+        call(r, 0x1FB8, done ? 0x0DA5 : cutoff ? 0x0D9C : 0x0DCA);
+        if (done) {
+            r->bp = 1;                  /* 0DA2: done with it */
+            WW(r->si, 1);
             continue;
         }
-        if (r->sf) {
-            /* 0D99: a cutoff: the caller's cutoff path (its two words
-             * dropped; Lang's code drops the return address too) */
-            call(r, 0x1FB8, 0x0D9C);
-            r->sp = add16(r, r->sp, 4);
-            return HAND_JUMP | 0x14CA;
-        }
-        /* Deeper: into the sorted list by the score. */
-        call(r, 0x1FB8, 0x0DCA);
-        flags8(r, RB(r->si) & 0x01, 0);
-        int bonus = RB(r->si) & 0x01;
-        if (!bonus) {
-            uint8_t t = RB(r->si + 3) & 0x80;
-            flags8(r, t, 0);
-            bonus = t != 0;
-        }
-        if (bonus)
-            r->bp = add16(r, r->bp, 8);
-        r->ax = pop(r);
-        sub16(r, r->ax, 0x0408);
-        if (r->zf) {
-            /* The list is full (ten moves): only if better than the
-             * last. */
-            push(r, r->ax);
-            r->ax = sub16(r, r->ax, 4);
-            uint16_t t = r->di;
-            r->di = r->ax;
-            r->ax = t;
-            sub16(r, r->bp, RW(r->di));
-            if (below_or_equal(r))
+        if (cutoff)
+            return HAND_JUMP | 0x14CA;  /* 0D99: the caller's cutoff */
+        /* Deeper: into the sorted list by its score (8 more for a
+         * special move or a check); when the list is full, only if better
+         * than its last. */
+        if ((RB(r->si) & 0x01) || (RB(r->si + 3) & 0x80))
+            r->bp = (uint16_t)(r->bp + 8);
+        uint16_t at;
+        if (end == SUB_LIST_END) {
+            at = (uint16_t)(end - 4);
+            if (r->bp <= RW(at))
                 continue;
         } else {
-            /* 0DFF */
-            r->di = r->ax;
-            r->ax = add16(r, r->ax, 4);
-            push(r, r->ax);
+            at = end;
+            end = (uint16_t)(end + 4);
         }
-        /* 0DE7: shift the worse ones down */
-        for (;;) {
-            r->ax = RW(r->di - 4);
-            sub16(r, r->bp, r->ax);
-            if (below_or_equal(r))
-                break;
-            stosw(r);
-            r->ax = RW(r->di - 4);
-            stosw(r);
-            r->di = sub16(r, r->di, 8);
+        /* 0DE7: the worse ones down */
+        while (r->bp > RW(at - 4)) {
+            WW(at, RW(at - 4));
+            WW(at + 2, RW(at - 2));
+            at = (uint16_t)(at - 4);
         }
-        WW(r->di, r->bp);
-        WW(r->di + 2, r->si);
+        WW(at, r->bp);
+        WW(at + 2, r->si);
     }
     /* 0E07: the end of the move list */
-    r->dx = pop(r);
-    r->di = 0x03E0;
-    sub16(r, r->di, r->dx);
-    if (r->zf) {
-        /* 0E80: none went deeper */
-        r->si = pop(r);
+    if (end == SUB_LIST) {
+        r->si = list;                   /* 0E80: none went deeper */
         r->bp = 0;
         flags16(r, 0, 0);
         return HAND_RET;
     }
-    r->bx = 1;
-    r->cx = 0x0A;
-    r->bp = RW(r->di);
-    int short_list = 0;
-    for (;;) {
-        /* 0E17: the moves of the list at 03E0 into it, each marked 1 in
-         * the move list */
-        sub16(r, r->di, r->dx);
-        if (r->zf) {
-            short_list = 1;
-            break;
-        }
-        r->si = RW(r->di + 2);
-        movsw(r);
-        movsw(r);
-        WW(r->si - 4, r->bx);
-        r->cx = (uint16_t)(r->cx - 1);
-        if (r->cx == 0)
-            break;
+    r->bp = RW(SUB_LIST);
+    /* 0E17: the sorted list's moves in place of their scores and
+     * entries, each marked 1 in the move list. */
+    uint16_t at = SUB_LIST;
+    int n = 0;
+    while (n < SUB_MOVES && at != end) {
+        uint16_t e = RW(at + 2);
+        WW(at, RW(e));
+        WW(at + 2, RW(e + 2));
+        WW(e, 1);
+        at = (uint16_t)(at + 4);
+        n++;
     }
-    if (!short_list) {
-        /* 0E25: the other moves (not marked 1) moved down over them */
-        r->si = pop(r);
-        push(r, r->si);
-        r->di = (uint16_t)(r->si - 0x2C);
-        r->dx = 4;
-        r->cx = 0x0A;
-        do {
-            r->si = sub16(r, r->si, r->dx);
-            r->ax = RW(r->si);
-            r->ax = dec16(r, r->ax);
-            if (!r->zf) {
-                r->ax = inc16(r, r->ax);
-                r->di = add16(r, r->di, r->dx);
-                do {
-                    r->di = sub16(r, r->di, r->dx);
-                    r->bx = RW(r->di);
-                    r->bx = dec16(r, r->bx);
-                } while (!r->zf);
-                stosw(r);
-                r->ax = RW(r->si + 2);
-                stosw(r);
-                r->di = sub16(r, r->di, 8);
-            }
-            r->cx = (uint16_t)(r->cx - 1);
-        } while (r->cx != 0);
-        /* 0E4B */
-        r->si = (uint16_t)(r->di + 4);
-        for (;;) {
-            r->si = sub16(r, r->si, r->dx);
-            r->ax = RW(r->si);
-            r->ax = dec16(r, r->ax);
-            if (r->zf)
+    uint16_t to = at;
+    if (n == SUB_MOVES) {
+        /* 0E25: the move list's top ten places freed: the moves there
+         * not marked go down into the marked places below them, then the
+         * rest of the list closes up over the marked ones. */
+        uint16_t from = list;
+        to = (uint16_t)(list - 0x2C);
+        for (int k = 0; k < SUB_MOVES; k++) {
+            from = (uint16_t)(from - 4);
+            uint16_t m = RW(from);
+            if (m == 1)
                 continue;
-            r->ax = inc16(r, r->ax);
-            if (r->zf)
-                break;
-            stosw(r);
-            r->ax = RW(r->si + 2);
-            stosw(r);
-            r->di = sub16(r, r->di, 8);
+            while (RW(to) != 1)
+                to = (uint16_t)(to - 4);
+            WW(to, m);
+            WW(to + 2, RW(from + 2));
+            to = (uint16_t)(to - 4);
         }
-    } else {
-        /* 0E62 */
-        r->ax = 0;
-        flags16(r, 0, 0);
+        /* 0E4B */
+        from = (uint16_t)(to + 4);
+        for (;;) {
+            from = (uint16_t)(from - 4);
+            uint16_t m = RW(from);
+            if (m == 1)
+                continue;
+            if (m == 0)
+                break;
+            WW(to, m);
+            WW(to + 2, RW(from + 2));
+            to = (uint16_t)(to - 4);
+        }
     }
-    /* 0E64: the end of the list, then the moves of 03E0 below it */
-    stosw(r);
-    stosw(r);
-    r->bx = pop(r);
-    r->di = 0xFFFC;
-    r->di = add16(r, r->di, r->bx);
-    r->si = 0x03E0;
-    r->ax = 8;
-    r->cx = 0x0A;
-    do {
-        movsw(r);
-        movsw(r);
-        r->di = sub16(r, r->di, r->ax);
-        r->cx = (uint16_t)(r->cx - 1);
-    } while (r->cx != 0);
-    r->si = r->bx;
+    /* 0E64: the end of the list, then the sorted moves on top of it. */
+    WW(to, 0);
+    WW(to + 2, 0);
+    for (int k = 0; k < SUB_MOVES; k++) {
+        WW(list - 4 - 4 * k, RW(SUB_LIST + 4 * k));
+        WW(list - 2 - 4 * k, RW(SUB_LIST + 2 + 4 * k));
+    }
+    r->si = list;
     flags16(r, r->bp, 0);
     return HAND_RET;
 }
@@ -302,12 +189,6 @@ static void xchg(uint16_t *a, uint16_t *b)
     uint16_t t = *a;
     *a = *b;
     *b = t;
-}
-
-static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    flags8(r, (uint8_t)(a - b), a < b);
-    return (uint8_t)(a - b);
 }
 
 static uint8_t log8(struct psion_regs *r, uint8_t res) { flags8(r, res, 0); return res; }
@@ -350,15 +231,13 @@ static uint32_t pop_frame(struct psion_regs *r, uint16_t ret)
     if (nframes <= 0)
         psion_fault(ret, "search: no frame to back up to");
     const struct frame *f = &frames[--nframes];
-    r->di = 0x5A6E;
-    WW(r->di, f->move[0]);
-    r->di = (uint16_t)(r->di + step2(r));
-    WW(r->di, f->move[1]);
-    r->di = (uint16_t)(r->di + step2(r));
+    set16(V_LAST_MOVE, f->move[0]);
+    set16(V_LAST_MOVE + 2, f->move[1]);
+    set16(V_BUDGET, f->budget);
+    r->di = V_LAST_MOVE + 4;
     r->bx = f->move[0];
     r->si = f->next;
     r->ax = f->budget;
-    WW(0x714C, r->ax);
     return psion_lifted_call_res(0x1FB8, ret, r);
 }
 
@@ -382,30 +261,32 @@ static uint32_t ply_1799(struct psion_regs *r)
     if ((RB(r->si + 3) & 0xC0) != 0x80)
         return psion_new_bound(r);
     /* A check (not a capture): has the other side a reply (206B)? */
-    WB(0x5A72, (uint8_t)~RB(0x5A72));
-    push(r, r->bp);
-    push(r, r->bx);
-    psion_lifted_call(0x206B, 0x17B2, r);
-    r->bx = pop(r);
-    r->bp = pop(r);
+    {
+        uint16_t score = r->bp, bound_at = r->bx;
+        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+        psion_lifted_call(0x206B, 0x17B2, r);
+        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+        r->bx = bound_at;
+        r->bp = score;
+    }
     if (!r->zf) {
-        WB(0x5A72, (uint8_t)~RB(0x5A72));
         set_lo(&r->cx, 0);
         return psion_new_bound(r);
     }
-    /* 173B: no reply: mate */
-    WB(0x5A72, (uint8_t)~RB(0x5A72));
-    r->ax = RW(0x7076);
-    sub8(r, lo(r->ax), 2);
-    xchg(&r->bp, &r->ax);
-    if (r->zf) {
+    /* 173B: no reply: mate. The bound from the ply (17BC negates it:
+     * the mate's score), the move unmade; at the root a new best move
+     * (14BA), else the ply is done (1470). */
+    uint16_t ply = RW(0x7076);
+    r->ax = r->bp;
+    r->bp = ply;
+    if ((uint8_t)ply == 2) {
         psion_lifted_call(0x17BC, 0x1734, r);
         psion_lifted_call(0x1FB8, 0x1738, r);
         return HAND_JUMP | 0x14BA;
     }
     psion_lifted_call(0x17BC, 0x174A, r);
     psion_lifted_call(0x1FB8, 0x174E, r);
-    r->si = sub16(r, r->si, 4);
+    r->si = (uint16_t)(r->si - 4);
     return HAND_JUMP | 0x1470;
 }
 
@@ -612,8 +493,7 @@ L_1276:
     if (psion_repeats())
         goto L_1247;
     r->ax = RW(0x7076);
-    sub8(r, lo(r->ax), 2);
-    if (!r->zf)
+    if (lo(r->ax) != 2)
         goto L_12D9;
     /* At the root: the move not marked; whether the time is up (the
      * calls of 0AFD there are a bare ret). */
@@ -635,8 +515,9 @@ L_12CC:
 L_12D6:
     CALL(0x1213, 0x12D9);
 L_12D9:
-    r->bx = 0x704A;
-    r->bx = add16(r, r->bx, r->ax);
+    /* The ply's bounds: the one two plies up (704A + ply) as the next
+     * ply's. */
+    r->bx = (uint16_t)(0x704A + r->ax);
     r->dx = RW(r->bx);
     WW(r->bx + 4, r->dx);
 L_12E3: {
@@ -967,7 +848,6 @@ L_1530:
     PER_PLY(r->ax, 0x155D, decision);
     goto L_1520;
 }
-
 
 /* 0FFD: the search of the game loop's move (called at 244A): the set-up
  * (3679), the root moves generated and scored (0D8C; with 5A6B bit 7
