@@ -34,28 +34,8 @@
 
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
-static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
-static void flags16(struct psion_regs *r, uint16_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = (uint8_t)(res >> 15);
-    r->pf = EVEN(res);
-}
-
 /* jbe and ja, after a cmp */
 static int step(const struct psion_regs *r) { return r->df ? -2 : 2; }
-
-static uint16_t lodsw(struct psion_regs *r)
-{
-    uint16_t v = RW(r->si);
-    r->si = (uint16_t)(r->si + step(r));
-    return v;
-}
 
 /* 17BC: a score (minus `score`) better than the bound at `bound_at`:
  * the new bound, and the move at `entry` as the ply's killer (if quiet:
@@ -115,271 +95,173 @@ void ply_schedule(void)
     set16((uint16_t)(at + 2), 0x1754);
 }
 
-/* The two ends of 1A51. */
-static uint32_t possible(struct psion_regs *r)
+/* 1A51: whether the move (DH from, DL to: the low bytes of their
+ * squares, with the bits 11h for the special moves) can be played in
+ * the position: by the side to move (5A72), along the table at
+ * 055C/055D (the step, and the kinds of pieces that move by the
+ * squares' difference), to an empty square or onto an enemy piece
+ * (bit 0 of DL: a capture), a pawn's moves, castling and the double
+ * step. For the killers and the moves of the last line, and the moves
+ * back (engine/makemove.c). */
+
+/* 1B07, 1B16: at the square `to`: empty and the move's to square as it
+ * is (no capture), or an enemy piece and a capture. */
+static int arrive(uint16_t to, uint8_t dl, uint8_t piece)
 {
-    flags16(r, r->dx, 0);
-    return HAND_RET;
+    uint8_t there = get8(to);
+    if (there == 0)
+        return (uint8_t)to == dl;
+    if ((uint8_t)to == dl)
+        return 0;
+    return ((there ^ piece) & 0x80) != 0;
 }
 
-static uint32_t impossible(struct psion_regs *r)
+/* 1A72: the piece from `from` to `to`, by the table. */
+static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
 {
-    r->dx = 0;
-    flags16(r, 0, 0);
-    return HAND_RET;
-}
-
-/* 1B16: a capture: the piece on the square must be the other side's. */
-static uint32_t capture(struct psion_regs *r)
-{
-    uint8_t cl = lo(r->cx) ^ hi(r->cx);
-    set_lo(&r->cx, cl);
-    if (!(cl & 0x80))
-        return impossible(r);
-    return possible(r);
-}
-
-/* 1B07: at the square BX, CL being 0: empty and the move's to-square, or
- * an enemy piece and not a special to-square. */
-static uint32_t arrive(struct psion_regs *r)
-{
-    uint8_t cl = (uint8_t)(lo(r->cx) | RB(r->bx));
-    set_lo(&r->cx, cl);
-    if (cl == 0)
-        return lo(r->bx) == lo(r->dx) ? possible(r) : impossible(r);
-    if (lo(r->bx) == lo(r->dx))
-        return impossible(r);
-    return capture(r);
-}
-
-/* 1A72: the piece CH from BP to BX, by the table at 055C/055D (the step
- * and the pieces that move along it, by the difference of the
- * squares). */
-static uint32_t by_table(struct psion_regs *r)
-{
-    r->di = (uint16_t)(0x055D + r->bx - r->bp);
-    uint8_t cl = RB(r->di);
-    set_lo(&r->cx, cl);
-    uint8_t ch = hi(r->cx);
-    uint8_t ah = hi(r->ax) & 0x12;
-    set_hi(&r->ax, ah);
-    if (ah != 0) {
-        /* 1ACD: a slider: the squares between must be empty. */
-        cl &= ah;
-        set_lo(&r->cx, cl);
-        if (cl == 0)
-            return impossible(r);
-        set_lo(&r->ax, RB(r->di - 1));
-        r->di = r->bp;
-        r->ax = (uint16_t)(int16_t)(int8_t)lo(r->ax);
-        set_lo(&r->cx, 0);
-        for (;;) {
-            r->di = (uint16_t)(r->di + r->ax);
-            if (r->di == r->bx)
-                return arrive(r);
-            cl = RB(r->di);
-            set_lo(&r->cx, cl);
-            if (cl != 0)
-                return impossible(r);
+    uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
+    uint16_t t = (uint16_t)(0x055D + to - from);
+    uint8_t kinds = get8(t);
+    uint8_t sliding = piece & 0x12;
+    if (sliding) {
+        /* 1ACD: a slider: the squares between empty. */
+        if (!(kinds & sliding))
+            return 0;
+        int16_t step = (int8_t)get8((uint16_t)(t - 1));
+        for (uint16_t at = (uint16_t)(from + step);; at = (uint16_t)(at + step)) {
+            if (at == to)
+                return arrive(to, dl, piece);
+            if (get8(at) != 0)
+                return 0;
         }
     }
-    if (!(ch & cl))
-        return impossible(r);
-    if (!(ch & 0x1A)) {
-        if (!(ch & 0x01)) {
-            /* 1AE6: a knight: any step of the table. */
-            cl = RB(r->di - 1);
-            set_lo(&r->cx, cl);
-            if (cl == 0)
-                return arrive(r);
-            return impossible(r);
+    if (!(piece & kinds))
+        return 0;
+    if (!(piece & 0x1A)) {
+        if (!(piece & 0x01)) {
+            /* 1AE6: a knight: no step between the squares */
+            if (get8((uint16_t)(t - 1)) != 0)
+                return 0;
+            return arrive(to, dl, piece);
         }
-        /* 1AF5: the king: the square not attacked. */
-        r->ax = RW(r->bx + 0x480);
-        if (ch & 0x80)
-            r->ax = RW(r->bx + 0x300);
-        if (r->ax != 0)
-            return impossible(r);
-        set_lo(&r->cx, 0);
-        return arrive(r);
+        /* 1AF5: the king: to a square not attacked. */
+        uint16_t count = get16((uint16_t)(to + 0x480));
+        if (piece & 0x80)
+            count = get16((uint16_t)(to + 0x300));
+        if (count != 0)
+            return 0;
+        return arrive(to, dl, piece);
     }
     /* 1A89: a pawn: forwards for its side. */
-    uint8_t al = (uint8_t)(RB(r->di - 1) ^ ch);
-    set_lo(&r->ax, al);
-    if (!(al & 0x80))
-        return impossible(r);
-    if (lo(r->bx) == lo(r->dx)) {
-        /* A step straight on, to an empty square. */
-        cl = (uint8_t)((cl & 0x22) - 0x22);
-        set_lo(&r->cx, cl);
-        if (cl != 0)
-            return impossible(r);
-        cl = RB(r->bx);
-        set_lo(&r->cx, cl);
-        if (cl != 0)
-            return impossible(r);
-        return possible(r);
+    if (!((get8((uint16_t)(t - 1)) ^ piece) & 0x80))
+        return 0;
+    if ((uint8_t)to == dl) {
+        /* a step straight on, to an empty square */
+        if ((kinds & 0x22) != 0x22)
+            return 0;
+        return get8(to) == 0;
     }
-    /* 1AA3: a capture, or en passant on an empty square. */
-    cl = (uint8_t)((cl & 0x30) - 0x30);
-    set_lo(&r->cx, cl);
-    if (cl != 0)
-        return impossible(r);
-    cl = RB(r->bx);
-    set_lo(&r->cx, cl);
-    if (cl != 0)
-        return capture(r);
-    uint8_t dh = hi(r->dx);
-    al = (uint8_t)(0x40 + dh);
-    set_lo(&r->ax, al);
-    if (!(al & 0x80))
-        return impossible(r);
-    al = 0xE0 & dh;
-    set_lo(&r->ax, al);
-    set_lo(&r->bx, (uint8_t)((lo(r->bx) & 0x0E) + al));
-    r->ax = RW(0x5A6E);
-    set_hi(&r->ax, hi(r->ax) & 0x01);
-    if (hi(r->ax) == 0)
-        return impossible(r);
-    if (lo(r->ax) == lo(r->bx))
-        return possible(r);
-    return impossible(r);
+    /* 1AA3: a capture, or en passant to an empty square */
+    if ((kinds & 0x30) != 0x30)
+        return 0;
+    uint8_t there = get8(to);
+    if (there != 0)
+        return ((there ^ piece) & 0x80) != 0;
+    if (!((uint8_t)(0x40 + dh) & 0x80))
+        return 0;
+    uint8_t beside = (uint8_t)((to & 0x0E) + (dh & 0xE0));
+    uint16_t last = get16(V_LAST_MOVE);
+    if (!((last >> 8) & 0x01))
+        return 0;               /* the last move not a double step */
+    return (uint8_t)last == beside;
 }
 
 /* 19AE: castling: the squares between empty and not attacked, the rook
  * in place and unmoved. */
-static uint32_t castling(struct psion_regs *r)
+static int castling(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
 {
-    uint8_t dh = hi(r->dx), dl = lo(r->dx);
+    uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     if (dh & 0x10)
-        return impossible(r);
-    if (lo(r->bx) != dl)
-        return impossible(r);
-    uint8_t al = RB(0x5A71);
-    set_lo(&r->ax, al);
-    if (al & 0x80)
-        return impossible(r);
-    r->di = r->si;
-    r->si = r->bp;
-    r->bp = (hi(r->cx) & 0x80) ? 0x300 : 0x480;
+        return 0;
+    if ((uint8_t)to != dl)
+        return 0;
+    if (get8(0x5A71) & 0x80)
+        return 0;               /* in check */
+    uint16_t attacks = (piece & 0x80) ? 0x300 : 0x480;
+    uint16_t rook;
     if (dl < dh) {
-        /* Queen side, backwards. */
-        r->si = (uint16_t)(r->si - 2);
-        r->df = 1;
-        int bad = 0;
-        r->ax = lodsw(r);
-        r->ax |= RW(r->bp + r->si + 2);
-        if (r->ax != 0 || r->si != r->bx)
-            bad = 1;
-        if (!bad) {
-            r->ax = lodsw(r);
-            r->ax |= RW(r->bp + r->si + 2);
-            if (r->ax != 0)
-                bad = 1;
-        }
-        if (!bad) {
-            r->ax = lodsw(r);
-            if (r->ax != 0)
-                bad = 1;
-        }
-        r->df = 0;
-        if (bad) {
-            r->si = r->di;
-            return impossible(r);
-        }
+        /* the queen's side */
+        if ((get16((uint16_t)(from - 2)) | get16((uint16_t)(attacks + from - 2))) != 0 ||
+            (uint16_t)(from - 4) != to)
+            return 0;
+        if ((get16((uint16_t)(from - 4)) | get16((uint16_t)(attacks + from - 4))) != 0)
+            return 0;
+        if (get16((uint16_t)(from - 6)) != 0)
+            return 0;
+        rook = (uint16_t)(from - 8);
     } else {
-        r->si = (uint16_t)(r->si + 2);
-        r->ax = lodsw(r);
-        r->ax |= RW(r->bp + r->si - 2);
-        int bad = r->ax != 0 || r->si != r->bx;
-        if (!bad) {
-            r->ax = lodsw(r);
-            r->ax |= RW(r->bp + r->si - 2);
-            bad = r->ax != 0;
-        }
-        if (bad) {
-            r->si = r->di;
-            return impossible(r);
-        }
+        if ((get16((uint16_t)(from + 2)) | get16((uint16_t)(attacks + from + 2))) != 0 ||
+            (uint16_t)(from + 4) != to)
+            return 0;
+        if ((get16((uint16_t)(from + 4)) | get16((uint16_t)(attacks + from + 4))) != 0)
+            return 0;
+        rook = (uint16_t)(from + 6);
     }
-    /* 19FC: the rook. */
-    al = (uint8_t)(lo(r->ax) | RB(r->si));
-    set_lo(&r->ax, al);
-    if (al == 0 || (al & 0x35) != 0) {
-        if (al != 0)
-            set_lo(&r->ax, al & 0x35);
-        r->si = r->di;
-        return impossible(r);
-    }
-    set_lo(&r->ax, 0);
-    r->si = r->di;
-    return possible(r);
+    /* 19FC: the rook, unmoved */
+    uint8_t code = get8(rook);
+    return code != 0 && (code & 0x35) == 0;
 }
 
-/* 1A0F: a special move (bits 11h of DH): castling, or a pawn's double
- * step. */
-static uint32_t special(struct psion_regs *r)
+/* 1A0F: a special move: castling, or a pawn's double step. */
+static int special(uint16_t from, uint8_t piece, uint16_t move)
 {
-    set_lo(&r->bx, 0xEE & lo(r->dx));
-    uint8_t al = 0x3E & hi(r->ax);
-    set_lo(&r->ax, al);
-    if (al == 0)
-        return castling(r);
-    al &= 0x28;
-    set_lo(&r->ax, al);
-    if (al != 0x28)
-        return impossible(r);
-    uint8_t dh = hi(r->dx);
-    al = (uint8_t)(0x40 + dh);
-    set_lo(&r->ax, al);
-    if (al & 0x80)
-        return impossible(r);
-    r->di = (hi(r->cx) & 0x80) ? 0x40 : 0xFFC0;
-    r->di = (uint16_t)(r->di + r->bp);
-    uint8_t cl = RB(r->di);
-    set_lo(&r->cx, cl);
-    if (!EVEN(cl))
-        return impossible(r);
-    if (cl != 0)
-        return by_table(r);
-    if (r->bx != r->di)
-        return impossible(r);
+    uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
+    uint16_t to = (uint16_t)(0x5B00 | (dl & 0xEE));
+    if ((piece & 0x3E) == 0)
+        return castling(from, to, piece, move);
+    if ((piece & 0x28) != 0x28)
+        return 0;
+    if ((uint8_t)(0x40 + dh) & 0x80)
+        return 0;
+    uint16_t two = (uint16_t)(from + ((piece & 0x80) ? 0x40 : 0xFFC0));
+    uint8_t code = get8(two);
+    if (!psion_parity[code])
+        return 0;
+    if (code != 0)
+        return by_table(from, to, piece, move);
+    if (to != two)
+        return 0;
     if (dh & 0x10)
-        return impossible(r);
-    r->di = (uint16_t)(r->di - r->bp);
-    r->di = (uint16_t)((int16_t)r->di >> 1);
-    r->bp = (uint16_t)(r->bp + r->di);
-    cl = RB(r->bp);
-    set_lo(&r->cx, cl);
-    if (cl != 0)
-        return impossible(r);
-    if (lo(r->dx) != lo(r->bx))
-        return impossible(r);
-    return possible(r);
+        return 0;
+    uint16_t between = (uint16_t)(from + (uint16_t)((int16_t)(uint16_t)(two - from) >> 1));
+    if (get8(between) != 0)
+        return 0;
+    return dl == (uint8_t)to;
 }
 
-/* 1A51 */
+int move_possible(uint16_t move)
+{
+    uint8_t dh = (uint8_t)(move >> 8);
+    uint16_t from = (uint16_t)(0x5B00 | (dh & 0xEE));
+    uint8_t piece = get8(from);
+    if (piece == 0)
+        return 0;
+    if ((get8(V_SIDE) ^ piece) & 0x80)
+        return 0;
+    if ((uint8_t)from != dh)
+        return special(from, piece, move);
+    return by_table(from, (uint16_t)(0x5B00 | ((uint8_t)move & 0xEE)), piece, move);
+}
+
+/* 1A51 with Lang's registers: DX the move, kept if it can be played
+ * (ZF clear), else 0 (ZF set). */
 uint32_t psion_move_possible(struct psion_regs *r)
 {
-    r->bx = 0x5B00;
-    r->ax = 0x00EE;
-    uint8_t dh = hi(r->dx);
-    set_lo(&r->ax, (uint8_t)(0xEE & dh));
-    set_lo(&r->bx, lo(r->ax));
-    uint8_t piece = RB(r->bx);
-    set_hi(&r->ax, piece);
-    if (piece == 0)
-        return impossible(r);
-    uint8_t al = (uint8_t)(RB(0x5A72) ^ piece);
-    set_lo(&r->ax, al);
-    if (al & 0x80)
-        return impossible(r);
-    set_hi(&r->cx, piece);
-    r->bp = r->bx;
-    int is_special = lo(r->bx) != dh;
-    set_lo(&r->bx, 0xEE);
-    if (is_special)
-        return special(r);
-    set_lo(&r->bx, (uint8_t)(0xEE & lo(r->dx)));
-    return by_table(r);
+    if (!move_possible(r->dx))
+        r->dx = 0;
+    r->cf = 0;
+    r->zf = r->dx == 0;
+    r->sf = (uint8_t)(r->dx >> 15);
+    r->pf = psion_parity[(uint8_t)r->dx];
+    return HAND_RET;
 }

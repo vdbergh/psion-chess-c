@@ -41926,7 +41926,7 @@ static uint32_t f_1A51(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_move_possible, r);
-    return check_handwritten(0x1A51, f_1A51_lifted, psion_move_possible, r, cont, 1, 0x1FFF);
+    return check_handwritten(0x1A51, f_1A51_lifted, psion_move_possible, r, cont, 1, 0x298);
 #else
     (void)cont;
     return call_hand(psion_move_possible, r);
@@ -49795,7 +49795,7 @@ uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)
         case 0x1A51:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x1A51, f_1A51_lifted, psion_move_possible, r, ret, 2, 0x1FFF);
+                return check_handwritten(0x1A51, f_1A51_lifted, psion_move_possible, r, ret, 2, 0x298);
 #endif
             return psion_move_possible(r);
         case 0x1B1D:

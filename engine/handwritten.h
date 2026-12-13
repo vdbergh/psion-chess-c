@@ -123,6 +123,7 @@ uint32_t psion_check_and_bound(struct psion_regs *r);    /* 163A */
 /* engine/ply.c: per-ply helpers of the search. */
 uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry); /* 17BC */
 void ply_schedule(void);                                 /* 195B */
+int move_possible(uint16_t move);                         /* 1A51 */
 uint32_t psion_move_possible(struct psion_regs *r);      /* 1A51 */
 
 /* engine/tables.c: the set-up of the evaluation's tables. */
