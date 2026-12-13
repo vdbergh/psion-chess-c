@@ -93,10 +93,10 @@
   search). It takes a few minutes.
 
   A hook of `--trace` (`psion_trace()`, for the adapter) at the entry
-  of a hand-written routine is called by its wrapper, once per call,
-  and not by the lifted body: in the check, the two runs would both
-  call it, and the adapter may run Psion's clock from it. Inside the
-  check's runs it is left out.
+  of a hand-written routine is called by its wrapper before the
+  hand-written version, and by the lifted body for the lifted one,
+  once per call either way; it is left out inside the check's two runs
+  (the adapter may run Psion's clock from it).
 
   A hand-written routine is one of two kinds:
   - **"ret"**, a routine that returns. Its C function returns the

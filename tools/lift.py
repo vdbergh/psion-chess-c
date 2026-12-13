@@ -48,7 +48,11 @@ STOPS = "055C,075C,2591,2597,240B,241D,2420,244A,244D,252F,2532,2606,25D2"
 # (the threaded code of docs/stack.md, pattern 2): the C function returns
 # HAND_JUMP | the target, and f_xxxx jumps there as the lifted code would.
 # For the check, the lifted version is called with cont = HAND_STOP, and
-# then returns at its indirect jumps too.
+# then returns at its indirect jumps too. Kind "search": a part of the
+# search, whose calls reach the clock and the keyboard, so it is not
+# checked call by call (tests/handdiff.sh compares whole searches); it
+# returns the address its ret pops, or HAND_JUMP | the target of a
+# non-local exit, where f_xxxx goes on in the lifted code.
 HANDWRITTEN = {
     0x30B0: ("psion_gen_moves", "ret"),
     0x30B4: ("psion_gen_moves_except", "ret"),
@@ -151,6 +155,7 @@ HANDWRITTEN = {
     0x18FC: ("psion_ply_margin_23", "ret"),
     0x1919: ("psion_ply_margin_44", "ret"),
     0x1934: ("psion_ply_margin_96", "ret"),
+    0x0D92: ("psion_subsearch", "search"),
 }
 
 
@@ -600,9 +605,14 @@ class FuncLifter(Lifter):
                     bit = sorted(self.stops).index(a)
                     self.emit(f"if (stops_ & (1u << {bit})) {{ SAVE; return STOPPED | 0x{a:04X}; }}")
                     self.emit(f"B_{a:04X}:")
-                if a in self.trace and a not in HANDWRITTEN:
+                if a in self.trace:
                     self.emit("#ifdef PSION_TRACE")
-                    self.emit(f"SAVE; psion_trace(0x{a:04X}, r); LOAD;")
+                    if a in HANDWRITTEN:
+                        # Not in the check's two runs (see the wrapper).
+                        self.emit("#ifdef PSION_CHECK_HANDWRITTEN")
+                        self.emit("if (!reference_ && !hand_)")
+                        self.emit("#endif")
+                    self.emit(f"{{ SAVE; psion_trace(0x{a:04X}, r); LOAD; }}")
                     self.emit("#endif")
                 try:
                     self.lift(ins)
@@ -915,29 +925,39 @@ def write_functions(lifter, path):
             cfn, kind = HANDWRITTEN[e]
             f.write(f"\n/* Routine {e:04X}, rewritten by hand: {cfn}(). */\n"
                     f"static uint32_t {fn}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
-                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n")
-            if e in lifter.trace:
-                # The hook at the routine's entry runs once per call, here
-                # rather than in the lifted body, so that the check's two
-                # runs do not both call it (it reaches the adapter, which
-                # may run the clock). Inside a check's runs it is left out.
-                f.write("#ifdef PSION_TRACE\n"
-                        "#ifdef PSION_CHECK_HANDWRITTEN\n"
-                        "    if (!reference_ && !hand_)\n"
-                        "#endif\n"
-                        f"        psion_trace(0x{e:04X}, r);\n"
-                        "#endif\n")
-            f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
+                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n"
+                    "#ifdef PSION_CHECK_HANDWRITTEN\n"
                     f"    if (reference_)\n        return {fn}_lifted(r, 0, cont);\n"
                     "#elif defined(PSION_ACCESS)\n"
                     f"    if (psion_lifted_only)\n        return {fn}_lifted(r, 0, cont);\n"
                     "#endif\n")
+            if e in lifter.trace:
+                # The hook at the routine's entry, for the hand-written
+                # version (the lifted body has its own): once per call, so
+                # not in the check's two runs (it reaches the adapter,
+                # which may run the clock).
+                f.write("#ifdef PSION_TRACE\n"
+                        "#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        "    if (!hand_)\n"
+                        "#endif\n"
+                        f"        psion_trace(0x{e:04X}, r);\n"
+                        "#endif\n")
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"    if (hand_)\n        return {cfn}(r);\n"
                         f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont);\n"
                         "#else\n    (void)cont;\n"
                         f"    return {cfn}(r);\n#endif\n}}\n")
+            elif kind == "search":
+                # Not checked call by call (its calls reach the clock and
+                # the keyboard): tests/handdiff.sh compares whole searches.
+                # A non-local exit returns HAND_JUMP | target.
+                f.write(f"    uint32_t res = {cfn}(r);\n"
+                        "    if (res & HAND_JUMP) {\n"
+                        "        uint16_t t = (uint16_t)res;\n"
+                        "        if (t == cont)\n            return t;\n"
+                        "        return enter(t, r, cont);\n    }\n"
+                        "    return res;\n}\n")
             else:
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"    uint32_t res = hand_ ? {cfn}(r)\n"

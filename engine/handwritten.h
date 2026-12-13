@@ -164,4 +164,8 @@ uint32_t psion_ply_margin_23(struct psion_regs *r);      /* 18FC */
 uint32_t psion_ply_margin_44(struct psion_regs *r);      /* 1919 */
 uint32_t psion_ply_margin_96(struct psion_regs *r);      /* 1934 */
 
+/* engine/search.c: the search (not checked call by call; see
+ * tests/handdiff.sh). */
+uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
+
 #endif

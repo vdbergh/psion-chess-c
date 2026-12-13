@@ -174,8 +174,12 @@ check, and are not in the source.
        (`173B`), so they go with it. For the search, whose calls reach
        the clock and the keyboard, `make handdiff` compares whole
        recorded searches make by make (all of memory and the
-       registers), the hand-written code against the lifted. Next: the
-       search
+       registers), the hand-written code against the lifted. The
+       sub-search (`0D92`, `engine/search.c`): *done*; parts of the
+       search are a kind of their own (`search` in `HANDWRITTEN`): not
+       checked call by call, and a non-local exit returns
+       `HAND_JUMP | target`, where the lifted code goes on. Next: the
+       rest of the search
        (`0D92`..`174A`), the per-ply routines and the driver (`0FFD`);
        then the change to an explicit undo stack and C frames, as one
        step.
