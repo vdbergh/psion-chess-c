@@ -417,4 +417,10 @@ Of the 207 routines, 95 are clean. The other 112 are covered as follows:
   search's frames, because they share the machine stack. The
   validation must then leave out the stack's memory (around `947C`
   downwards) and compare the undo data and frames by their meaning.
+  Before that, make and unmake can be rewritten alone if they keep
+  Lang's stack layout exactly (the return address in `5A4C`, the
+  6-byte records, the return through `[5A4C]`): then they leave memory
+  as the lifted code does, and the check of each call still applies.
+  The change of layout (an explicit undo stack and C frames) comes
+  after, as one step.
 - **Last, or never:** pattern 6.

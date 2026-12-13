@@ -158,13 +158,17 @@ check, and are not in the source.
        pawns and the files, `3D55`..`3F76`, `3F9D`, `40EA`, `4148`,
        `engine/pawns.c`; the random numbers, the repetitions and a
        piece's origin for the book, `4186`..`4206`, `4373`,
-       `engine/repeat.c`): *done*. Next: the rest of the
-       clean routines of the upper code (`3679`..`43C9`: the king
-       tables, the book, the repetitions; the list: `tools/regsig.py`;
-       done ones are in `HANDWRITTEN` in `tools/lift.py`), then make,
-       unmake and the search's frames together. The clean routines of
-       the display and the keys (`0822`, `0844`, `0CC6`, `266F`,
-       `2706`) stay lifted.
+       `engine/repeat.c`): *done*. That is all the clean routines of
+       the engine (the list: `tools/regsig.py`; done ones are in
+       `HANDWRITTEN` in `tools/lift.py`); those of the display and
+       the keys (`036F`..`04AD`, `0822`, `0844`, `0CC6`, `22A0`,
+       `266F`, `2706`) stay lifted.
+     - next, make (`1C5C`) and unmake (`1FB8`), keeping Lang's stack
+       layout exactly, so that the check of each call applies (see
+       [stack.md](stack.md#order-for-phase-6b)); then the search
+       (`0D92`..`174A`), the per-ply routines and the driver (`0FFD`);
+       then the change to an explicit undo stack and C frames, as one
+       step.
 
      The check compares memory, the registers, and how each byte was
      first accessed (read or written), so it also catches a difference
