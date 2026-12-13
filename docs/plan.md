@@ -274,7 +274,13 @@ check, and are not in the source.
      counts the lifted functions that run (`$PSION_LIFTED_COVERAGE`):
      in the recorded searches, only the board's set-up from the
      adapter's position (`3407`, `3483`, and `1F16` from there), the
-     root list (`0D8C`), the book (`4249`) and the host's routines.
+     root list (`0D8C`), the book (`4249`) and the host's routines. The
+     tables the set-up builds (`engine/tables.c`, `kings.c`, `pawns.c`)
+     as C functions of their parameters, and the set-up without
+     registers; checked through the check of `3679` (it compares the
+     bytes read as well: the C code reads memory as Lang's does where
+     it differs, a word at a time on the board, both kings' squares).
+     `361C` keeps Lang's registers for the game loop.
 
 ## Open questions
 
