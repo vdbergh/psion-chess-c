@@ -96,7 +96,12 @@ void psion_access(uint16_t a, int write)
  * account 7268 (the search adds the clock count to it; used only by
  * the time management of the timed levels, not at Infinite). The port
  * runs the clock at the polls, DOSBox at any instruction, so the two
- * lose a tick differently now and then (see docs/lifter.md). */
+ * lose a tick differently now and then (see docs/lifter.md). And the
+ * move lists and the stack (8000..947B, as tests/filter_diffs.py): a
+ * search builds its own lists, and what it reads there before writing is
+ * dead data, which in DOSBox the timer interrupt's frames sometimes
+ * overwrite (the reads at 8FD0..8FD5 that made the self-play step fail
+ * now and then). */
 static unsigned inputs_diff(const uint8_t *pre, const uint8_t *snap)
 {
     unsigned n = 0;
@@ -104,6 +109,8 @@ static unsigned inputs_diff(const uint8_t *pre, const uint8_t *snap)
         if (first_access[a] != 1 || pre[a] == snap[a])
             continue;
         if (a == 0x5A7C || a == 0x5A7D || a == 0x7268 || a == 0x7269)
+            continue;
+        if (a >= 0x8000 && a <= 0x947B)
             continue;
         if (n++ < 20)
             printf("  input %04X: %02X, recorded %02X\n", a, pre[a], snap[a]);
