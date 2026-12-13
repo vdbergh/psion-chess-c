@@ -141,6 +141,8 @@ HANDWRITTEN = {
     0x41B5: ("psion_repetition_here", "ret"),
     0x41BC: ("psion_repetition", "ret"),
     0x4373: ("psion_origin_square", "ret"),
+    0x1C5C: ("psion_make", "ret"),
+    0x1FB8: ("psion_unmake", "ret"),
 }
 
 
@@ -590,7 +592,7 @@ class FuncLifter(Lifter):
                     bit = sorted(self.stops).index(a)
                     self.emit(f"if (stops_ & (1u << {bit})) {{ SAVE; return STOPPED | 0x{a:04X}; }}")
                     self.emit(f"B_{a:04X}:")
-                if a in self.trace:
+                if a in self.trace and a not in HANDWRITTEN:
                     self.emit("#ifdef PSION_TRACE")
                     self.emit(f"SAVE; psion_trace(0x{a:04X}, r); LOAD;")
                     self.emit("#endif")
@@ -901,8 +903,19 @@ def write_functions(lifter, path):
             cfn, kind = HANDWRITTEN[e]
             f.write(f"\n/* Routine {e:04X}, rewritten by hand: {cfn}(). */\n"
                     f"static uint32_t {fn}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
-                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n"
-                    "#ifdef PSION_CHECK_HANDWRITTEN\n"
+                    f"    if (at)\n        return {fn}_lifted(r, at, cont);\n")
+            if e in lifter.trace:
+                # The hook at the routine's entry runs once per call, here
+                # rather than in the lifted body, so that the check's two
+                # runs do not both call it (it reaches the adapter, which
+                # may run the clock). Inside a check's runs it is left out.
+                f.write("#ifdef PSION_TRACE\n"
+                        "#ifdef PSION_CHECK_HANDWRITTEN\n"
+                        "    if (!reference_ && !hand_)\n"
+                        "#endif\n"
+                        f"        psion_trace(0x{e:04X}, r);\n"
+                        "#endif\n")
+            f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                     f"    if (reference_)\n        return {fn}_lifted(r, 0, cont);\n"
                     "#endif\n")
             if kind == "ret":

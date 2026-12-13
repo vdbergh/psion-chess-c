@@ -149,4 +149,9 @@ uint32_t psion_repetition_here(struct psion_regs *r);    /* 41B5 */
 uint32_t psion_repetition(struct psion_regs *r);         /* 41BC */
 uint32_t psion_origin_square(struct psion_regs *r);      /* 4373 */
 
+/* engine/makemove.c: make and unmake, with Lang's undo blocks on the
+ * stack. */
+uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
+uint32_t psion_unmake(struct psion_regs *r);             /* 1FB8 */
+
 #endif

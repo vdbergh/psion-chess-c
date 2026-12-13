@@ -82,6 +82,12 @@
     (`psion_watch_save()`, `psion_watch_restore()`), so that both runs
     see the same.
 
+  A hook of `--trace` (`psion_trace()`, for the adapter) at the entry
+  of a hand-written routine is called by its wrapper, once per call,
+  and not by the lifted body: in the check, the two runs would both
+  call it, and the adapter may run Psion's clock from it. Inside the
+  check's runs it is left out.
+
   A hand-written routine is one of two kinds:
   - **"ret"**, a routine that returns. Its C function returns the
     address its `ret` pops.

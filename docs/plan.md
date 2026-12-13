@@ -163,9 +163,12 @@ check, and are not in the source.
        `HANDWRITTEN` in `tools/lift.py`); those of the display and
        the keys (`036F`..`04AD`, `0822`, `0844`, `0CC6`, `22A0`,
        `266F`, `2706`) stay lifted.
-     - next, make (`1C5C`) and unmake (`1FB8`), keeping Lang's stack
-       layout exactly, so that the check of each call applies (see
-       [stack.md](stack.md#order-for-phase-6b)); then the search
+     - make (`1C5C`) and unmake (`1FB8`), keeping Lang's stack layout
+       exactly, so that the check of each call applies (see
+       [stack.md](stack.md#order-for-phase-6b)): *done*,
+       `engine/makemove.c`. The adapter's hook at make (`psion_trace`)
+       is now called by the routine's wrapper, once per make. Next: the
+       search
        (`0D92`..`174A`), the per-ply routines and the driver (`0FFD`);
        then the change to an explicit undo stack and C frames, as one
        step.
