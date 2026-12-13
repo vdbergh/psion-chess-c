@@ -25,13 +25,15 @@
  * 5. The score (2C4A..2CDD), returned in BP, with flags for the move
  *    written into its move-list entry.
  *
- * The memory and all the registers at the return are those of Lang's
- * code, so this works on the registers as they are, in *r. Built with
- * -DPSION_CHECK_HANDWRITTEN, every call runs both versions and compares
- * them (see tools/lift.py).
+ * Readable C: the sections pass the score and their results as values.
+ * The memory, and the registers the search reads (BP, DI, CX, SI, BX,
+ * DX: see score()), are those of Lang's code; the check of each call
+ * compares those (the evaluation's entry, 2974, names them in
+ * tools/lift.py).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -42,19 +44,6 @@
  * board's border squares have even parity, pieces odd. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
-/* The halves of a register. */
-static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-static void swap16(uint16_t *a, uint16_t *b) { uint16_t t = *a; *a = *b; *b = t; }
-
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
 static uint16_t pop(struct psion_regs *r)
 {
     uint16_t v = RW(r->sp);
@@ -62,709 +51,536 @@ static uint16_t pop(struct psion_regs *r)
     return v;
 }
 
-static uint16_t lodsw(struct psion_regs *r)
-{
-    uint16_t v = RW(r->si);
-    r->si = (uint16_t)(r->si + 2);
-    return v;
-}
-
-static uint8_t lodsb(struct psion_regs *r)
-{
-    uint8_t v = RB(r->si);
-    r->si = (uint16_t)(r->si + 1);
-    return v;
-}
-
-/* sub [a],v (a word). */
-static void sub_word(uint16_t a, uint16_t v)
-{
-    WW(a, RW(a) - v);
-}
-
-/* 2E20: 1B69 for the square at DI, with BX, CX, DX, DI kept (on the
- * stack, as Lang's code does). Called from `ret`'s caller. */
-static void call_2E20(struct psion_regs *r, uint16_t ret)
-{
-    (void)ret;
-    push(r, r->bx);
-    push(r, r->cx);
-    push(r, r->dx);
-    push(r, r->di);
-    r->bx = r->di;
-    psion_lifted_call(0x1B69, 0x2E29, r);
-    r->di = pop(r);
-    r->dx = pop(r);
-    r->cx = pop(r);
-    r->bx = pop(r);
-}
-
 /* --- 2. The work list --------------------------------------------- */
 
-/* 2993: a pinned slider. Its steps (a word, then bytes, ending in 0),
- * except along the pin (CL), in both directions. */
-static void item_slider(struct psion_regs *r)
+/* A pinned piece's attacks, except along its pin, come off its side's
+ * attack table: the weight is subtracted at each square it attacks.
+ * at is the piece's square (an address in the board at 5B00). */
+
+static void unpin_hit(uint16_t sq, uint16_t table, uint16_t weight)
 {
-    swap16(&r->si, &r->ax);
-    uint8_t cl = lo(r->cx);
-    if (cl & 0x80)
-        set_lo(&r->cx, (uint8_t)-cl);
-    r->ax = lodsw(r);
+    set16((uint16_t)(sq + table), (uint16_t)(get16((uint16_t)(sq + table)) - weight));
+}
+
+/* 2993: a pinned slider. Its steps: the first as a word, the others as
+ * bytes, ending in 0; along each, both ways, the first square that is not
+ * empty. A step equal to the pin's (either sign) is skipped. Lang's code
+ * walks with the step in AL and ORs the board's bytes into AH, so a first
+ * step stored as a negative word stops after one square. */
+static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
+                         uint16_t weight, uint8_t pin)
+{
+    if (pin & 0x80)
+        pin = (uint8_t)-pin;
+    uint16_t step = get16(steps);
+    steps = (uint16_t)(steps + 2);
+    uint16_t sq = at;
     for (;;) {
-        if (lo(r->ax) != lo(r->cx)) {
-            uint8_t ah;
+        if ((uint8_t)step != pin) {
+            uint8_t hit;
             do {
-                r->bx = (uint16_t)(r->bx + r->ax);
-                ah = hi(r->ax) | RB(r->bx);
-                set_hi(&r->ax, ah);
-            } while (ah == 0);
-            if (!EVEN(ah))
-                sub_word((uint16_t)(r->bx + r->di), r->dx);
-            r->ax = (uint16_t)(int16_t)(int8_t)lo(r->ax);   /* cbw */
-            r->bx = (uint16_t)(r->bx - r->ax);
-            set_lo(&r->bx, hi(r->cx));
+                sq = (uint16_t)(sq + step);
+                hit = (uint8_t)((step >> 8) | get8(sq));
+                step = (uint16_t)((step & 0xFF) | hit << 8);
+            } while (hit == 0);
+            if (!EVEN(hit))
+                unpin_hit(sq, table, weight);
+            step = (uint16_t)(int16_t)(int8_t)step;
+            sq = (uint16_t)(((sq - step) & 0xFF00) | (at & 0xFF));
             do {
-                r->bx = (uint16_t)(r->bx - r->ax);
-                ah = hi(r->ax) | RB(r->bx);
-                set_hi(&r->ax, ah);
-            } while (ah == 0);
-            if (!EVEN(ah))
-                sub_word((uint16_t)(r->bx + r->di), r->dx);
-            r->ax = (uint16_t)(int16_t)(int8_t)lo(r->ax);   /* cbw */
-            r->bx = (uint16_t)(r->bx + r->ax);
-            set_lo(&r->bx, hi(r->cx));
+                sq = (uint16_t)(sq - step);
+                hit = (uint8_t)((step >> 8) | get8(sq));
+                step = (uint16_t)((step & 0xFF) | hit << 8);
+            } while (hit == 0);
+            if (!EVEN(hit))
+                unpin_hit(sq, table, weight);
+            step = (uint16_t)(int16_t)(int8_t)step;
+            sq = (uint16_t)(((sq + step) & 0xFF00) | (at & 0xFF));
         }
-        set_lo(&r->ax, lodsb(r));
-        if (lo(r->ax) == 0)
+        uint8_t next = get8(steps);
+        steps = (uint16_t)(steps + 1);
+        step = (uint16_t)((step & 0xFF00) | next);
+        if (next == 0)
             return;
     }
 }
 
-/* 29C4: a pinned knight: all its steps (from 42h before it). */
-static void item_knight(struct psion_regs *r)
+/* 29C4: a pinned knight: the squares of its steps (bytes, from 42h before
+ * it, ending in 0). */
+static void unpin_knight(uint16_t at, uint16_t table, uint16_t steps, uint16_t weight)
 {
-    swap16(&r->si, &r->ax);
-    set_hi(&r->ax, 0);
-    r->bx = (uint16_t)(r->bx - 0x42);
+    uint16_t sq = (uint16_t)(at - 0x42);
     for (;;) {
-        uint8_t ah = hi(r->ax) | RB(r->bx);
-        set_hi(&r->ax, ah);
-        if (ah != 0) {
-            if (!EVEN(ah))
-                sub_word((uint16_t)(r->bx + r->di), r->dx);
-            set_hi(&r->ax, 0);
-        }
-        set_lo(&r->ax, lodsb(r));
-        if (lo(r->ax) == 0) {
-            r->bx = 0x5B00;
+        uint8_t hit = get8(sq);
+        if (hit != 0 && !EVEN(hit))
+            unpin_hit(sq, table, weight);
+        uint8_t step = get8(steps);
+        steps = (uint16_t)(steps + 1);
+        if (step == 0)
             return;
-        }
-        r->bx = (uint16_t)(r->bx + r->ax);
+        sq = (uint16_t)(sq + step);
     }
 }
 
-/* 29DF: a pinned pawn: its two captures, except along the pin. */
-static void item_pawn(struct psion_regs *r)
+/* 29DF: a pinned pawn: its two captures (the steps s and s + 4; s is the
+ * word in the piece's row itself), except one along the pin (either
+ * sign). */
+static void unpin_pawn(uint16_t at, uint16_t table, uint16_t step,
+                       uint16_t weight, uint8_t pin)
 {
-    r->bx = (uint16_t)(r->bx + r->ax);
-    uint8_t cl = lo(r->cx);
-    int second = 1;
-    if (lo(r->ax) != cl) {
-        cl = (uint8_t)-cl;
-        set_lo(&r->cx, cl);
-        if (lo(r->ax) != cl) {
-            uint8_t ch = RB(r->bx);
-            set_hi(&r->cx, ch);
-            if (ch != 0 && !EVEN(ch))
-                sub_word((uint16_t)(r->bx + r->di), r->dx);
-            r->ax = (uint16_t)(r->ax + 4);
-            if (lo(r->ax) == cl)
-                return;
-            cl = (uint8_t)-cl;
-            set_lo(&r->cx, cl);
-            if (lo(r->ax) == cl)
-                return;
-            second = 1;
-        }
+    uint16_t sq = (uint16_t)(at + step);
+    uint8_t s = (uint8_t)step;
+    if (s != pin && s != (uint8_t)-pin) {
+        uint8_t hit = get8(sq);
+        if (hit != 0 && !EVEN(hit))
+            unpin_hit(sq, table, weight);
+        s = (uint8_t)(s + 4);
+        if (s == (uint8_t)-pin || s == pin)
+            return;
     }
-    if (second) {
-        r->bx = (uint16_t)(r->bx + 4);
-        uint8_t al = RB(r->bx);
-        set_lo(&r->ax, al);
-        if (al != 0 && !EVEN(al))
-            sub_word((uint16_t)(r->bx + r->di), r->dx);
-    }
+    sq = (uint16_t)(sq + 4);
+    uint8_t hit = get8(sq);
+    if (hit != 0 && !EVEN(hit))
+        unpin_hit(sq, table, weight);
 }
 
-/* 2A27..2A39, 2A11: the items on the stack, down to the zero that 2974
- * pushed. An item is a square (high byte) and the pin's step (low). If
- * the same square comes again further down, the item is dropped and the
- * other gets step 1. */
-static void work_list(struct psion_regs *r, uint16_t first)
+/* 2A27..2A39, 2A11: the pinned pieces the sliders found, pushed on the
+ * stack down to the zero that 2974 pushed: a square (high byte) and the
+ * pin's step (low). If the same square comes again further down, the item
+ * is dropped and the other gets step 1. Each piece's row in the table at
+ * 077E (by its type) gives its attack table, its steps, its handler and
+ * the weight of an attack. */
+static void work_list(struct psion_regs *r)
 {
-    r->cx = first;
-    while (r->cx != 0) {
-        /* 2A2A: look for the same square further down. */
-        r->si = r->sp;
+    uint16_t item = pop(r);
+    while (item != 0) {
+        uint16_t p = r->sp;
         int dup = 0;
         for (;;) {
-            r->ax = lodsw(r);
-            if (r->ax == 0)
+            uint16_t w = get16(p);
+            p = (uint16_t)(p + 2);
+            if (w == 0)
                 break;
-            if (hi(r->ax) == hi(r->cx)) {
-                WB(r->si - 2, 1);
+            if ((w >> 8) == (item >> 8)) {
+                set8((uint16_t)(p - 2), 1);
                 dup = 1;
                 break;
             }
         }
         if (!dup) {
-            /* 2A11: the piece's row in the table at 077E. */
-            set_lo(&r->bx, hi(r->cx));
-            r->ax = (uint16_t)((0xB8 & RB(r->bx)) + 0x077E);
-            swap16(&r->si, &r->ax);
-            r->ax = lodsw(r);
-            swap16(&r->di, &r->ax);         /* the attack table */
-            r->ax = lodsw(r);               /* the steps */
-            r->dx = RW(r->si + 2);          /* the weight */
-            switch (RW(r->si)) {
+            uint16_t at = (uint16_t)(0x5B00 | (item >> 8));
+            uint8_t pin = (uint8_t)item;
+            uint16_t row = (uint16_t)((get8(at) & 0xB8) + 0x077E);
+            uint16_t table = get16(row), steps = get16((uint16_t)(row + 2));
+            uint16_t handler = get16((uint16_t)(row + 4));
+            uint16_t weight = get16((uint16_t)(row + 6));
+            switch (handler) {
             case 0x2993:
-                item_slider(r);
+                unpin_slider(at, table, steps, weight, pin);
                 break;
             case 0x29C4:
-                item_knight(r);
+                unpin_knight(at, table, steps, weight);
                 break;
             case 0x29DF:
-                item_pawn(r);
+                unpin_pawn(at, table, steps, weight, pin);
                 break;
             default:
-                psion_fault(RW(r->si), "evaluation: unknown item handler");
+                psion_fault(handler, "evaluation: unknown item handler");
             }
         }
-        r->cx = pop(r);
+        item = pop(r);
     }
 }
 
 /* --- 1. King safety ----------------------------------------------- */
 
-/* 2CEA: the king is in check: 1B69 on the side's pieces (AX: the head
- * of its list). */
-static void in_check(struct psion_regs *r)
+/* Whether a piece of the list at head (its head, 5A48 or 5A4A) attacks
+ * the square at: 1B69. Returns 1 and the attacker's slot (low byte). */
+static int attacked_by(struct psion_regs *r, uint16_t head, uint16_t at, uint8_t *slot)
 {
+    r->ax = head;
+    r->bx = at;
     psion_lifted_call(0x1B69, 0x2CED, r);
-    swap16(&r->dx, &r->ax);
-    set_hi(&r->ax, 0x80);
-    WW(0x0708, r->ax);
+    *slot = (uint8_t)r->dx;
+    return !r->zf;
 }
 
-static void king_attacked(struct psion_regs *r, int bonus)
+/* The king of the side that has just moved: the score (for the side to
+ * move: halved by the phase's shift first) gets 2 less if the king is
+ * attacked at all, and 8 more against it if by more than the sliders'
+ * x-rays (the bits 15h of the count) or by more than one piece; else
+ * 0708 notes the check and the checking piece's slot. */
+static uint16_t king_safety(struct psion_regs *r, uint16_t score)
 {
-    r->bp = (uint16_t)(r->bp + bonus);
-    r->ax = 0x9001;
-    WW(0x0708, r->ax);
-}
-
-static void king_safety(struct psion_regs *r)
-{
-    uint8_t al = RB(0x5A72);
-    set_lo(&r->ax, al);
-    uint8_t cl = al & 3;
-    set_lo(&r->cx, cl);
-    r->bp = (uint16_t)((int16_t)r->bp >> cl);   /* sar bp,cl */
-    if (!(al & 0x80)) {
-        /* White to move: the black king, at 67DE. */
-        uint16_t k = RW(0x67DE);
-        r->ax = r->bx;
-        r->bx = k;
-        al = (uint8_t)(RB(r->bx + 0x300) + RB(r->bx + 0x180));
-        set_lo(&r->ax, al);
-        if (al == 0)
-            return;
-        r->bp = (uint16_t)(r->bp + 2);
-        uint8_t ah = RB(r->bx + 0x180);
-        set_hi(&r->ax, ah);
-        if (ah == 0)
-            goto mark;
-        /* 2CDE */
-        if (EVEN(ah & 0x15))
-            { king_attacked(r, 8); return; }
-        ah = (uint8_t)(ah - al);
-        set_hi(&r->ax, ah);
-        if (ah != 0)
-            { king_attacked(r, 8); return; }
-        r->ax = RW(0x5A48);
-        { in_check(r); return; }
-    } else {
-        /* Black to move: the white king, at 675E. */
-        uint16_t k = RW(0x675E);
-        r->ax = r->bx;
-        r->bx = k;
-        al = (uint8_t)(RB(r->bx + 0x480) + RB(r->bx + 0x190));
-        set_lo(&r->ax, al);
-        if (al == 0)
-            return;
-        r->bp = (uint16_t)(r->bp - 2);
-        uint8_t ah = RB(r->bx + 0x190);
-        set_hi(&r->ax, ah);
-        if (ah == 0)
-            goto mark;
-        /* 2D02 */
-        if (EVEN(ah & 0x15))
-            { king_attacked(r, -8); return; }
-        ah = (uint8_t)(ah - al);
-        r->ax = RW(0x5A4A);
-        if (ah == 0)
-            { in_check(r); return; }
-        { king_attacked(r, -8); return; }
+    uint8_t side = get8(V_SIDE);
+    score = (uint16_t)((int16_t)score >> (side & 3));
+    int white_to_move = !(side & 0x80);
+    /* The other side's king, and the side to move's attacks on it: all
+     * of them (300h/480h) and the direct ones (180h/190h). */
+    uint16_t king = get16(white_to_move ? 0x67DE : 0x675E);
+    uint8_t direct = get8((uint16_t)(king + (white_to_move ? 0x180 : 0x190)));
+    uint8_t all = (uint8_t)(get8((uint16_t)(king + (white_to_move ? 0x300 : 0x480))) + direct);
+    int sgn = white_to_move ? 1 : -1;
+    r->bx = king;
+    if (all == 0)
+        return score;
+    score = (uint16_t)(score + 2 * sgn);
+    if (direct == 0) {
+        set8(0x0709, 0x80);
+        return score;
     }
-mark:
-    set_lo(&r->ax, 0x80);
-    WB(0x0709, 0x80);
+    if (EVEN(direct & 0x15) || (uint8_t)(direct - all) != 0) {
+        score = (uint16_t)(score + 8 * sgn);
+        set16(0x0708, 0x9001);
+        return score;
+    }
+    uint8_t slot;
+    attacked_by(r, get16(white_to_move ? 0x5A48 : 0x5A4A), king, &slot);
+    set16(0x0708, (uint16_t)(0x8000 | slot));
+    return score;
 }
 
 /* --- 3. The pawn structure ---------------------------------------- */
 
-/* 2D13..2D94 (white) and 2D96..2E18 (black): the pawns on the seventh
- * rank, in the masks BL (white, from 5A5D) and CL (black, from 5A52),
- * one bit per file. */
-static void seventh_rank(struct psion_regs *r, int black)
+/* 2D13..2D94 (white) and 2D96..2E18 (black): the side's pawns on the
+ * seventh rank, mask: one bit per file, from h (bit 7) down. For each,
+ * the square ahead (sq, walking from h8 or h1 down two bytes a file; Lang's
+ * code does not move on for a set bit right after one just handled):
+ * - empty, the side to move's opponent's pawn: 6 (or 6 + 32 if the square
+ *   is not attacked, by 1B69 with the pawn taken off) if one of the side's
+ *   pieces can stop it, else 72 if the square is safe;
+ * - empty, the side to move's own pawn: 72 if it can promote safely;
+ * - occupied: 72 on conditions of the attack tables.
+ * All against the side, or for it (sgn). */
+static uint16_t seventh_rank(struct psion_regs *r, uint16_t score, uint8_t mask,
+                             int black, uint8_t side)
 {
-    uint8_t bl = black ? lo(r->cx) : lo(r->bx);
-    set_lo(&r->bx, bl);
-    if (bl == 0)
-        return;
-    r->di = black ? 0x5B0E : 0x5BEE;
-    /* The set bits from the highest down. DI goes down two bytes for each
-     * bit skipped on the way to a set one (2D1C), but not for a set bit
-     * that follows one just handled (2D92: Lang's code handles it at the
-     * same DI). */
+    if (mask == 0)
+        return score;
+    uint16_t sq = black ? 0x5B0E : 0x5BEE;
+    int sgn = black ? 1 : -1;
+    uint16_t own = black ? 0x480 : 0x300, opp = black ? 0x300 : 0x480;
+    int to_move = black ? !(side & 0x80) : (side & 0x80) != 0;
     for (;;) {
-        while (!(bl & 0x80)) {
-            r->di = (uint16_t)(r->di - 2);
-            bl = (uint8_t)(bl + bl);
+        while (!(mask & 0x80)) {
+            sq = (uint16_t)(sq - 2);
+            mask = (uint8_t)(mask + mask);
         }
-        set_lo(&r->bx, bl);
-        uint8_t al = RB(r->di);
-        set_lo(&r->ax, al);
-        if (al == 0) {
-            /* The square ahead is empty: the side's pieces that can
-             * stop the pawn (the first slot whose handler & 11h is 0,
-             * and with a value; see the slots at [si+1Eh]). */
-            r->si = RW(black ? 0x5A46 : 0x5A44);
+        if (get8(sq) == 0) {
+            /* Can one of the side's pieces stop it: the first slot of the
+             * side's list whose handler & 11h is 0, with a value, and
+             * below 10h? */
+            uint16_t slot = get16(black ? 0x5A46 : 0x5A44);
+            uint8_t v;
             for (;;) {
-                r->ax = lodsw(r);
-                al = lo(r->ax) & 0x11;
-                set_lo(&r->ax, al);
-                if (al != 0)
+                uint16_t handler = get16(slot);
+                slot = (uint16_t)(slot + 2);
+                if (handler & 0x11)
                     continue;
-                al = RB(r->si + 0x1E);
-                set_lo(&r->ax, al);
-                if (al == 0)
+                v = get8((uint16_t)(slot + 0x1E));
+                if (v == 0)
                     break;
-                al = (uint8_t)(al - 0x10);
-                set_lo(&r->ax, al);
-                if (!(al & 0x80))
+                v = (uint8_t)(v - 0x10);
+                if (!(v & 0x80))
                     break;
             }
-            int to_move = black ? !(lo(r->dx) & 0x80) : (lo(r->dx) & 0x80) != 0;
-            int sgn = black ? 1 : -1;
-            uint16_t own = black ? 0x480 : 0x300, opp = black ? 0x300 : 0x480;
             if (!to_move) {
-                if (al != 0) {
-                    r->bp = (uint16_t)(r->bp + sgn * 6);
-                    r->ax = RW(r->di + own);
-                    if (r->ax == 0) {
-                        /* Is the square ahead safe? 1B69 with the pawn
-                         * taken off its square. */
-                        uint16_t behind = (uint16_t)(r->di + (black ? 0x20 : -0x20));
-                        uint16_t t = RW(behind);
-                        WW(behind, r->ax);
-                        r->ax = t;
-                        push(r, r->ax);
-                        r->ax = RW(black ? 0x5A4A : 0x5A48);
-                        call_2E20(r, black ? 0x2DDC : 0x2D57);
-                        uint16_t v = pop(r);
-                        if (!black)
-                            r->ax = v;
-                        WW(behind, v);
-                        if (r->zf)
-                            r->bp = (uint16_t)(r->bp + sgn * 0x20);
+                if (v != 0) {
+                    score = (uint16_t)(score + sgn * 6);
+                    if (get16((uint16_t)(sq + own)) == 0) {
+                        /* The square ahead safe, with the pawn off its
+                         * square? */
+                        uint16_t behind = (uint16_t)(sq + (black ? 0x20 : -0x20));
+                        uint16_t pawn = get16(behind);
+                        set16(behind, 0);
+                        uint8_t slot_found;
+                        r->di = sq;
+                        int attacked = attacked_by(r, get16(black ? 0x5A4A : 0x5A48), sq, &slot_found);
+                        set16(behind, pawn);
+                        if (!attacked)
+                            score = (uint16_t)(score + sgn * 0x20);
                     }
-                } else {
-                    /* 2D62, 2DE6 */
-                    al = RB(r->di + own + 1);
-                    set_lo(&r->ax, al);
-                    if (al == 0) {
-                        r->bp = (uint16_t)(r->bp + sgn * 0x48);
-                    } else {
-                        al = RB(r->di + opp + 1);
-                        set_lo(&r->ax, al);
-                        if (al != 0)
-                            r->bp = (uint16_t)(r->bp + sgn * 0x48);
-                    }
+                } else if (get8((uint16_t)(sq + own + 1)) == 0 ||
+                           get8((uint16_t)(sq + opp + 1)) != 0) {
+                    score = (uint16_t)(score + sgn * 0x48);
                 }
             } else {
-                WB(0x0709, RB(0x0709) | 0x18);
-                if (al == 0) {
-                    /* 2D7E, 2E02 */
-                    al = RB(r->di + opp + 1);
-                    set_lo(&r->ax, al);
-                    if (al != 0) {
-                        r->bp = (uint16_t)(r->bp + sgn * 0x48);
+                set8(0x0709, (uint8_t)(get8(0x0709) | 0x18));
+                if (v == 0) {
+                    if (get8((uint16_t)(sq + opp + 1)) != 0) {
+                        score = (uint16_t)(score + sgn * 0x48);
                     } else {
-                        al = black
-                            ? (uint8_t)(RB(r->di + 0x49F) | RB(r->di + 0x481) | RB(r->di + 0x4A3))
-                            : (uint8_t)(RB(r->di + 0x2E3) | RB(r->di + 0x301) | RB(r->di + 0x2DF));
-                        set_lo(&r->ax, al);
-                        if (al == 0)
-                            r->bp = (uint16_t)(r->bp + sgn * 0x48);
+                        uint8_t a = black
+                            ? (uint8_t)(get8((uint16_t)(sq + 0x49F)) | get8((uint16_t)(sq + 0x481)) | get8((uint16_t)(sq + 0x4A3)))
+                            : (uint8_t)(get8((uint16_t)(sq + 0x2E3)) | get8((uint16_t)(sq + 0x301)) | get8((uint16_t)(sq + 0x2DF)));
+                        if (a == 0)
+                            score = (uint16_t)(score + sgn * 0x48);
                     }
                 }
             }
         }
-        bl = lo(r->bx);
-        bl = (uint8_t)(bl + bl);
-        set_lo(&r->bx, bl);
-        if (bl == 0)
-            return;
+        mask = (uint8_t)(mask + mask);
+        if (mask == 0)
+            return score;
     }
 }
 
-static void pawn_structure(struct psion_regs *r)
+/* 2A8A..2B0A: the pawn structure, from the masks per file (bytes at
+ * 5A52..: for each of the 5 groups, the sides' pawns), through the tables
+ * at 6A00..6D00. The result is kept at 5A60 while the pawns do not change
+ * (5A61 clear); the score gets it, and the material balance (5A42). */
+static uint16_t pawn_structure(struct psion_regs *r, uint16_t score)
 {
-    uint8_t al = RB(0x5A72);
-    set_lo(&r->ax, al);
-    if (al & 0x80)
-        WB(0x0708, RB(0x0708) | 0x10);
-    swap16(&r->dx, &r->ax);
-    r->ax = RW(0x5A60);
-    if (hi(r->ax) != 0) {
-        r->si = 0x5A52;
-        if (lo(r->dx) & 0x40) {
-            al = lodsb(r);
-            set_lo(&r->ax, al);
-            set_lo(&r->cx, al);
-            set_lo(&r->bx, RB(r->si + 0x0A));
-            al |= lo(r->bx);
-            set_lo(&r->ax, al);
-            if (al != 0) {
-                seventh_rank(r, 0);
-                seventh_rank(r, 1);
-                r->si = 0x5A53;
+    uint8_t side = get8(V_SIDE);
+    if (side & 0x80)
+        set8(0x0708, (uint8_t)(get8(0x0708) | 0x10));
+    uint16_t kept = get16(0x5A60);
+    uint8_t value = (uint8_t)kept;
+    if ((kept >> 8) != 0) {
+        uint8_t lo_mask, hi_mask;
+        if (side & 0x40) {
+            /* The pawns on the seventh rank: black's (5A52), white's
+             * (5A5D). */
+            uint8_t black7 = get8(0x5A52), white7 = get8(0x5A5D);
+            if (black7 | white7) {
+                score = seventh_rank(r, score, white7, 0, side);
+                score = seventh_rank(r, score, black7, 1, side);
             } else {
-                WB(0x5A61, al);
+                set8(0x5A61, 0);
             }
-            /* 2AB3: the masks per file through the tables at 6D00. */
-            set_lo(&r->dx, lo(r->cx));
-            r->bx = 0x6D00;
-            r->di = 5;
-            set_hi(&r->cx, 0xFF);
-            al = lodsb(r);
-            set_lo(&r->ax, al);
-            set_hi(&r->ax, al);
-            set_hi(&r->dx, al);
-            do {
-                al = RB(r->bx + lo(r->ax));
-                set_lo(&r->ax, al);
-                set_hi(&r->cx, hi(r->cx) & al);
-                al = RB(r->si);
-                set_lo(&r->ax, al);
-                set_lo(&r->dx, lo(r->dx) | al);
-                al = RB(r->bx + al);
-                set_lo(&r->ax, al);
-                set_hi(&r->ax, hi(r->ax) & al);
-                al = lodsb(r);
-                al &= hi(r->cx);
-                set_lo(&r->ax, al);
-                set_lo(&r->cx, lo(r->cx) | al);
-                al = lodsb(r);
-                set_lo(&r->ax, al);
-                set_hi(&r->ax, hi(r->ax) | al);
-                set_hi(&r->dx, hi(r->dx) | al);
-                r->di = (uint16_t)(r->di - 1);
-            } while (r->di != 0);
-            set_hi(&r->bx, (uint8_t)(hi(r->bx) - 1));
-            al = RB(r->bx + lo(r->cx));
-            set_lo(&r->bx, hi(r->ax));
-            al = (uint8_t)(al - RB(r->bx));
-            set_lo(&r->ax, al);
+            /* 2AB3: the files' masks through the table at 6D00: for each
+             * group, a pawn's file against its neighbours'. */
+            uint16_t p = 0x5A53;
+            uint8_t a = get8(p++);
+            uint8_t acc_and = a, acc_or = a, isol = 0xFF, both = black7;
+            lo_mask = black7;
+            for (int i = 0; i < 5; i++) {
+                isol &= get8((uint16_t)(0x6D00 + a));
+                a = get8(p);
+                lo_mask |= a;
+                acc_and &= get8((uint16_t)(0x6D00 + a));
+                both |= (uint8_t)(get8(p++) & isol);
+                a = get8(p++);
+                acc_and |= a;
+                acc_or |= a;
+            }
+            value = (uint8_t)(get8((uint16_t)(0x6C00 + both)) - get8((uint16_t)(0x6C00 + acc_and)));
+            hi_mask = acc_or;
         } else {
             /* 2AE7: no pawn can promote soon: the masks or'ed. */
-            r->ax = lodsw(r);
-            swap16(&r->dx, &r->ax);
-            for (int i = 0; i < 5; i++) {
-                r->ax = lodsw(r);
-                r->dx |= r->ax;
-            }
-            r->ax = 0;
+            uint16_t m = get16(0x5A52);
+            for (int i = 0; i < 5; i++)
+                m |= get16((uint16_t)(0x5A54 + 2 * i));
+            lo_mask = (uint8_t)m;
+            hi_mask = (uint8_t)(m >> 8);
+            value = 0;
         }
         /* 2AFA */
-        r->bx = 0x6B00;
-        set_lo(&r->bx, lo(r->dx));
-        al = (uint8_t)(lo(r->ax) + RB(r->bx));
-        set_lo(&r->bx, hi(r->dx));
-        al = (uint8_t)(al - RB(r->bx - 0x100));
-        set_lo(&r->ax, al);
-        WB(0x5A60, al);
+        value = (uint8_t)(value + get8((uint16_t)(0x6B00 + lo_mask)) - get8((uint16_t)(0x6A00 + hi_mask)));
+        set8(0x5A60, value);
     }
-    /* 2B0A */
-    r->ax = (uint16_t)(int16_t)(int8_t)lo(r->ax);
-    r->bp = (uint16_t)(r->bp + r->ax);
-    r->bp = (uint16_t)(r->bp + RW(0x5A42));
+    score = (uint16_t)(score + (int16_t)(int8_t)value);
+    return (uint16_t)(score + get16(0x5A42));
 }
 
 /* --- 4. The exchanges --------------------------------------------- */
 
-/* 2B8E..2BE2: what the piece on BX can lose, from the attackers in CX
- * (the opponent's) and DX (its own), with the piece values at 68C0..
- * and 69C0... AH is the piece's value on entry, the threat after. */
-static int exchange(struct psion_regs *r)
+/* 2B8E..2BE2: what the piece (worth value) can lose on its square, from
+ * the attackers (the opponent's; low byte: the first wave, high: the
+ * second) and the defenders (its own, the same). An attack count indexes
+ * the table at 6800 (the value of the least piece among them) and 6900
+ * (the count without it). Each recapture costs the score 1, an
+ * undefended piece 714A. Returns 1 with the threat (what the piece
+ * loses), or 0 if it loses nothing. */
+static int exchange(uint8_t value, uint16_t attackers, uint16_t defenders,
+                    uint16_t *score, uint8_t *threat)
 {
-    r->bx = 0x68C0;
-    uint8_t bl = (uint8_t)(0xC0 & lo(r->dx));
-    set_lo(&r->bx, bl);
-    if (bl == 0)
-        r->bp = (uint16_t)(r->bp - RW(0x714A));
-    bl |= lo(r->dx);
-    set_lo(&r->bx, bl);
-    uint8_t al = hi(r->ax);
-    set_lo(&r->dx, 0xFF);
-    if (bl == 0) {
-        uint8_t dh = hi(r->dx);
-        set_hi(&r->dx, bl);
-        set_lo(&r->bx, dh);
-        r->bp = (uint16_t)(r->bp - 1);
+    uint8_t att = (uint8_t)attackers, att2 = (uint8_t)(attackers >> 8);
+    uint8_t def = (uint8_t)defenders, def2 = (uint8_t)(defenders >> 8);
+    uint8_t gain = value, best = value, floor = 0xFF, piece;
+    if ((def & 0xC0) == 0)
+        *score = (uint16_t)(*score - get16(0x714A));
+    piece = def;
+    if (piece == 0) {
+        piece = def2;
+        def2 = 0;
+        *score = (uint16_t)(*score - 1);
     }
-    /* BA4 */
-    {
-        uint8_t t = lo(r->cx);
-        set_lo(&r->cx, lo(r->bx));
-        set_lo(&r->bx, t);
+    /* The least attacker takes. */
+    { uint8_t t = att; att = piece; piece = t; }
+    gain = (uint8_t)(gain - get8((uint16_t)(0x6800 + piece)));
+    if (gain & 0x80)
+        goto next_attacker;
+lower_floor:
+    floor = gain;
+next_attacker:
+    piece = get8((uint16_t)(0x6900 + piece));
+    if (piece == 0) {
+        piece = att2;
+        if (piece == 0)
+            goto settled;
+        att2 = 0;
     }
-    al = (uint8_t)(al - RB(r->bx));
-    set_lo(&r->ax, al);
-    if (!(al & 0x80))
-        goto baa;
-    goto bac;
-baa:
-    set_lo(&r->dx, al);
-bac:
-    bl = RB(r->bx + 0x100);
-    set_lo(&r->bx, bl);
-    if (bl == 0) {
-        bl = hi(r->cx);
-        set_lo(&r->bx, bl);
-        if (bl == 0)
-            goto c1c;
-        set_hi(&r->cx, 0);
+    *score = (uint16_t)(*score - 1);
+    /* The least defender takes back. */
+    { uint8_t t = att; att = piece; piece = t; }
+    gain = (uint8_t)(gain + get8((uint16_t)(0x6800 + piece)));
+    if ((uint8_t)(gain - best) & 0x80) {
+        if ((uint8_t)(gain - floor) & 0x80)
+            goto settled;
+        best = gain;
     }
-    r->bp = (uint16_t)(r->bp - 1);
-    {
-        uint8_t t = lo(r->cx);
-        set_lo(&r->cx, lo(r->bx));
-        set_lo(&r->bx, t);
+    piece = get8((uint16_t)(0x6900 + piece));
+    if (piece == 0) {
+        piece = def2;
+        if (piece == 0) {
+            *threat = best;
+            return 1;
+        }
+        def2 = 0;
+        *score = (uint16_t)(*score - 1);
     }
-    al = (uint8_t)(al + RB(r->bx));
-    set_lo(&r->ax, al);
-    if ((uint8_t)(al - hi(r->ax)) & 0x80) {
-        if ((uint8_t)(al - lo(r->dx)) & 0x80)
-            goto c1c;
-        set_hi(&r->ax, al);
-    }
-    bl = RB(r->bx + 0x100);
-    set_lo(&r->bx, bl);
-    if (bl == 0) {
-        bl = hi(r->dx);
-        set_lo(&r->bx, bl);
-        if (bl == 0)
-            return 1;           /* BE4 */
-        set_hi(&r->dx, 0);
-        r->bp = (uint16_t)(r->bp - 1);
-    }
-    {
-        uint8_t t = lo(r->cx);
-        set_lo(&r->cx, lo(r->bx));
-        set_lo(&r->bx, t);
-    }
-    al = (uint8_t)(al - RB(r->bx));
-    set_lo(&r->ax, al);
-    if ((uint8_t)(al - lo(r->dx)) & 0x80)
-        goto bac;
-    if ((uint8_t)(al - hi(r->ax)) & 0x80)
-        goto baa;
+    /* The next attacker takes again. */
+    { uint8_t t = att; att = piece; piece = t; }
+    gain = (uint8_t)(gain - get8((uint16_t)(0x6800 + piece)));
+    if ((uint8_t)(gain - floor) & 0x80)
+        goto next_attacker;
+    if ((uint8_t)(gain - best) & 0x80)
+        goto lower_floor;
+    *threat = best;
     return 1;
-c1c:
-    set_hi(&r->ax, lo(r->dx));
-    return !(hi(r->ax) & 0x80) ? 1 : 0;
+settled:
+    *threat = floor;
+    return !(floor & 0x80);
 }
 
-/* 2BE4..2C48: keep the threat AH among the two largest of the side
- * (702/703 for white, 704/705 for black; 706: the square of white's
- * largest). */
-static void record_threat(struct psion_regs *r)
+/* 2BE4..2C48: keep the threat among the two largest of the side (702/703
+ * for the side to move, 704/705 for the other; 706: the square of the
+ * largest). A threat to the piece that gives check (0708) counts 2 more. */
+static void record_threat(uint8_t threat, uint16_t slot)
 {
-    uint8_t al = RB(0x0708);
-    set_lo(&r->ax, al);
-    if (!(al & 0x10)) {
-        uint8_t bl = RB(r->si - 2);
-        set_lo(&r->bx, bl);
-        if (al == bl) {
-            set_hi(&r->ax, (uint8_t)(hi(r->ax) + 2));
-            WB(0x0709, RB(0x0709) | 0x40);
+    uint8_t flags = get8(0x0708);
+    if (!(flags & 0x10)) {
+        uint8_t sq = get8((uint16_t)(slot - 2));
+        if (flags == sq) {
+            threat = (uint8_t)(threat + 2);
+            set8(0x0709, (uint8_t)(get8(0x0709) | 0x40));
         }
-        al = RB(0x0702);
-        set_lo(&r->ax, al);
-        if (hi(r->ax) >= al) {
-            r->ax = (uint16_t)(hi(r->ax) | al << 8);
-            WW(0x0702, r->ax);
-            WB(0x0706, lo(r->bx));
-        } else if (hi(r->ax) > RB(0x0703)) {
-            WB(0x0703, hi(r->ax));
+        uint8_t first = get8(0x0702);
+        if (threat >= first) {
+            set16(0x0702, (uint16_t)(threat | first << 8));
+            set8(0x0706, sq);
+        } else if (threat > get8(0x0703)) {
+            set8(0x0703, threat);
         }
     } else {
-        al = RB(0x0704);
-        set_lo(&r->ax, al);
-        if (hi(r->ax) > al) {
-            r->ax = (uint16_t)(hi(r->ax) | al << 8);
-            WW(0x0704, r->ax);
-        } else if (hi(r->ax) > RB(0x0705)) {
-            WB(0x0705, hi(r->ax));
-        }
+        uint8_t first = get8(0x0704);
+        if (threat > first)
+            set16(0x0704, (uint16_t)(threat | first << 8));
+        else if (threat > get8(0x0705))
+            set8(0x0705, threat);
     }
 }
 
-/* 2B29..2B4A (white, DI = 2B29) and 2B6D..2B8C (black, DI = 2B6D): the
- * side's pieces, from the squares at SI. Returns at the end of the list
- * (a slot without a value at [si+1Eh]). */
-static void exchanges(struct psion_regs *r, int black)
+/* 2B29..2B4A (white) and 2B6D..2B8C (black): the side's pieces, from its
+ * list of squares (5A44, 5A46) to the first slot without a value (at
+ * slot + 20h): for each attacked piece, what it can lose. Both sides'
+ * attack tables are cleared on the way (180h/190h: the first wave,
+ * 300h/480h: the second). */
+static uint16_t exchanges(uint16_t score, int black)
 {
     uint16_t mine = black ? 0x190 : 0x180, theirs = black ? 0x180 : 0x190;
     uint16_t mine2 = black ? 0x480 : 0x300, theirs2 = black ? 0x300 : 0x480;
+    uint16_t slot = get16(black ? 0x5A46 : 0x5A44);
     for (;;) {
-        /* lodsw; xchg bx,ax: the next piece's square. */
-        uint16_t sq = lodsw(r);
-        r->ax = r->bx;
-        r->bx = sq;
-        uint16_t t = RW(r->bx + theirs);
-        WW(r->bx + theirs, r->cx);
-        r->cx = (uint16_t)(t + RW(r->bx + theirs2));
-        if (r->cx == 0) {
-            WW(r->bx + mine, r->cx);
+        uint16_t sq = get16(slot);
+        slot = (uint16_t)(slot + 2);
+        uint16_t att = get16((uint16_t)(sq + theirs));
+        set16((uint16_t)(sq + theirs), 0);
+        att = (uint16_t)(att + get16((uint16_t)(sq + theirs2)));
+        if (att != 0 && (att & 0xFF) == 0)
+            att = (uint16_t)((att >> 8) & 0xC0);    /* only the second wave */
+        if (att == 0) {
+            set16((uint16_t)(sq + mine), 0);
             continue;
         }
-        if (lo(r->cx) == 0) {
-            /* xchg ch,cl; and cl,0C0h */
-            r->cx = (uint16_t)((lo(r->cx) << 8) | (hi(r->cx) & 0xC0));
-            if (lo(r->cx) == 0) {
-                WW(r->bx + mine, r->cx);
-                continue;
-            }
-        }
-        uint8_t ah = RB(r->si + 0x1E);
-        set_hi(&r->ax, ah);
-        if (ah == 0)
-            return;
-        t = RW(r->bx + mine);
-        WW(r->bx + mine, r->dx);
-        r->dx = (uint16_t)(t + RW(r->bx + mine2));
-        if (r->dx == 0 || exchange(r))
-            record_threat(r);
-        r->cx = 0;
-        r->dx = 0;
+        uint8_t value = get8((uint16_t)(slot + 0x1E));
+        if (value == 0)
+            return score;
+        uint16_t def = get16((uint16_t)(sq + mine));
+        set16((uint16_t)(sq + mine), 0);
+        def = (uint16_t)(def + get16((uint16_t)(sq + mine2)));
+        uint8_t threat = value;
+        if (def == 0 || exchange(value, att, def, &score, &threat))
+            record_threat(threat, slot);
     }
 }
 
 /* --- 5. The score ------------------------------------------------- */
 
-static uint32_t score(struct psion_regs *r)
+/* 2C4A..2CDD: the score for the side to move (DI), from the score so far
+ * (BP), less twice the largest threat to the side to move and once the
+ * second, plus the opponent's threats' share; and the flags for the move
+ * in its entry in the move list (the entry pushed by 2974). The outputs
+ * the search reads: BP, DI, CX (the score before the threats), SI (the
+ * entry), BX (704C + the ply) and DX (the bound below it). */
+static uint32_t score(struct psion_regs *r, uint16_t bp)
 {
-    r->ax = RW(0x0702);
-    swap16(&r->dx, &r->ax);
-    r->ax = RW(0x0704);
-    swap16(&r->cx, &r->ax);
-    r->ax = RW(0x0708);
-    if (lo(r->ax) & 0x10) {
-        set_lo(&r->ax, lo(r->ax) & 0xEF);
-        r->bp = (uint16_t)-r->bp;
+    uint16_t mine = get16(0x0702), theirs = get16(0x0704);
+    uint16_t flags = get16(0x0708);
+    if (flags & 0x10) {
+        flags = (uint16_t)(flags & 0xFFEF);
+        bp = (uint16_t)-bp;
     }
-    push(r, r->bp);
-    r->bx = 0;
-    int threatened;
-    if (r->ax & 0x8000) {
-        swap16(&r->bx, &r->ax);
-        set_lo(&r->ax, lo(r->ax) | lo(r->dx));
-        threatened = lo(r->ax) != 0;
-        if (!threatened) {
-            r->di = r->bp;
-            if (lo(r->cx) == 0)
-                goto done;
-            r->bp = (uint16_t)(r->bp + 1);
-            goto own_threat;
-        }
-    } else {
-        set_lo(&r->ax, RB(0x0706));
-        swap16(&r->bx, &r->ax);
-        set_lo(&r->ax, lo(r->ax) | lo(r->dx));
-        threatened = lo(r->ax) != 0;
-        if (!threatened) {
-            r->di = r->bp;
-            if (lo(r->cx) == 0)
-                goto done;
-            goto own_threat;
-        }
+    uint16_t before = bp;
+    uint16_t entry_flags = (flags & 0x8000) ? flags
+                         : (uint16_t)((flags & 0xFF00) | get8(0x0706));
+    uint16_t di;
+    uint8_t largest = (uint8_t)mine;
+    if (largest == 0) {
+        di = bp;
+        if ((uint8_t)theirs == 0)
+            goto done;
+        if (flags & 0x8000)
+            bp = (uint16_t)(bp + 1);
+        di = (uint16_t)(di + 2 * (uint8_t)theirs);
+        goto more;
     }
-    /* 2C6C: the side to move's largest threat counts twice, the second
-     * once. */
-    r->bp = (uint16_t)(r->bp - r->ax);
-    r->bp = (uint16_t)(r->bp - r->ax);
-    set_lo(&r->bx, lo(r->bx) | 0x10);
-    set_lo(&r->ax, hi(r->dx));
-    r->bp = (uint16_t)(r->bp - r->ax);
-    r->di = r->bp;
-    if (lo(r->cx) == 0)
+    /* The side to move's largest threat counts twice, the second once. */
+    bp = (uint16_t)(bp - 2 * largest);
+    entry_flags |= 0x10;
+    bp = (uint16_t)(bp - (uint8_t)(mine >> 8));
+    di = bp;
+    if ((uint8_t)theirs == 0)
         goto done;
-    set_lo(&r->ax, lo(r->cx));
-    r->di = (uint16_t)(r->di + r->ax);
-    r->di = (uint16_t)(r->di + r->ax);
-    if (hi(r->bx) & 0x40) {
-        set_hi(&r->bx, hi(r->bx) | 0x30);
+    di = (uint16_t)(di + 2 * (uint8_t)theirs);
+    if (entry_flags & 0x4000) {
+        entry_flags |= 0x3000;
         goto last_move;
     }
-    goto more;
-own_threat:
-    set_lo(&r->ax, lo(r->cx));
-    r->di = (uint16_t)(r->di + r->ax);
-    r->di = (uint16_t)(r->di + r->ax);
 more:
-    r->bp = (uint16_t)(r->bp + 2);
-    set_hi(&r->bx, hi(r->bx) | 0x30);
-    if (hi(r->cx) == 0)
+    bp = (uint16_t)(bp + 2);
+    entry_flags |= 0x3000;
+    if ((theirs >> 8) == 0)
         goto last_move;
-    r->bp = (uint16_t)(r->bp + 3);
-    set_hi(&r->cx, (uint8_t)(hi(r->cx) - 0x10));
-    if (!(hi(r->cx) & 0x80))
-        r->bp = (uint16_t)(r->bp + 2);
-    set_lo(&r->ax, RB(0x5A71) & 0xB0);
-    if (lo(r->ax) != 0)
+    bp = (uint16_t)(bp + 3);
+    if (!((uint8_t)((theirs >> 8) - 0x10) & 0x80))
+        bp = (uint16_t)(bp + 2);
+    if (get8(0x5A71) & 0xB0)
         goto done;
 last_move:
-    set_lo(&r->ax, RB(0x5A70) & 0x10);
-    if (lo(r->ax) != 0)
-        set_hi(&r->bx, hi(r->bx) & 0xDF);
+    if (get8(V_LAST_MOVE + 2) & 0x10)
+        entry_flags &= 0xDFFF;
 done:
-    /* 2CCB: the flags for the move, in its entry in the move list. */
-    r->cx = pop(r);
+    r->bp = bp;
+    r->di = di;
+    r->cx = before;
     r->si = pop(r);
-    WB(r->si + 2, lo(r->bx));
-    WB(r->si + 3, RB(r->si + 3) | hi(r->bx));
-    uint16_t ply = RW(0x7076);
-    uint32_t sum = (uint32_t)0x704C + ply;
-    r->bx = (uint16_t)sum;
-    r->cf = (uint8_t)(sum >> 16);
-    r->zf = r->bx == 0;
-    r->sf = (uint8_t)(r->bx >> 15);
-    r->pf = EVEN(r->bx);
-    r->dx = RW(r->bx - 2);
-    return HAND_RET;              /* ret */
+    set8((uint16_t)(r->si + 2), (uint8_t)entry_flags);
+    set8((uint16_t)(r->si + 3), (uint8_t)(get8((uint16_t)(r->si + 3)) | entry_flags >> 8));
+    r->bx = (uint16_t)(0x704C + get16(0x7076));
+    r->dx = get16((uint16_t)(r->bx - 2));
+    return HAND_RET;
 }
 
 /* 2A3B: the black king's handler, which finishes the evaluation. */
@@ -772,20 +588,12 @@ uint32_t psion_eval_finish(struct psion_regs *r)
 {
     if (r->df)
         psion_fault(0x2A3B, "evaluation with the direction flag set");
-    king_safety(r);
-    work_list(r, pop(r));
-    pawn_structure(r);
-    r->cx = 0;
-    r->dx = 0;
-    r->si = RW(0x5A44);
-    r->di = 0x2B29;
-    exchanges(r, 0);
+    uint16_t score_so_far = king_safety(r, r->bp);
+    work_list(r);
+    score_so_far = pawn_structure(r, score_so_far);
+    score_so_far = exchanges(score_so_far, 0);
     /* 2B50: the other side. */
-    WB(0x0708, RB(0x0708) ^ 0x10);
-    r->cx = 0;
-    r->bp = (uint16_t)-r->bp;
-    r->si = RW(0x5A46);
-    r->di = 0x2B6D;
-    exchanges(r, 1);
-    return score(r);
+    set8(0x0708, (uint8_t)(get8(0x0708) ^ 0x10));
+    score_so_far = exchanges((uint16_t)-score_so_far, 1);
+    return score(r, score_so_far);
 }

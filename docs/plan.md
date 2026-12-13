@@ -246,7 +246,12 @@ check, and are not in the source.
      callers are rewritten. Psion's variables get names
      (`engine/psion_vars.h`). Done: the time management (`0EB1`,
      `0F46`, `0FD8` in `engine/schedule.c`), the repetition test of the
-     search and the random numbers (`41B5`, `4186`, in `engine/repeat.c`).
+     search and the random numbers (`41B5`, `4186`, in `engine/repeat.c`),
+     the end of the evaluation (`engine/evalend.c`: king safety, the
+     pinned pieces, the pawn structure, the exchanges and the score as
+     functions passing values). An entry of `HANDWRITTEN` can name its
+     live outputs (the registers its callers read), and the check of each
+     call compares those and memory only.
 
 ## Open questions
 

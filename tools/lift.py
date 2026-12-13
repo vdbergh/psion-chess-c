@@ -53,6 +53,22 @@ STOPS = "055C,075C,2591,2597,240B,241D,2420,244A,244D,252F,2532,2606,25D2"
 # checked call by call (tests/handdiff.sh compares whole searches); it
 # returns the address its ret pops, or HAND_JUMP | the target of a
 # non-local exit, where f_xxxx goes on in the lifted code.
+# An entry may name its live outputs, the registers its callers read
+# (e.g. "bp cx si sp"): the check compares those (and memory) only, so the
+# readable C need not leave Lang's other values. By default all registers
+# and flags are compared.
+REGS = ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "cf", "zf", "sf", "pf", "df"]
+
+
+def reg_mask(outs):
+    if outs is None:
+        return (1 << len(REGS)) - 1
+    m = 0
+    for name in outs.split():
+        m |= 1 << REGS.index(name)
+    return m
+
+
 HANDWRITTEN = {
     0x30B0: ("psion_gen_moves", "ret"),
     0x30B4: ("psion_gen_moves_except", "ret"),
@@ -62,7 +78,7 @@ HANDWRITTEN = {
     0x2F6F: ("psion_scan_bishop_black", "jump"),
     0x2F77: ("psion_scan_queen_black", "jump"),
     0x2F7C: ("psion_scan_rook_black", "jump"),
-    0x2974: ("psion_evaluate", "ret"),
+    0x2974: ("psion_evaluate", "ret", "bx cx dx si di bp sp"),
     0x1F16: ("psion_attacks_add", "ret"),
     0x1F4A: ("psion_attacks_remove", "ret"),
     0x1B1D: ("psion_gives_check", "ret"),
@@ -142,14 +158,14 @@ HANDWRITTEN = {
     0x4373: ("psion_origin_square", "ret"),
     0x1C5C: ("psion_make", "search"),
     0x1FB8: ("psion_unmake", "search"),
-    0x1633: ("psion_ply_evaluate", "ret"),
-    0x1821: ("psion_ply_quiescence", "ret"),
-    0x186D: ("psion_ply_quiescence_checks", "ret"),
-    0x1895: ("psion_ply_margin_5", "ret"),
-    0x18DA: ("psion_ply_margin_8", "ret"),
-    0x18FC: ("psion_ply_margin_23", "ret"),
-    0x1919: ("psion_ply_margin_44", "ret"),
-    0x1934: ("psion_ply_margin_96", "ret"),
+    0x1633: ("psion_ply_evaluate", "ret", "bx cx dx si di bp sp zf sf"),
+    0x1821: ("psion_ply_quiescence", "ret", "bx cx dx si di bp sp zf sf"),
+    0x186D: ("psion_ply_quiescence_checks", "ret", "bx cx dx si di bp sp zf sf"),
+    0x1895: ("psion_ply_margin_5", "ret", "bx cx dx si di bp sp zf sf"),
+    0x18DA: ("psion_ply_margin_8", "ret", "bx cx dx si di bp sp zf sf"),
+    0x18FC: ("psion_ply_margin_23", "ret", "bx cx dx si di bp sp zf sf"),
+    0x1919: ("psion_ply_margin_44", "ret", "bx cx dx si di bp sp zf sf"),
+    0x1934: ("psion_ply_margin_96", "ret", "bx cx dx si di bp sp zf sf"),
     0x0D92: ("psion_subsearch", "search"),
     0x1267: ("psion_iteration_search", "search"),
     0x0FFD: ("psion_search_driver", "search"),
@@ -737,7 +753,7 @@ static int reference_, hand_;
 static uint32_t check_handwritten(uint16_t entry,
         uint32_t (*lifted)(struct psion_regs *, uint32_t, uint16_t),
         uint32_t (*hand)(struct psion_regs *), struct psion_regs *r,
-        uint16_t cont, int pops_ret)
+        uint16_t cont, int pops_ret, unsigned outs)
 {
     static uint8_t after[65536], accessed[65536];
     static unsigned long calls;
@@ -787,8 +803,9 @@ static uint32_t check_handwritten(uint16_t entry,
     if (host_calls_ != hosts)
         psion_fault(entry, "host call in a checked routine");
     int bad = a != b;
-#define CMP(f) if (r1.f != r->f) { fprintf(stderr, "  %s: lifted %04X, by hand %04X\\n", \\
-        #f, (unsigned)r1.f, (unsigned)r->f); bad = 1; }
+    unsigned bit = 1;
+#define CMP(f) if ((outs & bit) && r1.f != r->f) { fprintf(stderr, "  %s: lifted %04X, by hand %04X\\n", \\
+        #f, (unsigned)r1.f, (unsigned)r->f); bad = 1; } bit <<= 1;
     CMP(ax) CMP(bx) CMP(cx) CMP(dx) CMP(si) CMP(di) CMP(bp) CMP(sp)
     CMP(cf) CMP(zf) CMP(sf) CMP(pf) CMP(df)
 #undef CMP
@@ -952,7 +969,8 @@ def write_functions(lifter, path):
             f.write("}\n")
         for e in sorted(HANDWRITTEN):
             fn = lifter.fn(e)
-            cfn, kind = HANDWRITTEN[e]
+            cfn, kind, *outs = HANDWRITTEN[e]
+            mask = reg_mask(outs[0] if outs else None)
             f.write(f"\n/* Routine {e:04X}, rewritten by hand: {cfn}(). */\n"
                     f"static uint32_t {fn}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
                     f"    if (at)\n        return {fn}_lifted(r, at, cont);\n"
@@ -975,7 +993,7 @@ def write_functions(lifter, path):
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"    if (hand_)\n        return call_hand({cfn}, r);\n"
-                        f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont, 1);\n"
+                        f"    return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, cont, 1, 0x{mask:X});\n"
                         "#else\n    (void)cont;\n"
                         f"    return call_hand({cfn}, r);\n#endif\n}}\n")
             elif kind == "search":
@@ -991,7 +1009,7 @@ def write_functions(lifter, path):
             else:
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"    uint32_t res = hand_ ? {cfn}(r)\n"
-                        f"        : check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP, 0);\n"
+                        f"        : check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, HAND_STOP, 0, 0x{mask:X});\n"
                         "#else\n"
                         f"    uint32_t res = {cfn}(r);\n#endif\n"
                         "    if (res & HAND_JUMP) {\n"
@@ -1035,7 +1053,8 @@ def write_functions(lifter, path):
                 "#else\n    {\n#endif\n"
                 "        switch (entry) {\n")
         for e in sorted(HANDWRITTEN):
-            cfn, kind = HANDWRITTEN[e]
+            cfn, kind, *outs = HANDWRITTEN[e]
+            mask = reg_mask(outs[0] if outs else None)
             if kind == "jump":
                 continue
             fn = lifter.fn(e)
@@ -1047,7 +1066,7 @@ def write_functions(lifter, path):
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                         f"            if (!hand_)\n"
-                        f"                return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, ret, 2);\n"
+                        f"                return check_handwritten(0x{e:04X}, {fn}_lifted, {cfn}, r, ret, 2, 0x{mask:X});\n"
                         "#endif\n")
             f.write(f"            return {cfn}(r);\n")
         f.write("        }\n    }\n"
