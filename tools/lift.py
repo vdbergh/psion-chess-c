@@ -113,6 +113,22 @@ HANDWRITTEN = {
     0x3911: ("psion_piece_tables_b", "ret"),
     0x3942: ("psion_piece_table_castling", "ret"),
     0x3958: ("psion_piece_table", "ret"),
+    0x3AC8: ("psion_castled_white", "ret"),
+    0x3AF6: ("psion_castled_black", "ret"),
+    0x3B22: ("psion_king_list_a", "ret"),
+    0x3B27: ("psion_king_list_b", "ret"),
+    0x3B4B: ("psion_king_score_a", "ret"),
+    0x3B50: ("psion_king_score_b", "ret"),
+    0x3B8B: ("psion_shelter_white_a", "ret"),
+    0x3B94: ("psion_shelter_white_b", "ret"),
+    0x3BA5: ("psion_shelter_pawn_white", "ret"),
+    0x3BD5: ("psion_files_ahead_white", "ret"),
+    0x3BF2: ("psion_shelter_black_a", "ret"),
+    0x3BFB: ("psion_shelter_black_b", "ret"),
+    0x3C0C: ("psion_shelter_pawn_black", "ret"),
+    0x3C3C: ("psion_files_ahead_black", "ret"),
+    0x3C5A: ("psion_king_table_a", "ret"),
+    0x3C62: ("psion_king_table_b", "ret"),
 }
 
 

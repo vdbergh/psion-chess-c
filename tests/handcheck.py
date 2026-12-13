@@ -76,6 +76,10 @@ POSITIONS = [
     "fen r1b1kb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1B1KB1R w KQkq - 0 1",
     "fen 2b1kb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/2B1KB1R w Kk - 0 1",
     "fen 4k3/pppr1ppp/2n5/8/8/2N5/PPPR1PPP/4K3 w - - 0 1",
+    # Black castled on the queen's side, and on the king's side with
+    # the g-pawn moved (the king tables, engine/kings.c).
+    "startpos moves e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 c8f5 g1f3 b8c6 f1e2 e8c8",
+    "startpos moves e2e4 e7e5 g1f3 b8c6 f1c4 g7g6 d2d3 f8g7 e1g1 g8f6 b1c3 e8g8",
     # Checks by captures, and mates.
     "fen r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
     "fen rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 0 1",

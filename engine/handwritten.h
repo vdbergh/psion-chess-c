@@ -115,4 +115,22 @@ uint32_t psion_piece_tables_b(struct psion_regs *r);     /* 3911 */
 uint32_t psion_piece_table_castling(struct psion_regs *r);/* 3942 */
 uint32_t psion_piece_table(struct psion_regs *r);        /* 3958 */
 
+/* engine/kings.c: the tables around the castled kings. */
+uint32_t psion_castled_white(struct psion_regs *r);      /* 3AC8 */
+uint32_t psion_castled_black(struct psion_regs *r);      /* 3AF6 */
+uint32_t psion_king_list_a(struct psion_regs *r);        /* 3B22 */
+uint32_t psion_king_list_b(struct psion_regs *r);        /* 3B27 */
+uint32_t psion_king_score_a(struct psion_regs *r);       /* 3B4B */
+uint32_t psion_king_score_b(struct psion_regs *r);       /* 3B50 */
+uint32_t psion_shelter_white_a(struct psion_regs *r);    /* 3B8B */
+uint32_t psion_shelter_white_b(struct psion_regs *r);    /* 3B94 */
+uint32_t psion_shelter_pawn_white(struct psion_regs *r); /* 3BA5 */
+uint32_t psion_files_ahead_white(struct psion_regs *r);  /* 3BD5 */
+uint32_t psion_shelter_black_a(struct psion_regs *r);    /* 3BF2 */
+uint32_t psion_shelter_black_b(struct psion_regs *r);    /* 3BFB */
+uint32_t psion_shelter_pawn_black(struct psion_regs *r); /* 3C0C */
+uint32_t psion_files_ahead_black(struct psion_regs *r);  /* 3C3C */
+uint32_t psion_king_table_a(struct psion_regs *r);       /* 3C5A */
+uint32_t psion_king_table_b(struct psion_regs *r);       /* 3C62 */
+
 #endif
