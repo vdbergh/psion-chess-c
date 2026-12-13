@@ -45,22 +45,60 @@ indirect transfers).
 
 ### 1. Move lists built with push (move generator)
 
-`30B0`..`33D8`.
-1. The generator takes the current ply's move-list pointer from the
-   table at `7076` + ply, keeps SP at `6FE`, and points SP at the list
-   (`xchg sp,ax`, `30BE`).
-2. It pushes each move as two words (a move and a word for the score).
-   `312D` and `32DC` are helpers that run on that stack: the `call`
-   puts the return address into the list, and the helper pops it into
-   DI, pushes the move and does `jmp di`.
-3. At the end (`33CA`) it pushes a terminating zero, takes SP back from
-   `6FE`, and stores where the list ends.
+`30B0`..`33D8`, called by the iteration driver (`100F`, `1038`), the
+game loop (`24BF`), and the search (`13FF`, at `30B4`).
 
-**In C:** a pointer into the move list, `*--p = move;`, with the
-helpers as ordinary functions that take the pointer. This involves no
-real stack, so it can be done on its own. The list's layout (4-byte
-entries, filled downwards, ending in 0) stays the same, because the
-search reads it (`sub si,4` at `0DAA`).
+1. **Entry.** `30B0` clears BP and `6FC`. These are two moves to
+   leave out: the search enters at `30B4` with them set, to generate
+   the moves it has not tried yet. SI points at the ply's word in the
+   table at `7076` + ply. `lodsw` reads the base of the ply's move
+   list, and the address of the next ply's word is pushed. Then
+   `xchg sp,ax` (`30BE`) points SP at the list, and the old SP is kept
+   at `6FE`.
+2. **En passant first** (`30ED`..`3127`). If the last move (`5A6E`) was
+   a pawn's double step, it pushes the en-passant captures through the
+   helper `312D`.
+3. **The thread.** It runs the side's move-generation words
+   (`[slot+20]`, pattern 2) with `lodsw; jmp ax`. A slider (`3146`,
+   `314B`, `3153`) walks each of its directions (tables at
+   `0717`..`071B`) and pushes each move as two words, unless it is one
+   of the moves to leave out:
+   - `push dx`: the target square's contents, 0 if empty;
+   - `push ax`: from (AH) and to (AL).
+4. **Helpers on the list's stack.** `312D` (en passant) and `32DC`
+   (up to four moves that differ in AH, the first with `20h` in its
+   info word: apparently the promotions) are called
+   while SP points into the list. The `call` puts the return address
+   there, and the helper pops it into DI, pushes the moves, and
+   returns with `jmp di`.
+5. **The end.** The king's handler comes last (`3320`/`3325`). It
+   pushes castling and king moves, then the terminating entry:
+   `push cx; push cx` with CX = 0 (`33CA`). It takes SP back from
+   `6FE` (`33CC`), pops the address of the next ply's word into DI,
+   and stores the list's end there (`stosw`, `33D1`). So each ply's
+   list starts where the previous ply's ended.
+
+So a move list is an array of 4-byte entries, `{move, info}`, from the
+ply's base downwards, ending with `{0, 0}`. The search reads it from
+the base down (`sub si,4; mov dx,[si]` at `0DAA`, `1264`, `150E`), and
+the frame keeps the position (pattern 4).
+
+**In C:**
+
+```c
+struct move_entry { uint16_t move, info; };
+move_entry *p = list_base[ply];          /* 7076 + ply */
+...
+if (m != skip1 && m != skip2)
+    *--p = (move_entry){ m, target };    /* push dx; push ax */
+...
+*--p = (move_entry){ 0, 0 };
+list_base[ply + 1] = p;
+```
+
+The helpers become functions that take `p`, and the thread becomes the
+loop of pattern 2. The lists stay where they are in memory, so this
+needs no real stack and can be done on its own.
 
 ### 2. Threaded piece lists (evaluation, move generation)
 
