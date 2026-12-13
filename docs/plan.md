@@ -180,7 +180,14 @@ check, and are not in the source.
        `engine/search.c`, with the per-ply routines that can leave into
        the loop (`175A`, `1778`, `1796`), whose exits are now jumps in
        it: *done*. The whole search is hand-written, with Lang's stack
-       layout; the driver's paths for the levels and
+       layout. Then, from functional equivalence on (the same moves,
+       registers and memory but for the stack, at every make; the
+       user's decision, 2026-12-13), Lang's stack layout is replaced
+       step by step: the undo records of make and unmake are in a C
+       array (`engine/makemove.c`): *done*; next the search's frames,
+       the move lists, and the return addresses between hand-written
+       routines. `make handdiff` compares functionally: it leaves out
+       SP, the stack (`9080`..`947F`), `5A4C` and `06FE`. The driver's paths for the levels and
        modes the UCI program does not use (5A6B clear, level 0's random
        choice, the even steps) are checked only by reading; a per-ply
        routine that leaves non-locally is called through

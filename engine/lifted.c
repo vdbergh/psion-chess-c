@@ -42101,14 +42101,14 @@ static uint32_t f_1C5C(struct psion_regs *r, uint32_t at, uint16_t cont)
 #endif
         psion_trace(0x1C5C, r);
 #endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (hand_)
-        return psion_make(r);
-    return check_handwritten(0x1C5C, f_1C5C_lifted, psion_make, r, cont);
-#else
-    (void)cont;
-    return psion_make(r);
-#endif
+    uint32_t res = psion_make(r);
+    if (res & HAND_JUMP) {
+        uint16_t t = (uint16_t)res;
+        if (t == cont)
+            return t;
+        return enter(t, r, cont);
+    }
+    return res;
 }
 
 /* Routine 1F16, rewritten by hand: psion_attacks_add(). */
@@ -42167,14 +42167,14 @@ static uint32_t f_1FB8(struct psion_regs *r, uint32_t at, uint16_t cont)
     if (psion_lifted_only)
         return f_1FB8_lifted(r, 0, cont);
 #endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (hand_)
-        return psion_unmake(r);
-    return check_handwritten(0x1FB8, f_1FB8_lifted, psion_unmake, r, cont);
-#else
-    (void)cont;
-    return psion_unmake(r);
-#endif
+    uint32_t res = psion_unmake(r);
+    if (res & HAND_JUMP) {
+        uint16_t t = (uint16_t)res;
+        if (t == cont)
+            return t;
+        return enter(t, r, cont);
+    }
+    return res;
 }
 
 /* Routine 206B, rewritten by hand: psion_check_reply(). */

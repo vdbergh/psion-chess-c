@@ -7,31 +7,30 @@
  *
  * Make (1C5C) takes the move in DX (DH from, DL to: the low bytes of the
  * squares' addresses in the word board at 5B00, with the bits 11h for
- * the special moves) and its entry in the move list at SI. It keeps
- * Lang's use of the stack (docs/stack.md, pattern 3): it pops its return
- * address into 5A4C, pushes the balance 5A42, then for each square it
- * changes a record (the old contents and the address, a 0 word between
- * records), and returns through [5A4C], leaving the block on the
- * caller's stack. It also keeps the piece lists (6740, the pieces'
- * squares; 6700/6720, their evaluation and move-generation handlers),
- * the attack tables (1F16, 1F4A), the balance (5A42, from the tables at
- * 0744) and the move history (7264+7076). BP at the end: 0 if the move
- * is illegal (then it is taken back, or was not made), else 2, or the
- * result of 1A51 for a move that repeats the one two plies before.
+ * the special moves) and its entry in the move list at SI. For each
+ * square it changes it keeps the old contents in an undo stack (Lang
+ * kept them on the machine stack, below the caller's SP: docs/stack.md,
+ * pattern 3), and it keeps the piece lists (6740, the pieces' squares;
+ * 6700/6720, their evaluation and move-generation handlers), the attack
+ * tables (1F16, 1F4A), the balance (5A42, from the tables at 0744) and
+ * the move history (7264+7076). BP at the end: 0 if the move is illegal
+ * (then it is taken back, or was not made), else 2, or the result of
+ * 1A51 for a move that repeats the one two plies before.
  *
  * Before making it, when the side to move is in check (5A71), the move
  * must answer the check (1C22..1C5B, 1BEE..1C21): if not, BP = 0 and an
  * ordinary return.
  *
- * Unmake (1FB8) pops the records back to the first non-zero word (the
- * saved balance), restoring the squares, the piece lists and the attack
- * tables, and returns through [5A4C]. Make jumps into it (1FBC) to take
- * back an illegal move.
+ * Unmake (1FB8) takes the last make's records off the undo stack, back to
+ * the saved balance, restoring the squares, the piece lists and the
+ * attack tables. Make goes on into it (1FBC) to take back an illegal
+ * move.
  *
  * The control flow follows Lang's code: the labels are the addresses.
- * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * The registers, the flags and memory but for the stack are those of
+ * Lang's code; checked over whole searches by tests/handdiff.sh (not
+ * call by call any more: the undo records are no longer where the
+ * lifted code puts them).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -149,14 +148,62 @@ static uint16_t lodsw(struct psion_regs *r)
 
 static uint16_t cbw(uint8_t al) { return (uint16_t)(int16_t)(int8_t)al; }
 
+/* The undo stack (Lang kept it on the machine stack, below the
+ * caller's SP: docs/stack.md, pattern 3). Each make adds a block: the
+ * balance 5A42, then for each square it changes its old contents and
+ * address, with a 0 word between records (the same words Lang pushed).
+ * Unmake takes the block off. A block is tied to the SP of the make that
+ * added it: a make at the same or a higher SP finds the blocks above it
+ * abandoned (the game loop starts again with SP = 947C, leaving the
+ * moves of the game made) and drops them. */
+#define UNDO_WORDS 4096
+#define UNDO_BLOCKS 512
+static uint16_t undo[UNDO_WORDS];
+static int nundo;
+static struct { uint16_t sp; int base; } blocks[UNDO_BLOCKS];
+static int nblocks;
+
+static void upush(uint16_t v)
+{
+    if (nundo >= UNDO_WORDS)
+        psion_fault(0x1C5C, "undo stack full");
+    undo[nundo++] = v;
+}
+
+static uint16_t upop(void)
+{
+    if (nundo <= 0)
+        psion_fault(0x1FB8, "undo stack empty");
+    return undo[--nundo];
+}
+
+static void begin_block(const struct psion_regs *r)
+{
+    while (nblocks > 0 && blocks[nblocks - 1].sp <= r->sp)
+        nundo = blocks[--nblocks].base;
+    if (nblocks >= UNDO_BLOCKS)
+        psion_fault(0x1C5C, "too many undo blocks");
+    blocks[nblocks].sp = r->sp;
+    blocks[nblocks].base = nundo;
+    nblocks++;
+}
+
+static void end_block(void)
+{
+    if (nblocks <= 0)
+        psion_fault(0x1FB8, "no undo block");
+    nblocks--;
+    nundo = blocks[nblocks].base;
+}
+
 /* The undo records: from 1FBC on, restore squares until a non-zero flag
  * word (the saved balance). */
 static uint32_t unmake_records(struct psion_regs *r)
 {
 L_1FBC:
-    r->di = pop(r);                     /* the square's address */
+    r->di = upop();                     /* the square's address */
     r->dx = r->di;
-    r->cx = pop(r);                     /* its old contents */
+    r->cx = upop();                     /* its old contents */
     WW(r->di, r->cx);
     r->bx = 0x6740;
     set_lo(&r->bx, add8(r, lo(r->bx), hi(r->cx)));
@@ -205,12 +252,13 @@ L_1FFA:
     log8(r, hi(r->ax));
     call(r, 0x2011, psion_attacks_add);
 L_2011:
-    r->ax = pop(r);
+    r->ax = upop();
     log16(r, r->ax);
     if (r->ax == 0)
         goto L_1FBC;
     WW(0x5A42, r->ax);
-    return RW(0x5A4C);
+    end_block();
+    return pop(r);
 L_201D:
     /* A promotion taken back: the pawn's handlers again, and the end of
      * the side's piece list (5A48/5A4A) if it was the queen's slot. */
@@ -263,7 +311,7 @@ L_2060:
 /* 1FB8 */
 uint32_t psion_unmake(struct psion_regs *r)
 {
-    WW(0x5A4C, pop(r));
+    
     return unmake_records(r);
 }
 
@@ -358,8 +406,8 @@ static uint32_t take_back(struct psion_regs *r)
 /* 1C63: make the move. */
 static uint32_t make_move(struct psion_regs *r)
 {
-    WW(0x5A4C, pop(r));
-    push(r, RW(0x5A42));
+    begin_block(r);
+    upush(RW(0x5A42));
     r->bx = 0x5BEE;
     log8(r, lo(r->dx) & 0x11);
     if ((lo(r->dx) & 0x11) == 0)
@@ -380,8 +428,8 @@ static uint32_t make_move(struct psion_regs *r)
         set_lo(&r->bx, add8(r, lo(r->bx), lo(r->ax)));
         xchg_mem(r->bx, &r->cx);
     }
-    push(r, r->cx);
-    push(r, r->bx);
+    upush(r->cx);
+    upush(r->bx);
     xchg(&r->bx, &r->ax);
     r->bx = 0x6740;
     set_lo(&r->bx, add8(r, lo(r->bx), hi(r->cx)));
@@ -398,7 +446,7 @@ static uint32_t make_move(struct psion_regs *r)
     xchg(&r->cx, &r->ax);
     r->ax = 0;
     flags16(r, 0, 0);
-    push(r, r->ax);
+    upush(r->ax);
     set_hi(&r->ax, log8(r, (uint8_t)(hi(r->ax) | RB(r->di - 1))));
     if (hi(r->ax) != 0) {
         set_lo(&r->ax, lo(r->cx));
@@ -413,8 +461,8 @@ L_1CCD:
     /* The piece from its square to the new one. */
     set_lo(&r->bx, hi(r->ax));
     xchg_mem(r->bx, &r->cx);
-    push(r, r->cx);
-    push(r, r->bx);
+    upush(r->cx);
+    upush(r->bx);
     r->bp = r->bx;
     r->bx = 0x6740;
     set_lo(&r->bx, add8(r, lo(r->bx), hi(r->cx)));
@@ -573,7 +621,7 @@ L_1DF2:
     r->ax = 2;
     WB(0x5A68, lo(r->ax));
     xchg(&r->bp, &r->ax);
-    return RW(0x5A4C);
+    return pop(r);
 L_1DFD:
     xchg(&r->bx, &r->ax);
     set_hi(&r->cx, hi(r->ax));
@@ -643,7 +691,7 @@ L_1E20:
     r->ax = add16(r, r->ax, r->bp);
     r->cx = 0;
     flags16(r, 0, 0);
-    push(r, r->cx);
+    upush(r->cx);
     goto L_1CCD;
 L_1E68:
     r->ax = RW(r->di - 4);
@@ -660,7 +708,7 @@ L_1E68:
     WB(0x5A72, (uint8_t)~RB(0x5A72));
     WB(0x5A68, lo(r->ax));
     xchg(&r->bp, &r->ax);
-    return RW(0x5A4C);
+    return pop(r);
 }
 
 /* 1C5C */

@@ -259,22 +259,45 @@ static void rec_make(uint16_t move)
 }
 
 /* With $PSION_MEMLOG: at each make, the move, the registers and a hash
- * of all of memory, for tests/handdiff.sh. */
+ * of memory, for tests/handdiff.sh. The comparison is functional: the
+ * hand-written engine keeps its undo data and frames in C, so SP, the
+ * machine stack (9080..947F, above the move lists), the return address
+ * that Lang's make kept in 5A4C, and the move generator's saved SP (06FE)
+ * are left out. */
 static FILE *memlog;
 
 static void log_make(const struct psion_regs *r)
 {
     uint64_t h = 1469598103934665603ULL;
-    for (unsigned i = 0; i < 65536; i++)
+    for (unsigned i = 0; i < 65536; i++) {
+        if ((i >= 0x9080 && i <= 0x947F) || i == 0x5A4C || i == 0x5A4D ||
+            i == 0x06FE || i == 0x06FF)
+            continue;
         h = (h ^ psion_mem[i]) * 1099511628211ULL;
-    fprintf(memlog, "%zu %04X %04X %04X %04X %04X %04X %04X %04X %u%u%u%u%u %016llX\n",
-            cur->imake, r->ax, r->bx, r->cx, r->dx, r->si, r->di, r->bp, r->sp,
+    }
+    fprintf(memlog, "%zu %04X %04X %04X %04X %04X %04X %04X %u%u%u%u%u %016llX\n",
+            cur->imake, r->ax, r->bx, r->cx, r->dx, r->si, r->di, r->bp,
             r->cf, r->zf, r->sf, r->pf, r->df, (unsigned long long)h);
+}
+
+/* With $PSION_MEMDUMP_AT=N and $PSION_MEMDUMP=FILE: all of memory at
+ * make N, to compare two runs. */
+static void dump_make(void)
+{
+    const char *at = getenv("PSION_MEMDUMP_AT"), *path = getenv("PSION_MEMDUMP");
+    if (!at || !path || cur->imake != strtoul(at, NULL, 10))
+        return;
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fwrite(psion_mem, 1, 65536, f);
+        fclose(f);
+    }
 }
 
 static void replay_trace_hook(uint16_t addr, const struct psion_regs *r)
 {
     if (addr == 0x1C5C) {
+        dump_make();
         if (memlog)
             log_make(r);
         rec_make(r->dx);
