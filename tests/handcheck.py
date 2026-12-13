@@ -69,6 +69,13 @@ POSITIONS = [
     "fen 7K/8/8/4k3/4p3/8/3P4/8 w - - 0 1 moves d2d4",
     "fen 8/3p4/8/4P3/4K3/8/8/7k b - - 0 1",
     "fen 7K/8/8/4k3/4p3/8/3P4/8 w - - 0 1",
+    # Less material, for the set-up of the evaluation's tables by the
+    # game's phase (3679: 386E, 38BF): queens and bishops off, queens
+    # off, then more.
+    "fen r3k2r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R3K2R w KQkq - 0 1",
+    "fen r1b1kb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1B1KB1R w KQkq - 0 1",
+    "fen 2b1kb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/2B1KB1R w Kk - 0 1",
+    "fen 4k3/pppr1ppp/2n5/8/8/2N5/PPPR1PPP/4K3 w - - 0 1",
     # Checks by captures, and mates.
     "fen r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
     "fen rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 0 1",

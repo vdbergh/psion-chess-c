@@ -151,10 +151,15 @@ check, and are not in the source.
        `15FF`, `163A`, `engine/lines.c`), and per-ply helpers: a new
        bound (`17BC`), the test after a move (`17F6`), the schedule of
        the plies (`195B`) and whether a killer or a move of the last
-       line can be played (`1A51`), `engine/ply.c`: *done*. Next: the rest
-       of them (the list: `tools/regsig.py`; done ones are in
-       `HANDWRITTEN` in `tools/lift.py`), then make, unmake and the
-       search's frames together.
+       line can be played (`1A51`), `engine/ply.c`, and the set-up of the
+       evaluation's tables before a search (`361C`..`3678`,
+       `377D`..`398E`, `engine/tables.c`): *done*. Next: the rest of the
+       clean routines of the upper code (`3679`..`43C9`: the king
+       tables, the book, the repetitions; the list: `tools/regsig.py`;
+       done ones are in `HANDWRITTEN` in `tools/lift.py`), then make,
+       unmake and the search's frames together. The clean routines of
+       the display and the keys (`0822`, `0844`, `0CC6`, `266F`,
+       `2706`) stay lifted.
 
      The check compares memory, the registers, and how each byte was
      first accessed (read or written), so it also catches a difference

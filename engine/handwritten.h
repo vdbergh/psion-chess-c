@@ -97,4 +97,22 @@ uint32_t psion_after_move(struct psion_regs *r);         /* 17F6 */
 uint32_t psion_ply_schedule(struct psion_regs *r);       /* 195B */
 uint32_t psion_move_possible(struct psion_regs *r);      /* 1A51 */
 
+/* engine/tables.c: the set-up of the evaluation's tables. */
+uint32_t psion_piece_values_plain(struct psion_regs *r); /* 361C */
+uint32_t psion_piece_values(struct psion_regs *r);       /* 3621 */
+uint32_t psion_value_rows(struct psion_regs *r);         /* 3648 */
+uint32_t psion_opening_tables(struct psion_regs *r);     /* 377D */
+uint32_t psion_bonus_at(struct psion_regs *r);           /* 384B */
+uint32_t psion_malus_at(struct psion_regs *r);           /* 385A */
+uint32_t psion_square_tables_a(struct psion_regs *r);    /* 3869 */
+uint32_t psion_square_tables_b(struct psion_regs *r);    /* 386E */
+uint32_t psion_square_table(struct psion_regs *r);       /* 3896 */
+uint32_t psion_square_tables_c(struct psion_regs *r);    /* 38B7 */
+uint32_t psion_square_tables_d(struct psion_regs *r);    /* 38BF */
+uint32_t psion_rows_by_bits(struct psion_regs *r);       /* 38F1 */
+uint32_t psion_piece_tables_a(struct psion_regs *r);     /* 390A */
+uint32_t psion_piece_tables_b(struct psion_regs *r);     /* 3911 */
+uint32_t psion_piece_table_castling(struct psion_regs *r);/* 3942 */
+uint32_t psion_piece_table(struct psion_regs *r);        /* 3958 */
+
 #endif

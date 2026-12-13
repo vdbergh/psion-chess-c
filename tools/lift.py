@@ -97,6 +97,22 @@ HANDWRITTEN = {
     0x17F6: ("psion_after_move", "ret"),
     0x195B: ("psion_ply_schedule", "ret"),
     0x1A51: ("psion_move_possible", "ret"),
+    0x361C: ("psion_piece_values_plain", "ret"),
+    0x3621: ("psion_piece_values", "ret"),
+    0x3648: ("psion_value_rows", "ret"),
+    0x377D: ("psion_opening_tables", "ret"),
+    0x384B: ("psion_bonus_at", "ret"),
+    0x385A: ("psion_malus_at", "ret"),
+    0x3869: ("psion_square_tables_a", "ret"),
+    0x386E: ("psion_square_tables_b", "ret"),
+    0x3896: ("psion_square_table", "ret"),
+    0x38B7: ("psion_square_tables_c", "ret"),
+    0x38BF: ("psion_square_tables_d", "ret"),
+    0x38F1: ("psion_rows_by_bits", "ret"),
+    0x390A: ("psion_piece_tables_a", "ret"),
+    0x3911: ("psion_piece_tables_b", "ret"),
+    0x3942: ("psion_piece_table_castling", "ret"),
+    0x3958: ("psion_piece_table", "ret"),
 }
 
 
