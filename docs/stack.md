@@ -115,47 +115,49 @@ the undo blocks on the same stack.
 ### 4. The search's frames
 
 The search (`0D92`..`174A`) is iterative and keeps its recursion on the
-8086 stack:
+8086 stack. Checked on a running search: an engine built with trace
+hooks at the places below logged SP, the ply and the top of the stack.
 
-1. **The move loop (`0DAA`).** It walks the ply's move list backwards
-   (`sub si,4`). For each move it calls make, which leaves its undo
-   block on the stack. Then it calls the ply's routine through the
-   table at `5A92` + ply (`call [di]` at `0DC1`, `151E`; `call ax` at
-   `155B`).
-2. **Going down a ply.** The ply's routine does not return. It pushes
-   a frame and jumps back into the loop (`0D92`: `push si; push di;
-   jmp 0DAA`). The frame holds the parent's position in its move list
-   and other values. The return address of the `call [di]` stays under
-   it.
-3. **Going back up.** At `147A`..`1481` and `14DA`..`14E1` the loop
-   pops the frame:
-   - two words go to `5A6E` (where the adapter reads the move being
-     searched);
-   - SI is restored, and the word at `714C`.
+1. **The move loop** (`150E`; `0DAA` at the root). It walks the ply's
+   move list backwards
+   (`sub si,4`). For each move it calls make, which leaves the move's
+   undo block on the stack: 6 bytes for a quiet move, more for a
+   capture. Then it calls the ply's routine through the table at
+   `5A92` + ply (`call [di]` at `151E`, `0DC1`; `call ax` at `155B`).
+2. **The per-ply routine returns** (it is an ordinary call), with its
+   decision in the flags and a score in BP:
 
-   Then it calls unmake and goes on with the parent's moves.
-4. **Cutoffs.** They drop parts of a frame: `add sp,6` (`0D9C`), and
-   `inc sp; inc sp` (`114A`).
-5. **Returns with data on the stack** (`10E6`, `10EE`, `12CB`,
-   `1465`) pass results to the frame below.
+   | Result | What follows | Count in a small search |
+   |---|---|---|
+   | ZF set | unmake, next move (`14FB`) | 2709 |
+   | ZF and SF clear | go down a ply (`12F4`) | 358 |
+   | SF set | cutoff: unmake (`14C7`), then back up (`14DA`) | 244 |
+3. **Going down a ply** (`12F4`..`1305`) pushes a frame of four words on
+   top of the move's undo block, and sets the new ply (`131C`). No
+   return address is involved. A second loop (`1264`..`1276`) makes a
+   move and goes down without calling the per-ply routine: 144 of the
+   502 descents in the log.
+4. **Going back up**, when the move list is used up (`1470`: the ply
+   goes down by 2, `147A`) or after a cutoff (`14DA`), pops the frame.
+   Two words go to `5A6E`, then SI and `714C` are restored. Then it
+   unmakes the parent's move (`1484`, `14E4`) and goes on with the
+   parent's moves.
+5. **Odd stack adjustments elsewhere:** `add sp,6` at the root
+   (`0D9C`), `inc sp; inc sp` (`114A`), and returns with data on the
+   stack (`10E6`, `10EE`, `12CB`, `1465`). These are around the root
+   and the iteration, not in the move loop.
 
-So for each ply, the machine stack holds an undo block, a frame and a
-return address.
+So between the root and the current ply, the machine stack holds, top
+first: the current ply's frame, the undo block of the move that led to
+it, the parent's frame, the undo block of the parent's move, and so on.
+Example from the log, at ply `0A` in the move loop (SP = 9432):
 
-**In C:** first (a), an explicit stack of ply records, which stays
-iterative and keeps Lang's per-ply routine table:
-
-```c
-struct ply {
-    move_entry *next;     /* SI: position in the parent's move list */
-    ...                   /* the other words of the frame */
-    undo_mark undo;       /* where this ply's undo block starts */
-};
 ```
-
-Going down becomes `++ply`, going back up becomes `--ply` and unmake to
-the mark, and a cutoff drops fields. Later, perhaps (b), a recursive
-search.
+2101 A685 8FB8 0003   frame of ply 0A: 5A70, 5A6E, SI, 714C
+5B2E 86EC 7FFF        undo block of ply 08's move: address, old
+                      contents, flag (the sentinel 5A42 = 7FFF)
+...                   frame of ply 08, and so on
+```
 
 **The frame.** Going down a ply (`12F4`..`1305`) pushes four words:
 1. `714C`, the remaining depth budget. Right after the push it is
@@ -165,22 +167,23 @@ search.
 3. `5A6E` and `5A70`. The current move's list entry is then copied into
    them, and the adapter reads the move being searched from there.
 
-Going back up (`147A`..`1481`, `14DA`..`14E1`) pops them in reverse.
-So:
+**In C:** first (a), an explicit stack of ply records, which stays
+iterative and keeps Lang's per-ply routine table:
 
 ```c
 struct ply {
     uint16_t cur[2];      /* 5A6E, 5A70: the move being searched */
     move_entry *next;     /* SI: position in the parent's move list */
     uint16_t budget;      /* 714C: depth budget */
-    undo_mark undo;       /* where this ply's undo block starts */
+    undo_mark undo;       /* where the undo block of this ply's move starts */
 };
 ```
 
-To be added: the other words that some paths keep around a ply's
-routine, such as BP pushed at `13D1` before `call [di]`, and the return
-address of that call. The paths that drop part of a frame (`0D9C`,
-`114A`) show which words they are.
+Going down becomes `++ply` (save the four words), and going back up
+becomes `--ply` (restore them) plus unmake to the mark. The per-ply
+routine becomes a function that returns its decision
+(`DONE`, `DEEPER`, `CUTOFF`) instead of flags. Later, perhaps (b), a
+recursive search.
 
 **The per-ply routines.** The table at `5A94` holds a routine for each
 ply. At the start of each iteration, `195B` builds it from the
