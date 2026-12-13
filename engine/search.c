@@ -248,6 +248,16 @@ static uint32_t pop_frame(struct psion_regs *r, uint16_t ret)
  * the line (17BC), the move unmade, and the search goes on at 14BA (at
  * the root) or at 1470 (below), the routine's return address dropped
  * (HAND_JUMP | 14BA or 1470). Else 17BC, the new bound. */
+/* 17BC with CL = 0: the new bound (BX the ply's bound), and the move
+ * done (ZF). */
+static uint32_t bound_done(struct psion_regs *r)
+{
+    r->bp = new_bound(r->bp, r->bx, r->si);
+    r->zf = 1;
+    r->sf = 0;
+    return HAND_RET;
+}
+
 static uint32_t ply_1799(struct psion_regs *r)
 {
     r->bp = (uint16_t)-r->bp;
@@ -256,10 +266,8 @@ static uint32_t ply_1799(struct psion_regs *r)
         set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | 0x80)));
         return HAND_RET;
     }
-    /* 17BC with CL = 0: the new bound, and the move done (ZF). */
-    set_lo(&r->cx, 0);
     if ((RB(r->si + 3) & 0xC0) != 0x80)
-        return psion_new_bound(r);
+        return bound_done(r);
     /* A check (not a capture): has the other side a reply (206B)? */
     {
         uint16_t score = r->bp, bound_at = r->bx;
@@ -269,10 +277,8 @@ static uint32_t ply_1799(struct psion_regs *r)
         r->bx = bound_at;
         r->bp = score;
     }
-    if (!r->zf) {
-        set_lo(&r->cx, 0);
-        return psion_new_bound(r);
-    }
+    if (!r->zf)
+        return bound_done(r);
     /* 173B: no reply: mate. The bound from the ply (17BC negates it:
      * the mate's score), the move unmade; at the root a new best move
      * (14BA), else the ply is done (1470). */
@@ -280,11 +286,11 @@ static uint32_t ply_1799(struct psion_regs *r)
     r->ax = r->bp;
     r->bp = ply;
     if ((uint8_t)ply == 2) {
-        psion_lifted_call(0x17BC, 0x1734, r);
+        r->bp = new_bound(r->bp, r->bx, r->si);
         psion_lifted_call(0x1FB8, 0x1738, r);
         return HAND_JUMP | 0x14BA;
     }
-    psion_lifted_call(0x17BC, 0x174A, r);
+    r->bp = new_bound(r->bp, r->bx, r->si);
     psion_lifted_call(0x1FB8, 0x174E, r);
     r->si = (uint16_t)(r->si - 4);
     return HAND_JUMP | 0x1470;

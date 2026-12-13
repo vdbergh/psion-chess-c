@@ -5,9 +5,9 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- *   17BC  a score (-BP) better than the bound at BX: the new bound, the
- *         move at SI as the ply's killer and as its line (see
- *         engine/lines.c); ZF and SF by CL at the return
+ *   17BC  a score better than the ply's bound: the new bound, the move
+ *         as the ply's killer and as its line (see engine/lines.c); a
+ *         C function of the search's (engine/search.c, 1799)
  *   195B  the schedule of the plies for the next iteration: the words at
  *         5A94 (the routine of each ply, see docs/stack.md), from the
  *         iteration's step (5A67) and the table at 0416 (plain C: only
@@ -39,14 +39,6 @@ static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
 static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
 
-static void flags8(struct psion_regs *r, uint8_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = res >> 7;
-    r->pf = EVEN(res);
-}
-
 static void flags16(struct psion_regs *r, uint16_t res, int cf)
 {
     r->cf = (uint8_t)cf;
@@ -55,41 +47,8 @@ static void flags16(struct psion_regs *r, uint16_t res, int cf)
     r->pf = EVEN(res);
 }
 
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
-}
-
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
-}
-
-static uint16_t shl16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a << 1), a >> 15);
-    return (uint16_t)(a << 1);
-}
-
-static uint16_t neg16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(0u - a), a != 0);
-    return (uint16_t)(0u - a);
-}
-
 /* jbe and ja, after a cmp */
-static int below_or_equal(const struct psion_regs *r) { return r->cf || r->zf; }
-
 static int step(const struct psion_regs *r) { return r->df ? -2 : 2; }
-
-static void stosw(struct psion_regs *r)
-{
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step(r));
-}
 
 static uint16_t lodsw(struct psion_regs *r)
 {
@@ -98,43 +57,30 @@ static uint16_t lodsw(struct psion_regs *r)
     return v;
 }
 
-/* 17BC */
-uint32_t psion_new_bound(struct psion_regs *r)
+/* 17BC: a score (minus `score`) better than the bound at `bound_at`:
+ * the new bound, and the move at `entry` as the ply's killer (if quiet:
+ * neither of the bits 3 of its fourth byte) and, below the ply 11h, as
+ * its line, the line of the next ply empty. Returns what Lang's code
+ * leaves in BP (the search keeps it): minus the score, or the move, or
+ * below the ply 11h the ply. */
+uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
 {
-    r->bp = neg16(r, r->bp);
-    sub16(r, r->bp, RW(r->bx));
-    if (!below_or_equal(r)) {
-        WW(r->bx, r->bp);
-        r->ax = RW(0x7076);
-        r->bp = RW(r->si);
-        uint8_t t = RB(r->si + 3) & 0x03;
-        flags8(r, t, 0);
-        if (t == 0) {
-            r->di = add16(r, 0x6FFE, r->ax);
-            WW(r->di, r->bp);
-        }
-        uint8_t al = lo(r->ax);
-        flags8(r, (uint8_t)(al - 0x11), al < 0x11);
-        if (r->sf) {
-            /* The line: the move, then an empty line for the next ply. */
-            r->di = r->ax;
-            r->di = shl16(r, r->di);
-            r->di = shl16(r, r->di);
-            r->di = shl16(r, r->di);
-            r->di = add16(r, r->di, r->ax);
-            r->di = add16(r, r->di, 0x7090);
-            uint16_t t2 = r->bp;
-            r->bp = r->ax;
-            r->ax = t2;
-            stosw(r);
-            r->ax = 0;
-            flags16(r, 0, 0);
-            stosw(r);
-            WW(r->di + 0x0E, r->ax);
-        }
+    uint16_t v = (uint16_t)-score;
+    if (v <= get16(bound_at))
+        return v;
+    set16(bound_at, v);
+    uint16_t ply = get16(0x7076);
+    uint16_t move = get16(entry);
+    if ((get8((uint16_t)(entry + 3)) & 0x03) == 0)
+        set16((uint16_t)(0x6FFE + ply), move);
+    if ((uint8_t)((uint8_t)ply - 0x11) & 0x80) {
+        uint16_t at = (uint16_t)(0x7090 + 9 * ply);
+        set16(at, move);
+        set16((uint16_t)(at + 2), 0);
+        set16((uint16_t)(at + 0x12), 0);
+        return ply;
     }
-    flags8(r, lo(r->cx), 0);
-    return HAND_RET;
+    return move;
 }
 
 /* 195B: the routine of each ply (the words at 5A94) for the next

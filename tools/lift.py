@@ -101,7 +101,6 @@ HANDWRITTEN = {
     0x2937: ("psion_search_start", "ret"),
     0x0E84: ("psion_time_used", "ret"),
     0x163A: ("psion_check_and_bound", "ret"),
-    0x17BC: ("psion_new_bound", "ret"),
     0x1A51: ("psion_move_possible", "ret"),
     0x361C: ("psion_piece_values_plain", "ret"),
     0x3679: ("psion_setup", "ret", "sp df"),
