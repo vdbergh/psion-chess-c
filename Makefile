@@ -97,6 +97,12 @@ $(BUILD)/check/%.o: engine/%.c
 handcheck: $(BUILD)/psion-check$(EXE)
 	tests/handcheck.sh "$(strip $(RUN) $(abspath $(BUILD)/psion-check$(EXE)))"
 
+# The searches recorded by make validate (RECORDINGS: its "replay"
+# directory), replayed with the hand-written routines and with their
+# lifted versions only, compared make by make (a few minutes).
+handdiff: harness
+	tests/handdiff.sh "$(RECORDINGS)"
+
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
@@ -151,4 +157,4 @@ clean:
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all harness check integration ref validate handcheck lift clean FORCE
+.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff

@@ -41,6 +41,11 @@ uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r);
  * psion_engine_data_offset on (engine/data.c), as Psion's files have it
  * before Psion starts. */
 extern const uint16_t psion_engine_data_offset, psion_engine_data_size;
+
+/* With -DPSION_ACCESS (the harness's build): when set, each routine
+ * rewritten by hand runs its lifted version instead, so that the two can
+ * be compared over whole searches (tests/handdiff.sh). */
+extern int psion_lifted_only;
 extern const uint8_t psion_engine_data[];
 
 /* Implemented by the adapter. */

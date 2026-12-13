@@ -171,7 +171,11 @@ check, and are not in the source.
        per-ply routines that return normally (`1633`, `1821`, `186D`,
        `1895`, `18DA`, `18FC`, `1919`, `1934`, `engine/plies.c`):
        *done*; `175A`, `1778` and `1796` can leave into the search
-       (`173B`), so they go with it. Next: the search
+       (`173B`), so they go with it. For the search, whose calls reach
+       the clock and the keyboard, `make handdiff` compares whole
+       recorded searches make by make (all of memory and the
+       registers), the hand-written code against the lifted. Next: the
+       search
        (`0D92`..`174A`), the per-ply routines and the driver (`0FFD`);
        then the change to an explicit undo stack and C frames, as one
        step.

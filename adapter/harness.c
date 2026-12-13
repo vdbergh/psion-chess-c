@@ -258,10 +258,27 @@ static void rec_make(uint16_t move)
     cur->imake++;
 }
 
+/* With $PSION_MEMLOG: at each make, the move, the registers and a hash
+ * of all of memory, for tests/handdiff.sh. */
+static FILE *memlog;
+
+static void log_make(const struct psion_regs *r)
+{
+    uint64_t h = 1469598103934665603ULL;
+    for (unsigned i = 0; i < 65536; i++)
+        h = (h ^ psion_mem[i]) * 1099511628211ULL;
+    fprintf(memlog, "%zu %04X %04X %04X %04X %04X %04X %04X %04X %u%u%u%u%u %016llX\n",
+            cur->imake, r->ax, r->bx, r->cx, r->dx, r->si, r->di, r->bp, r->sp,
+            r->cf, r->zf, r->sf, r->pf, r->df, (unsigned long long)h);
+}
+
 static void replay_trace_hook(uint16_t addr, const struct psion_regs *r)
 {
-    if (addr == 0x1C5C)
+    if (addr == 0x1C5C) {
+        if (memlog)
+            log_make(r);
         rec_make(r->dx);
+    }
 }
 
 static int replay(const char *prefix)
@@ -455,6 +472,15 @@ static int game(const char *script, const char *dir)
 
 int main(int argc, char **argv)
 {
+    if (getenv("PSION_LIFTED_ONLY"))
+        psion_lifted_only = 1;
+    if (getenv("PSION_MEMLOG")) {
+        memlog = fopen(getenv("PSION_MEMLOG"), "w");
+        if (!memlog) {
+            perror(getenv("PSION_MEMLOG"));
+            return 2;
+        }
+    }
     if (argc == 3 && strcmp(argv[1], "replay") == 0)
         return replay(argv[2]);
     if ((argc == 2 || argc == 3) && strcmp(argv[1], "start") == 0)

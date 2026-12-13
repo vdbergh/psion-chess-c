@@ -670,6 +670,10 @@ static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
 
 #include "handwritten.h"
 
+#ifdef PSION_ACCESS
+int psion_lifted_only;
+#endif
+
 #ifdef PSION_CHECK_HANDWRITTEN
 #include <stdio.h>
 #include <string.h>
@@ -925,6 +929,8 @@ def write_functions(lifter, path):
                         "#endif\n")
             f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"
                     f"    if (reference_)\n        return {fn}_lifted(r, 0, cont);\n"
+                    "#elif defined(PSION_ACCESS)\n"
+                    f"    if (psion_lifted_only)\n        return {fn}_lifted(r, 0, cont);\n"
                     "#endif\n")
             if kind == "ret":
                 f.write("#ifdef PSION_CHECK_HANDWRITTEN\n"

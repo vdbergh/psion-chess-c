@@ -51,6 +51,10 @@ static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
 
 #include "handwritten.h"
 
+#ifdef PSION_ACCESS
+int psion_lifted_only;
+#endif
+
 #ifdef PSION_CHECK_HANDWRITTEN
 #include <stdio.h>
 #include <string.h>
@@ -41261,6 +41265,9 @@ static uint32_t f_0D49(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_0D49_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_0D49_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41279,6 +41286,9 @@ static uint32_t f_0D74(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_0D74_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_0D74_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_0D74_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41299,6 +41309,9 @@ static uint32_t f_0D80(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_0D80_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_0D80_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41317,6 +41330,9 @@ static uint32_t f_0E84(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_0E84_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_0E84_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_0E84_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41337,6 +41353,9 @@ static uint32_t f_0EB1(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_0EB1_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_0EB1_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41355,6 +41374,9 @@ static uint32_t f_0F46(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_0F46_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_0F46_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_0F46_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41375,6 +41397,9 @@ static uint32_t f_0FD8(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_0FD8_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_0FD8_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41393,6 +41418,9 @@ static uint32_t f_1166(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1166_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1166_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1166_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41413,6 +41441,9 @@ static uint32_t f_1192(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1192_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1192_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41431,6 +41462,9 @@ static uint32_t f_11A6(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_11A6_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_11A6_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_11A6_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41451,6 +41485,9 @@ static uint32_t f_1213(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1213_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1213_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41469,6 +41506,9 @@ static uint32_t f_15CE(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_15CE_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_15CE_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_15CE_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41489,6 +41529,9 @@ static uint32_t f_15FF(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_15FF_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_15FF_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41507,6 +41550,9 @@ static uint32_t f_1633(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1633_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1633_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1633_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41527,6 +41573,9 @@ static uint32_t f_163A(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_163A_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_163A_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41545,6 +41594,9 @@ static uint32_t f_17BC(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_17BC_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_17BC_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_17BC_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41565,6 +41617,9 @@ static uint32_t f_17F6(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_17F6_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_17F6_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41583,6 +41638,9 @@ static uint32_t f_1821(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1821_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1821_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1821_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41603,6 +41661,9 @@ static uint32_t f_186D(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_186D_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_186D_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41621,6 +41682,9 @@ static uint32_t f_1895(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1895_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1895_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1895_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41641,6 +41705,9 @@ static uint32_t f_18DA(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_18DA_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_18DA_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41659,6 +41726,9 @@ static uint32_t f_18FC(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_18FC_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_18FC_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_18FC_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41679,6 +41749,9 @@ static uint32_t f_1919(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1919_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1919_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41697,6 +41770,9 @@ static uint32_t f_1934(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1934_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1934_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1934_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41717,6 +41793,9 @@ static uint32_t f_195B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_195B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_195B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41735,6 +41814,9 @@ static uint32_t f_1A51(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1A51_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1A51_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1A51_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41755,6 +41837,9 @@ static uint32_t f_1B1D(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1B1D_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1B1D_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41773,6 +41858,9 @@ static uint32_t f_1B46(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1B46_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1B46_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1B46_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41793,6 +41881,9 @@ static uint32_t f_1B4B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1B4B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1B4B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41812,6 +41903,9 @@ static uint32_t f_1B69(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1B69_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1B69_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41830,6 +41924,9 @@ static uint32_t f_1B6F(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1B6F_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1B6F_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1B6F_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41856,6 +41953,9 @@ static uint32_t f_1C5C(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1C5C_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1C5C_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41874,6 +41974,9 @@ static uint32_t f_1F16(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1F16_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1F16_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1F16_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41894,6 +41997,9 @@ static uint32_t f_1F4A(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_1F4A_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_1F4A_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41912,6 +42018,9 @@ static uint32_t f_1FB8(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_1FB8_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_1FB8_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_1FB8_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41932,6 +42041,9 @@ static uint32_t f_206B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_206B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_206B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41950,6 +42062,9 @@ static uint32_t f_20B2(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_20B2_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_20B2_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_20B2_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -41970,6 +42085,9 @@ static uint32_t f_2117(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2117_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2117_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -41988,6 +42106,9 @@ static uint32_t f_2162(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2162_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2162_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2162_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42008,6 +42129,9 @@ static uint32_t f_21BA(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_21BA_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_21BA_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42026,6 +42150,9 @@ static uint32_t f_2211(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2211_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2211_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2211_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42046,6 +42173,9 @@ static uint32_t f_223D(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_223D_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_223D_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42064,6 +42194,9 @@ static uint32_t f_28D2(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_28D2_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_28D2_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_28D2_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42084,6 +42217,9 @@ static uint32_t f_28FC(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_28FC_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_28FC_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42102,6 +42238,9 @@ static uint32_t f_2937(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2937_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2937_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2937_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42122,6 +42261,9 @@ static uint32_t f_2953(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2953_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2953_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42140,6 +42282,9 @@ static uint32_t f_2956(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2956_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2956_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2956_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42160,6 +42305,9 @@ static uint32_t f_2974(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2974_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2974_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42179,6 +42327,9 @@ static uint32_t f_2A3B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2A3B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2A3B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42197,6 +42348,9 @@ static uint32_t f_2E2E(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2E2E_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2E2E_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2E2E_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42222,6 +42376,9 @@ static uint32_t f_2E36(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2E36_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2E36_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     uint32_t res = hand_ ? psion_scan_queen_white(r)
@@ -42245,6 +42402,9 @@ static uint32_t f_2E3B(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2E3B_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2E3B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2E3B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42270,6 +42430,9 @@ static uint32_t f_2F6F(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2F6F_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2F6F_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     uint32_t res = hand_ ? psion_scan_bishop_black(r)
@@ -42293,6 +42456,9 @@ static uint32_t f_2F77(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_2F77_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_2F77_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_2F77_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42318,6 +42484,9 @@ static uint32_t f_2F7C(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_2F7C_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_2F7C_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     uint32_t res = hand_ ? psion_scan_rook_black(r)
@@ -42342,6 +42511,9 @@ static uint32_t f_30B0(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_30B0_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_30B0_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42360,6 +42532,9 @@ static uint32_t f_30B4(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_30B4_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_30B4_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_30B4_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42380,6 +42555,9 @@ static uint32_t f_361C(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_361C_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_361C_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42398,6 +42576,9 @@ static uint32_t f_3621(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3621_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3621_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3621_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42418,6 +42599,9 @@ static uint32_t f_3648(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3648_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3648_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42436,6 +42620,9 @@ static uint32_t f_377D(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_377D_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_377D_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_377D_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42456,6 +42643,9 @@ static uint32_t f_384B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_384B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_384B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42474,6 +42664,9 @@ static uint32_t f_385A(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_385A_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_385A_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_385A_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42494,6 +42687,9 @@ static uint32_t f_3869(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3869_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3869_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42512,6 +42708,9 @@ static uint32_t f_386E(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_386E_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_386E_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_386E_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42532,6 +42731,9 @@ static uint32_t f_3896(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3896_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3896_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42550,6 +42752,9 @@ static uint32_t f_38B7(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_38B7_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_38B7_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_38B7_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42570,6 +42775,9 @@ static uint32_t f_38BF(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_38BF_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_38BF_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42588,6 +42796,9 @@ static uint32_t f_38F1(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_38F1_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_38F1_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_38F1_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42608,6 +42819,9 @@ static uint32_t f_390A(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_390A_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_390A_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42626,6 +42840,9 @@ static uint32_t f_3911(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3911_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3911_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3911_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42646,6 +42863,9 @@ static uint32_t f_3942(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3942_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3942_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42664,6 +42884,9 @@ static uint32_t f_3958(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3958_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3958_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3958_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42684,6 +42907,9 @@ static uint32_t f_3AC8(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3AC8_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3AC8_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42702,6 +42928,9 @@ static uint32_t f_3AF6(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3AF6_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3AF6_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3AF6_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42722,6 +42951,9 @@ static uint32_t f_3B22(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3B22_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3B22_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42740,6 +42972,9 @@ static uint32_t f_3B27(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3B27_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3B27_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3B27_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42760,6 +42995,9 @@ static uint32_t f_3B4B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3B4B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3B4B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42778,6 +43016,9 @@ static uint32_t f_3B50(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3B50_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3B50_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3B50_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42798,6 +43039,9 @@ static uint32_t f_3B8B(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3B8B_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3B8B_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42816,6 +43060,9 @@ static uint32_t f_3B94(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3B94_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3B94_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3B94_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42836,6 +43083,9 @@ static uint32_t f_3BA5(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3BA5_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3BA5_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42854,6 +43104,9 @@ static uint32_t f_3BD5(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3BD5_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3BD5_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3BD5_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42874,6 +43127,9 @@ static uint32_t f_3BF2(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3BF2_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3BF2_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42892,6 +43148,9 @@ static uint32_t f_3BFB(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3BFB_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3BFB_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3BFB_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42912,6 +43171,9 @@ static uint32_t f_3C0C(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3C0C_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3C0C_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42930,6 +43192,9 @@ static uint32_t f_3C3C(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3C3C_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3C3C_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3C3C_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42950,6 +43215,9 @@ static uint32_t f_3C5A(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3C5A_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3C5A_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -42968,6 +43236,9 @@ static uint32_t f_3C62(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3C62_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3C62_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3C62_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -42988,6 +43259,9 @@ static uint32_t f_3D55(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3D55_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3D55_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -43006,6 +43280,9 @@ static uint32_t f_3D74(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3D74_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3D74_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3D74_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -43026,6 +43303,9 @@ static uint32_t f_3DA7(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3DA7_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3DA7_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -43044,6 +43324,9 @@ static uint32_t f_3E00(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_3E00_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_3E00_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_3E00_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -43064,6 +43347,9 @@ static uint32_t f_3F9D(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_3F9D_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_3F9D_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -43082,6 +43368,9 @@ static uint32_t f_40EA(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_40EA_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_40EA_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_40EA_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -43102,6 +43391,9 @@ static uint32_t f_4148(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_4148_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_4148_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -43120,6 +43412,9 @@ static uint32_t f_4186(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_4186_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_4186_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_4186_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -43140,6 +43435,9 @@ static uint32_t f_41A1(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_41A1_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_41A1_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -43158,6 +43456,9 @@ static uint32_t f_41B5(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_41B5_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_41B5_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_41B5_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
@@ -43178,6 +43479,9 @@ static uint32_t f_41BC(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
         return f_41BC_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
+        return f_41BC_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
@@ -43196,6 +43500,9 @@ static uint32_t f_4373(struct psion_regs *r, uint32_t at, uint16_t cont)
         return f_4373_lifted(r, at, cont);
 #ifdef PSION_CHECK_HANDWRITTEN
     if (reference_)
+        return f_4373_lifted(r, 0, cont);
+#elif defined(PSION_ACCESS)
+    if (psion_lifted_only)
         return f_4373_lifted(r, 0, cont);
 #endif
 #ifdef PSION_CHECK_HANDWRITTEN

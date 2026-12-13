@@ -82,6 +82,16 @@
     (`psion_watch_save()`, `psion_watch_restore()`), so that both runs
     see the same.
 
+  `make handdiff RECORDINGS=DIR` (`tests/handdiff.sh`) checks whole
+  searches: it replays the searches that `make validate` recorded
+  (its `replay` directory) with the harness twice, with the
+  hand-written routines and with their lifted versions only (the
+  harness's build has a switch, `psion_lifted_only`, set from
+  `$PSION_LIFTED_ONLY`), and compares the registers and a hash of all
+  of memory at every make. It covers what the check of each call
+  cannot: routines whose calls reach the clock or the keyboard (the
+  search). It takes a few minutes.
+
   A hook of `--trace` (`psion_trace()`, for the adapter) at the entry
   of a hand-written routine is called by its wrapper, once per call,
   and not by the lifted body: in the check, the two runs would both
