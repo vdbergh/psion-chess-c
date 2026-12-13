@@ -335,9 +335,7 @@ static uint32_t f_1B6F_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1C5C(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1C5C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1F16(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_1F16_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1F4A(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_1F4A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1FB8(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1FB8_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_206B(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -19159,7 +19157,7 @@ L_1CBD: /* je 0x1cc4 */
 L_1CBF: /* mov al,cl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)cx));
 L_1CC1: /* call 0x1f4a */
-    PUSH(0x1CC4); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x1CC4) != 0x1CC4) { psion_fault(0x1CC4, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1CC4); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x1CC4) != 0x1CC4) { psion_fault(0x1CC4, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1CC4: /* mov bx,cx */
     bx = (uint16_t)(cx);
 L_1CC6: /* mov ax,dx */
@@ -19227,7 +19225,7 @@ L_1D09: /* mov ah,BYTE PTR [di-0x1] */
 L_1D0C: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_1D0E: /* call 0x1f4a */
-    PUSH(0x1D11); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x1D11) != 0x1D11) { psion_fault(0x1D11, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1D11); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x1D11) != 0x1D11) { psion_fault(0x1D11, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1D11: /* mov al,BYTE PTR [si+0x1] */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)(RB((uint16_t)(si+0x0001))));
 L_1D14: /* sub di,0x18 */
@@ -19263,7 +19261,7 @@ L_1D35: /* mov ah,BYTE PTR [di-0x1] */
 L_1D38: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_1D3A: /* call 0x1f16 */
-    PUSH(0x1D3D); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x1D3D) != 0x1D3D) { psion_fault(0x1D3D, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1D3D); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x1D3D) != 0x1D3D) { psion_fault(0x1D3D, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1D3D: /* mov ah,0x64 */
     ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(0x64) << 8));
 L_1D3F: /* mov bx,WORD PTR [bp] */
@@ -19339,7 +19337,7 @@ L_1D87: /* mov al,dh */
 L_1D89: /* mov cl,ah */
     cx = (uint16_t)((cx & 0xFF00) | (uint8_t)((uint8_t)(ax >> 8)));
 L_1D8B: /* call 0x1f4a */
-    PUSH(0x1D8E); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x1D8E) != 0x1D8E) { psion_fault(0x1D8E, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1D8E); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x1D8E) != 0x1D8E) { psion_fault(0x1D8E, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1D8E: /* mov al,dl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)dx));
 L_1D90: /* mov ah,cl */
@@ -19347,7 +19345,7 @@ L_1D90: /* mov ah,cl */
 L_1D92: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_1D94: /* call 0x1f16 */
-    PUSH(0x1D97); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x1D97) != 0x1D97) { psion_fault(0x1D97, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1D97); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x1D97) != 0x1D97) { psion_fault(0x1D97, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1D97: /* mov al,cl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)cx));
 L_1D99: /* and al,0x3 */
@@ -19619,7 +19617,7 @@ L_1FE7: /* je 0x2011 */
 L_1FE9: /* mov al,dl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)dx));
 L_1FEB: /* call 0x1f16 */
-    PUSH(0x1FEE); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x1FEE) != 0x1FEE) { psion_fault(0x1FEE, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1FEE); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x1FEE) != 0x1FEE) { psion_fault(0x1FEE, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1FEE: /* jmp 0x2011 */
     goto L_2011;
 L_1FF0: /* mov dh,al */
@@ -19643,7 +19641,7 @@ L_2001: /* mov al,dh */
 L_2003: /* mov cl,ah */
     cx = (uint16_t)((cx & 0xFF00) | (uint8_t)((uint8_t)(ax >> 8)));
 L_2005: /* call 0x1f4a */
-    PUSH(0x2008); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x2008) != 0x2008) { psion_fault(0x2008, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x2008); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x2008) != 0x2008) { psion_fault(0x2008, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_2008: /* mov al,dl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)dx));
 L_200A: /* mov ah,cl */
@@ -19651,7 +19649,7 @@ L_200A: /* mov ah,cl */
 L_200C: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_200E: /* call 0x1f16 */
-    PUSH(0x2011); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x2011) != 0x2011) { psion_fault(0x2011, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x2011); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x2011) != 0x2011) { psion_fault(0x2011, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_2011: /* pop ax */
     { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
 L_2012: /* or ax,ax */
@@ -19677,7 +19675,7 @@ L_2029: /* mov al,dh */
 L_202B: /* push bx */
     { uint16_t v = bx; sp -= 2; WW(sp, v); }
 L_202C: /* call 0x1f4a */
-    PUSH(0x202F); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x202F) != 0x202F) { psion_fault(0x202F, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x202F); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x202F) != 0x202F) { psion_fault(0x202F, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_202F: /* pop bx */
     { uint16_t v = RW(sp); sp += 2; bx = (uint16_t)(v); }
 L_2030: /* mov di,si */
@@ -19733,13 +19731,13 @@ L_2062: /* mov al,dl */
 L_2064: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_2066: /* call 0x1f16 */
-    PUSH(0x2069); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x2069) != 0x2069) { psion_fault(0x2069, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x2069); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x2069) != 0x2069) { psion_fault(0x2069, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_2069: /* jmp 0x2011 */
     goto L_2011;
 }
 
 /* Routine 1F16: in ax sp sf pf; out ax bx sp; touches ax bx sp cf zf sf pf. */
-static uint32_t f_1F16_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_1F16(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
@@ -19964,7 +19962,7 @@ L_1FB7: /* ret */
 }
 
 /* Routine 1F4A: in ax sp sf pf; out ax bx sp; touches ax bx sp cf zf sf pf. */
-static uint32_t f_1F4A_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_1F4A(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, bx, sp;
     unsigned cf, zf, sf, pf;
@@ -20232,7 +20230,7 @@ L_1FE7: /* je 0x2011 */
 L_1FE9: /* mov al,dl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)dx));
 L_1FEB: /* call 0x1f16 */
-    PUSH(0x1FEE); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x1FEE) != 0x1FEE) { psion_fault(0x1FEE, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x1FEE); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x1FEE) != 0x1FEE) { psion_fault(0x1FEE, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_1FEE: /* jmp 0x2011 */
     goto L_2011;
 L_1FF0: /* mov dh,al */
@@ -20256,7 +20254,7 @@ L_2001: /* mov al,dh */
 L_2003: /* mov cl,ah */
     cx = (uint16_t)((cx & 0xFF00) | (uint8_t)((uint8_t)(ax >> 8)));
 L_2005: /* call 0x1f4a */
-    PUSH(0x2008); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x2008) != 0x2008) { psion_fault(0x2008, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x2008); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x2008) != 0x2008) { psion_fault(0x2008, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_2008: /* mov al,dl */
     ax = (uint16_t)((ax & 0xFF00) | (uint8_t)((uint8_t)dx));
 L_200A: /* mov ah,cl */
@@ -20264,7 +20262,7 @@ L_200A: /* mov ah,cl */
 L_200C: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_200E: /* call 0x1f16 */
-    PUSH(0x2011); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x2011) != 0x2011) { psion_fault(0x2011, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x2011); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x2011) != 0x2011) { psion_fault(0x2011, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_2011: /* pop ax */
     { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
 L_2012: /* or ax,ax */
@@ -20290,7 +20288,7 @@ L_2029: /* mov al,dh */
 L_202B: /* push bx */
     { uint16_t v = bx; sp -= 2; WW(sp, v); }
 L_202C: /* call 0x1f4a */
-    PUSH(0x202F); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A_lifted(r, 0, 0x202F) != 0x202F) { psion_fault(0x202F, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x202F); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F4A(r, 0, 0x202F) != 0x202F) { psion_fault(0x202F, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_202F: /* pop bx */
     { uint16_t v = RW(sp); sp += 2; bx = (uint16_t)(v); }
 L_2030: /* mov di,si */
@@ -20346,7 +20344,7 @@ L_2062: /* mov al,dl */
 L_2064: /* or ah,ah */
     { uint32_t r = ((uint8_t)(ax >> 8)) | ((uint8_t)(ax >> 8)); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; ax = (uint16_t)((ax & 0x00FF) | ((uint16_t)(uint8_t)(r) << 8)); }
 L_2066: /* call 0x1f16 */
-    PUSH(0x2069); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16_lifted(r, 0, 0x2069) != 0x2069) { psion_fault(0x2069, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x2069); r->ax = ax; r->bx = bx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_1F16(r, 0, 0x2069) != 0x2069) { psion_fault(0x2069, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_2069: /* jmp 0x2011 */
     goto L_2011;
 }
@@ -42066,50 +42064,6 @@ static uint32_t f_1C5C(struct psion_regs *r, uint32_t at, uint16_t cont)
     return res;
 }
 
-/* Routine 1F16, rewritten by hand: psion_attacks_add(). */
-static uint32_t f_1F16(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_1F16_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_1F16_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_1F16_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (hand_)
-        return call_hand(psion_attacks_add, r);
-    return check_handwritten(0x1F16, f_1F16_lifted, psion_attacks_add, r, cont, 1, 0x1FFF);
-#else
-    (void)cont;
-    return call_hand(psion_attacks_add, r);
-#endif
-}
-
-/* Routine 1F4A, rewritten by hand: psion_attacks_remove(). */
-static uint32_t f_1F4A(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_1F4A_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_1F4A_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_1F4A_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (hand_)
-        return call_hand(psion_attacks_remove, r);
-    return check_handwritten(0x1F4A, f_1F4A_lifted, psion_attacks_remove, r, cont, 1, 0x1FFF);
-#else
-    (void)cont;
-    return call_hand(psion_attacks_remove, r);
-#endif
-}
-
 /* Routine 1FB8, rewritten by hand: psion_unmake(). */
 static uint32_t f_1FB8(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
@@ -50869,18 +50823,6 @@ uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)
                 psion_trace(0x1C5C, r);
 #endif
             return psion_make(r);
-        case 0x1F16:
-#ifdef PSION_CHECK_HANDWRITTEN
-            if (!hand_)
-                return check_handwritten(0x1F16, f_1F16_lifted, psion_attacks_add, r, ret, 2, 0x1FFF);
-#endif
-            return psion_attacks_add(r);
-        case 0x1F4A:
-#ifdef PSION_CHECK_HANDWRITTEN
-            if (!hand_)
-                return check_handwritten(0x1F4A, f_1F4A_lifted, psion_attacks_remove, r, ret, 2, 0x1FFF);
-#endif
-            return psion_attacks_remove(r);
         case 0x1FB8:
             return psion_unmake(r);
         case 0x206B:

@@ -79,8 +79,6 @@ HANDWRITTEN = {
     0x2F77: ("psion_scan_queen_black", "jump"),
     0x2F7C: ("psion_scan_rook_black", "jump"),
     0x2974: ("psion_evaluate", "ret", "bx cx dx si di bp sp"),
-    0x1F16: ("psion_attacks_add", "ret"),
-    0x1F4A: ("psion_attacks_remove", "ret"),
     0x1B1D: ("psion_gives_check", "ret"),
     0x1B46: ("psion_attacked", "ret"),
     0x1B4B: ("psion_attacked_side", "ret"),

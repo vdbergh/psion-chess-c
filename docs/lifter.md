@@ -92,8 +92,18 @@
   cannot: routines whose calls reach the clock or the keyboard (the
   search). It replays the recordings in parallel and keeps the lifted
   code's logs with them (`--fresh` to recompute them after a change to
-  the lifter): seconds. `make quick` runs the build, `make handcheck`
-  and `make handdiff`, the checks for each change; `make validate` and
+  the lifter): seconds. The logs end at the last make; so each replay
+  with the hand-written code must also end as the recording did (the
+  registers and memory, filtered as in `make validate`): the game loop
+  after the search reads registers that make and unmake leave.
+
+  `make nodes` (`tests/nodes.py`) searches six positions to depth 7
+  with the UCI program and compares the node counts with
+  `tests/nodes.expected` (a book move, castling and en passant,
+  promotions, tactics, an ending): seconds.
+
+  `make quick` runs the build, `make handcheck`, `make handdiff` and
+  `make nodes`, the checks for each change; `make validate` and
   `make integration` are the full ones.
 
   A hook of `--trace` (`psion_trace()`, for the adapter) at the entry

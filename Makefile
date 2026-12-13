@@ -105,10 +105,15 @@ RECORDINGS ?= $(shell ls -dt $${TMPDIR:-/tmp}/psion-validate.*/replay 2>/dev/nul
 handdiff: harness
 	tests/handdiff.sh "$(RECORDINGS)"
 
+# The node counts of a few searches to a fixed depth, against
+# tests/nodes.expected (seconds).
+nodes: all
+	tests/nodes.py $(RUN) $(abspath psion$(EXE))
+
 # The quick checks for a change to the hand-written engine: the build,
-# the check of each call, and whole recorded searches (under a minute).
-# make validate and make integration are the full ones.
-quick: all handcheck handdiff
+# the check of each call, whole recorded searches and the node counts
+# (under a minute). make validate and make integration are the full ones.
+quick: all handcheck handdiff nodes
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -164,4 +169,4 @@ clean:
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff quick
+.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff quick nodes

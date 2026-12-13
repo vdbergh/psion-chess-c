@@ -5,7 +5,10 @@
 # entry and a hash of memory outside the stack ($PSION_MEMLOG). The logs
 # must be the same: the hand-written code has the same effects as the
 # lifted code, make by make, over whole searches (functionally: see
-# adapter/harness.c, log_make).
+# adapter/harness.c, log_make). And each replay with the hand-written
+# code must end as the recording did (the check of make validate,
+# tests/replay.sh): the registers and memory after the last make, which
+# the logs do not see.
 #
 #   tests/handdiff.sh [--fresh] DIR
 #
@@ -42,23 +45,31 @@ fi
 # The replays, in parallel: the hand-written ones always, the lifted ones
 # when their log is missing.
 while read -r p; do
-    echo "PSION_MEMLOG=$p-hand.log $harness replay $p"
+    echo "PSION_MEMLOG=$p-hand.log $harness replay $p > $p-hand.out 2>&1"
     if [ $fresh = 1 ] || [ ! -s "$p-lifted.$logver.log" ]; then
-        echo "PSION_MEMLOG=$p-lifted.$logver.log PSION_LIFTED_ONLY=1 $harness replay $p"
+        echo "PSION_MEMLOG=$p-lifted.$logver.log PSION_LIFTED_ONLY=1 $harness replay $p > /dev/null 2>&1"
     fi
 done < "$dir/.handdiff-list" |
-    xargs -P "$jobs" -I{} sh -c '{} > /dev/null 2>&1 || true'
+    xargs -P "$jobs" -I{} sh -c '{} || true'
 
 fail=0
 while read -r p; do
     makes=$(wc -l < "$p-lifted.$logver.log")
-    if cmp -s "$p-hand.log" "$p-lifted.$logver.log"; then
+    ends=$(grep "^make .*expected" "$p-hand.out" || true; "$here/tests/filter_diffs.py" < "$p-hand.out")
+    if [ -n "$ends" ]; then
+        fail=1
+        echo "$(basename "$p"): the replay does not end as recorded:"
+        printf '%s\n' "$ends" | head -4
+    elif cmp -s "$p-hand.log" "$p-lifted.$logver.log"; then
         echo "$(basename "$p"): same ($makes makes)"
     else
         fail=1
         echo "$(basename "$p"): DIFFERENT ($makes makes); the first difference:"
         diff "$p-lifted.$logver.log" "$p-hand.log" | head -4
     fi
+done < "$dir/.handdiff-list"
+while read -r p; do
+    rm -f "$p-hand.out"
 done < "$dir/.handdiff-list"
 rm -f "$dir/.handdiff-list"
 [ $fail = 0 ] && echo "handdiff: OK" || echo "handdiff: FAILED"

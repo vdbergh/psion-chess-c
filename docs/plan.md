@@ -261,7 +261,13 @@ check, and are not in the source.
      the moves), backing up and the scores against the bounds, and the
      driver's tests after each iteration as plain C; the root list and
      the values Lang saved on the machine stack as C locals. The loop
-     keeps Lang's labels: its control flow is his.
+     keeps Lang's labels: its control flow is his. Make and unmake
+     (`engine/makemove.c`) and the attack tables' updates
+     (`engine/attacks.c`, now C functions of the square and the piece's
+     kind) as plain C; make and unmake still end with Lang's registers,
+     which their callers read. `make quick` also checks each replay's
+     end state and the node counts of six searches (`make nodes`): the
+     logs at each make missed a change in the registers make leaves.
 
 ## Open questions
 

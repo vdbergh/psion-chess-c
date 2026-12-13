@@ -26,14 +26,16 @@
  * attack tables. Make goes on into it (1FBC) to take back an illegal
  * move.
  *
- * The control flow follows Lang's code: the labels are the addresses.
- * The registers, the flags and memory but for the stack are those of
- * Lang's code; checked over whole searches by tests/handdiff.sh (not
- * call by call any more: the undo records are no longer where the
- * lifted code puts them).
+ * The code is plain C over named values; the registers at the end are
+ * Lang's (the search and the game loop read them: make and unmake end
+ * with what his code left, BX as the move tried before at 13AC, and the
+ * others). Checked over whole searches by tests/handdiff.sh, and each
+ * replay's end state (not call by call: the undo records are no longer
+ * where the lifted code puts them).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -46,26 +48,6 @@ static uint8_t lo(uint16_t x) { return (uint8_t)x; }
 static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
 static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
-
-static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
-{
-    (void)ret;
-    if (f(r) != HAND_RET)
-        psion_fault(ret, "make: a routine returned elsewhere");
-}
 
 static void flags8(struct psion_regs *r, uint8_t res, int cf)
 {
@@ -81,13 +63,6 @@ static void flags16(struct psion_regs *r, uint16_t res, int cf)
     r->zf = res == 0;
     r->sf = (uint8_t)(res >> 15);
     r->pf = EVEN(res);
-}
-
-static uint8_t add8(struct psion_regs *r, uint8_t a, uint8_t b)
-{
-    unsigned s = (unsigned)a + b;
-    flags8(r, (uint8_t)s, s > 0xFF);
-    return (uint8_t)s;
 }
 
 static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
@@ -110,40 +85,12 @@ static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
 }
 
 static uint8_t log8(struct psion_regs *r, uint8_t res) { flags8(r, res, 0); return res; }
-static uint16_t log16(struct psion_regs *r, uint16_t res) { flags16(r, res, 0); return res; }
-
-static uint16_t inc16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a + 1), r->cf);
-    return (uint16_t)(a + 1);
-}
-
-static uint16_t dec16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a - 1), r->cf);
-    return (uint16_t)(a - 1);
-}
 
 static void xchg(uint16_t *a, uint16_t *b)
 {
     uint16_t t = *a;
     *a = *b;
     *b = t;
-}
-
-/* xchg word [a],reg */
-static void xchg_mem(uint16_t a, uint16_t *reg)
-{
-    uint16_t m = RW(a);
-    WW(a, *reg);
-    *reg = m;
-}
-
-static uint16_t lodsw(struct psion_regs *r)
-{
-    uint16_t v = RW(r->si);
-    r->si = (uint16_t)(r->si + (r->df ? -2 : 2));
-    return v;
 }
 
 static uint16_t cbw(uint8_t al) { return (uint16_t)(int16_t)(int8_t)al; }
@@ -197,122 +144,107 @@ static void end_block(void)
     nundo = blocks[--nblocks];
 }
 
-/* The undo records: from 1FBC on, restore squares until a non-zero flag
- * word (the saved balance). */
+/* A piece's list entry (6740 + its number: the low byte of its square's
+ * address in the board, a word) and, 40h, 20h below and 20h above it,
+ * its evaluation handler, its move-generation handler and its kind (the
+ * high byte: how it attacks, see engine/attacks.c; 0 for none). The
+ * handlers and the kind of each piece code (& B8h) are in the table at
+ * 073E, 6 bytes each. */
+#define PIECE_LIST(code) ((uint16_t)(0x6700 | (uint8_t)(0x40 + ((code) >> 8))))
+#define PIECE_KIND(list) get8((uint16_t)((list) + 0x21))
+
+static uint16_t piece_info(uint16_t code, int k)
+{
+    return get16((uint16_t)(0x073E + (code & 0xB8) + 2 * k));
+}
+
+/* The undo records, from 1FBC on: for each square the old contents and
+ * the address, restored, the pieces' lists and attacks with them, to the
+ * saved balance (a non-zero word). The registers at the end are Lang's
+ * (the search reads them: BX as the move tried before, 13AC): AX the
+ * balance, and BX, CX, DX, DI as the last record left them. */
 static uint32_t unmake_records(struct psion_regs *r)
 {
-L_1FBC:
-    r->di = upop();                     /* the square's address */
-    r->dx = r->di;
-    r->cx = upop();                     /* its old contents */
-    WW(r->di, r->cx);
-    r->bx = 0x6740;
-    set_lo(&r->bx, add8(r, lo(r->bx), hi(r->cx)));
-    xchg_mem(r->bx, &r->di);            /* the piece's square in its list */
-    r->ax = r->di;
-    sub8(r, hi(r->ax), hi(r->dx));
-    if (r->zf)
-        goto L_1FF0;
-    /* A captured piece comes back: its handlers from the table at 073E,
-     * and its attacks. */
-    r->di = 0x073E;
-    r->cx = log16(r, r->cx & 0xB8);
-    r->di = add16(r, r->di, r->cx);
-    xchg(&r->di, &r->si);
-    r->ax = lodsw(r);
-    WW(r->bx - 0x40, r->ax);
-    r->ax = lodsw(r);
-    WW(r->bx - 0x20, r->ax);
-    r->ax = lodsw(r);
-    r->si = r->di;
-    log8(r, hi(r->ax));
-    if (hi(r->ax) == 0)
-        goto L_2011;
-    set_lo(&r->ax, lo(r->dx));
-    call(r, 0x1FEE, psion_attacks_add);
-    goto L_2011;
-L_1FF0:
-    /* The piece that moved goes back: off its square. */
-    set_hi(&r->dx, lo(r->ax));
-    r->ax = 0;
-    flags16(r, 0, 0);
-    xchg_mem(r->di, &r->ax);
-    set_lo(&r->ax, sub8(r, lo(r->ax), lo(r->cx)));
-    if (!r->zf)
-        goto L_201D;
-L_1FFA:
-    set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | RB(r->bx + 0x21))));
-    if (lo(r->ax) == 0)
-        goto L_2011;
-    set_hi(&r->ax, lo(r->ax));
-    set_lo(&r->ax, hi(r->dx));
-    set_lo(&r->cx, hi(r->ax));
-    call(r, 0x2008, psion_attacks_remove);
-    set_lo(&r->ax, lo(r->dx));
-    set_hi(&r->ax, lo(r->cx));
-    log8(r, hi(r->ax));
-    call(r, 0x2011, psion_attacks_add);
-L_2011:
-    r->ax = upop();
-    log16(r, r->ax);
-    if (r->ax == 0)
-        goto L_1FBC;
-    WW(0x5A42, r->ax);
-    end_block();
-    return HAND_RET;
-L_201D:
-    /* A promotion taken back: the pawn's handlers again, and the end of
-     * the side's piece list (5A48/5A4A) if it was the queen's slot. */
-    r->ax = 0;
-    flags16(r, 0, 0);
-    log8(r, lo(r->cx) & 0x04);
-    if (!(lo(r->cx) & 0x04))
-        goto L_1FFA;
-    set_hi(&r->ax, log8(r, (uint8_t)(hi(r->ax) | RB(r->bx + 0x21))));
-    if (hi(r->ax) != 0) {
-        set_lo(&r->ax, hi(r->dx));
-        push(r, r->bx);
-        call(r, 0x202F, psion_attacks_remove);
-        r->bx = pop(r);
+    uint16_t bx, cx, dx, di;
+    for (;;) {
+        uint16_t addr = upop();         /* the square's address */
+        uint16_t old = upop();          /* its old contents */
+        set16(addr, old);
+        uint16_t list = PIECE_LIST(old);
+        uint16_t was = get16(list);     /* where the piece was */
+        set16(list, addr);
+        bx = list;
+        dx = addr;
+        if ((was >> 8) != (addr >> 8)) {
+            /* A captured piece comes back (it was off the board, at
+             * 5ABA): its handlers and its attacks. */
+            set16((uint16_t)(list - 0x40), piece_info(old, 0));
+            set16((uint16_t)(list - 0x20), piece_info(old, 1));
+            uint8_t kind = (uint8_t)(piece_info(old, 2) >> 8);
+            if (kind)
+                bx = psion_attacks_add((uint8_t)addr, kind);
+            cx = old & 0xB8;
+            di = r->si;
+        } else {
+            /* The piece that moved goes back, off the square it went to
+             * (with what it became there). */
+            uint8_t to = (uint8_t)was;
+            uint16_t became = get16(was);
+            set16(was, 0);
+            dx = (uint16_t)(to << 8 | (uint8_t)addr);
+            di = was;
+            cx = old;
+            if ((uint8_t)became != (uint8_t)old && (old & 0x04)) {
+                /* 201D: a promotion taken back: the new piece's attacks
+                 * off, the pawn's handlers and kind again, and the end of
+                 * the side's piece list (5A48, 5A4A) moved on if it was
+                 * the new piece's place. */
+                uint8_t kind = PIECE_KIND(list);
+                if (kind)
+                    psion_attacks_remove(to, kind);
+                uint16_t pawn = piece_info(old, 2);
+                set16((uint16_t)(list - 0x40), piece_info(old, 0));
+                set16((uint16_t)(list - 0x20), piece_info(old, 1));
+                set16((uint16_t)(list + 0x20), pawn);
+                uint16_t at = (uint16_t)(list - 0x40);
+                uint16_t end = get16(0x5A48) == at ? 0x5A48
+                             : get16(0x5A4A) == at ? 0x5A4A : 0;
+                if (end) {
+                    do
+                        at = (uint16_t)(at + 2);
+                    while (get16((uint16_t)(at + 0x60)) == pawn);
+                    set16(end, at);
+                }
+                bx = psion_attacks_add((uint8_t)addr, (uint8_t)(pawn >> 8));
+                cx = old & 0xB8;
+                di = r->si;
+            } else {
+                uint8_t kind = PIECE_KIND(list);
+                if (kind) {
+                    psion_attacks_remove(to, kind);
+                    bx = psion_attacks_add((uint8_t)addr, kind);
+                    cx = (uint16_t)((old & 0xFF00) | kind);
+                }
+            }
+        }
+        uint16_t w = upop();            /* 2011 */
+        if (w != 0) {
+            set16(0x5A42, w);           /* the balance */
+            end_block();
+            r->ax = w;
+            r->bx = bx;
+            r->cx = cx;
+            r->dx = dx;
+            r->di = di;
+            flags16(r, w, 0);
+            return HAND_RET;
+        }
     }
-    r->di = r->si;
-    r->si = 0x073E;
-    r->cx = log16(r, r->cx & 0xB8);
-    r->si = add16(r, r->si, r->cx);
-    r->ax = lodsw(r);
-    WW(r->bx - 0x40, r->ax);
-    r->ax = lodsw(r);
-    WW(r->bx - 0x20, r->ax);
-    r->ax = lodsw(r);
-    WW(r->bx + 0x20, r->ax);
-    r->bx = sub16(r, r->bx, 0x40);
-    r->si = 0x5A48;
-    sub16(r, r->bx, RW(r->si));
-    if (!r->zf) {
-        r->si = inc16(r, r->si);
-        r->si = inc16(r, r->si);
-        sub16(r, r->bx, RW(r->si));
-        if (!r->zf)
-            goto L_2060;
-    }
-    do {
-        r->bx = inc16(r, r->bx);
-        r->bx = inc16(r, r->bx);
-        sub16(r, r->ax, RW(r->bx + 0x60));
-    } while (r->zf);
-    WW(r->si, r->bx);
-L_2060:
-    r->si = r->di;
-    set_lo(&r->ax, lo(r->dx));
-    log8(r, hi(r->ax));
-    call(r, 0x2069, psion_attacks_add);
-    goto L_2011;
 }
 
 /* 1FB8 */
 uint32_t psion_unmake(struct psion_regs *r)
 {
-    
     return unmake_records(r);
 }
 
@@ -404,312 +336,260 @@ static uint32_t take_back(struct psion_regs *r)
     return unmake_records(r);
 }
 
-/* 1C63: make the move. */
+/* A piece code's entry in the table at 073E (8 bytes: the evaluation
+ * and move-generation handlers, the kind word, and its value table: the
+ * page and the start of the piece's values by square). */
+#define PIECE_ENTRY(code) ((uint16_t)(0x073E + ((code) & 0xB8)))
+
+static uint8_t entry_kind(uint16_t e) { return get8((uint16_t)(e + 5)); }
+
+/* The piece's value at a square: in its table's page, from its start. */
+static uint16_t value_at(uint16_t e, uint8_t sq)
+{
+    uint16_t table = get16((uint16_t)(e + 6));
+    return get16((uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
+}
+
+static uint16_t swap_bytes(uint16_t w) { return (uint16_t)(w << 8 | w >> 8); }
+
+static void add_balance(uint16_t v) { set16(0x5A42, (uint16_t)(get16(0x5A42) + v)); }
+
+/* 1C63: make the move in DX (its entry at SI). For each square it
+ * changes, the old contents and the address go on the undo stack, after
+ * the balance (5A42). BP at the end: 2, or for a move back (it takes
+ * back the side's move two plies before) FF02h if the other side's move
+ * in between can be taken back too; 0 (the move taken back) if it leaves
+ * the king attacked. */
 static uint32_t make_move(struct psion_regs *r)
 {
+    const uint16_t entry = r->si;
+    uint16_t move = r->dx;              /* DH from, DL to, bits 11h special */
+    uint16_t piece_move = move & 0xEEEE;
+    uint16_t left = 0;                  /* what stays on the from square */
     begin_block();
-    upush(RW(0x5A42));
-    r->bx = 0x5BEE;
-    log8(r, lo(r->dx) & 0x11);
-    if ((lo(r->dx) & 0x11) == 0)
-        goto L_1CC6;
-    /* A capture (or a special move): the captured piece off its square,
-     * en passant from beside the to-square. */
-    WB(r->si + 3, log8(r, (uint8_t)(RB(r->si + 3) | 0x20)));
-    set_lo(&r->bx, log8(r, lo(r->bx) & lo(r->dx)));
-    r->bp = r->bx;
-    r->cx = 0;
-    flags16(r, 0, 0);
-    r->cx = log16(r, (uint16_t)(r->cx | RW(r->bx)));
-    if (r->cx == 0) {
-        r->ax = r->dx;
-        set_lo(&r->ax, log8(r, lo(r->ax) & 0x0E));
-        set_lo(&r->bx, 0xE0);
-        set_lo(&r->bx, log8(r, lo(r->bx) & hi(r->ax)));
-        set_lo(&r->bx, add8(r, lo(r->bx), lo(r->ax)));
-        xchg_mem(r->bx, &r->cx);
+    upush(get16(0x5A42));
+    if (move & 0x11) {
+        /* A capture (or a special move): the captured piece off its
+         * square (en passant: beside the to square), off its list
+         * (5ABA, no handlers), its value and its attacks. */
+        set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
+        uint16_t at = (uint16_t)(0x5B00 | (move & 0xEE));
+        uint16_t captured = get16(at);
+        if (captured == 0) {
+            at = (uint16_t)(0x5B00 | (uint8_t)(((move >> 8) & 0xE0) + (move & 0x0E)));
+            captured = get16(at);
+            set16(at, 0);
+        }
+        upush(captured);
+        upush(at);
+        uint16_t list = PIECE_LIST(captured);
+        set16(list, 0x5ABA);
+        set16((uint16_t)(list - 0x40), 0x2989);
+        set16((uint16_t)(list - 0x20), 0x30DA);
+        uint16_t e = PIECE_ENTRY(captured);
+        add_balance((uint16_t)-value_at(e, (uint8_t)at));
+        upush(0);
+        if (entry_kind(e))
+            psion_attacks_remove((uint8_t)at, entry_kind(e));
     }
-    upush(r->cx);
-    upush(r->bx);
-    xchg(&r->bx, &r->ax);
-    r->bx = 0x6740;
-    set_lo(&r->bx, add8(r, lo(r->bx), hi(r->cx)));
-    WW(r->bx, 0x5ABA);
-    WW(r->bx - 0x40, 0x2989);
-    WW(r->bx - 0x20, 0x30DA);
-    r->cx = log16(r, r->cx & 0xB8);
-    r->di = 0x0744;
-    r->di = add16(r, r->di, r->cx);
-    r->bx = RW(r->di);
-    set_lo(&r->bx, add8(r, lo(r->bx), lo(r->ax)));
-    r->cx = RW(r->bx);
-    WW(0x5A42, sub16(r, RW(0x5A42), r->cx));
-    xchg(&r->cx, &r->ax);
-    r->ax = 0;
-    flags16(r, 0, 0);
-    upush(r->ax);
-    set_hi(&r->ax, log8(r, (uint8_t)(hi(r->ax) | RB(r->di - 1))));
-    if (hi(r->ax) != 0) {
-        set_lo(&r->ax, lo(r->cx));
-        call(r, 0x1CC4, psion_attacks_remove);
+    uint16_t e;
+    uint8_t kind;
+    uint16_t diff;
+    uint16_t bp = r->bp;                /* Lang's BP, for the registers */
+move_piece: {
+        /* 1CCD: the piece from its square to the new one, its code
+         * marked as moved (bit 2; bit 6 by parity). */
+        uint8_t f = (uint8_t)(piece_move >> 8), t = (uint8_t)piece_move;
+        uint16_t from_at = (uint16_t)(0x5B00 | f), to_at = (uint16_t)(0x5B00 | t);
+        uint16_t piece = get16(from_at);
+        set16(from_at, left);
+        upush(piece);
+        upush(from_at);
+        uint16_t list = PIECE_LIST(piece);
+        set8(list, t);
+        bp = list;
+        uint8_t c = (uint8_t)(piece | 0x04);
+        if (psion_parity[c])
+            c ^= 0x40;
+        uint16_t code = (uint16_t)((piece & 0xFF00) | c);
+        set16(to_at, code);
+        e = PIECE_ENTRY(code);
+        uint16_t v_to = value_at(e, t);
+        if (v_to == 0) {
+            /* 1D01: a promotion (no value for the pawn there): the
+             * pawn's value and attacks off; the new piece's (by the
+             * entry's bits 11h: a queen, a rook, a bishop, a knight)
+             * code, handlers, value, and the end of the side's piece
+             * list (5A48, 5A4A). */
+            add_balance((uint16_t)-value_at(e, f));
+            psion_attacks_remove(f, entry_kind(e));
+            uint8_t promo = get8((uint16_t)(entry + 1)) & 0x11;
+            uint16_t ne = (uint16_t)(e + 6 - 0x18);
+            uint8_t newcode = 0x57;
+            if (promo) {
+                newcode = 0x1C;
+                ne = (uint16_t)(ne + 8);
+                if (promo & 0x01) {
+                    newcode = 0x0E;
+                    ne = (uint16_t)(ne - 0x10);
+                    if (promo == 0x11) {
+                        ne = (uint16_t)(ne + 0x18);
+                        psion_attacks_add(get8(list), get8((uint16_t)(ne - 1)));
+                        newcode = 0x64;
+                    }
+                }
+            }
+            /* 1D3F */
+            uint16_t sq_at = get16(list);
+            uint16_t head = (uint16_t)(list - 0x40);
+            bp = head;
+            uint16_t end = 0x5A48;
+            if (sq_at & 0x80) {
+                newcode ^= 0x84;
+                end = 0x5A4A;
+            }
+            if (head < get16(end))
+                set16(end, head);
+            set8(sq_at, newcode);
+            add_balance(get16((uint16_t)(get16(ne) + (uint8_t)sq_at)));
+            set16((uint16_t)(head + 0x60), get16((uint16_t)(ne - 2)));
+            set16((uint16_t)(head + 0x20), get16((uint16_t)(ne - 4)));
+            set16(head, get16((uint16_t)(ne - 6)));
+            goto special;
+        }
+        /* 1D7A: an ordinary move: the balance by the piece's values, its
+         * attacks moved. */
+        diff = (uint16_t)(v_to - value_at(e, f));
+        add_balance(diff);
+        kind = entry_kind(e);
+        if (!kind)
+            goto king_line;
+        psion_attacks_remove(f, kind);
+        psion_attacks_add(t, kind);
     }
-    r->bx = r->cx;
-L_1CC6:
-    r->ax = log16(r, r->dx & 0xEEEE);
-    r->cx = 0;
-    flags16(r, 0, 0);
-L_1CCD:
-    /* The piece from its square to the new one. */
-    set_lo(&r->bx, hi(r->ax));
-    xchg_mem(r->bx, &r->cx);
-    upush(r->cx);
-    upush(r->bx);
-    r->bp = r->bx;
-    r->bx = 0x6740;
-    set_lo(&r->bx, add8(r, lo(r->bx), hi(r->cx)));
-    WB(r->bx, lo(r->ax));
-    set_lo(&r->cx, log8(r, (uint8_t)(lo(r->cx) | 0x04)));
-    if (r->pf)
-        set_lo(&r->cx, log8(r, (uint8_t)(lo(r->cx) ^ 0x40)));
-    xchg(&r->bp, &r->bx);
-    set_lo(&r->bx, lo(r->ax));
-    WW(r->bx, r->cx);
-    r->cx = log16(r, r->cx & 0xB8);
-    r->di = 0x0744;
-    r->di = add16(r, r->di, r->cx);
-    r->bx = RW(r->di);
-    set_lo(&r->bx, add8(r, lo(r->bx), lo(r->ax)));
-    r->cx = RW(r->bx);
-    set_lo(&r->bx, sub8(r, lo(r->bx), lo(r->ax)));
-    set_lo(&r->bx, add8(r, lo(r->bx), hi(r->ax)));
-    log16(r, r->cx);
-    if (r->cx != 0)
-        goto L_1D7A;
-    /* 1D01: a promotion: the pawn's value off, the new piece's on. */
-    r->cx = RW(r->bx);
-    WW(0x5A42, sub16(r, RW(0x5A42), r->cx));
-    set_lo(&r->ax, hi(r->ax));
-    set_hi(&r->ax, RB(r->di - 1));
-    log8(r, hi(r->ax));
-    call(r, 0x1D11, psion_attacks_remove);
-    set_lo(&r->ax, RB(r->si + 1));
-    r->di = sub16(r, r->di, 0x18);
-    set_hi(&r->ax, 0x57);
-    set_lo(&r->ax, log8(r, lo(r->ax) & 0x11));
-    if (lo(r->ax) != 0) {
-        set_hi(&r->ax, 0x1C);
-        r->di = add16(r, r->di, 0x08);
-        log8(r, lo(r->ax) & 0x01);
-        if (lo(r->ax) & 0x01) {
-            set_hi(&r->ax, 0x0E);
-            r->di = sub16(r, r->di, 0x10);
-            set_lo(&r->ax, sub8(r, lo(r->ax), 0x11));
-            if (lo(r->ax) == 0) {
-                r->di = add16(r, r->di, 0x18);
-                set_lo(&r->ax, RB(r->bp));
-                set_hi(&r->ax, RB(r->di - 1));
-                log8(r, hi(r->ax));
-                call(r, 0x1D3D, psion_attacks_add);
-                set_hi(&r->ax, 0x64);
+    switch (kind & 0x03) {
+    case 1: {
+        /* A pawn: its double steps and its moves to the 7th/2nd rank
+         * mark the entry (bit 5). */
+        uint16_t ranks = move & 0xE0E0;
+        if (ranks == 0x80A0 || ranks == 0x6040 || (uint8_t)ranks == 0x20 || (uint8_t)ranks == 0xC0)
+            set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
+        goto special;
+    }
+    case 2:
+        goto king;
+    default:
+        goto king_line;
+    }
+special:
+    move |= 0x10;                       /* 1DBC */
+king_line: {
+        /* 1DBF: is the own king now attacked along the line through the
+         * square the piece left (the table at 055C: the step, 055D the
+         * kinds that attack along it)? The first piece from the king:
+         * the other side's, a slider of the kind. */
+        uint8_t side = get8(V_SIDE);
+        uint8_t king = get8((side & 0x80) ? 0x67DE : 0x675E);
+        uint16_t diffsq = (uint16_t)(((move >> 8) & 0xEE) - king);
+        uint16_t line = (uint16_t)(0x055C + diffsq);
+        int8_t step = (int8_t)get8(line);
+        r->bx = (uint16_t)(side << 8);
+        r->cx = diffsq;
+        if (step) {
+            uint16_t at = (uint16_t)(0x5B00 + king);
+            uint8_t c;
+            do {
+                at = (uint16_t)(at + (uint16_t)(int16_t)step);
+                c = get8(at);
+            } while (c == 0);
+            r->bx = at;
+            r->cx = (uint16_t)(side << 8 | c);
+            if (!psion_parity[c]) {
+                r->cx = (uint16_t)((side ^ c) << 8 | c);
+                if ((side ^ c) & 0x80) {
+                    r->cx = (uint16_t)((side ^ c) << 8 | (c & 0x12 & get8((uint16_t)(line + 1))));
+                    if ((uint8_t)r->cx)
+                        return take_back(r);
+                }
             }
         }
     }
-    /* 1D3F */
-    r->bx = RW(r->bp);
-    r->bp = sub16(r, r->bp, 0x40);
-    r->cx = r->si;
-    r->si = 0x5A48;
-    log8(r, lo(r->bx));
-    if (lo(r->bx) & 0x80) {
-        set_hi(&r->ax, log8(r, (uint8_t)(hi(r->ax) ^ 0x84)));
-        r->si = inc16(r, r->si);
-        r->si = inc16(r, r->si);
-    }
-    sub16(r, r->bp, RW(r->si));
-    if (r->cf)
-        WW(r->si, r->bp);
-    WB(r->bx, hi(r->ax));
-    r->si = r->di;
-    set_hi(&r->bx, sub8(r, hi(r->bx), hi(r->bx)));
-    r->df = 1;
-    r->ax = lodsw(r);
-    r->bx = add16(r, r->bx, r->ax);
-    r->bx = RW(r->bx);
-    WW(0x5A42, add16(r, RW(0x5A42), r->bx));
-    r->ax = lodsw(r);
-    WW(r->bp + 0x60, r->ax);
-    r->ax = lodsw(r);
-    WW(r->bp + 0x20, r->ax);
-    r->ax = lodsw(r);
-    WW(r->bp, r->ax);
-    r->df = 0;
-    r->si = r->cx;
-    goto L_1DBC;
-L_1D7A:
-    /* An ordinary move: the balance by the piece's tables, its attacks
-     * moved. */
-    r->cx = sub16(r, r->cx, RW(r->bx));
-    WW(0x5A42, add16(r, RW(0x5A42), r->cx));
-    r->ax = 0;
-    flags16(r, 0, 0);
-    set_hi(&r->ax, log8(r, (uint8_t)(hi(r->ax) | RB(r->di - 1))));
-    if (hi(r->ax) == 0)
-        goto L_1DBF;
-    set_lo(&r->ax, hi(r->dx));
-    set_lo(&r->cx, hi(r->ax));
-    call(r, 0x1D8E, psion_attacks_remove);
-    set_lo(&r->ax, lo(r->dx));
-    set_hi(&r->ax, lo(r->cx));
-    log8(r, hi(r->ax));
-    call(r, 0x1D97, psion_attacks_add);
-    set_lo(&r->ax, lo(r->cx));
-    set_lo(&r->ax, log8(r, lo(r->ax) & 0x03));
-    if (r->pf)
-        goto L_1DBF;
-    sub8(r, lo(r->ax), 0x02);
-    if (r->zf)
-        goto L_1E20;                    /* the king */
-    /* A pawn: its double steps and its moves to the 7th/2nd rank mark
-     * the entry (bit 5). */
-    r->ax = 0xE0E0;
-    r->ax = log16(r, r->ax & r->dx);
-    sub16(r, r->ax, 0x80A0);
-    if (!r->zf) {
-        sub16(r, r->ax, 0x6040);
-        if (!r->zf) {
-            sub8(r, lo(r->ax), 0x20);
-            if (!r->zf) {
-                sub8(r, lo(r->ax), 0xC0);
-                if (!r->zf)
-                    goto L_1DBC;
+legal: {
+        /* 1DE0: the move into the history (7264 + ply); a move back of
+         * the side's move two plies before is looked at (1E68). */
+        uint16_t hist = (uint16_t)(get16(0x7264) + get16(0x7076));
+        set16((uint16_t)(hist - 2), move);
+        uint16_t back = swap_bytes(move);
+        r->di = hist;
+        r->dx = back;
+        if (back == get16((uint16_t)(hist - 6))) {
+            /* 1E68: unless a special move came in between, whether the
+             * other side's move in between can be taken back (1A51). */
+            uint16_t between = get16((uint16_t)(hist - 4));
+            if (!(between & 0x1111)) {
+                r->ax = back;
+                r->bp = bp;
+                r->si = entry;
+                r->dx = swap_bytes(between);
+                set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+                psion_call(0x1A51, 0x1E7A, r);
+                set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+                set8(0x5A68, 0x02);
+                r->ax = r->bp;
+                r->bp = r->zf ? 0x0002 : 0xFF02;
+                return HAND_RET;
             }
+            flags16(r, between & 0x1111, 0);
+        } else {
+            flags16(r, (uint16_t)(back - get16((uint16_t)(hist - 6))), back < get16((uint16_t)(hist - 6)));
         }
+        set8(0x5A68, 0x02);             /* 1DF2 */
+        r->ax = bp;
+        r->bp = 2;
+        return HAND_RET;
     }
-    WB(r->si + 3, log8(r, (uint8_t)(RB(r->si + 3) | 0x20)));
-L_1DBC:
-    set_lo(&r->dx, log8(r, (uint8_t)(lo(r->dx) | 0x10)));
-L_1DBF:
-    /* Is the own king now attacked along the line through the square
-     * the piece left? */
-    r->bx = 0;
-    flags16(r, 0, 0);
-    r->cx = 0xEE;
-    set_lo(&r->cx, log8(r, lo(r->cx) & hi(r->dx)));
-    set_lo(&r->ax, RB(0x5A72));
-    set_hi(&r->bx, log8(r, (uint8_t)(hi(r->bx) | lo(r->ax))));
-    set_lo(&r->ax, RB(0x675E));
-    if (r->sf)
-        set_lo(&r->ax, RB(0x67DE));
-    set_hi(&r->ax, sub8(r, hi(r->ax), hi(r->ax)));
-    r->cx = sub16(r, r->cx, r->ax);
-    r->di = 0x055C;
-    r->di = add16(r, r->di, r->cx);
-    set_lo(&r->bx, log8(r, (uint8_t)(lo(r->bx) | RB(r->di))));
-    if (lo(r->bx) != 0)
-        goto L_1DFD;
-L_1DE0:
-    /* Legal: the move into the history; a move back of the move two
-     * plies before is looked at (1E68). */
-    r->ax = RW(0x7264);
-    r->ax = add16(r, r->ax, RW(0x7076));
-    xchg(&r->di, &r->ax);
-    WW(r->di - 2, r->dx);
-    r->dx = (uint16_t)(r->dx << 8 | r->dx >> 8);
-    sub16(r, r->dx, RW(r->di - 6));
-    if (r->zf)
-        goto L_1E68;
-L_1DF2:
-    r->ax = 2;
-    WB(0x5A68, lo(r->ax));
-    xchg(&r->bp, &r->ax);
-    return HAND_RET;
-L_1DFD:
-    xchg(&r->bx, &r->ax);
-    set_hi(&r->cx, hi(r->ax));
-    r->ax = cbw(lo(r->ax));
-    r->bx = add16(r, r->bx, 0x5B00);
-    set_lo(&r->cx, sub8(r, lo(r->cx), lo(r->cx)));
-    do {
-        r->bx = add16(r, r->bx, r->ax);
-        set_lo(&r->cx, log8(r, (uint8_t)(lo(r->cx) | RB(r->bx))));
-    } while (lo(r->cx) == 0);
-    if (r->pf)
-        goto L_1DE0;
-    set_hi(&r->cx, log8(r, (uint8_t)(hi(r->cx) ^ lo(r->cx))));
-    if (!(hi(r->cx) & 0x80))
-        goto L_1DE0;
-    set_lo(&r->cx, log8(r, lo(r->cx) & 0x12));
-    set_lo(&r->cx, log8(r, lo(r->cx) & RB(r->di + 1)));
-    if (lo(r->cx) == 0)
-        goto L_1DE0;
-    return take_back(r);
-L_1E20:
-    /* The king: not to an attacked square; castling: not out of or
-     * through check, and the rook's move as a second record. */
-    r->bx = 0x5BEE;
-    set_lo(&r->bx, log8(r, lo(r->bx) & lo(r->dx)));
-    r->bp = r->dx;
-    log8(r, lo(r->cx));
-    if (!(lo(r->cx) & 0x80)) {
-        r->ax = RW(0x5A4A);
-        call(r, 0x1E31, psion_attacked_list);
+king: {
+        /* 1E20: the king: not to an attacked square (1B69, the other
+         * side's list), its value by its place (5A62, 5A64). Castling
+         * (bit 0 of the from square): not out of or through check
+         * (1B4B), and the rook's move as a second record. */
+        uint16_t to_at = (uint16_t)(0x5B00 | (move & 0xEE));
+        int black = kind & 0x80;
+        r->bx = to_at;
+        r->bp = move;
+        bp = move;
+        r->cx = (uint16_t)((diff & 0xFF00) | kind);
+        r->dx = move;
+        r->di = (uint16_t)(e + 6);
+        r->si = entry;
+        r->ax = get16(black ? 0x5A48 : 0x5A4A);
+        psion_call(0x1B69, black ? 0x1E3E : 0x1E31, r);
         if (!r->zf)
             return take_back(r);
-        r->ax = RW(0x5A62);
-    } else {
-        r->ax = RW(0x5A48);
-        call(r, 0x1E3E, psion_attacked_list);
+        uint16_t v = get16(black ? 0x5A64 : 0x5A62);
+        if (!(move & 0x0100)) {
+            add_balance((uint16_t)-v);
+            goto legal;
+        }
+        uint8_t c;
+        if (move & 0x08) {
+            r->bx = (uint16_t)(to_at - 2);
+            c = 0x80 & get8(to_at);
+        } else {
+            r->bx = (uint16_t)(to_at + 2);
+            c = 0x80 & get8(to_at);
+        }
+        r->cx = (uint16_t)((r->cx & 0xFF00) | c);
+        flags8(r, c, 0);
+        r->ax = v;
+        psion_call(0x1B4B, (move & 0x08) ? 0x1E61 : 0x1E95, r);
         if (!r->zf)
             return take_back(r);
-        r->ax = RW(0x5A64);
+        piece_move = (uint16_t)(move + ((move & 0x08) ? 0x04FE : 0xF702));
+        left = 0;
+        upush(0);
+        goto move_piece;
     }
-    WW(0x5A42, sub16(r, RW(0x5A42), r->ax));
-    r->dx = r->bp;
-    log8(r, hi(r->dx) & 0x01);
-    if (!(hi(r->dx) & 0x01))
-        goto L_1DE0;
-    WW(0x5A42, add16(r, RW(0x5A42), r->ax));
-    set_lo(&r->cx, 0x80);
-    log8(r, lo(r->dx) & 0x08);
-    if (lo(r->dx) & 0x08) {
-        r->bx = dec16(r, r->bx);
-        r->bx = dec16(r, r->bx);
-        set_lo(&r->cx, log8(r, lo(r->cx) & RB(r->bx + 2)));
-        call(r, 0x1E61, psion_attacked_side);
-        r->ax = 0x04FE;
-        if (!r->zf)
-            return take_back(r);
-    } else {
-        r->bx = inc16(r, r->bx);
-        r->bx = inc16(r, r->bx);
-        set_lo(&r->cx, log8(r, lo(r->cx) & RB(r->bx - 2)));
-        call(r, 0x1E95, psion_attacked_side);
-        if (!r->zf)
-            return take_back(r);
-        r->ax = 0xF702;
-    }
-    r->dx = r->bp;
-    r->ax = add16(r, r->ax, r->bp);
-    r->cx = 0;
-    flags16(r, 0, 0);
-    upush(r->cx);
-    goto L_1CCD;
-L_1E68:
-    r->ax = RW(r->di - 4);
-    log16(r, r->ax & 0x1111);
-    if (r->ax & 0x1111)
-        goto L_1DF2;
-    r->ax = (uint16_t)(r->ax << 8 | r->ax >> 8);
-    xchg(&r->dx, &r->ax);
-    WB(0x5A72, (uint8_t)~RB(0x5A72));
-    call(r, 0x1E7A, psion_move_possible);
-    r->ax = 0xFF02;
-    if (r->zf)
-        set_hi(&r->ax, 0);
-    WB(0x5A72, (uint8_t)~RB(0x5A72));
-    WB(0x5A68, lo(r->ax));
-    xchg(&r->bp, &r->ax);
-    return HAND_RET;
 }
 
 /* 1C5C */
