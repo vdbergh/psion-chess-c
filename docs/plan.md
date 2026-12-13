@@ -251,7 +251,9 @@ check, and are not in the source.
      pinned pieces, the pawn structure, the exchanges and the score as
      functions passing values). An entry of `HANDWRITTEN` can name its
      live outputs (the registers its callers read), and the check of each
-     call compares those and memory only.
+     call compares those and memory only. The per-ply routines
+     (`engine/plies.c`) as decisions in plain C (`struct ply_eval` in,
+     `enum ply_decision` out), with register adapters for the search.
 
 ## Open questions
 

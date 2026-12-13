@@ -1,448 +1,293 @@
 /* Richard Lang's per-ply routines of the search (Psion Chess 2.13,
- * 0259:1633..1639 and 17F3..195A, but for 17BC and 17F6, see
- * engine/ply.c), rewritten by hand from the lifted code
- * (engine/lifted.c).
+ * 0259:1633..1639 and 17F3..195A, with the test after a move, 17F6),
+ * rewritten by hand from the lifted code (engine/lifted.c).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
  * The table at 5A94 holds a routine for each ply (built by 195B, see
- * docs/stack.md, pattern 4). The search calls it after making a move
- * (the move's entry at SI): it evaluates the position (2974; the
- * score in BP, for the side that moved, so -BP for the side to move),
- * compares it with the bounds (DX, the bound at BX, CX, DI) and the
- * move's and position's flags (the entry's fourth byte; 5A71), and
- * decides:
- *   ZF set (AL = 0)           this move is done: unmake, next move
- *   ZF and SF clear (AX = 1)  search deeper
- *   SF set (AL bit 7)         a cutoff
+ * docs/stack.md, pattern 4). The search calls it after making a move: it
+ * evaluates the position (2974) and, from the evaluation, the ply's
+ * bounds and the move's and the position's flags (the entry's fourth
+ * byte; 5A71, the threats), decides:
+ *   PLY_DONE    this move is done: unmake, next move
+ *   PLY_DEEPER  search deeper
+ *   PLY_CUTOFF  a cutoff
  * and may mark the move (bit 2 of its fourth byte: searched deeper
- * later). Each routine's entry + 3 skips the evaluation; the search uses
- * it (155B) when the evaluation was done already; those entries stay
- * lifted.
+ * later). The scores are biased by 8000h and compared unsigned.
  *
  *   1633  evaluate, then deeper
- *   1821  the quiescence of captures: stop at a score beyond DX, else
- *         by the checks and the threats (5A71)
+ *   1821  the quiescence of captures: stop at a score beyond the bound,
+ *         else by the checks and the threats
  *   186D  the same, with the extensions of 1895
- *   1895  a margin of 5 (3 without threats) against DX, then of 60
- *         for a check, and of 10-CX
- *   18DA  a margin of 8 against DX and 20 more, by the threats
- *   18FC  a margin of 23 (or 64) against the bound at BX
- *   1919  a margin of 44 against the bound at BX, or CX more
- *   1934  a margin of 96, or CX more
+ *   1895  a margin of 5 (3 without threats) against the bound, then of
+ *         60 for a check, and of 10 less the score before the threats
+ *   18DA  a margin of 8 against the bound and 20 more, by the threats
+ *   18FC  a margin of 23 (or 64) against the ply's own bound
+ *   1919  a margin of 44 against it, or the score before the threats more
+ *   1934  a margin of 96, likewise
  *
- * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * The decisions are plain C (struct ply_eval in, enum ply_decision out).
+ * Each routine's entry (psion_ply_*) adapts them to Lang's registers, for
+ * the search and the check of each call: the decision in ZF/SF (and AL),
+ * the score in BP; the registers the search reads after (BX, DX, SI, BP)
+ * are Lang's. Each routine's entry + 3 skips the evaluation (the search
+ * uses it at 155B when it has evaluated already):
+ * psion_ply_after_evaluation.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
+enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF };
 
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
+/* What the per-ply routines read: the move's entry and the evaluation's
+ * results as 2974 leaves them (BP, CX, DI), the ply's bound (DX: the one
+ * below) and where its own is kept (BX). */
+struct ply_eval {
+    uint16_t entry;     /* SI: the move's entry in its list */
+    uint16_t score;     /* BP: the evaluation, for the side that moved */
+    uint16_t before;    /* CX: the score before the threats */
+    uint16_t threats;   /* DI: the score with the threats */
+    uint16_t bound;     /* DX: the bound below the ply */
+    uint16_t bound_at;  /* BX: the ply's own bound is the word there */
+};
 
-static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
+static uint8_t move_flags(const struct ply_eval *p) { return get8((uint16_t)(p->entry + 3)); }
 
-static void flags8(struct psion_regs *r, uint8_t res, int cf)
+static void mark(const struct ply_eval *p)
 {
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = res >> 7;
-    r->pf = EVEN(res);
+    set8((uint16_t)(p->entry + 3), (uint8_t)(move_flags(p) | 0x04));
 }
 
-static void flags16(struct psion_regs *r, uint16_t res, int cf)
+/* ja: a above b, unsigned */
+static int above(uint16_t a, uint16_t b) { return a > b; }
+
+/* 1926, 194E: within the margin of the ply's own bound, with the score or
+ * the score before the threats (of); then done unless the move has any of
+ * the flags in mask. */
+static enum ply_decision within_bound(const struct ply_eval *p, uint16_t margin,
+                                      uint16_t of, uint8_t mask)
 {
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = (uint8_t)(res >> 15);
-    r->pf = EVEN(res);
+    if (above((uint16_t)(margin + of), get16(p->bound_at)))
+        return PLY_DEEPER;
+    return (move_flags(p) & mask) ? PLY_DEEPER : PLY_DONE;
 }
 
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
+/* 1937: a margin of 96: with the score for a capture (bit 6), else with
+ * the score before the threats. */
+static enum ply_decision margin_96(struct ply_eval *p)
 {
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
+    if (move_flags(p) & 0x40)
+        return within_bound(p, 0x60, p->score, 0xB8);
+    return within_bound(p, 0x60, p->before, 0xB8);
 }
 
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
+/* 191C: a margin of 44. */
+static enum ply_decision margin_44(struct ply_eval *p)
 {
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
+    if (move_flags(p) & 0x40)
+        return within_bound(p, 0x2C, p->score, 0xA8);
+    return within_bound(p, 0x2C, p->before, 0xB8);
 }
 
-static uint16_t neg16(struct psion_regs *r, uint16_t a)
+/* 18FF: a margin of 23 (for a capture), else of 64. */
+static enum ply_decision margin_23(struct ply_eval *p)
 {
-    flags16(r, (uint16_t)(0u - a), a != 0);
-    return (uint16_t)(0u - a);
+    if (move_flags(p) & 0x40)
+        return within_bound(p, 0x17, p->score, 0xA8);
+    return within_bound(p, 0x40, p->score, 0xA8);
 }
 
-static uint8_t test8(struct psion_regs *r, uint8_t a, uint8_t b)
+/* 18C8 (with_bit3), 18CC: by the threats (5A71): a threat of bit 3, or of
+ * 20h with the move having it too, goes deeper, marked; else a cutoff. */
+static enum ply_decision by_threats(struct ply_eval *p, uint8_t threat, int with_bit3)
 {
-    flags8(r, a & b, 0);
-    return a & b;
+    if (with_bit3 && (threat & 0x08)) {
+        mark(p);
+        return PLY_DEEPER;
+    }
+    uint8_t t = threat & 0x60;
+    if (t == 0x20 && (move_flags(p) & t)) {
+        mark(p);
+        return PLY_DEEPER;
+    }
+    return PLY_CUTOFF;
 }
 
-/* ja after a cmp or sub */
-static int above(const struct psion_regs *r) { return !r->cf && !r->zf; }
-
-/* call 2974, returning to ret */
-static void evaluate(struct psion_regs *r, uint16_t ret)
+/* 18DD: a margin of 8 against the bound below, and 20 more. */
+static enum ply_decision margin_8(struct ply_eval *p)
 {
-    (void)ret;
+    if (above((uint16_t)(8 - p->score), p->bound))
+        return margin_96(p);
+    uint8_t threat = get8(0x5A71);
+    if ((threat & 0xB8) == 0)
+        return PLY_CUTOFF;
+    if (threat & 0x80)
+        return margin_96(p);
+    if ((uint16_t)(8 - p->score - p->bound + 0x14) & 0x8000)
+        mark(p);
+    return PLY_DEEPER;
+}
+
+/* 1898: a margin of 5 (3 without threats of A8h) against the bound below,
+ * then of 60 for a check by both (C0h); then (18B9) a margin of 10 less
+ * the score before the threats marks the move; then 18FF. */
+static enum ply_decision margin_5(struct ply_eval *p)
+{
+    uint8_t threat = get8(0x5A71);
+    uint16_t m = (threat & 0xA8) ? 5 : 3;
+    if (!above((uint16_t)(m - p->score), p->bound)) {
+        if (!(threat & 0x80))
+            return by_threats(p, threat, 1);
+        if ((threat & 0xC0) == 0xC0 && !above((uint16_t)(0x3C - p->score), p->bound))
+            return by_threats(p, threat, 1);
+    }
+    if (!above((uint16_t)(0x0A - p->before), p->bound))
+        mark(p);
+    return margin_23(p);
+}
+
+/* 17F6: after the search of a move (here from 186D, with value 0Ch):
+ * marked and deeper within the bound below; else by the move's flags and
+ * the ply's own bound. */
+static enum ply_decision after_move(struct ply_eval *p, uint16_t value)
+{
+    if (!above((uint16_t)(value - p->before), p->bound)) {
+        mark(p);
+        return PLY_DEEPER;
+    }
+    uint8_t flags = move_flags(p);
+    if (flags & 0x80)
+        return PLY_DEEPER;
+    uint16_t best = above(p->before, p->threats) ? p->before : p->threats;
+    if (!above(best, get16(p->bound_at)))
+        return PLY_DONE;
+    if (flags & 0x70)
+        return PLY_DEEPER;
+    p->score = (uint16_t)-p->score;
+    return above(p->score, get16(p->bound_at)) ? PLY_DEEPER : PLY_DONE;
+}
+
+/* 1870: the quiescence with the extensions: beyond the bound below,
+ * 17F6; else by the threats. */
+static enum ply_decision quiescence_checks(struct ply_eval *p)
+{
+    p->score = (uint16_t)-p->score;
+    if (above(p->score, p->bound))
+        return after_move(p, 0x0C);
+    uint8_t threat = get8(0x5A71);
+    if ((threat & 0x88) == 0)
+        return by_threats(p, threat, 0);
+    if (!(threat & 0x40) || (move_flags(p) & 0x40)) {
+        mark(p);
+        return PLY_DEEPER;
+    }
+    return by_threats(p, threat, 1);
+}
+
+/* 1824: the quiescence of captures. */
+static enum ply_decision quiescence(struct ply_eval *p)
+{
+    p->score = (uint16_t)-p->score;
+    if (above(p->score, p->bound)) {
+        /* 184D: a score beyond the bound below. */
+        uint8_t flags = move_flags(p);
+        if (flags & 0x80)
+            return PLY_DEEPER;
+        p->score = (uint16_t)-p->score;
+        if (above(p->score, get16(p->bound_at)))
+            return PLY_DEEPER;
+        if (flags & 0x08)
+            return PLY_DEEPER;
+        if (!above(p->threats, get16(p->bound_at)))
+            return PLY_DONE;
+        if (flags & 0x40)
+            return (get8(p->entry) & 0x01) ? PLY_DEEPER : PLY_DONE;
+        return (flags & 0x20) ? PLY_DEEPER : PLY_DONE;
+    }
+    uint8_t threat = (uint8_t)(get8(0x5A71) & 0xF8);
+    if (threat == 0)
+        return PLY_CUTOFF;
+    if (threat & 0x80) {
+        if (threat & 0x40)
+            mark(p);
+        return PLY_DEEPER;
+    }
+    if (threat == 0x40)
+        return PLY_CUTOFF;
+    if (threat > 0x40 || threat == 0x10)
+        mark(p);
+    return PLY_DEEPER;
+}
+
+static enum ply_decision deeper(struct ply_eval *p)
+{
+    (void)p;
+    return PLY_DEEPER;
+}
+
+/* --- Lang's registers -------------------------------------------- */
+
+static struct ply_eval from_regs(const struct psion_regs *r)
+{
+    struct ply_eval p = { r->si, r->bp, r->cx, r->di, r->dx, r->bx };
+    return p;
+}
+
+/* The decision in the flags (and AL), the score in BP. */
+static uint32_t to_regs(struct psion_regs *r, const struct ply_eval *p, enum ply_decision d)
+{
+    r->bp = p->score;
+    uint8_t al = d == PLY_DONE ? 0 : d == PLY_DEEPER ? 1 : 0x80;
+    r->ax = (uint16_t)((r->ax & 0xFF00) | al);
+    r->zf = d == PLY_DONE;
+    r->sf = d == PLY_CUTOFF;
+    r->cf = 0;
+    r->pf = psion_parity[al];
+    return HAND_RET;
+}
+
+static uint32_t run(struct psion_regs *r, enum ply_decision (*decide)(struct ply_eval *))
+{
+    struct ply_eval p = from_regs(r);
+    return to_regs(r, &p, decide(&p));
+}
+
+/* call 2974 */
+static void evaluate(struct psion_regs *r)
+{
     if (psion_evaluate(r) != HAND_RET)
-        psion_fault(ret, "2974 returned elsewhere");
+        psion_fault(0x2974, "2974 returned elsewhere");
 }
 
-/* The decisions. */
+#define PLY_ENTRY(name, decide) \
+    uint32_t name(struct psion_regs *r) { evaluate(r); return run(r, decide); } \
+    static uint32_t name##_evaluated(struct psion_regs *r) { return run(r, decide); }
 
-/* 1930, 1849, 18F8: deeper (AX = 1). */
-static uint32_t deeper(struct psion_regs *r)
-{
-    r->ax = 0;
-    flags16(r, 0, 0);
-    r->ax = 1;
-    flags16(r, 1, r->cf);
-    return HAND_RET;
-}
+PLY_ENTRY(psion_ply_evaluate, deeper)                     /* 1633 */
+PLY_ENTRY(psion_ply_quiescence, quiescence)               /* 1821 */
+PLY_ENTRY(psion_ply_quiescence_checks, quiescence_checks) /* 186D */
+PLY_ENTRY(psion_ply_margin_5, margin_5)                   /* 1895 */
+PLY_ENTRY(psion_ply_margin_8, margin_8)                   /* 18DA */
+PLY_ENTRY(psion_ply_margin_23, margin_23)                 /* 18FC */
+PLY_ENTRY(psion_ply_margin_44, margin_44)                 /* 1919 */
+PLY_ENTRY(psion_ply_margin_96, margin_96)                 /* 1934 */
 
-/* 1916, 194B, 1958, 1817: done (AL = 0). */
-static uint32_t done(struct psion_regs *r)
-{
-    set_lo(&r->ax, 0);
-    flags8(r, 0, 0);
-    return HAND_RET;
-}
-
-/* 18D7, 17F3: a cutoff (AL bit 7). */
-static uint32_t cutoff(struct psion_regs *r)
-{
-    uint8_t al = (uint8_t)(lo(r->ax) | 0x80);
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    return HAND_RET;
-}
-
-/* 18F4: mark the move, and deeper. */
-static uint32_t mark_deeper(struct psion_regs *r)
-{
-    WB(r->si + 3, (uint8_t)(RB(r->si + 3) | 0x04));
-    flags8(r, RB(r->si + 3), 0);
-    return deeper(r);
-}
-
-/* 183D, 1887: mark the move, and done with AL = 4 (ZF clear). */
-static uint32_t mark(struct psion_regs *r)
-{
-    set_lo(&r->ax, 4);
-    uint8_t b = (uint8_t)(RB(r->si + 3) | 4);
-    WB(r->si + 3, b);
-    flags8(r, b, 0);
-    flags8(r, 4, 0);
-    return HAND_RET;
-}
-
-/* 1633 */
-static uint32_t evaluate_body(struct psion_regs *r)
-{
-    return deeper(r);
-}
-
-uint32_t psion_ply_evaluate(struct psion_regs *r)
-{
-    evaluate(r, 0x1636);
-    return evaluate_body(r);
-}
-
-/* 194E: within CX more than DI of the bound at BX, and no threats. */
-static uint32_t margin_cx(struct psion_regs *r, uint8_t al)
-{
-    r->di = add16(r, r->di, r->cx);
-    sub16(r, r->di, RW(r->bx));
-    if (above(r))
-        return deeper(r);
-    if (test8(r, al, 0xB8))
-        return deeper(r);
-    return done(r);
-}
-
-/* 1926: within DI of the bound at BX, and none of the flags A8h. */
-static uint32_t margin_bp(struct psion_regs *r, uint8_t al)
-{
-    r->di = add16(r, r->di, r->bp);
-    sub16(r, r->di, RW(r->bx));
-    if (above(r))
-        return deeper(r);
-    if (test8(r, al, 0xA8) == 0)
-        return done(r);
-    return deeper(r);
-}
-
-/* 1937 */
-static uint32_t margin_96(struct psion_regs *r)
-{
-    r->di = 0x60;
-    uint8_t al = RB(r->si + 3);
-    set_lo(&r->ax, al);
-    if (test8(r, al, 0x40) == 0)
-        return margin_cx(r, al);
-    r->di = add16(r, r->di, r->bp);
-    sub16(r, r->di, RW(r->bx));
-    if (above(r))
-        return deeper(r);
-    if (test8(r, al, 0xB8))
-        return deeper(r);
-    return done(r);
-}
-
-/* 1934 */
-uint32_t psion_ply_margin_96(struct psion_regs *r)
-{
-    evaluate(r, 0x1937);
-    return margin_96(r);
-}
-
-/* 1919 */
-static uint32_t margin_44(struct psion_regs *r)
-{
-    r->di = 0x2C;
-    uint8_t al = RB(r->si + 3);
-    set_lo(&r->ax, al);
-    if (test8(r, al, 0x40) == 0)
-        return margin_cx(r, al);
-    return margin_bp(r, al);
-}
-
-uint32_t psion_ply_margin_44(struct psion_regs *r)
-{
-    evaluate(r, 0x191C);
-    return margin_44(r);
-}
-
-/* 18FF */
-static uint32_t margin_23(struct psion_regs *r)
-{
-    r->di = 0x17;
-    uint8_t al = RB(r->si + 3);
-    set_lo(&r->ax, al);
-    if (test8(r, al, 0x40))
-        return margin_bp(r, al);
-    r->di = 0x40;
-    r->di = add16(r, r->di, r->bp);
-    sub16(r, r->di, RW(r->bx));
-    if (above(r))
-        return deeper(r);
-    if (test8(r, al, 0xA8))
-        return deeper(r);
-    return done(r);
-}
-
-/* 18FC */
-uint32_t psion_ply_margin_23(struct psion_regs *r)
-{
-    evaluate(r, 0x18FF);
-    return margin_23(r);
-}
-
-static uint32_t by_threats_18cc(struct psion_regs *r, uint8_t al);
-
-/* 18C8: by the threats (AL from 5A71). */
-static uint32_t by_threats(struct psion_regs *r, uint8_t al)
-{
-    if (test8(r, al, 0x08))
-        return mark_deeper(r);
-    return by_threats_18cc(r, al);
-}
-
-/* 18CC */
-static uint32_t by_threats_18cc(struct psion_regs *r, uint8_t al)
-{
-    al &= 0x60;
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    flags8(r, (uint8_t)(al - 0x20), al < 0x20);
-    if (al == 0x20 && test8(r, RB(r->si + 3), al))
-        return mark_deeper(r);
-    return cutoff(r);
-}
-
-/* 18DA */
-static uint32_t margin_8(struct psion_regs *r)
-{
-    r->di = 8;
-    r->di = sub16(r, r->di, r->bp);
-    r->di = sub16(r, r->di, r->dx);
-    if (above(r))
-        return margin_96(r);
-    uint8_t al = RB(0x5A71);
-    set_lo(&r->ax, al);
-    if (test8(r, al, 0xB8) == 0)
-        return cutoff(r);
-    if (r->sf)
-        return margin_96(r);
-    r->di = add16(r, r->di, 0x14);
-    if (!r->sf)
-        return deeper(r);
-    return mark_deeper(r);
-}
-
-uint32_t psion_ply_margin_8(struct psion_regs *r)
-{
-    evaluate(r, 0x18DD);
-    return margin_8(r);
-}
-
-/* 1898 */
-static uint32_t margin_5(struct psion_regs *r)
-{
-    r->di = 5;
-    uint8_t al = RB(0x5A71);
-    set_lo(&r->ax, al);
-    if (test8(r, al, 0xA8) == 0) {
-        r->di = (uint16_t)(r->di - 1);
-        flags16(r, r->di, r->cf);
-        r->di = (uint16_t)(r->di - 1);
-        flags16(r, r->di, r->cf);
-    }
-    r->di = sub16(r, r->di, r->bp);
-    sub16(r, r->di, r->dx);
-    if (!above(r)) {
-        test8(r, al, 0xC0);
-        if (!r->sf)
-            return by_threats(r, al);
-        if (r->pf) {
-            r->di = 0x3C;
-            r->di = sub16(r, r->di, r->bp);
-            sub16(r, r->di, r->dx);
-            if (!above(r))
-                return by_threats(r, al);
-        }
-    }
-    /* 18B9 */
-    r->di = 0x0A;
-    r->di = sub16(r, r->di, r->cx);
-    sub16(r, r->di, r->dx);
-    if (!above(r)) {
-        uint8_t b = (uint8_t)(RB(r->si + 3) | 0x04);
-        WB(r->si + 3, b);
-        flags8(r, b, 0);
-    }
-    return margin_23(r);
-}
-
-/* 1895 */
-uint32_t psion_ply_margin_5(struct psion_regs *r)
-{
-    evaluate(r, 0x1898);
-    return margin_5(r);
-}
-
-/* 186D */
-static uint32_t quiescence_checks(struct psion_regs *r)
-{
-    r->bp = neg16(r, r->bp);
-    sub16(r, r->bp, r->dx);
-    if (above(r)) {
-        r->ax = 0x0C;
-        return psion_after_move(r);     /* 188F: jmp 17F6 */
-    }
-    uint8_t al = RB(0x5A71);
-    set_lo(&r->ax, al);
-    if (test8(r, al, 0x88) == 0)
-        return by_threats_18cc(r, al);
-    if (test8(r, al, 0x40) == 0)
-        return mark(r);
-    if (test8(r, RB(r->si + 3), 0x40) == 0)
-        return by_threats(r, al);
-    return mark(r);
-}
-
-uint32_t psion_ply_quiescence_checks(struct psion_regs *r)
-{
-    evaluate(r, 0x1870);
-    return quiescence_checks(r);
-}
-
-/* 1821 */
-static uint32_t quiescence(struct psion_regs *r)
-{
-    r->bp = neg16(r, r->bp);
-    sub16(r, r->bp, r->dx);
-    if (above(r)) {
-        /* 184D: the score is beyond DX. */
-        uint8_t al = RB(r->si + 3);
-        set_lo(&r->ax, al);
-        flags8(r, al, 0);
-        if (al & 0x80)
-            return deeper(r);
-        r->bp = neg16(r, r->bp);
-        sub16(r, r->bp, RW(r->bx));
-        if (above(r))
-            return deeper(r);
-        if (test8(r, al, 0x08))
-            return deeper(r);
-        sub16(r, r->di, RW(r->bx));
-        if (!above(r))
-            return done(r);
-        if (test8(r, al, 0x40)) {
-            test8(r, RB(r->si), 0x01);
-            return HAND_RET;
-        }
-        test8(r, al, 0x20);
-        return HAND_RET;
-    }
-    uint8_t al = (uint8_t)(RB(0x5A71) & 0xF8);
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    if (al == 0)
-        return cutoff(r);
-    if (al & 0x80) {
-        al &= 0x40;
-        set_lo(&r->ax, al);
-        flags8(r, al, 0);
-        if (al)
-            return mark(r);
-        return deeper(r);
-    }
-    flags8(r, (uint8_t)(al - 0x40), al < 0x40);
-    if (al == 0x40)
-        return cutoff(r);
-    if (al > 0x40)
-        return mark(r);
-    flags8(r, (uint8_t)(al - 0x10), al < 0x10);
-    if (al != 0x10)
-        return deeper(r);
-    return mark(r);
-}
-
-uint32_t psion_ply_quiescence(struct psion_regs *r)
-{
-    evaluate(r, 0x1824);
-    return quiescence(r);
-}
-
-/* The routines at their entry + 3, the evaluation done (the search
- * calls them so at 155B): the address's routine, or 0 if it is not one
- * of these. */
+/* The routines at their entry + 3, the evaluation done (the search calls
+ * them so at 155B): the address's routine, or 0 if it is not one of
+ * these. */
 uint32_t (*psion_ply_after_evaluation(uint16_t at))(struct psion_regs *)
 {
     switch (at) {
-    case 0x1636: return evaluate_body;
-    case 0x1824: return quiescence;
-    case 0x1870: return quiescence_checks;
-    case 0x1898: return margin_5;
-    case 0x18DD: return margin_8;
-    case 0x18FF: return margin_23;
-    case 0x191C: return margin_44;
-    case 0x1937: return margin_96;
+    case 0x1636: return psion_ply_evaluate_evaluated;
+    case 0x1824: return psion_ply_quiescence_evaluated;
+    case 0x1870: return psion_ply_quiescence_checks_evaluated;
+    case 0x1898: return psion_ply_margin_5_evaluated;
+    case 0x18DD: return psion_ply_margin_8_evaluated;
+    case 0x18FF: return psion_ply_margin_23_evaluated;
+    case 0x191C: return psion_ply_margin_44_evaluated;
+    case 0x1937: return psion_ply_margin_96_evaluated;
     }
     return 0;
 }
-

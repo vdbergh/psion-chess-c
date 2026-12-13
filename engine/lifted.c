@@ -41614,7 +41614,7 @@ static uint32_t f_1633(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_evaluate, r);
-    return check_handwritten(0x1633, f_1633_lifted, psion_ply_evaluate, r, cont, 1, 0x6FE);
+    return check_handwritten(0x1633, f_1633_lifted, psion_ply_evaluate, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_evaluate, r);
@@ -41768,7 +41768,7 @@ static uint32_t f_1821(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_quiescence, r);
-    return check_handwritten(0x1821, f_1821_lifted, psion_ply_quiescence, r, cont, 1, 0x6FE);
+    return check_handwritten(0x1821, f_1821_lifted, psion_ply_quiescence, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_quiescence, r);
@@ -41790,7 +41790,7 @@ static uint32_t f_186D(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_quiescence_checks, r);
-    return check_handwritten(0x186D, f_186D_lifted, psion_ply_quiescence_checks, r, cont, 1, 0x6FE);
+    return check_handwritten(0x186D, f_186D_lifted, psion_ply_quiescence_checks, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_quiescence_checks, r);
@@ -41812,7 +41812,7 @@ static uint32_t f_1895(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_margin_5, r);
-    return check_handwritten(0x1895, f_1895_lifted, psion_ply_margin_5, r, cont, 1, 0x6FE);
+    return check_handwritten(0x1895, f_1895_lifted, psion_ply_margin_5, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_margin_5, r);
@@ -41834,7 +41834,7 @@ static uint32_t f_18DA(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_margin_8, r);
-    return check_handwritten(0x18DA, f_18DA_lifted, psion_ply_margin_8, r, cont, 1, 0x6FE);
+    return check_handwritten(0x18DA, f_18DA_lifted, psion_ply_margin_8, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_margin_8, r);
@@ -41856,7 +41856,7 @@ static uint32_t f_18FC(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_margin_23, r);
-    return check_handwritten(0x18FC, f_18FC_lifted, psion_ply_margin_23, r, cont, 1, 0x6FE);
+    return check_handwritten(0x18FC, f_18FC_lifted, psion_ply_margin_23, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_margin_23, r);
@@ -41878,7 +41878,7 @@ static uint32_t f_1919(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_margin_44, r);
-    return check_handwritten(0x1919, f_1919_lifted, psion_ply_margin_44, r, cont, 1, 0x6FE);
+    return check_handwritten(0x1919, f_1919_lifted, psion_ply_margin_44, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_margin_44, r);
@@ -41900,7 +41900,7 @@ static uint32_t f_1934(struct psion_regs *r, uint32_t at, uint16_t cont)
 #ifdef PSION_CHECK_HANDWRITTEN
     if (hand_)
         return call_hand(psion_ply_margin_96, r);
-    return check_handwritten(0x1934, f_1934_lifted, psion_ply_margin_96, r, cont, 1, 0x6FE);
+    return check_handwritten(0x1934, f_1934_lifted, psion_ply_margin_96, r, cont, 1, 0x6DA);
 #else
     (void)cont;
     return call_hand(psion_ply_margin_96, r);
@@ -50779,7 +50779,7 @@ uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)
         case 0x1633:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x1633, f_1633_lifted, psion_ply_evaluate, r, ret, 2, 0x6FE);
+                return check_handwritten(0x1633, f_1633_lifted, psion_ply_evaluate, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_evaluate(r);
         case 0x163A:
@@ -50809,43 +50809,43 @@ uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)
         case 0x1821:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x1821, f_1821_lifted, psion_ply_quiescence, r, ret, 2, 0x6FE);
+                return check_handwritten(0x1821, f_1821_lifted, psion_ply_quiescence, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_quiescence(r);
         case 0x186D:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x186D, f_186D_lifted, psion_ply_quiescence_checks, r, ret, 2, 0x6FE);
+                return check_handwritten(0x186D, f_186D_lifted, psion_ply_quiescence_checks, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_quiescence_checks(r);
         case 0x1895:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x1895, f_1895_lifted, psion_ply_margin_5, r, ret, 2, 0x6FE);
+                return check_handwritten(0x1895, f_1895_lifted, psion_ply_margin_5, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_margin_5(r);
         case 0x18DA:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x18DA, f_18DA_lifted, psion_ply_margin_8, r, ret, 2, 0x6FE);
+                return check_handwritten(0x18DA, f_18DA_lifted, psion_ply_margin_8, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_margin_8(r);
         case 0x18FC:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x18FC, f_18FC_lifted, psion_ply_margin_23, r, ret, 2, 0x6FE);
+                return check_handwritten(0x18FC, f_18FC_lifted, psion_ply_margin_23, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_margin_23(r);
         case 0x1919:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x1919, f_1919_lifted, psion_ply_margin_44, r, ret, 2, 0x6FE);
+                return check_handwritten(0x1919, f_1919_lifted, psion_ply_margin_44, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_margin_44(r);
         case 0x1934:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)
-                return check_handwritten(0x1934, f_1934_lifted, psion_ply_margin_96, r, ret, 2, 0x6FE);
+                return check_handwritten(0x1934, f_1934_lifted, psion_ply_margin_96, r, ret, 2, 0x6DA);
 #endif
             return psion_ply_margin_96(r);
         case 0x195B:
