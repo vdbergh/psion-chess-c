@@ -124,65 +124,54 @@ static void count_material(struct psion_regs *r)
  * flags of its code: SF black), then 400C. */
 static void each_pawn(struct psion_regs *r);
 
-/* 3A7B..3AC1: the corners: 4, 3, 2 at 6270.. for a rook on its square
- * (bit 1 of the four corners' codes), less for black. */
-static void corners(struct psion_regs *r)
+/* 3A7B..3AC1: the corners: 2, 3 and 4 at 6270.. for a rook on its
+ * corner (bit 1 of the corner's code), less for black's. */
+static void corners(void)
 {
-    r->ax = (uint16_t)(0x0400 | lo(r->ax));
-    r->cx = 0x0302;
-    r->bx = 0x6270;
-    static const struct { uint16_t sq; int16_t a, b, c; int sign; } k[4] = {
-        { 0x5B00, 0x00, 0x20, 0x40, 1 },
-        { 0x5B0E, 0x0E, 0x2E, 0x4E, 1 },
-        { 0x5BE0, 0x10, -0x10, -0x30, -1 },
-        { 0x5BEE, 0x1E, -0x02, -0x22, -1 },
+    static const struct { uint16_t sq; int16_t a, b, c; int black; } k[4] = {
+        { 0x5B00, 0x00, 0x20, 0x40, 0 },
+        { 0x5B0E, 0x0E, 0x2E, 0x4E, 0 },
+        { 0x5BE0, 0x10, -0x10, -0x30, 1 },
+        { 0x5BEE, 0x1E, -0x02, -0x22, 1 },
     };
     for (int i = 0; i < 4; i++) {
-        uint8_t al = get8(k[i].sq) & 0x02;
-        set_lo(&r->ax, al);
-        if (al == 0)
+        if (!(get8(k[i].sq) & 0x02))
             continue;
-        int s = k[i].sign;
+        int s = k[i].black ? -1 : 1;
         add8((uint16_t)(0x6270 + k[i].a), (uint8_t)(s * 2));
         add8((uint16_t)(0x6270 + k[i].b), (uint8_t)(s * 3));
         add8((uint16_t)(0x6270 + k[i].c), (uint8_t)(s * 4));
     }
 }
 
-/* 39B7..39EC (white) and 39FD..3A34 (black): the king not castled: its
- * lists' scores (3B50, 3B4B) into the king tables and 5A62/5A64. */
-static void king_not_castled(struct psion_regs *r, int black)
+/* 39B7..39EC (white) and 39FD..3A34 (black): the king not castled (not
+ * moved): the lists' scores (3B50, 3B4B) into the king's table at
+ * 66EC/66E4 (black: 661C/6614, less), the lists themselves (3B27, and
+ * 3B22 when its score is the better), and 5A62/5A64: the larger score
+ * less 8 (at least 0), plus 4 (negated for black). */
+static void king_not_castled(int black)
 {
-    call(r, psion_king_score_b, black ? 0x3A00 : 0x39BA);
-    uint16_t a = black ? 0x661C : 0x66EC;
-    set8(a, black ? (uint8_t)(get8(a) - hi(r->ax)) : (uint8_t)(get8(a) + hi(r->ax)));
-    uint16_t t = r->cx;
-    r->cx = r->ax;
-    r->ax = t;
-    if (!(hi(r->cx) & 0x80))
-        call(r, psion_king_list_b, black ? 0x3A0C : 0x39C6);
-    call(r, psion_king_score_a, black ? 0x3A0F : 0x39C9);
-    set_hi(&r->ax, (uint8_t)(hi(r->ax) - 2));
-    a = black ? 0x6614 : 0x66E4;
-    set8(a, black ? (uint8_t)(get8(a) - hi(r->ax)) : (uint8_t)(get8(a) + hi(r->ax)));
-    set_hi(&r->ax, (uint8_t)(hi(r->ax) + 8));
-    set_hi(&r->cx, (uint8_t)(hi(r->cx) + 8));
-    if (!(hi(r->cx) > hi(r->ax))) {
-        uint16_t saved = r->ax;
-        call(r, psion_king_list_a, black ? 0x3A24 : 0x39DE);
-        r->cx = saved;
+    uint8_t side = black ? 0xE0 : 0;
+    uint8_t b = setup_king_score_b(side);
+    add8(black ? 0x661C : 0x66EC, black ? (uint8_t)-b : b);
+    if (!(b & 0x80))
+        setup_king_list_b(side);
+    uint8_t a = (uint8_t)(setup_king_score_a(side) - 2);
+    add8(black ? 0x6614 : 0x66E4, black ? (uint8_t)-a : a);
+    a = (uint8_t)(a + 8);
+    uint8_t best = (uint8_t)(b + 8);
+    if (!(best > a)) {
+        setup_king_list_a(side);
+        best = a;
     }
-    int8_t al = (int8_t)(hi(r->cx) - 8);
-    if (al < 0)
-        al = 0;
-    al = (int8_t)(al + 4);
-    r->ax = (uint16_t)(int16_t)al;
-    if (black) {
-        r->ax = (uint16_t)-r->ax;
-        set16(0x5A64, r->ax);
-    } else {
-        set16(0x5A62, r->ax);
-    }
+    int8_t v = (int8_t)(best - 8);
+    if (v < 0)
+        v = 0;
+    uint16_t w = (uint16_t)(int16_t)(int8_t)(v + 4);
+    if (black)
+        set16(0x5A64, (uint16_t)-w);
+    else
+        set16(0x5A62, w);
 }
 
 /* 398F: the kings' and pawns' tables of the opening and the middle game. */
@@ -191,42 +180,34 @@ static void kings_and_pawns(struct psion_regs *r)
     set16(0x5A62, 1);
     set16(0x5A64, 0xFFFF);
     setup_piece_table(0x0901, 0x08F9, 0x6600, 0x64, 0);
-    r->dx = (uint8_t)(0x64 + get8(0x7054));
-    r->bx = get16(0x675E);
-    if (get8(r->bx) & 0x04)
-        call(r, psion_castled_white, 0x39B5);
+    uint16_t wk = get16(0x675E), bk = get16(0x67DE);
+    if (get8(wk) & 0x04)
+        setup_castled_white(wk);
     else
-        king_not_castled(r, 0);
-    set_hi(&r->dx, 0xE0);
-    r->bx = get16(0x67DE);
-    if (get8(r->bx) & 0x04)
-        call(r, psion_castled_black, 0x39FB);
+        king_not_castled(0);
+    if (get8(bk) & 0x04)
+        setup_castled_black(bk, 0xE0);
     else
-        king_not_castled(r, 1);
+        king_not_castled(1);
+    r->dx = 0xE000;
     call(r, psion_file_tables, 0x3A38);
-    /* 3A38: both kings castled, on different wings: the pawn storms
-     * (the lists at 0834 or 083D: pairs of squares, 2 or 3 (5A72 bit 6)
-     * less at the first in 6200, more at the second + 10h). */
-    r->ax = get16(0x675E);
-    r->bx = get16(0x67DE);
-    uint16_t wk = r->ax, bk = r->bx;
-    if ((get8(bk) & 0x04) && (r->di = wk, get8(wk) & 0x04) && ((wk ^ bk) & 0x08)) {
-        r->si = (bk & 0x08) ? 0x083D : 0x0834;
-        r->bx = 0x6200;
-        uint8_t ah = (get8(V_SIDE) & 0x40) ? 3 : 2;
+    /* 3A38: both kings moved, on different wings: the pawn storms (the
+     * lists at 0834 or 083D: pairs of squares, 2 or 3 (5A72 bit 6) less
+     * at the first in 6200, more at the second + 10h); else the rooks
+     * in their corners. */
+    if ((get8(bk) & 0x04) && (get8(wk) & 0x04) && ((wk ^ bk) & 0x08)) {
+        uint16_t list = (bk & 0x08) ? 0x083D : 0x0834;
+        uint8_t v = (get8(V_SIDE) & 0x40) ? 3 : 2;
         for (;;) {
-            uint8_t al = get8(r->si++);
-            r->ax = (uint16_t)(ah << 8 | al);
-            if (al == 0)
+            uint8_t sq = get8(list++);
+            if (sq == 0)
                 break;
-            r->bx = (uint16_t)(0x6200 | al);
-            set8(r->bx, (uint8_t)(get8(r->bx) - ah));
-            al = get8(r->si++);
-            r->bx = (uint16_t)(0x6200 | al);
-            set8((uint16_t)(r->bx + 0x10), (uint8_t)(get8((uint16_t)(r->bx + 0x10)) + ah));
+            add8((uint16_t)(0x6200 | sq), (uint8_t)-v);
+            sq = get8(list++);
+            add8((uint16_t)((0x6200 | sq) + 0x10), v);
         }
     } else {
-        corners(r);
+        corners();
     }
     /* 3AC2: each pawn's neighbours (3DA7) */
     r->bp = 0x3DA7;
