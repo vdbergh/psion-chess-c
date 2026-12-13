@@ -7,290 +7,312 @@
  *
  * The test walks a side's list of piece squares (the words at [slot+40h]
  * of the piece lists, see docs/stack.md, pattern 2) and asks for each
- * piece whether it attacks the target square BX. The table at 055C/055D,
+ * piece whether it attacks the target square. The table at 055C/055D,
  * indexed by the piece's square minus the target, gives the step along
- * which the piece could attack (055C) and the piece types that can
- * (055D). A slider's line is followed to see whether it is blocked.
+ * which the piece could attack (055C) and the kinds of pieces that can
+ * (055D). A slider's line is followed to see whether it is blocked. A
+ * piece whose code has none of the bits 3Ah ends the list (after it,
+ * the walk stops); a king attacks a square only if it is not defended
+ * (and a defended square ends the walk).
  *
- * It returns ZF clear if a piece attacks the square, with DL the low
- * byte of its slot's address (and SI where the walk stopped, in AX, so
- * that 1B6F can go on to a second attacker), or ZF set if none does.
- *
- * The entries:
+ * The walk (struct walk) gives whether a piece attacks the square, its
+ * code and its square, and where the walk stopped, so that it can go on
+ * to a second attacker (1B6F). The entries with Lang's registers:
  *   1B46  the square in AX; whose pieces from the colour on it
- *   1B4B  the same, with the colour in ZF and the square in BX
+ *   1B4B  the square in BX, the colour in ZF
  *   1B69  the list from AX (its head; 40h on is the squares)
- *   1B6F  the squares from AX, after the piece in CL (for a second one)
+ *   1B6F  the squares from AX, after the piece in CL (a second one)
  *   1B1D  whether the move at SI gives check, and double check: flags
  *         written into its move-list entry
- *
- * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * return ZF clear if a piece attacks, with DL its square's low byte, AX
+ * where the walk stopped and SI kept; their registers at the return are
+ * Lang's (checked at each call: their callers read them).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
+/* One step of the walk: the registers it uses, by name. */
+struct walker {
+    uint16_t at;        /* SI: the next of the list's squares */
+    uint16_t target;    /* BX */
+    uint16_t line;      /* DI */
+    uint16_t ax;
+    uint8_t code;       /* CL: the piece's code */
+    uint8_t kinds;      /* CH */
+};
 
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
-
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
-static void push(struct psion_regs *r, uint16_t v)
+static void result(struct walk *w, const struct walker *k, int found)
 {
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
-
-static void flags8(struct psion_regs *r, uint8_t res)
-{
-    r->cf = 0;
-    r->zf = res == 0;
-    r->sf = res >> 7;
-    r->pf = EVEN(res);
-}
-
-/* The end of a walk: pop ax; xchg si,ax; ret. */
-static uint32_t leave(struct psion_regs *r)
-{
-    r->ax = pop(r);
-    uint16_t t = r->si;
-    r->si = r->ax;
-    r->ax = t;
-    return HAND_RET;
+    w->found = found;
+    w->next = k->at;
+    w->cx = (uint16_t)(k->kinds << 8 | k->code);
+    w->di = k->line;
+    w->ax = k->ax;
 }
 
 /* 1BA8: no piece attacks the square. */
-static uint32_t none(struct psion_regs *r)
+static int none(struct walk *w, struct walker *k)
 {
-    set_lo(&r->ax, 0);
-    flags8(r, 0);
-    return leave(r);
+    w->has_slot = 0;
+    result(w, k, 0);
+    w->cf = 0;
+    w->zf = 1;
+    w->sf = 0;
+    w->pf = 1;
+    return 0;
 }
 
-/* The walk over the squares from SI, from 1B76 (next = 0) or from 1B71
- * (next = 1: first the test whether the list goes on). */
-static uint32_t walk(struct psion_regs *r, int next)
+static void flags_of(struct walk *w, uint8_t v)
+{
+    w->cf = 0;
+    w->zf = v == 0;
+    w->sf = v >> 7;
+    w->pf = psion_parity[v];
+}
+
+/* The walk from 1B76 (go_on 0) or 1B71 (go_on 1: first, whether the
+ * list goes on after the piece in code). */
+static int walk_from(struct walk *w, struct walker *k, int go_on)
 {
     for (;;) {
-        if (next) {
-            /* 1B71: a slot whose piece has none of the bits 3Ah ends the
-             * list. */
-            uint8_t cl = (uint8_t)(r->cx & 0x3A);
-            set_lo(&r->cx, cl);
-            if (cl == 0)
-                return none(r);
+        if (go_on) {
+            /* 1B71 */
+            k->code &= 0x3A;
+            if (k->code == 0)
+                return none(w, k);
         }
-        next = 1;
-        /* 1B76 */
-        r->cx = 0;
-        uint16_t sq = RW(r->si);
-        r->si = (uint16_t)(r->si + 2);
-        r->ax = r->di;
-        r->di = sq;
-        uint8_t cl = RB(r->di);
-        set_lo(&r->cx, cl);
-        if (EVEN(cl)) {
-            next = 0;           /* jp 1B76: an empty slot */
+        go_on = 1;
+        /* 1B76: the next square of the list and the piece on it */
+        k->kinds = 0;
+        k->code = 0;
+        uint16_t sq = get16(k->at);
+        k->at = (uint16_t)(k->at + 2);
+        k->ax = k->line;
+        k->line = sq;
+        k->code = get8(sq);
+        if (psion_parity[k->code]) {
+            go_on = 0;          /* an empty slot */
             continue;
         }
-        r->di = (uint16_t)(r->di - r->bx);
-        uint8_t ch = RB(r->di + 0x055D);
-        set_hi(&r->cx, ch);
-        if (ch == 0)
+        k->line = (uint16_t)(sq - k->target);
+        k->kinds = get8((uint16_t)(k->line + 0x055D));
+        if (k->kinds == 0)
             continue;
-        ch &= cl;
-        set_hi(&r->cx, ch);
-        if (ch == 0)
+        k->kinds &= k->code;
+        if (k->kinds == 0)
             continue;
-        ch &= 0x13;
-        set_hi(&r->cx, ch);
-        if (ch == 0) {
-            /* 1BC2: a knight (no step) or a pawn (a step). */
-            uint8_t al = RB(r->di + 0x055C);
-            set_lo(&r->ax, al);
-            if (al != 0) {
+        k->kinds &= 0x13;
+        if (k->kinds == 0) {
+            /* 1BC2: a knight (no step) or a pawn (a step) */
+            uint8_t step = get8((uint16_t)(k->line + 0x055C));
+            k->ax = (uint16_t)((k->ax & 0xFF00) | step);
+            if (step != 0) {
                 /* 1BAD: a pawn attacks only forwards: the step's sign
                  * against its colour. */
-                if (!(cl & 0x08)) {
-                    next = 0;
+                if (!(k->code & 0x08)) {
+                    go_on = 0;
                     continue;
                 }
-                al ^= cl;
-                set_lo(&r->ax, al);
-                if (al & 0x40) {
-                    next = 0;
+                uint8_t v = (uint8_t)(step ^ k->code);
+                k->ax = (uint16_t)((k->ax & 0xFF00) | v);
+                if (v & 0x40) {
+                    go_on = 0;
                     continue;
                 }
-                al &= 0x03;
-                set_lo(&r->ax, al);
-                flags8(r, al);
-                if (al == 0) {
-                    next = 0;
+                v &= 0x03;
+                k->ax = (uint16_t)((k->ax & 0xFF00) | v);
+                if (v == 0) {
+                    go_on = 0;
                     continue;
                 }
-                set_lo(&r->dx, RB(r->si - 2));
-                return leave(r);
+                w->has_slot = 1;
+                w->slot = get8((uint16_t)(k->at - 2));
+                result(w, k, 1);
+                flags_of(w, v);
+                return 1;
             }
-            if (cl & 0x08) {
-                next = 0;
+            if (k->code & 0x08) {
+                go_on = 0;
                 continue;
             }
             goto attacked;
         }
-        ch = (uint8_t)(ch - 1);
-        set_hi(&r->cx, ch);
-        if (ch == 0) {
+        k->kinds = (uint8_t)(k->kinds - 1);
+        if (k->kinds == 0) {
             /* 1BD7: the king: only if the square is not defended. */
-            uint8_t al = (cl & 0x80) ? RB(r->bx + 0x300) : RB(r->bx + 0x480);
-            set_lo(&r->ax, al);
-            if (al != 0)
-                return none(r);
-            set_lo(&r->dx, RB(r->si - 2));
-            r->ax = (uint16_t)(r->ax + 1);              /* inc ax: CF kept (0) */
-            r->cf = 0;
-            r->zf = r->ax == 0;
-            r->sf = (uint8_t)(r->ax >> 15);
-            r->pf = EVEN(r->ax);
-            return leave(r);
+            uint8_t d = get8((uint16_t)(k->target + ((k->code & 0x80) ? 0x300 : 0x480)));
+            k->ax = (uint16_t)((k->ax & 0xFF00) | d);
+            if (d != 0)
+                return none(w, k);
+            w->has_slot = 1;
+            w->slot = get8((uint16_t)(k->at - 2));
+            k->ax = (uint16_t)(k->ax + 1);
+            result(w, k, 1);
+            w->cf = 0;
+            w->zf = k->ax == 0;
+            w->sf = (uint8_t)(k->ax >> 15);
+            w->pf = psion_parity[(uint8_t)k->ax];
+            return 1;
         }
-        /* 1B93: a slider: follow its line from the piece to the square. */
-        r->ax = (uint16_t)(int16_t)(int8_t)RB(r->di + 0x055C);
-        r->di = (uint16_t)(r->di + r->bx);
-        set_hi(&r->cx, 0);
+        /* 1B93: a slider: its line from the piece to the square. */
+        k->ax = (uint16_t)(int16_t)(int8_t)get8((uint16_t)(k->line + 0x055C));
+        k->line = (uint16_t)(k->line + k->target);
+        k->kinds = 0;
+        int blocked = 0;
         for (;;) {
-            r->di = (uint16_t)(r->di - r->ax);
-            if (r->bx == r->di) {
-                set_lo(&r->ax, (uint8_t)r->ax);
-                goto attacked;
+            k->line = (uint16_t)(k->line - k->ax);
+            if (k->target == k->line)
+                break;
+            k->kinds = get8(k->line);
+            if (k->kinds != 0) {
+                blocked = 1;
+                break;
             }
-            uint8_t b = RB(r->di);
-            set_hi(&r->cx, b);
-            if (b != 0)
-                break;          /* blocked */
         }
-        next = 0;
-        continue;
+        if (blocked) {
+            go_on = 0;
+            continue;
+        }
 attacked:
         /* 1BCF */
-        set_lo(&r->dx, RB(r->si - 2));
-        {
-            uint8_t al = (uint8_t)(r->ax | 1);
-            set_lo(&r->ax, al);
-            flags8(r, al);
-        }
-        return leave(r);
+        w->has_slot = 1;
+        w->slot = get8((uint16_t)(k->at - 2));
+        k->ax = (uint16_t)((k->ax & 0xFF00) | (uint8_t)(k->ax | 1));
+        result(w, k, 1);
+        flags_of(w, (uint8_t)k->ax);
+        return 1;
     }
 }
 
-/* 1B69: the list whose head is AX. */
+/* 1B69: the list whose head is `head`. */
+int attacked_by_list(uint16_t head, uint16_t target, struct walk *w)
+{
+    struct walker k = { (uint16_t)((head & 0xFF00) | (uint8_t)(head + 0x40)),
+                        target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+    return walk_from(w, &k, 0);
+}
+
+/* 1B6F: on from where the walk stopped (w->next), after the piece in
+ * w->cx's low byte. */
+int attacked_more(uint16_t target, struct walk *w)
+{
+    struct walker k = { w->next, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+    return walk_from(w, &k, 1);
+}
+
+/* 1B4B: the target, white's pieces asked if `white` (Lang's ZF clear:
+ * the piece on it is black), else black's; w->cx's low byte as Lang's
+ * CL (or'ed into black's count). */
+int attacked_by_side(uint16_t target, int white, struct walk *w)
+{
+    uint16_t head;
+    uint8_t cl;
+    if (white) {
+        head = get16(0x5A48);
+        cl = get8((uint16_t)(target + 0x300));
+        w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
+        if (cl == 0)
+            return attacked_by_list(head, target, w);
+        head = get16(0x5A44);
+    } else {
+        cl = (uint8_t)((uint8_t)w->cx | get8((uint16_t)(target + 0x480)));
+        w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
+        head = get16(0x5A46);
+        if (cl == 0)
+            return attacked_by_list(get16(0x5A4A), target, w);
+    }
+    /* 1B6B: the squares from there */
+    struct walker k = { head, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+    return walk_from(w, &k, 0);
+}
+
+/* 1B46: the square `sq`, by the other colour than its piece's. */
+int attacked_square(uint16_t sq, struct walk *w)
+{
+    uint8_t cl = 0x80 & get8(sq);
+    w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
+    return attacked_by_side(sq, cl != 0, w);
+}
+
+/* --- Lang's registers --------------------------------------------- */
+
+static struct walk walk_in(const struct psion_regs *r)
+{
+    struct walk w;
+    w.cx = r->cx;
+    w.di = r->di;
+    return w;
+}
+
+static uint32_t walk_out(struct psion_regs *r, const struct walk *w)
+{
+    r->ax = w->next;
+    r->cx = w->cx;
+    r->di = w->di;
+    if (w->has_slot)
+        r->dx = (uint16_t)((r->dx & 0xFF00) | w->slot);
+    r->cf = w->cf;
+    r->zf = w->zf;
+    r->sf = w->sf;
+    r->pf = w->pf;
+    return HAND_RET;
+}
+
+/* 1B69 */
 uint32_t psion_attacked_list(struct psion_regs *r)
 {
-    set_lo(&r->ax, (uint8_t)(r->ax + 0x40));
-    uint16_t t = r->si;
-    r->si = r->ax;
-    r->ax = t;
-    push(r, r->ax);
-    return walk(r, 0);
+    struct walk w = walk_in(r);
+    attacked_by_list(r->ax, r->bx, &w);
+    return walk_out(r, &w);
 }
 
-/* 1B6F: go on from the squares at AX, after the piece in CL. */
+/* 1B6F */
 uint32_t psion_attacked_more(struct psion_regs *r)
 {
-    uint16_t t = r->si;
-    r->si = r->ax;
-    r->ax = t;
-    push(r, r->ax);
-    return walk(r, 1);
+    struct walk w = walk_in(r);
+    w.next = r->ax;
+    attacked_more(r->bx, &w);
+    return walk_out(r, &w);
 }
 
-/* 1B4B: the square in BX; ZF set if the piece on it is white (then
- * black's pieces are asked). */
+/* 1B4B */
 uint32_t psion_attacked_side(struct psion_regs *r)
 {
-    uint8_t cl;
-    if (!r->zf) {
-        r->ax = RW(0x5A48);
-        cl = RB(r->bx + 0x300);
-        set_lo(&r->cx, cl);
-        if (cl == 0)
-            return psion_attacked_list(r);
-        r->ax = RW(0x5A44);
-    } else {
-        cl = (uint8_t)(r->cx | RB(r->bx + 0x480));
-        set_lo(&r->cx, cl);
-        r->ax = RW(0x5A46);
-        if (cl == 0) {
-            r->ax = RW(0x5A4A);
-            return psion_attacked_list(r);
-        }
-    }
-    /* 1B6B */
-    uint16_t t = r->si;
-    r->si = r->ax;
-    r->ax = t;
-    push(r, r->ax);
-    return walk(r, 0);
+    struct walk w = walk_in(r);
+    attacked_by_side(r->bx, !r->zf, &w);
+    return walk_out(r, &w);
 }
 
-/* 1B46: the square in AX. */
+/* 1B46 */
 uint32_t psion_attacked(struct psion_regs *r)
 {
-    uint16_t t = r->bx;
+    struct walk w = walk_in(r);
     r->bx = r->ax;
-    r->ax = t;
-    uint8_t cl = (uint8_t)(0x80 & RB(r->bx));
-    set_lo(&r->cx, cl);
-    r->zf = cl == 0;
-    r->sf = cl >> 7;
-    r->pf = EVEN(cl);
-    r->cf = 0;
-    return psion_attacked_side(r);
-}
-
-/* A near call from hand-written code to one of the entries above. */
-static void call(struct psion_regs *r, uint16_t ret, uint32_t (*f)(struct psion_regs *))
-{
-    (void)ret;
-    if (f(r) != HAND_RET)
-        psion_fault(ret, "attack test returned elsewhere");
+    attacked_square(r->bx, &w);
+    return walk_out(r, &w);
 }
 
 /* 1B1D: does the move whose entry is at SI give check? The king of the
- * side not to move (5A72) is looked at. */
+ * side not to move (5A72) is looked at: bit 7 of the entry's fourth
+ * byte, the checking piece's square in its third (1 if none, or for a
+ * double check). */
 uint32_t psion_gives_check(struct psion_regs *r)
 {
-    uint8_t al = RB(0x5A72);
-    r->ax = RW(0x67DE);
-    if (al & 0x80)
-        set_lo(&r->ax, RB(0x675E));
-    call(r, 0x1B2D, psion_attacked);
-    if (r->zf) {
-        WB(r->si + 2, 1);
+    uint16_t entry = r->si;
+    r->ax = get16(0x67DE);
+    if (get8(V_SIDE) & 0x80)
+        r->ax = (uint16_t)((r->ax & 0xFF00) | get8(0x675E));
+    if (psion_attacked(r) != HAND_RET || r->zf) {
+        set8((uint16_t)(entry + 2), 1);
         return HAND_RET;
     }
     /* Check: flag it, note the attacker, and look for a second one. */
-    {
-        uint8_t res = (uint8_t)(RB(r->si + 3) | 0x80);
-        WB(r->si + 3, res);
-        flags8(r, res);
-    }
-    WB(r->si + 2, (uint8_t)r->dx);
-    call(r, 0x1B3E, psion_attacked_more);
-    if (r->zf)
+    uint8_t f = (uint8_t)(get8((uint16_t)(entry + 3)) | 0x80);
+    set8((uint16_t)(entry + 3), f);
+    set8((uint16_t)(entry + 2), (uint8_t)r->dx);
+    if (psion_attacked_more(r) != HAND_RET || r->zf)
         return HAND_RET;
-    WB(r->si + 2, 1);
+    set8((uint16_t)(entry + 2), 1);
     return HAND_RET;
 }
