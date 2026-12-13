@@ -26,6 +26,7 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -320,13 +321,6 @@ static uint16_t neg16(struct psion_regs *r, uint16_t a)
     return (uint16_t)(0u - a);
 }
 
-static uint16_t lodsw(struct psion_regs *r)
-{
-    uint16_t v = RW(r->si);
-    r->si = (uint16_t)(r->si + step2(r));
-    return v;
-}
-
 /* A near call that may end elsewhere (a per-ply routine's non-local
  * exit, after which the lifted code has gone on): then pass it up. */
 #define CALL(entry, ret) do { \
@@ -350,6 +344,13 @@ void psion_search_reset(void)
 {
     nframes = 0;
 }
+
+/* pop_frame, its exits passed up */
+#define POP_FRAME(ret) do { \
+        uint32_t res_ = pop_frame(r, (ret)); \
+        if (res_ != (ret)) \
+            return res_; \
+    } while (0)
 
 /* 1470, 14DA: back up a ply: the frame restored, the parent's move
  * unmade (and the side to move changed back by the caller). */
@@ -524,6 +525,80 @@ enum { PLY_DONE, PLY_DEEPER, PLY_CUTOFF };
         d = r->zf ? PLY_DONE : r->sf ? PLY_CUTOFF : PLY_DEEPER; \
     } while (0)
 
+/* The phase of a ply's moves, in the fourth byte of its list's head:
+ * the recapture being tried (then the killer), the killer (then the
+ * recapture), or the moves (generated, after these two). */
+enum { TRY_RECAPTURE = 1, TRY_KILLER = 2, TRY_MOVES = 3 };
+
+/* 127F..12C5: at the root, before each move: whether the search stops
+ * for the time. Only in the adapter's search (5A6B bit 7), not at
+ * Psion's level 0Dh nor at a step with bit 7 (5A67): when the search's
+ * time has reached 11/8 of the normal time for the move, the root's score
+ * is not at the window's lower bound (failing low) and is less than 12
+ * below the score the iteration started from. */
+static int root_time_up(void)
+{
+    if (get8(V_STEP) & 0x80)
+        return 0;
+    if (get8(V_LEVEL) == 0x0D)
+        return 0;
+    if (!(get8(V_MODE) & 0x80))
+        return 0;
+    uint16_t normal = get16(V_TIME_NORMAL);
+    if ((uint16_t)(normal + 3 * (normal >> 3)) > get16(V_SEARCH_TIME))
+        return 0;
+    uint16_t score = get16(V_SCORE);
+    if (score == get16(V_WINDOW_LOW))
+        return 0;
+    return (uint16_t)(score + 0x0C) > get16(V_LAST_SCORE);
+}
+
+/* 155F..15CA: under threat (5A71 bit 2), beyond the step's plies, only
+ * the moves that may matter are searched: the special moves (bit 0 of the
+ * to square), those with bit 5 of the entry's flags, and those that may
+ * give check to the king at 67DE (675E when 5A72 bit 7 is set): the to
+ * square on a line with it (the table at 055D, by the squares'
+ * difference: the directions, and the step before it), the moving piece
+ * (the board at 5B00, at the from square) able to move along it, and for
+ * a slider the squares between empty. */
+static int matters_under_threat(uint16_t move, uint16_t entry)
+{
+    uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
+    if (to & 0x01)
+        return 1;
+    if (get8((uint16_t)(entry + 3)) & 0x20)
+        return 1;
+    uint8_t king = get8((get8(V_SIDE) & 0x80) ? 0x675E : 0x67DE);
+    uint16_t line = (uint16_t)(0x055D + king - to);
+    uint8_t dirs = get8(line);
+    if (dirs == 0)
+        return 0;
+    int8_t step = (int8_t)get8((uint16_t)(line - 1));
+    uint8_t piece = get8((uint16_t)(0x5B00 | (from & 0xEE)));
+    if (piece & 0x12) {
+        /* a slider */
+        if ((piece & 0x12 & dirs) == 0)
+            return 0;
+        uint16_t sq = (uint16_t)(0x5B00 | to);
+        for (;;) {
+            sq = (uint16_t)(sq + (uint16_t)(int16_t)step);
+            if ((uint8_t)sq == king)
+                return 1;
+            if (get8(sq))
+                return 0;
+        }
+    }
+    if ((piece & dirs) == 0)
+        return 0;
+    if ((piece & 0x28) == 0)
+        return 0;
+    if ((piece & 0x28) != 0x28)
+        return step == 0;
+    if (!((piece ^ (uint8_t)step) & 0x80))
+        return 0;
+    return (dirs & 0x30) == 0x30;
+}
+
 /* 1267: the iteration's search, from the root's moves (SI at the end of
  * the list) down, by the per-ply routines (docs/stack.md, pattern 4).
  * The frames and the undo blocks stay on the machine stack. */
@@ -567,46 +642,22 @@ L_1276:
     sub8(r, lo(r->ax), 2);
     if (!r->zf)
         goto L_12D9;
-    /* At the root: the clock (0AFD), and whether the time is up. */
-    WB(r->si + 3, log8(r, RB(r->si + 3) & 0xFB));
-    CALL(0x0AFD, 0x1289);
-    log8(r, RB(0x5A67) & 0x80);
-    if (r->sf)
+    /* At the root: the move not marked; whether the time is up (the
+     * calls of 0AFD there are a bare ret). */
+    WB(r->si + 3, RB(r->si + 3) & 0xFB);
+    if (!root_time_up())
         goto L_12D6;
-    set_lo(&r->ax, RB(0x725A));
-    sub8(r, lo(r->ax), 0x0D);
-    if (r->zf)
-        goto L_12D6;
-    log8(r, RB(0x5A6B) & 0x80);
-    if (!r->sf)
-        goto L_12D6;
-    r->ax = RW(0x5A78);
-    r->dx = r->ax;
-    set_lo(&r->cx, 3);
-    flags16(r, (uint16_t)(r->ax >> 3), (r->ax >> 2) & 1);
-    r->ax = (uint16_t)(r->ax >> 3);
-    r->dx = add16(r, r->dx, r->ax);
-    r->dx = add16(r, r->dx, r->ax);
-    r->dx = add16(r, r->dx, r->ax);
-    sub16(r, r->dx, RW(0x5A7C));
-    if (!r->cf && !r->zf)
-        goto L_12D6;
-    r->ax = RW(0x704E);
-    sub16(r, r->ax, RW(0x713A));
-    if (r->zf)
-        goto L_12D6;
-    r->ax = add16(r, r->ax, 0x0C);
-    sub16(r, r->ax, RW(0x5A76));
-    if (below_or_equal(r))
-        goto L_12D6;
-    CALL(0x0AFD, 0x12C8);
     CALL(0x1FB8, 0x12CB);
     return HAND_RET;                      /* the time is up */
 L_12CC:
-    xchg(&r->bp, &r->ax);
-    CALL(0x1FB8, 0x12D0);
-    xchg(&r->bp, &r->ax);
-    set_lo(&r->ax, sub8(r, lo(r->ax), 4));
+    /* A mate in fewer plies found already (12E3): the move unmade, back
+     * up a ply. */
+    {
+        uint16_t ply = r->ax;
+        CALL(0x1FB8, 0x12D0);
+        r->ax = ply;
+    }
+    set_lo(&r->ax, (uint8_t)(lo(r->ax) - 4));
     goto L_14D2;
 L_12D6:
     CALL(0x1213, 0x12D9);
@@ -615,168 +666,141 @@ L_12D9:
     r->bx = add16(r, r->bx, r->ax);
     r->dx = RW(r->bx);
     WW(r->bx + 4, r->dx);
-L_12E3:
-    /* Go down a ply. */
-    r->ax = (uint16_t)(r->ax + 1);
-    flags16(r, r->ax, r->cf);
-    r->ax = (uint16_t)(r->ax + 1);
-    flags16(r, r->ax, r->cf);
-    r->dx = add16(r, r->dx, r->ax);
-    if (r->cf)
+L_12E3: {
+    /* Go down a ply, after the move at SI; AX the ply (7076), DX the
+     * bound: a mate in fewer plies already (the bound and the new ply
+     * beyond FFFFh): unmade, back up (12CC). */
+    uint16_t ply = (uint16_t)(r->ax + 2);
+    if ((uint32_t)r->dx + ply > 0xFFFF) {
+        r->ax = ply;
         goto L_12CC;
-    xchg(&r->cx, &r->ax);
-    WB(0x5A72, log8(r, (uint8_t)(RB(0x5A72) ^ 0x80)));
-    WB(0x5A68, 0);
-    /* 12F4: the frame */
+    }
+    set8(V_SIDE, get8(V_SIDE) ^ 0x80);
+    set8(0x5A68, 0);
+    /* 12F4: the frame: the budget, the place in the list, the parent's
+     * move; the move (its word and its flags) into 5A6E, 5A70. */
+    uint16_t move = get16(r->si), flags = get16((uint16_t)(r->si + 2));
     if (nframes >= MAX_FRAMES)
         psion_fault(0x12F4, "search: too many plies");
-    frames[nframes].budget = RW(0x714C);
+    frames[nframes].budget = get16(V_BUDGET);
     frames[nframes].next = r->si;
-    r->di = 0x5A6E;
-    r->ax = RW(0x714C);
-    frames[nframes].move[0] = RW(r->di);
-    r->ax = lodsw(r);
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step2(r));
-    xchg(&r->bx, &r->ax);
-    frames[nframes].move[1] = RW(r->di);
+    frames[nframes].move[0] = get16(V_LAST_MOVE);
+    frames[nframes].move[1] = get16(V_LAST_MOVE + 2);
     nframes++;
-    r->ax = lodsw(r);
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step2(r));
-    xchg(&r->dx, &r->ax);
-    /* The depth budget: one less, two for some moves. */
-    log8(r, hi(r->dx) & 0xA0);
-    if (!r->zf) {
-        int two = r->sf;
-        if (!two) {
-            uint8_t bl = lo(r->bx);
-            flags8(r, (uint8_t)(bl >> 1), bl & 1);
-            set_lo(&r->bx, (uint8_t)(bl >> 1));
-            two = r->cf;
-        }
-        if (two) {
-            WB(0x714C, sub8(r, RB(0x714C), 2));
-        } else {
-            uint8_t v = (uint8_t)(RB(0x714C) - 1);
-            flags8(r, v, r->cf);
-            WB(0x714C, v);
-        }
-    }
-    /* 131C: the new ply */
-    r->si = 0x7076;
-    WB(r->si, lo(r->cx));
-    r->si = add16(r, r->si, r->cx);
-    r->ax = lodsw(r);
-    r->ax = sub16(r, r->ax, 4);
-    r->di = r->ax;
-    xchg(&r->si, &r->di);
-    r->ax = sub16(r, r->ax, 0x14);
-    WW(r->di, r->ax);
-    r->di = (uint16_t)(r->di + step2(r));
+    set16(V_LAST_MOVE, move);
+    set16(V_LAST_MOVE + 2, flags);
+    /* The depth budget: one less, two for some moves (A0h: for a check,
+     * or a special move). */
+    if (flags & 0xA000)
+        set8(V_BUDGET, (uint8_t)(get8(V_BUDGET) - (((flags & 0x8000) || (move & 1)) ? 2 : 1)));
+    /* 131C: the new ply: its list below the parent's (7078 + ply: its
+     * start, 14h below), empty. */
+    set8(0x7076, (uint8_t)ply);
+    uint16_t list = (uint16_t)(get16((uint16_t)(0x7076 + ply)) - 4);
+    set16((uint16_t)(0x7078 + ply), (uint16_t)(list - 0x14));
+    set16((uint16_t)(list - 4), 0);
+    set16((uint16_t)(list + 4), 0);
+    r->ax = (uint16_t)(list - 0x14);
     r->bx = 0;
-    flags16(r, 0, 0);
-    WW(r->si - 4, r->bx);
-    WW(r->si + 4, r->bx);
-    {
-        uint8_t dl = lo(r->dx);
-        flags8(r, (uint8_t)(dl >> 1), dl & 1);
-        set_lo(&r->dx, (uint8_t)(dl >> 1));
+    r->cx = ply;
+    r->dx = (uint16_t)((flags & 0xFF00) | (uint8_t)flags >> 1);
+    r->si = list;
+    r->di = (uint16_t)(0x707A + ply);
+    /* The first moves to try: */
+    if (flags & 0x01)
+        goto L_13A8;                    /* the killer */
+    if (flags & 0x8000)
+        goto L_1350;                    /* in check: the replies */
+    if (flags & 0x10) {
+        WB(r->si + 3, TRY_RECAPTURE);
+        goto L_136C;                    /* the recapture */
     }
-    if (r->cf)
-        goto L_13A8;
-    log8(r, hi(r->dx));
-    if (r->sf)
-        goto L_1350;
-    log8(r, RB(0x5A70) & 0x10);
-    WB(r->si + 3, 1);
-    if (!r->zf)
-        goto L_136C;
-    WB(r->si + 3, 2);
+    WB(r->si + 3, TRY_KILLER);
     goto L_13AC;
-L_1350:
-    /* In check: the replies (206B) */
-    WB(r->si + 3, 3);
-    push(r, r->si);
-    r->si = 0x5A6E;
+}
+L_1350: {
+    /* The parent's move gives check: a reply (206B, from 5A6E) first;
+     * none: the ply is done (mate). */
+    WB(r->si + 3, TRY_MOVES);
+    uint16_t list = r->si;
+    r->si = V_LAST_MOVE;
     CALL(0x206B, 0x135B);
-    r->si = pop(r);
+    r->si = list;
     if (r->zf)
         goto L_1470;
     WW(r->si, r->dx);
     CALL(0x1C5C, 0x1363);
     goto L_13C5;
+}
 L_1368:
-    WB(r->si + 3, 3);
-L_136C:
-    /* Take back the piece that moved last, if it is attacked. */
-    r->ax = 0x5BEE;
-    set_lo(&r->ax, log8(r, lo(r->ax) & RB(0x5A70)));
-    push(r, r->bx);
+    WB(r->si + 3, TRY_MOVES);
+L_136C: {
+    /* The recapture: of the piece the parent's move moved (its to
+     * square, 5A70), if 1B46 finds it attacked, unless it was the move
+     * tried before (BX). */
+    uint16_t tried = r->bx;
+    r->ax = (uint16_t)(0x5B00 | (get8(V_LAST_MOVE + 2) & 0xEE));
     CALL(0x1B46, 0x1377);
-    r->ax = pop(r);
+    r->ax = tried;
     if (r->zf)
         goto L_13EB;
-    r->bx = (uint16_t)(r->bx + 1);
-    flags16(r, r->bx, r->cf);
-    set_hi(&r->bx, lo(r->dx));
-    sub16(r, r->ax, r->bx);
-    if (r->zf)
+    r->bx = (uint16_t)(lo(r->dx) << 8 | (uint8_t)(r->bx + 1));
+    if (r->bx == tried)
         goto L_13EB;
     WW(r->si, r->bx);
     r->dx = r->bx;
     CALL(0x1C5C, 0x1388);
-    log16(r, r->bp);
     if (r->bp != 0)
         goto L_13C5;
+}
 L_138C:
+    /* The move tried (illegal, or searched): the next one. */
     set_lo(&r->ax, RB(r->si + 3));
-    r->si = sub16(r, r->si, 4);
+    r->si = (uint16_t)(r->si - 4);
     WW(r->si - 4, 0);
     goto L_139C;
 L_1399:
     set_lo(&r->ax, RB(r->si + 3));
 L_139C:
-    set_lo(&r->ax, log8(r, lo(r->ax) & 0x03));
-    if (r->pf)
-        goto L_13EB;
-    {
-        uint8_t al = lo(r->ax);
-        flags8(r, (uint8_t)(al >> 1), al & 1);
-        set_lo(&r->ax, (uint8_t)(al >> 1));
+    /* By the ply's phase (the list's fourth byte): */
+    switch (lo(r->ax) & 0x03) {
+    case TRY_RECAPTURE:
+        goto L_13A4;                    /* then the killer */
+    case TRY_KILLER:
+        goto L_1368;                    /* then the recapture */
+    default:
+        goto L_13EB;                    /* then the moves */
     }
-    if (!r->cf)
-        goto L_1368;
 L_13A4:
     r->cx = RW(0x7076);
 L_13A8:
-    WB(r->si + 3, 3);
+    WB(r->si + 3, TRY_MOVES);
 L_13AC:
-    /* The ply's killer, if it can be played */
-    r->di = 0x6FFE;
-    r->di = add16(r, r->di, r->cx);
+    /* The ply's killer (6FFE + ply), unless it was the move tried before
+     * (BX), if it can be played (1A51). */
+    r->di = (uint16_t)(0x6FFE + r->cx);
     r->dx = RW(r->di);
-    sub16(r, r->bx, r->dx);
-    if (r->zf)
+    if (r->bx == r->dx)
         goto L_13EB;
     CALL(0x1A51, 0x13BA);
     if (r->zf)
         goto L_1399;
     WW(r->si, r->dx);
     CALL(0x1C5C, 0x13C1);
-    log16(r, r->bp);
     if (r->bp == 0)
         goto L_138C;
 L_13C5:
-    set_lo(&r->ax, RB(0x7076));
-    sub8(r, lo(r->ax), RB(0x5A66));
-    if (!below_or_equal(r))
+    /* A move made (BP make's result, not 0): beyond the step's plies
+     * (5A66) on at 1511; else the ply's routine (5A92 + ply). */
+    set_lo(&r->ax, get8(0x7076));
+    if (get8(0x7076) > get8(0x5A66))
         goto L_1511;
-    push(r, r->bp);
-    r->di = 0x5A92;
-    r->di = add16(r, r->di, RW(0x7076));
-    PER_PLY(RW(r->di), 0x13DB, decision);
-    r->bp = pop(r);
+    {
+        uint16_t made = r->bp;
+        r->di = (uint16_t)(0x5A92 + get16(0x7076));
+        PER_PLY(RW(r->di), 0x13DB, decision);
+        r->bp = made;
+    }
     if (decision == PLY_DONE)
         goto L_13E6;
     if (decision == PLY_CUTOFF)
@@ -786,22 +810,21 @@ L_13E6:
     CALL(0x1FB8, 0x13E9);
     goto L_138C;
 L_13EB:
-    /* The ply's moves: generated (30B4), then searched one ply deeper
-     * by the sub-search at the plies of the step (5A66), or one by one. */
+    /* The ply's moves: generated (30B4) but for the two tried before
+     * (the list's [si+4] and [si+8], in BP and AX: the killer last), then
+     * searched one ply deeper by the sub-search at the plies of the step
+     * (5A66), or one by one. */
     CALL(0x0632, 0x13EE);
     r->bp = 0;
-    flags16(r, 0, 0);
-    r->ax = log16(r, RW(r->si + 4));
+    r->ax = RW(r->si + 4);
     if (r->ax != 0) {
         r->bp = RW(r->si + 8);
-        log8(r, lo(r->ax) & 0x01);
-        if (!(lo(r->ax) & 0x01))
+        if (!(r->ax & 0x01))
             xchg(&r->bp, &r->ax);
     }
     CALL(0x30B4, 0x1402);
-    set_lo(&r->ax, RB(0x7076));
-    sub8(r, lo(r->ax), RB(0x5A66));
-    if (!below_or_equal(r))
+    set_lo(&r->ax, get8(0x7076));
+    if (get8(0x7076) > get8(0x5A66))
         goto L_14FE;
     {
         uint32_t res = psion_subsearch(r);
@@ -814,102 +837,86 @@ L_13EB:
         goto L_1470;
     goto L_1264;
 L_1416:
-    if (r->pf)
+    /* Back at a ply whose first moves were being tried (AL its phase,
+     * from 1469): on with the next. */
+    if (lo(r->ax) == TRY_MOVES)
         goto L_13EB;
     r->bx = RW(r->si + 4);
     WW(r->si - 4, 0);
-    {
-        uint8_t al = lo(r->ax);
-        flags8(r, (uint8_t)(al >> 1), al & 1);
-        set_lo(&r->ax, (uint8_t)(al >> 1));
-    }
-    if (r->cf)
+    if (lo(r->ax) == TRY_RECAPTURE)
         goto L_13A4;
     goto L_1368;
-L_142A:
+L_142A: {
+    /* No legal move at the ply below (AL the ply): a mate if the move
+     * there gave check (the score the ply, the distance), unless marked
+     * (its score kept, 14A2); a draw if not, unless marked. */
     WB(0x5A68, lo(r->ax));
-    log8(r, RB(r->si + 3) & 0x84);
-    if (r->sf) {
-        if (r->pf)
-            goto L_14A2;
+    uint8_t f = get8((uint16_t)(r->si + 3)) & 0x84;
+    if (f == 0x80) {
         r->bp = r->ax;
         goto L_1444;
     }
-    if (!r->zf)
+    if (f != 0)
         goto L_14A2;
+}
 L_143B:
-    r->bp = 0x8003;
-    log8(r, lo(r->ax) & 0x02);
-    if (lo(r->ax) & 0x02)
-        goto L_1444;
-    r->bp = neg16(r, r->bp);
+    /* A draw (a repetition too, 1247): 8003h, or minus that, by the
+     * ply's parity. */
+    r->bp = (r->ax & 0x02) ? 0x8003 : (uint16_t)-0x8003;
 L_1444:
-    sub8(r, lo(r->ax), 0x10);
-    if (r->cf) {
-        r->bx = r->ax;
-        r->bx = add16(r, r->bx, r->bx);
-        r->bx = add16(r, r->bx, r->bx);
-        r->bx = add16(r, r->bx, r->bx);
-        r->bx = add16(r, r->bx, r->ax);
-        r->bx = add16(r, r->bx, 0x70A2);
+    /* No line from the ply (70A2 + 9 * ply), at the plies below 10h. */
+    if (lo(r->ax) < 0x10) {
+        r->bx = (uint16_t)(0x70A2 + 9 * r->ax);
         WW(r->bx, 0);
     }
     goto L_14A4;
 L_145C:
     /* Back at the root: the iteration is done. */
     CALL(0x1166, 0x145F);
-    set_lo(&r->ax, 2);
-    WB(0x7076, 2);
-    r->ax = (uint16_t)(r->ax + 1);
-    flags16(r, r->ax, r->cf);
+    set8(0x7076, 2);
+    r->ax = (uint16_t)((r->ax & 0xFF00) | 3);
+    r->zf = 0;
     return HAND_RET;
 L_1466:
     return HAND_JUMP | 0x1147;          /* a root move failed high */
 L_1469:
-    set_lo(&r->ax, log8(r, RB(r->si + 7) & 0x03));
-    if (!r->zf)
+    /* The ply's list is used up: the next phase, if its first moves were
+     * being tried (1416). */
+    set_lo(&r->ax, get8((uint16_t)(r->si + 7)) & 0x03);
+    if (lo(r->ax) != 0)
         goto L_1416;
 L_1470:
-    /* The ply's moves are done: back up. */
-    {
-        uint8_t v = sub8(r, RB(0x7076), 2);
-        WB(0x7076, v);
-    }
-    if (r->zf)
+    /* The ply's moves are done: back up (from the root: the iteration
+     * is done). */
+    set8(0x7076, (uint8_t)(get8(0x7076) - 2));
+    if (get8(0x7076) == 0)
         goto L_145C;
-    {
-        uint32_t res = pop_frame(r, 0x1487);
-        if (res != 0x1487)
-            return res;
-    }
-    WB(0x5A72, log8(r, (uint8_t)(RB(0x5A72) ^ 0x80)));
-    log8(r, RB(0x5A6D));
-    if (!r->zf)
+    POP_FRAME(0x1487);
+    set8(V_SIDE, get8(V_SIDE) ^ 0x80);
+    if (get8(0x5A6D))
         goto L_1470;                    /* MOVE-NOW: all the way up */
-    r->ax = RW(0x7076);
-    r->di = 0x704E;
-    r->di = add16(r, r->di, r->ax);
-    log8(r, RB(0x5A68));
-    if (r->zf)
+    r->ax = get16(0x7076);
+    r->di = (uint16_t)(0x704E + r->ax);
+    if (get8(0x5A68) == 0)
         goto L_142A;
 L_14A2:
     r->bp = RW(r->di);
 L_14A4:
-    /* The ply's score against its bounds */
-    sub16(r, r->bp, RW(r->di - 4));
-    if (below_or_equal(r))
+    /* The score of the ply below (BP, for its side; DI at its bounds,
+     * 704E + ply): at or below its first bound (704A + ply) a cutoff;
+     * negated, above its second (704C + ply) a new best for the ply,
+     * and its line (15CE): at the root (AL 2), a new best root move. */
+    if (r->bp <= RW(r->di - 4))
         goto L_14CD;
-    r->bp = neg16(r, r->bp);
-    sub16(r, r->bp, RW(r->di - 2));
-    if (below_or_equal(r))
+    r->bp = (uint16_t)-r->bp;
+    if (r->bp <= RW(r->di - 2))
         goto L_14EF;
     WW(r->di - 2, r->bp);
     CALL(0x15CE, 0x14B6);
-    sub8(r, lo(r->ax), 2);
-    if (!r->zf)
+    if (lo(r->ax) != 2)
         goto L_14EF;
 L_14BA:
-    /* A new best root move */
+    /* A new best root move: shown (0AEF), first in the list (11A6). */
     CALL(0x0AEF, 0x14BD);
     CALL(0x11A6, 0x14C0);
     if (r->zf)
@@ -919,25 +926,23 @@ L_14BA:
 L_14C7:
     CALL(0x1FB8, 0x14CA);
 L_14CA:
-    /* A cutoff: back up a ply */
+    /* A cutoff: the move kept (15FF, the killer), back up a ply (from
+     * the root: a fail high, 1466). */
     r->ax = RW(0x7076);
 L_14CD:
     CALL(0x15FF, 0x14D0);
-    set_lo(&r->ax, sub8(r, lo(r->ax), 2));
+    set_lo(&r->ax, (uint8_t)(lo(r->ax) - 2));
 L_14D2:
-    if (r->zf)
+    if (lo(r->ax) == 0)
         goto L_1466;
     WB(0x7076, lo(r->ax));
-    {
-        uint32_t res = pop_frame(r, 0x14E7);
-        if (res != 0x14E7)
-            return res;
-    }
-    WB(0x5A72, log8(r, (uint8_t)(RB(0x5A72) ^ 0x80)));
+    POP_FRAME(0x14E7);
+    set8(V_SIDE, get8(V_SIDE) ^ 0x80);
     r->ax = RW(0x7076);
 L_14EF:
-    sub8(r, lo(r->ax), RB(0x5A66));
-    if (!below_or_equal(r))
+    /* The ply's next move: by the sub-search's list (1264) at the step's
+     * plies, else one by one (14FE). */
+    if (lo(r->ax) > get8(0x5A66))
         goto L_14FE;
     goto L_1264;
 L_14F8:
@@ -996,68 +1001,8 @@ L_1530:
     PER_PLY(r->ax, 0x155D, decision);
     goto L_1520;
 L_155F:
-    /* Under threat (5A71 bit 2): only the moves that matter */
-    log8(r, lo(r->dx) & 0x01);
-    if (!r->zf)
+    if (matters_under_threat(r->dx, r->si))
         goto L_150E;
-    log8(r, RB(r->si + 3) & 0x20);
-    if (!r->zf)
-        goto L_150E;
-    r->ax = 0;
-    flags16(r, 0, 0);
-    set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | RB(0x5A72))));
-    set_lo(&r->ax, RB(0x67DE));
-    if (r->sf)
-        set_lo(&r->ax, RB(0x675E));
-    r->di = 0x055D;
-    r->di = add16(r, r->di, r->ax);
-    r->cx = r->ax;
-    set_lo(&r->ax, lo(r->dx));
-    r->di = sub16(r, r->di, r->ax);
-    set_hi(&r->ax, log8(r, (uint8_t)(hi(r->ax) | RB(r->di))));
-    if (r->zf)
-        goto L_15CB;
-    r->bx = 0x5BEE;
-    set_lo(&r->bx, log8(r, lo(r->bx) & hi(r->dx)));
-    set_lo(&r->ax, RB(r->bx));
-    if (log8(r, lo(r->ax) & 0x12) != 0)
-        goto L_15B5;
-    if (log8(r, lo(r->ax) & hi(r->ax)) == 0)
-        goto L_15CB;
-    if (log8(r, lo(r->ax) & 0x28) == 0)
-        goto L_15CB;
-    if (!r->pf)
-        goto L_15AC;
-    set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) ^ RB(r->di - 1))));
-    if (!r->sf)
-        goto L_15CB;
-    set_hi(&r->ax, log8(r, hi(r->ax) & 0x30));
-    sub8(r, hi(r->ax), 0x30);
-    if (!r->zf)
-        goto L_15CB;
-    goto L_150E;
-L_15AC:
-    if (log8(r, RB(r->di - 1)) != 0)
-        goto L_15CB;
-    goto L_150E;
-L_15B5:
-    set_lo(&r->ax, log8(r, lo(r->ax) & 0x12));
-    set_lo(&r->ax, log8(r, lo(r->ax) & hi(r->ax)));
-    if (lo(r->ax) == 0)
-        goto L_15CB;
-    set_lo(&r->ax, RB(r->di - 1));
-    r->ax = (uint16_t)(int16_t)(int8_t)lo(r->ax);
-    set_lo(&r->bx, lo(r->dx));
-    for (;;) {
-        r->bx = add16(r, r->bx, r->ax);
-        sub8(r, lo(r->bx), lo(r->cx));
-        if (r->zf)
-            goto L_150E;
-        set_hi(&r->cx, log8(r, (uint8_t)(hi(r->cx) | RB(r->bx))));
-        if (!r->zf)
-            break;
-    }
-L_15CB:
     goto L_14FE;
 }
 
