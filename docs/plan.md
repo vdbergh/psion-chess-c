@@ -184,9 +184,13 @@ check, and are not in the source.
        registers and memory but for the stack, at every make; the
        user's decision, 2026-12-13), Lang's stack layout is replaced
        step by step: the undo records of make and unmake are in a C
-       array (`engine/makemove.c`): *done*; next the search's frames,
-       the move lists, and the return addresses between hand-written
-       routines. `make handdiff` compares functionally: it leaves out
+       array (`engine/makemove.c`), and the search's frames in a C array
+       of ply records (`engine/search.c`): *done*. Both are emptied where
+       the game loop starts again with an empty stack (`mov sp,947C`: the
+       lifter emits `psion_stack_reset()` there). The even steps'
+       per-ply routines (`1706`, never used through UCI) have frames of
+       their own on the machine stack and now stop with a fault. Next:
+       the return addresses between hand-written routines. `make handdiff` compares functionally: it leaves out
        SP, the stack (`9080`..`947F`), `5A4C` and `06FE`. The driver's paths for the levels and
        modes the UCI program does not use (5A6B clear, level 0's random
        choice, the even steps) are checked only by reading; a per-ply

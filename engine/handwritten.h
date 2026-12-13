@@ -154,8 +154,15 @@ uint32_t psion_repetition_here(struct psion_regs *r);    /* 41B5 */
 uint32_t psion_repetition(struct psion_regs *r);         /* 41BC */
 uint32_t psion_origin_square(struct psion_regs *r);      /* 4373 */
 
-/* engine/makemove.c: make and unmake, with Lang's undo blocks on the
- * stack. */
+/* Called by the lifted code where it sets SP (the game loop starting
+ * again with an empty stack: 2420, 26EB, 2818): the stacks that the
+ * hand-written engine keeps in C are emptied as well (engine/makemove.c). */
+void psion_stack_reset(void);
+
+/* engine/search.c: the search's frames emptied (by psion_stack_reset). */
+void psion_search_reset(void);
+
+/* engine/makemove.c: make and unmake. */
 uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
 uint32_t psion_unmake(struct psion_regs *r);             /* 1FB8 */
 

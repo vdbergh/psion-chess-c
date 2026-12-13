@@ -152,15 +152,14 @@ static uint16_t cbw(uint8_t al) { return (uint16_t)(int16_t)(int8_t)al; }
  * caller's SP: docs/stack.md, pattern 3). Each make adds a block: the
  * balance 5A42, then for each square it changes its old contents and
  * address, with a 0 word between records (the same words Lang pushed).
- * Unmake takes the block off. A block is tied to the SP of the make that
- * added it: a make at the same or a higher SP finds the blocks above it
- * abandoned (the game loop starts again with SP = 947C, leaving the
- * moves of the game made) and drops them. */
+ * Unmake takes the block off. The game loop leaves the moves of the game
+ * made, and starts again with an empty stack (mov sp,947C): then the
+ * blocks are dropped too (psion_stack_reset). */
 #define UNDO_WORDS 4096
 #define UNDO_BLOCKS 512
 static uint16_t undo[UNDO_WORDS];
 static int nundo;
-static struct { uint16_t sp; int base; } blocks[UNDO_BLOCKS];
+static int blocks[UNDO_BLOCKS];
 static int nblocks;
 
 static void upush(uint16_t v)
@@ -177,23 +176,25 @@ static uint16_t upop(void)
     return undo[--nundo];
 }
 
-static void begin_block(const struct psion_regs *r)
+void psion_stack_reset(void)
 {
-    while (nblocks > 0 && blocks[nblocks - 1].sp <= r->sp)
-        nundo = blocks[--nblocks].base;
+    nundo = 0;
+    nblocks = 0;
+    psion_search_reset();
+}
+
+static void begin_block(void)
+{
     if (nblocks >= UNDO_BLOCKS)
         psion_fault(0x1C5C, "too many undo blocks");
-    blocks[nblocks].sp = r->sp;
-    blocks[nblocks].base = nundo;
-    nblocks++;
+    blocks[nblocks++] = nundo;
 }
 
 static void end_block(void)
 {
     if (nblocks <= 0)
         psion_fault(0x1FB8, "no undo block");
-    nblocks--;
-    nundo = blocks[nblocks].base;
+    nundo = blocks[--nblocks];
 }
 
 /* The undo records: from 1FBC on, restore squares until a non-zero flag
@@ -406,7 +407,7 @@ static uint32_t take_back(struct psion_regs *r)
 /* 1C63: make the move. */
 static uint32_t make_move(struct psion_regs *r)
 {
-    begin_block(r);
+    begin_block();
     upush(RW(0x5A42));
     r->bx = 0x5BEE;
     log8(r, lo(r->dx) & 0x11);

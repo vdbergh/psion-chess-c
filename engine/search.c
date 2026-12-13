@@ -334,21 +334,37 @@ static uint16_t lodsw(struct psion_regs *r)
             return res_; \
     } while (0)
 
-/* 1470, 14DA: back up a ply: the frame of four words off the stack
- * (5A6E/5A70, SI, 714C), the parent's move unmade, the side to move
- * changed back. */
+/* The frames of the search (docs/stack.md, pattern 4; Lang kept them on
+ * the machine stack, four words above the undo block of each move): for
+ * each ply below the root, what going down saved: the depth budget
+ * (714C), the place in the parent's move list (SI), and the parent's
+ * move being searched (5A6E, 5A70). */
+#define MAX_FRAMES 128
+static struct frame {
+    uint16_t budget, next, move[2];
+} frames[MAX_FRAMES];
+static int nframes;
+
+void psion_search_reset(void)
+{
+    nframes = 0;
+}
+
+/* 1470, 14DA: back up a ply: the frame restored, the parent's move
+ * unmade (and the side to move changed back by the caller). */
 static uint32_t pop_frame(struct psion_regs *r, uint16_t ret)
 {
+    if (nframes <= 0)
+        psion_fault(ret, "search: no frame to back up to");
+    const struct frame *f = &frames[--nframes];
     r->di = 0x5A6E;
-    r->bx = pop(r);
-    r->ax = pop(r);
-    WW(r->di, r->ax);
+    WW(r->di, f->move[0]);
     r->di = (uint16_t)(r->di + step2(r));
-    xchg(&r->bx, &r->ax);
-    WW(r->di, r->ax);
+    WW(r->di, f->move[1]);
     r->di = (uint16_t)(r->di + step2(r));
-    r->si = pop(r);
-    r->ax = pop(r);
+    r->bx = f->move[0];
+    r->si = f->next;
+    r->ax = f->budget;
     WW(0x714C, r->ax);
     return psion_lifted_call_res(0x1FB8, ret, r);
 }
@@ -474,6 +490,13 @@ static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
     case 0x177B: push(r, ret); return ply_budget(r, 0);
     case 0x1796: f = psion_ply_mate; break;
     case 0x1799: f = ply_1799; break;
+    case 0x1706:
+    case 0x1754:
+        /* The routines of the iterations of the even steps (1706..1757),
+         * which the UCI program's levels never use: they have a move
+         * loop of their own, with Lang's frames on the machine stack. */
+        psion_fault(entry, "search: the even steps' per-ply routines are not supported");
+        return 0;
     default: f = psion_ply_after_evaluation(entry);
     }
     if (!f)
@@ -597,16 +620,19 @@ L_12E3:
     WB(0x5A72, log8(r, (uint8_t)(RB(0x5A72) ^ 0x80)));
     WB(0x5A68, 0);
     /* 12F4: the frame */
+    if (nframes >= MAX_FRAMES)
+        psion_fault(0x12F4, "search: too many plies");
+    frames[nframes].budget = RW(0x714C);
+    frames[nframes].next = r->si;
     r->di = 0x5A6E;
     r->ax = RW(0x714C);
-    push(r, r->ax);
-    push(r, r->si);
-    push(r, RW(r->di));
+    frames[nframes].move[0] = RW(r->di);
     r->ax = lodsw(r);
     WW(r->di, r->ax);
     r->di = (uint16_t)(r->di + step2(r));
     xchg(&r->bx, &r->ax);
-    push(r, RW(r->di));
+    frames[nframes].move[1] = RW(r->di);
+    nframes++;
     r->ax = lodsw(r);
     WW(r->di, r->ax);
     r->di = (uint16_t)(r->di + step2(r));
@@ -1044,6 +1070,7 @@ L_15CB:
  * 0D8C finds no move. */
 uint32_t psion_search_driver(struct psion_regs *r)
 {
+    nframes = 0;
     CALL(0x3679, 0x1000);
     log8(r, RB(0x5A6B) & 0x80);
     if (!r->sf) {

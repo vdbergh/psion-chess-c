@@ -269,6 +269,10 @@ class Lifter:
             pass
         elif m == "mov":
             e(wr(ops[0], rd(ops[1])))
+            if ops[0] == ("reg", 16, 4) and ops[1][0] == "imm":
+                # The game loop starts again with an empty stack: the
+                # hand-written engine's own stacks are emptied too.
+                e("psion_stack_reset();")
         elif m == "xchg":
             e(f"{{ uint16_t t = {rd(ops[0])}; {wr(ops[0], rd(ops[1]))} "
               f"{wr(ops[1], 't')} }}")
