@@ -117,6 +117,10 @@ check, and are not in the source.
        call/return routines and pass only what they touch. The others
        have comments that say why they are not, which includes all the
        hot ones. No measurable speed gain.
+     - how each routine uses the stack (`tools/stackfx.py`).
+       *Done*: see [stack.md](stack.md), with the six patterns, their
+       C forms, and which must be converted together (make, unmake
+       and the search's frames).
    - **6b, by hand.** Loops and conditions instead of `goto`s, names and
      types for the data, one routine at a time, each checked against
      its lifted version.

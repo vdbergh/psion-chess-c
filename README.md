@@ -70,7 +70,7 @@ are linked together at the end (see
 | `adapter/` | The UCI front end, the in-process keyboard and screen of Psion (`psion_io.c`), the harness |
 | `tools/` | Extraction, the code map, the lifter, the data generator |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
-| `docs/` | [plan](docs/plan.md), [code map](docs/code-map.md), [lifter](docs/lifter.md), [harness](docs/harness.md), [UCI front end](docs/uci.md), [strength](docs/strength.md) |
+| `docs/` | [plan](docs/plan.md), [code map](docs/code-map.md), [lifter](docs/lifter.md), [harness](docs/harness.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [stack use](docs/stack.md) |
 
 `adapter/chess.cpp` and `chess.h` are psion-uci's, unchanged, and
 `tests/unit/test_chess.cpp` is psion-uci's, less the tests of its file
