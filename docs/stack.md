@@ -142,10 +142,11 @@ hooks at the places below logged SP, the ply and the top of the stack.
    Two words go to `5A6E`, then SI and `714C` are restored. Then it
    unmakes the parent's move (`1484`, `14E4`) and goes on with the
    parent's moves.
-5. **Odd stack adjustments elsewhere:** `add sp,6` at the root
-   (`0D9C`), `inc sp; inc sp` (`114A`), and returns with data on the
-   stack (`10E6`, `10EE`, `12CB`, `1465`). These are around the root
-   and the iteration, not in the move loop.
+5. **The root.** The move loop at the root ply (ply counter 2) is a
+   separate one (`1264`..`1276`, make at `126D`). It goes down a ply
+   without calling a per-ply routine (144 of the 502 descents in the
+   log). It also checks for a repetition (`41B5`) and, at the root
+   only, the clock (`127B`..`12C3`).
 
 So between the root and the current ply, the machine stack holds, top
 first: the current ply's frame, the undo block of the move that led to
@@ -158,6 +159,45 @@ Example from the log, at ply `0A` in the move loop (SP = 9432):
                       contents, flag (the sentinel 5A42 = 7FFF)
 ...                   frame of ply 08, and so on
 ```
+
+**The iteration driver.** The game loop calls `0FFD` at `244A`. It:
+1. generates the root moves (`3407`, `30B0`);
+2. scores each of them one ply deep with the sub-search `0D92` (called
+   through `0D8C`; `0D92` is also called from the move loop at `140E`);
+3. looks for a book move (`4249`);
+4. runs the iterations. Each one builds the per-ply table (`195B`),
+   calls the iteration's search `1267` (`108A`, with SI pushed around
+   it), and decides from the result, the level and the clock whether
+   to go on (`108E`..`10C5`);
+5. at the end (`10C7`), adds the search's time to the clock account
+   `7268`, stores the result, and returns AX = 1 (`10E6`) or 0
+   (`10EE`).
+
+**Non-local exits.** Three paths leave the search other than by
+backing up ply by ply:
+1. **Time out at the root** (`12C5`..`12CB`). At the root ply, after
+   the clock check, it unmakes the move and returns from `1267` to the
+   driver. At that ply only the return address is left on the stack,
+   so this is an ordinary return.
+2. **Cutoff at the root** (`14CA`..`14D2`, then `1466` and `1147`).
+   The cutoff path goes back up a ply. If that reaches ply 0, the root
+   move has failed high, and it jumps into the driver:
+   - `inc sp; inc sp` drops the return address of `call 1267`;
+   - `pop si` takes the SI that the driver pushed;
+   - it notes the new best move (`11A6`, `114C`..`1155`) and starts the
+     iteration's search again (`1159`, `1089`).
+
+   In C: `1267` returns a status (`ROOT_CUTOFF`), and the driver
+   searches again.
+3. **Cutoff in the sub-search `0D92`.** It pushes SI and `03E0`, and on
+   a cutoff (`0DC5`) unmakes, drops those two words and its own return
+   address (`add sp,6` at `0D9C`), and goes on at the caller's cutoff
+   path (`14CA`). In C: `0D92` returns `CUTOFF`, and its caller backs
+   up.
+
+The other returns that `tools/stackfx.py` flags (`10E6`, `10EE`,
+`1465`) are balanced. The analysis only loses track of the depth where
+paths push SI differently (`1060`/`1067` and `1141`).
 
 **The frame.** Going down a ply (`12F4`..`1305`) pushes four words:
 1. `714C`, the remaining depth budget. Right after the push it is
