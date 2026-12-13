@@ -136,14 +136,14 @@ void setup_king_table_a(void);                           /* 3C5A */
 void setup_king_table_b(void);                           /* 3C62 */
 
 /* engine/pawns.c: the tables for the pawns. */
-uint32_t psion_pawn_pattern(struct psion_regs *r);       /* 3D55 */
-uint32_t psion_pawn_pairs(struct psion_regs *r);         /* 3D74 */
-uint32_t psion_pawn_neighbours(struct psion_regs *r);    /* 3DA7 */
-uint32_t psion_passed_pawn(struct psion_regs *r);        /* 3E00 */
-uint32_t psion_pawn_file(struct psion_regs *r);          /* 3F9D */
-uint32_t psion_file_tables(struct psion_regs *r);        /* 40EA */
-uint32_t psion_file_tables_411D(struct psion_regs *r);     /* 411D */
-uint32_t psion_file_groups(struct psion_regs *r);        /* 4148 */
+uint16_t setup_pawn_pattern(uint16_t list, uint16_t table, uint16_t sq, int black); /* 3D55 */
+void setup_pawn_pairs(uint16_t list, uint8_t king);      /* 3D74 */
+void setup_pawn_neighbours(uint16_t sq, int black);      /* 3DA7 */
+void setup_passed_pawn(uint16_t sq, int black);          /* 3E00 */
+void setup_pawn_file(uint16_t sq, uint16_t table, uint8_t v); /* 3F9D */
+void setup_file_tables(void);                            /* 40EA */
+void setup_file_tables_at(uint8_t first, uint16_t white, uint16_t black,
+                          uint16_t gaps);                /* 411D */
 
 /* engine/repeat.c: random numbers, repetitions, a piece's origin. */
 uint32_t psion_random(struct psion_regs *r);             /* 4186 */
