@@ -110,7 +110,6 @@ HANDWRITTEN = {
     0x15FF: ("psion_store_move", "ret"),
     0x163A: ("psion_check_and_bound", "ret"),
     0x17BC: ("psion_new_bound", "ret"),
-    0x17F6: ("psion_after_move", "ret"),
     0x195B: ("psion_ply_schedule", "ret"),
     0x1A51: ("psion_move_possible", "ret"),
     0x361C: ("psion_piece_values_plain", "ret"),

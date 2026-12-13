@@ -304,7 +304,6 @@ static uint32_t f_1796_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_17BC(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_17BC_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_17F6(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_17F6_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1821(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1821_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_186D(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -16565,7 +16564,7 @@ L_17F2: /* ret */
 }
 
 /* Routine 17F6: in ax bx cx dx si di bp sp; out ax bx cx dx si di bp sp cf zf sf pf; touches ax bx cx dx si di bp sp cf zf sf pf. */
-static uint32_t f_17F6_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_17F6(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
@@ -16819,7 +16818,7 @@ L_188E: /* ret */
 L_188F: /* mov ax,0xc */
     ax = (uint16_t)(0xC);
 L_1892: /* jmp 0x17f6 */
-    { SAVE; return f_17F6_lifted(r, 0, cont); }
+    { SAVE; return f_17F6(r, 0, cont); }
 L_18C8: /* test al,0x8 */
     { uint32_t r = ((uint8_t)ax) & (0x8); cf = 0; zf = (r) == 0; sf = (r) >> 7; pf = psion_parity[(uint8_t)(r)]; }
 L_18CA: /* jne 0x18f4 */
@@ -41731,28 +41730,6 @@ static uint32_t f_17BC(struct psion_regs *r, uint32_t at, uint16_t cont)
 #endif
 }
 
-/* Routine 17F6, rewritten by hand: psion_after_move(). */
-static uint32_t f_17F6(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_17F6_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_17F6_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_17F6_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (hand_)
-        return call_hand(psion_after_move, r);
-    return check_handwritten(0x17F6, f_17F6_lifted, psion_after_move, r, cont, 1, 0x1FFF);
-#else
-    (void)cont;
-    return call_hand(psion_after_move, r);
-#endif
-}
-
 /* Routine 1821, rewritten by hand: psion_ply_quiescence(). */
 static uint32_t f_1821(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
@@ -50800,12 +50777,6 @@ uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r)
                 return check_handwritten(0x17BC, f_17BC_lifted, psion_new_bound, r, ret, 2, 0x1FFF);
 #endif
             return psion_new_bound(r);
-        case 0x17F6:
-#ifdef PSION_CHECK_HANDWRITTEN
-            if (!hand_)
-                return check_handwritten(0x17F6, f_17F6_lifted, psion_after_move, r, ret, 2, 0x1FFF);
-#endif
-            return psion_after_move(r);
         case 0x1821:
 #ifdef PSION_CHECK_HANDWRITTEN
             if (!hand_)

@@ -312,12 +312,6 @@ static uint8_t sub8(struct psion_regs *r, uint8_t a, uint8_t b)
 
 static uint8_t log8(struct psion_regs *r, uint8_t res) { flags8(r, res, 0); return res; }
 
-static uint16_t neg16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(0u - a), a != 0);
-    return (uint16_t)(0u - a);
-}
-
 /* A near call that may end elsewhere (a per-ply routine's non-local
  * exit, after which the lifted code has gone on): then pass it up. */
 #define CALL(entry, ret) do { \
@@ -377,16 +371,17 @@ static uint32_t pop_frame(struct psion_regs *r, uint16_t ret)
  * (HAND_JUMP | 14BA or 1470). Else 17BC, the new bound. */
 static uint32_t ply_1799(struct psion_regs *r)
 {
-    r->bp = neg16(r, r->bp);
-    sub16(r, r->bp, r->dx);
-    if (below_or_equal(r)) {
-        set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | 0x80)));     /* 1754 */
+    r->bp = (uint16_t)-r->bp;
+    if (r->bp <= r->dx) {
+        /* 1754: a cutoff (SF) */
+        set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | 0x80)));
         return HAND_RET;
     }
+    /* 17BC with CL = 0: the new bound, and the move done (ZF). */
     set_lo(&r->cx, 0);
-    log8(r, RB(r->si + 3) & 0xC0);
-    if (!r->sf || r->pf)
+    if ((RB(r->si + 3) & 0xC0) != 0x80)
         return psion_new_bound(r);
+    /* A check (not a capture): has the other side a reply (206B)? */
     WB(0x5A72, (uint8_t)~RB(0x5A72));
     push(r, r->bp);
     push(r, r->bx);
@@ -414,36 +409,19 @@ static uint32_t ply_1799(struct psion_regs *r)
     return HAND_JUMP | 0x1470;
 }
 
-/* 175D, 177B: by the depth budget (714C), less for some moves: the
- * quiescence (1824) when it runs out, else 1799. */
+/* 175D, 177B: by the depth budget (714C): one less after the move, two
+ * for a check or a special move (as going down, 12E3), and 4 more at
+ * 175D: while it lasts 1799, else the quiescence (1824). */
 static uint32_t ply_budget(struct psion_regs *r, int add4)
 {
-    uint8_t al = RB(0x714C);
-    set_lo(&r->ax, al);
-    log8(r, RB(r->si + 3) & 0xA0);
-    if (!r->zf) {
-        int one = 0;
-        if (!r->sf) {
-            log8(r, RB(r->si) & 0x01);
-            one = r->zf;
-        }
-        if (!one) {
-            al = (uint8_t)(al - 1);
-            flags8(r, al, r->cf);
-        }
-        al = (uint8_t)(al - 1);
-        flags8(r, al, r->cf);
-        set_lo(&r->ax, al);
-    }
-    if (add4) {
-        unsigned t = (unsigned)al + 4;
-        al = (uint8_t)t;
-        flags8(r, al, t > 0xFF);
-    } else {
-        flags8(r, al, 0);
-    }
-    set_lo(&r->ax, al);
-    if (!r->sf)
+    uint8_t flags = RB(r->si + 3);
+    uint8_t budget = get8(V_BUDGET);
+    if (flags & 0xA0)
+        budget = (uint8_t)(budget - (((flags & 0x80) || (RB(r->si) & 0x01)) ? 2 : 1));
+    if (add4)
+        budget = (uint8_t)(budget + 4);
+    set_lo(&r->ax, budget);
+    if (!(budget & 0x80))
         return ply_1799(r);
     return psion_ply_after_evaluation(0x1824)(r);
 }

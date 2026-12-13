@@ -1,5 +1,5 @@
 /* Per-ply helpers of Richard Lang's search (Psion Chess 2.13, 0259:17BC..
- * 17F2, 17F6..1820 with 183D..1844, 195B..19AC, and 19AE..1B1C), rewritten
+ * 17F2, 195B..19AC, and 19AE..1B1C), rewritten
  * by hand from the lifted code (engine/lifted.c).
  *
  * Freely distributable by permission of Richard Lang; not under this
@@ -8,9 +8,6 @@
  *   17BC  a score (-BP) better than the bound at BX: the new bound, the
  *         move at SI as the ply's killer and as its line (see
  *         engine/lines.c); ZF and SF by CL at the return
- *   17F6  after the search of the move at SI: mark it (bit 2 of its
- *         fourth byte) if AX-CX is at most DX, else AL = 0 or AX = 1 by
- *         the move's flags and the bounds
  *   195B  the schedule of the plies for the next iteration: the words at
  *         5A94 (the routine of each ply, see docs/stack.md), from the
  *         iteration's step (5A67) and the table at 0416
@@ -148,52 +145,6 @@ uint32_t psion_new_bound(struct psion_regs *r)
         }
     }
     flags8(r, lo(r->cx), 0);
-    return HAND_RET;
-}
-
-/* 17F6 */
-uint32_t psion_after_move(struct psion_regs *r)
-{
-    r->ax = sub16(r, r->ax, r->cx);
-    sub16(r, r->ax, r->dx);
-    if (below_or_equal(r)) {
-        /* 183D */
-        set_lo(&r->ax, 4);
-        uint8_t b = (uint8_t)(RB(r->si + 3) | 4);
-        WB(r->si + 3, b);
-        flags8(r, b, 0);
-        flags8(r, 4, 0);
-        return HAND_RET;
-    }
-    uint8_t al = RB(r->si + 3);
-    set_lo(&r->ax, al);
-    flags8(r, al, 0);
-    if (!(al & 0x80)) {
-        sub16(r, r->cx, r->di);
-        if (below_or_equal(r))
-            r->cx = r->di;
-        sub16(r, r->cx, RW(r->bx));
-        int low = below_or_equal(r);
-        if (!low) {
-            al &= 0x70;
-            set_lo(&r->ax, al);
-            flags8(r, al, 0);
-            if (al == 0) {
-                r->bp = neg16(r, r->bp);
-                sub16(r, r->bp, RW(r->bx));
-                low = below_or_equal(r);
-            }
-        }
-        if (low) {
-            /* 1817 */
-            set_lo(&r->ax, 0);
-            flags8(r, 0, 0);
-            return HAND_RET;
-        }
-    }
-    /* 181D */
-    r->ax = 1;
-    flags16(r, 1, 0);
     return HAND_RET;
 }
 

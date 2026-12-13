@@ -253,7 +253,15 @@ check, and are not in the source.
      live outputs (the registers its callers read), and the check of each
      call compares those and memory only. The per-ply routines
      (`engine/plies.c`) as decisions in plain C (`struct ply_eval` in,
-     `enum ply_decision` out), with register adapters for the search.
+     `enum ply_decision` out), with register adapters for the search. The
+     search loop and the driver (`engine/search.c`, `1267`, `0FFD`): the
+     loop branches on the decisions; the root's time test, the moves
+     that matter under threat, going down a ply (the frame, the depth
+     budget, the new list), the first moves by phase (recapture, killer,
+     the moves), backing up and the scores against the bounds, and the
+     driver's tests after each iteration as plain C; the root list and
+     the values Lang saved on the machine stack as C locals. The loop
+     keeps Lang's labels: its control flow is his.
 
 ## Open questions
 
