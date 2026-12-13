@@ -143,6 +143,14 @@ HANDWRITTEN = {
     0x4373: ("psion_origin_square", "ret"),
     0x1C5C: ("psion_make", "ret"),
     0x1FB8: ("psion_unmake", "ret"),
+    0x1633: ("psion_ply_evaluate", "ret"),
+    0x1821: ("psion_ply_quiescence", "ret"),
+    0x186D: ("psion_ply_quiescence_checks", "ret"),
+    0x1895: ("psion_ply_margin_5", "ret"),
+    0x18DA: ("psion_ply_margin_8", "ret"),
+    0x18FC: ("psion_ply_margin_23", "ret"),
+    0x1919: ("psion_ply_margin_44", "ret"),
+    0x1934: ("psion_ply_margin_96", "ret"),
 }
 
 

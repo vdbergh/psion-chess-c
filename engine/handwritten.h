@@ -154,4 +154,14 @@ uint32_t psion_origin_square(struct psion_regs *r);      /* 4373 */
 uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
 uint32_t psion_unmake(struct psion_regs *r);             /* 1FB8 */
 
+/* engine/plies.c: the per-ply routines that return normally. */
+uint32_t psion_ply_evaluate(struct psion_regs *r);       /* 1633 */
+uint32_t psion_ply_quiescence(struct psion_regs *r);     /* 1821 */
+uint32_t psion_ply_quiescence_checks(struct psion_regs *r);/* 186D */
+uint32_t psion_ply_margin_5(struct psion_regs *r);       /* 1895 */
+uint32_t psion_ply_margin_8(struct psion_regs *r);       /* 18DA */
+uint32_t psion_ply_margin_23(struct psion_regs *r);      /* 18FC */
+uint32_t psion_ply_margin_44(struct psion_regs *r);      /* 1919 */
+uint32_t psion_ply_margin_96(struct psion_regs *r);      /* 1934 */
+
 #endif

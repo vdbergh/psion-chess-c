@@ -167,8 +167,11 @@ check, and are not in the source.
        exactly, so that the check of each call applies (see
        [stack.md](stack.md#order-for-phase-6b)): *done*,
        `engine/makemove.c`. The adapter's hook at make (`psion_trace`)
-       is now called by the routine's wrapper, once per make. Next: the
-       search
+       is now called by the routine's wrapper, once per make. The
+       per-ply routines that return normally (`1633`, `1821`, `186D`,
+       `1895`, `18DA`, `18FC`, `1919`, `1934`, `engine/plies.c`):
+       *done*; `175A`, `1778` and `1796` can leave into the search
+       (`173B`), so they go with it. Next: the search
        (`0D92`..`174A`), the per-ply routines and the driver (`0FFD`);
        then the change to an explicit undo stack and C frames, as one
        step.

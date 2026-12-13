@@ -64,7 +64,7 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code: the lifted routines, and those rewritten by hand.
-ENGINE_CODE = lifted movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove
+ENGINE_CODE = lifted movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
 	ar rcs $@ $^
