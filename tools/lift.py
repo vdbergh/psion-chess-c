@@ -156,6 +156,7 @@ HANDWRITTEN = {
     0x1919: ("psion_ply_margin_44", "ret"),
     0x1934: ("psion_ply_margin_96", "ret"),
     0x0D92: ("psion_subsearch", "search"),
+    0x1267: ("psion_iteration_search", "search"),
 }
 
 
@@ -997,6 +998,9 @@ def write_functions(lifter, path):
                 "{\n    r->sp = (uint16_t)(r->sp - 2);\n    psion_ww(r->sp, ret);\n"
                 "    if (enter(entry, r, ret) != ret)\n"
                 "        psion_fault(entry, \"routine called from hand-written code returned elsewhere\");\n}\n\n")
+        f.write("uint32_t psion_lifted_call_res(uint16_t entry, uint16_t ret, struct psion_regs *r)\n"
+                "{\n    r->sp = (uint16_t)(r->sp - 2);\n    psion_ww(r->sp, ret);\n"
+                "    return enter(entry, r, ret);\n}\n\n")
         f.write("void psion_engine_call(uint16_t entry, struct psion_regs *r)\n"
                 "{\n    run(entry, 0, 1, r);\n}\n\n"
                 "uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r)\n"

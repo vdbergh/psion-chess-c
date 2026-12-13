@@ -175,7 +175,10 @@ check, and are not in the source.
        the clock and the keyboard, `make handdiff` compares whole
        recorded searches make by make (all of memory and the
        registers), the hand-written code against the lifted. The
-       sub-search (`0D92`, `engine/search.c`): *done*; parts of the
+       sub-search (`0D92`) and the iteration's search (`1267`, the move
+       loop `1244`..`15CB`), `engine/search.c`: *done*; a per-ply
+       routine that leaves non-locally is called through
+       `psion_lifted_call_res`, and where it ends is passed up; parts of the
        search are a kind of their own (`search` in `HANDWRITTEN`): not
        checked call by call, and a non-local exit returns
        `HAND_JUMP | target`, where the lifted code goes on. Next: the

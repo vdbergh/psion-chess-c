@@ -23,6 +23,11 @@
  * there. The registers are in *r. (engine/lifted.c) */
 void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
 
+/* The same, returning where the routine went: ret, or the address of a
+ * return elsewhere (a non-local exit, after which the lifted code has
+ * gone on), which the caller passes up as the lifted code would. */
+uint32_t psion_lifted_call_res(uint16_t entry, uint16_t ret, struct psion_regs *r);
+
 /* engine/movegen.c */
 uint32_t psion_gen_moves(struct psion_regs *r);          /* 30B0 */
 uint32_t psion_gen_moves_except(struct psion_regs *r);   /* 30B4 */
@@ -167,5 +172,6 @@ uint32_t psion_ply_margin_96(struct psion_regs *r);      /* 1934 */
 /* engine/search.c: the search (not checked call by call; see
  * tests/handdiff.sh). */
 uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
+uint32_t psion_iteration_search(struct psion_regs *r);   /* 1267 */
 
 #endif
