@@ -358,3 +358,20 @@ extern "C" void psion_watch(uint16_t a, unsigned size) {
     unsigned int val = size == 2 ? psion_rw(a) : psion_mem[a];
     psion::count(a, val, size);
 }
+
+// For the check of the hand-written routines (make handcheck), which runs
+// a routine twice from the same state: the part of the watch's state that
+// changes memory (the target and the hard limit still to be written).
+namespace {
+    bool saved_target_armed, saved_limit_armed;
+}
+
+extern "C" void psion_watch_save(void) {
+    saved_target_armed = psion::target_armed;
+    saved_limit_armed = psion::limit_armed;
+}
+
+extern "C" void psion_watch_restore(void) {
+    psion::target_armed = saved_target_armed;
+    psion::limit_armed = saved_limit_armed;
+}

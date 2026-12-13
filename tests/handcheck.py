@@ -12,7 +12,13 @@ faults and:
   is used only in some iterations and by the game loop);
 - in engine/escape.c (90%), taking a checking pawn en passant (2205,
   2211) and the order "take the checker first" of 206B (2087): the
-  search asks for a reply only at some plies.
+  search asks for a reply only at some plies;
+- in engine/rootlist.c (89%), the rotation of the root list (11F8);
+- in engine/schedule.c (90%), the levels the UCI program does not use
+  (725A negative, or without a time in the table at 0417), the time
+  per move when the schedule is behind (0EAD) or the time left is
+  short (0EEE), and some steps (after step 9, the most 1Bh, and on
+  past half the time, FC9).
 
 Usage: tests/handcheck.py PROGRAM [DEPTH]
 """
@@ -65,6 +71,26 @@ POSITIONS = [
     "fen 6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
 ]
 
+# Searches by Psion's own time management (level 11, as with wtime and
+# btime), for the time per move and the steps of the iterations
+# (engine/schedule.c): at the start, later in a game, for a recapture,
+# and for the last move before the time control.
+OPERA = ("startpos moves e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5"
+         " f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7"
+         " e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7")
+# 38 plies: the last move before the time control at move 20.
+QUIET = ("startpos moves a2a3 a7a5 a1a2 a5a4 a2a1 a8a5 a1a2 a5a6 a2a1 a6a7"
+         " a1a2 a7a5 a2a1 a5a6 a1a2 a6a7 a2a1 a7a8 a1a2 b7b5 a2a1 a8a5 a1a2"
+         " a5a6 a2a1 a6a7 a1a2 a7a5 a2a1 a5a6 a1a2 a6a7 a2a1 a7a8 a1a2 b5b4"
+         " a2a1 a8a5")
+TIMED = [
+    ("startpos", "wtime 1000 btime 1000"),
+    ("startpos moves e2e4 d7d5 e4d5", "wtime 1000 btime 1000"),
+    (OPERA, "wtime 1000 btime 1000"),
+    (OPERA, "wtime 10000 btime 10000"),
+    (QUIET, "wtime 1000 btime 1000"),
+]
+
 
 def main():
     prog = sys.argv[1].split()
@@ -87,13 +113,13 @@ def main():
 
     send("uci")
     wait("uciok")
-    for pos in POSITIONS:
+    for pos, go in [(pos, "depth " + depth) for pos in POSITIONS] + TIMED:
         send("ucinewgame")
         send("position " + pos)
         send("isready")
         if wait("readyok") is None:
             break
-        send("go depth " + depth)
+        send("go " + go)
         best = wait("bestmove")
         if best is None:
             break

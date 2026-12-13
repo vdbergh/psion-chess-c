@@ -80,4 +80,10 @@ uint32_t psion_copy_board(struct psion_regs *r);         /* 2956 */
 uint32_t psion_copy_board_5A00(struct psion_regs *r);    /* 2953 */
 uint32_t psion_search_start(struct psion_regs *r);       /* 2937 */
 
+/* engine/schedule.c: the time per move and the iterations' steps. */
+uint32_t psion_time_used(struct psion_regs *r);          /* 0E84 */
+uint32_t psion_time_for_move(struct psion_regs *r);      /* 0EB1 */
+uint32_t psion_next_step(struct psion_regs *r);          /* 0F46 */
+uint32_t psion_window(struct psion_regs *r);             /* 0FD8 */
+
 #endif

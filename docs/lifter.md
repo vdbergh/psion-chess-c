@@ -64,15 +64,23 @@
   - `f_xxxx` calls the hand-written function, except for an entry in
     the middle of the routine, which goes to the lifted version;
   - with `-DPSION_CHECK_HANDWRITTEN` (`make handcheck`), `f_xxxx` runs
-    both from the same state, compares all of memory and the
-    registers, and stops the program at the first difference. The
+    both from the same state, compares memory and the registers, and
+    stops the program at the first difference. The
     reference run is lifted code only: a hand-written routine reached
     from it runs its lifted version, and one reached from the
     hand-written run runs its hand-written version, both unchecked,
     since they are part of what is compared. So the checks do not nest,
-    and `tests/handcheck.py` takes about 10 seconds. With
-    `-DPSION_ACCESS` (as `make handcheck` builds it), the check also
-    compares how each byte was first accessed in the two runs.
+    and `tests/handcheck.py` takes about 10 seconds. The check needs
+    `-DPSION_ACCESS` (as `make handcheck` builds it): it also compares
+    how each byte was first accessed in the two runs, and the accesses
+    list the bytes each run touched, with their values before it, so
+    that only those are restored and compared (all of the engine's
+    accesses go through `psion_rb()` and the like; a host call in a
+    checked routine stops the program). The adapter's write watch
+    replaces Psion's time targets (`5A78`, `5A7A`) once per search;
+    the check saves and restores that state around the lifted run
+    (`psion_watch_save()`, `psion_watch_restore()`), so that both runs
+    see the same.
 
   A hand-written routine is one of two kinds:
   - **"ret"**, a routine that returns. Its C function returns the

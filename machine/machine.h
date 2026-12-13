@@ -43,6 +43,11 @@ void psion_access(uint16_t a, int write);
 #define PSION_WATCH_HI 0x7162
 #ifdef PSION_WATCH
 void psion_watch(uint16_t a, unsigned size);
+/* The part of the watch's state that changes memory, saved and restored
+ * around the lifted run of the check of a hand-written routine (make
+ * handcheck), so that both runs see the same. */
+void psion_watch_save(void);
+void psion_watch_restore(void);
 #define PSION_WAT(a, n) do { if ((uint16_t)((a) - PSION_WATCH_LO) < \
     PSION_WATCH_HI - PSION_WATCH_LO) psion_watch((a), (n)); } while (0)
 #else

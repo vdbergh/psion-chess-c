@@ -145,7 +145,9 @@ check, and are not in the source.
        `engine/rootlist.c`), and small helpers: the square conversions
        (`0D49`..`0D80`), the step to the next ply (`28D2`), the square
        tables (`28FC`) and the copies of the board (`2937`..`2956`),
-       `engine/helpers.c`: *done*. Next: the rest
+       `engine/helpers.c`, and the time per move and the iterations'
+       steps and windows (`0E84`, `0EB1`, `0F46`, `0FD8`,
+       `engine/schedule.c`): *done*. Next: the rest
        of them (the list: `tools/regsig.py`; done ones are in
        `HANDWRITTEN` in `tools/lift.py`), then make, unmake and the
        search's frames together.
@@ -156,10 +158,12 @@ check, and are not in the source.
      validation compares. The test positions of `tests/handcheck.py`
      reach every line of the hand-written files except the checks for
      faults, one store in `attacked.c`, the en-passant reply and one
-     order of `escape.c`, and the rotation of the root list in
+     order of `escape.c`, the rotation of the root list in
      `rootlist.c` (`11F8`: the iterations whose counter 5A67 has its low
-     two bits clear), measured with gcov, with `_exit` wrapped so that
-     the counts are written.
+     two bits clear), and in `schedule.c` the levels that the UCI
+     program does not use (725A negative, or without a time in the
+     table at 0417) and some rarer timings; measured with gcov, with
+     `_exit` wrapped so that the counts are written.
 
      The mechanism is described in [lifter.md](lifter.md):
      - `tools/lift.py` has a table of the routines rewritten by hand
@@ -168,9 +172,10 @@ check, and are not in the source.
        routine.
      - `make handcheck` builds the UCI program with
        `-DPSION_CHECK_HANDWRITTEN`. In it, every call runs both
-       versions from the same state and compares all 64 KB of memory
-       and every register. `tests/handcheck.py` runs searches in
-       positions that reach every part of the rewritten code.
+       versions from the same state and compares the memory they
+       touched and every register. `tests/handcheck.py` runs searches
+       in positions that reach every part of the rewritten code, by
+       depth and by Psion's own time management.
 
 ## Open questions
 

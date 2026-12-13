@@ -35,7 +35,13 @@
 #define RESUME 0x10000u
 #include "psion_stops.h"
 
-#define HOST(a) do { SAVE; if (!psion_host_call((a), r)) { \
+#ifdef PSION_CHECK_HANDWRITTEN
+static unsigned long host_calls_;
+#define HOST_NOTE (host_calls_++)
+#else
+#define HOST_NOTE ((void)0)
+#endif
+#define HOST(a) do { SAVE; HOST_NOTE; if (!psion_host_call((a), r)) { \
     psion_fault((a), "unknown host address"); } LOAD; } while (0)
 
 /* The stop points of the innermost psion_engine_run() (the adapter can
@@ -49,78 +55,113 @@ static uint32_t enter(uint16_t ip, struct psion_regs *r, uint16_t cont);
 #include <stdio.h>
 #include <string.h>
 
-/* With -DPSION_ACCESS too: how each byte was first accessed in a run (1
- * read, 2 written), so that the check compares which bytes the two
- * versions read before writing them (the inputs that the validation
- * compares), not only what they leave. */
-static uint8_t access_[65536];
-static int recording_;
-#ifdef PSION_ACCESS
-void psion_access(uint16_t a, int write)
-{
-    if (recording_ && !access_[a])
-        access_[a] = write ? 2 : 1;
-}
+#ifndef PSION_ACCESS
+#error "the check of the hand-written routines needs -DPSION_ACCESS"
 #endif
 
-/* While check_handwritten() runs: reference_ in the run of the lifted
- * routine, hand_ in the run of the hand-written one. A hand-written
- * routine reached from either is part of what is compared, so it is not
- * checked again: in the reference it runs its lifted version (the
- * reference is lifted code only), in the other its hand-written one. */
+/* How each byte was first accessed in a run (1 read, 2 written), so that
+ * the check compares which bytes the two versions read before writing
+ * them (the inputs that the validation compares), not only what they
+ * leave. The bytes a run touches are listed (touched_, ntouched_) with
+ * their values before the run (orig_), so that the check need only
+ * look at those. */
+static uint8_t access_[65536], orig_[65536];
+static uint16_t touched_[2 * 65536];
+static uint32_t ntouched_;
+static int recording_;
+void psion_access(uint16_t a, int write)
+{
+    if (recording_ && !access_[a]) {
+        access_[a] = write ? 2 : 1;
+        orig_[a] = psion_mem[a];
+        touched_[ntouched_++] = a;
+    }
+}
+
 static int reference_, hand_;
 
 /* Runs the lifted routine and the hand-written one from the same state,
- * and stops the program if they leave different memory or registers. */
+ * and stops the program if they leave different memory or registers, or
+ * read different bytes before writing them. Only the bytes that either
+ * run touched can differ, and the engine touches memory only through
+ * psion_rb() and the like (but for the host calls, which the checked
+ * routines do not make). */
 static uint32_t check_handwritten(uint16_t entry,
         uint32_t (*lifted)(struct psion_regs *, uint32_t, uint16_t),
         uint32_t (*hand)(struct psion_regs *), struct psion_regs *r,
         uint16_t cont)
 {
-    static uint8_t before[65536], after[65536], accessed[65536];
+    static uint8_t after[65536], accessed[65536];
     static unsigned long calls;
     struct psion_regs r0 = *r, r1;
-    memcpy(before, psion_mem, 65536);
-    memset(access_, 0, sizeof access_);
+    unsigned long hosts = host_calls_;
+    ntouched_ = 0;
+#ifdef PSION_WATCH
+    psion_watch_save();
+#endif
     recording_ = 1;
     reference_ = 1;
     uint32_t a = lifted(r, 0, cont);
     reference_ = 0;
     recording_ = 0;
-    memcpy(accessed, access_, sizeof accessed);
+#ifdef PSION_WATCH
+    psion_watch_restore();
+#endif
     r1 = *r;
-    memcpy(after, psion_mem, 65536);
-    memcpy(psion_mem, before, 65536);
+    /* What the lifted run left, and the memory as it was. */
+    uint32_t n1 = ntouched_;
+    for (uint32_t i = 0; i < n1; i++) {
+        uint16_t x = touched_[i];
+        accessed[x] = access_[x];
+        access_[x] = 0;
+        after[x] = psion_mem[x];
+        psion_mem[x] = orig_[x];
+    }
     *r = r0;
-    memset(access_, 0, sizeof access_);
     recording_ = 1;
     hand_ = 1;
     uint32_t b = hand(r);
     hand_ = 0;
     recording_ = 0;
     calls++;
+    if (host_calls_ != hosts)
+        psion_fault(entry, "host call in a checked routine");
     int bad = a != b;
 #define CMP(f) if (r1.f != r->f) { fprintf(stderr, "  %s: lifted %04X, by hand %04X\n", \
         #f, (unsigned)r1.f, (unsigned)r->f); bad = 1; }
     CMP(ax) CMP(bx) CMP(cx) CMP(dx) CMP(si) CMP(di) CMP(bp) CMP(sp)
     CMP(cf) CMP(zf) CMP(sf) CMP(pf) CMP(df)
 #undef CMP
-    if (memcmp(after, psion_mem, 65536) != 0)
-        for (unsigned i = 0; i < 65536; i++)
-            if (after[i] != psion_mem[i]) {
-                if (bad < 20)
-                    fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\n", i, after[i], psion_mem[i]);
-                bad++;
-            }
-    if (memcmp(accessed, access_, sizeof accessed) != 0)
-        for (unsigned i = 0; i < 65536; i++)
-            if (accessed[i] != access_[i]) {
-                if (bad < 20)
-                    fprintf(stderr, "  DS:%04X: first %s by the lifted code, %s by hand\n", i,
-                            accessed[i] == 1 ? "read" : accessed[i] == 2 ? "written" : "not accessed",
-                            access_[i] == 1 ? "read" : access_[i] == 2 ? "written" : "not accessed");
-                bad++;
-            }
+    /* The bytes touched by the hand-written run only: the lifted run
+     * left them as they were. */
+    for (uint32_t i = n1; i < ntouched_; i++) {
+        uint16_t x = touched_[i];
+        if (!accessed[x])
+            after[x] = orig_[x];
+    }
+    for (uint32_t i = 0; i < ntouched_; i++) {
+        uint16_t x = touched_[i];
+        if (i >= n1 && accessed[x])
+            continue;                   /* touched by both: seen */
+        if (after[x] != psion_mem[x]) {
+            if (bad < 20)
+                fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\n", x, after[x], psion_mem[x]);
+            bad++;
+        }
+        if (accessed[x] != access_[x]) {
+            if (bad < 20)
+                fprintf(stderr, "  DS:%04X: first %s by the lifted code, %s by hand\n", x,
+                        accessed[x] == 1 ? "read" : accessed[x] == 2 ? "written" : "not accessed",
+                        access_[x] == 1 ? "read" : access_[x] == 2 ? "written" : "not accessed");
+            bad++;
+        }
+    }
+    for (uint32_t i = 0; i < ntouched_; i++) {
+        uint16_t x = touched_[i];
+        access_[x] = 0;
+        accessed[x] = 0;
+    }
+    ntouched_ = 0;
     if (bad || a != b) {
         fprintf(stderr, "routine %04X differs at call %lu (returns %04X, %04X)\n",
                 entry, calls, (unsigned)a, (unsigned)b);
@@ -196,9 +237,13 @@ static uint32_t f_0D80_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0D8C(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0D92(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0E84(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_0E84_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0EB1(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_0EB1_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0F46(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_0F46_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0FD8(struct psion_regs *r, uint32_t at, uint16_t cont);
+static uint32_t f_0FD8_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_0FFD(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1166(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_1166_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -8395,7 +8440,7 @@ L_15CB: /* jmp 0x14fe */
 }
 
 /* Routine 0E84: in ax bx dx sp; out ax bx dx sp cf zf sf pf; touches ax bx dx sp cf zf sf pf. */
-static uint32_t f_0E84(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_0E84_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, bx, dx, sp;
     unsigned cf, zf, sf, pf;
@@ -8463,7 +8508,7 @@ L_0EAB: /* jmp 0xea5 */
 }
 
 /* Routine 0EB1: in ax si sp; out ax bx cx dx si di bp sp cf zf sf pf; touches ax bx cx dx si di bp sp cf zf sf pf. */
-static uint32_t f_0EB1(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_0EB1_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, bx, cx, dx, si, di, bp, sp;
     unsigned cf, zf, sf, pf;
@@ -8544,7 +8589,7 @@ static uint32_t f_0EB1(struct psion_regs *r, uint32_t at, uint16_t cont)
 L_0EAD: /* pop ax */
     { uint16_t v = RW(sp); sp += 2; ax = (uint16_t)(v); }
 L_0EAE: /* call 0xe84 */
-    PUSH(0x0EB1); r->ax = ax; r->bx = bx; r->dx = dx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_0E84(r, 0, 0x0EB1) != 0x0EB1) { psion_fault(0x0EB1, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
+    PUSH(0x0EB1); r->ax = ax; r->bx = bx; r->dx = dx; r->sp = sp; r->cf = cf; r->zf = zf; r->sf = sf; r->pf = pf; if (f_0E84_lifted(r, 0, 0x0EB1) != 0x0EB1) { psion_fault(0x0EB1, "clean routine returned elsewhere"); } ax = r->ax; bx = r->bx; dx = r->dx; sp = r->sp; cf = r->cf; zf = r->zf; sf = r->sf; pf = r->pf;
 L_0EB1: /* mov bx,0x417 */
     bx = (uint16_t)(0x417);
 L_0EB4: /* mov cx,WORD PTR ds:0x7260 */
@@ -8682,7 +8727,7 @@ L_0F43: /* jmp 0xafd */
 }
 
 /* Routine 0F46: in ax bx cx dx bp sp; out ax bx cx dx bp sp cf zf sf pf; touches ax bx cx dx bp sp cf zf sf pf. */
-static uint32_t f_0F46(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_0F46_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, bx, cx, dx, bp, sp;
     unsigned cf, zf, sf, pf;
@@ -8888,7 +8933,7 @@ L_0FD6: /* jmp 0xfbc */
 }
 
 /* Routine 0FD8: in ax sp df; out ax di sp cf zf sf pf df; touches ax di sp cf zf sf pf df. */
-static uint32_t f_0FD8(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_0FD8_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
     uint16_t ax, di, sp;
     unsigned cf, zf, sf, pf, df;
@@ -41204,6 +41249,82 @@ static uint32_t f_0D80(struct psion_regs *r, uint32_t at, uint16_t cont)
 #else
     (void)cont;
     return psion_square_64(r);
+#endif
+}
+
+/* Routine 0E84, rewritten by hand: psion_time_used(). */
+static uint32_t f_0E84(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_0E84_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (reference_)
+        return f_0E84_lifted(r, 0, cont);
+#endif
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (hand_)
+        return psion_time_used(r);
+    return check_handwritten(0x0E84, f_0E84_lifted, psion_time_used, r, cont);
+#else
+    (void)cont;
+    return psion_time_used(r);
+#endif
+}
+
+/* Routine 0EB1, rewritten by hand: psion_time_for_move(). */
+static uint32_t f_0EB1(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_0EB1_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (reference_)
+        return f_0EB1_lifted(r, 0, cont);
+#endif
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (hand_)
+        return psion_time_for_move(r);
+    return check_handwritten(0x0EB1, f_0EB1_lifted, psion_time_for_move, r, cont);
+#else
+    (void)cont;
+    return psion_time_for_move(r);
+#endif
+}
+
+/* Routine 0F46, rewritten by hand: psion_next_step(). */
+static uint32_t f_0F46(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_0F46_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (reference_)
+        return f_0F46_lifted(r, 0, cont);
+#endif
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (hand_)
+        return psion_next_step(r);
+    return check_handwritten(0x0F46, f_0F46_lifted, psion_next_step, r, cont);
+#else
+    (void)cont;
+    return psion_next_step(r);
+#endif
+}
+
+/* Routine 0FD8, rewritten by hand: psion_window(). */
+static uint32_t f_0FD8(struct psion_regs *r, uint32_t at, uint16_t cont)
+{
+    if (at)
+        return f_0FD8_lifted(r, at, cont);
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (reference_)
+        return f_0FD8_lifted(r, 0, cont);
+#endif
+#ifdef PSION_CHECK_HANDWRITTEN
+    if (hand_)
+        return psion_window(r);
+    return check_handwritten(0x0FD8, f_0FD8_lifted, psion_window, r, cont);
+#else
+    (void)cont;
+    return psion_window(r);
 #endif
 }
 
