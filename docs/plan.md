@@ -112,8 +112,11 @@ check, and are not in the source.
      - each routine as a C function, with native calls and returns.
        *Done*: about 1.19 times as fast, validated
        (see [lifter.md](lifter.md));
-     - next, each routine's real inputs and outputs (registers and
-       flags), so that calls pass only those.
+     - each routine's inputs and outputs (registers and flags).
+       *Done* (`tools/regsig.py`): 95 of the 207 routines are plain
+       call/return routines and pass only what they touch. The others
+       have comments that say why they are not, which includes all the
+       hot ones. No measurable speed gain.
    - **6b, by hand.** Loops and conditions instead of `goto`s, names and
      types for the data, one routine at a time, each checked against
      its lifted version.

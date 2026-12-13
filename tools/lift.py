@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import codemap  # noqa: E402
+import regsig   # noqa: E402
 import x86      # noqa: E402
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -117,6 +118,12 @@ class Lifter:
     # Control transfers; FuncLifter overrides them.
     call_falls_through = False
 
+    def save(self):
+        return "SAVE;"
+
+    def ret(self):
+        return "RET;"
+
     def indirect_jump(self, target):
         return f"ip = {target}; goto dispatch;"
 
@@ -185,7 +192,7 @@ class Lifter:
                   f"dx = (uint16_t)(t >> 16); zf = ax == 0; cf = dx != 0; }}")
         elif m == "div":
             s = size_of(ins)
-            fault = f"{{ SAVE; psion_fault(0x{ins.addr:04X}, \"division fault\"); }}"
+            fault = f"{{ {self.save()} psion_fault(0x{ins.addr:04X}, \"division fault\"); }}"
             if s == 8:
                 e(f"{{ uint32_t v = {rd(ops[0])}; if (v == 0 || ax / v > 0xFF) {fault} "
                   f"ax = (uint16_t)(((ax % v) << 8) | (ax / v)); }}")
@@ -246,7 +253,7 @@ class Lifter:
         elif m == "ret":
             if ops:
                 raise LiftError("ret n")
-            e("RET;")
+            e(self.ret())
             return
         else:
             raise LiftError(f"no translation for {ins.text()}")
@@ -357,6 +364,7 @@ class FuncLifter(Lifter):
     def __init__(self, code, insns, trace=(), stops=()):
         super().__init__(code, insns, trace, stops)
         self.entries, self.bodies = self.find_routines()
+        self.sig = regsig.Signatures(self)
         self.owner = {}
         for e in sorted(self.entries):
             for a in self.bodies[e]:
@@ -404,11 +412,29 @@ class FuncLifter(Lifter):
     def fn(self, e):
         return f"f_{e:04X}"
 
+    # A clean routine (see tools/regsig.py) passes only the registers and
+    # flags it touches; the others pass all of them.
+    def regs(self, e):
+        return self.sig.touched[e] if e in self.sig.clean else regsig.ALL
+
+    @staticmethod
+    def copy(regs, to_r):
+        order = [x for x in regsig.REGS + regsig.FLAGS if x in regs]
+        if set(order) == regsig.ALL:
+            return "SAVE;" if to_r else "LOAD;"
+        return " ".join(f"r->{x} = {x};" if to_r else f"{x} = r->{x};" for x in order)
+
+    def save(self):
+        return self.copy(self.regs(self.entry), True)
+
+    def ret(self):
+        return f"{{ uint16_t t_ = RW(sp); sp += 2; {self.save()} return t_; }}"
+
     def goto(self, a):
         if a in self.body:
             return f"goto L_{a:04X};"
         if a in self.entries:
-            return f"{{ SAVE; return {self.fn(a)}(r, 0, cont); }}"
+            return f"{{ {self.save()} return {self.fn(a)}(r, 0, cont); }}"
         raise LiftError(f"jump to {a:04X} outside routine {self.entry:04X}")
 
     def fallthrough(self, ins):
@@ -420,6 +446,13 @@ class FuncLifter(Lifter):
                 f"if (t_ == cont) {{ return t_; }} return enter(t_, r, cont); }}")
 
     def direct_call(self, t, nxt):
+        if t in self.sig.clean:
+            # A clean routine always returns to its caller.
+            g = self.sig.touched[t]
+            return (f"PUSH(0x{nxt:04X}); {self.copy(g, True)} "
+                    f"if ({self.fn(t)}(r, 0, 0x{nxt:04X}) != 0x{nxt:04X}) "
+                    f"{{ psion_fault(0x{nxt:04X}, \"clean routine returned elsewhere\"); }} "
+                    f"{self.copy(g, False)}")
         return (f"PUSH(0x{nxt:04X}); SAVE; {{ uint32_t res_ = {self.fn(t)}(r, 0, 0x{nxt:04X}); "
                 f"CONTINUE(res_, 0x{nxt:04X}); }}")
 
@@ -585,8 +618,19 @@ def write_functions(lifter, path):
         for e, *_ in lifter.functions:
             f.write(f"static uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont);\n")
         for e, body, owned, resume, out in lifter.functions:
-            f.write(f"\nstatic uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n"
-                    "    REGS;\n    LOAD;\n")
+            regs = lifter.regs(e)
+            r16 = [x for x in regsig.REGS if x in regs]
+            fl = [x for x in regsig.FLAGS if x in regs]
+            lines = lifter.sig.comment(e)
+            f.write("\n/* " + "\n * ".join(lines) + " */")
+            f.write(f"\nstatic uint32_t {lifter.fn(e)}(struct psion_regs *r, uint32_t at, uint16_t cont)\n{{\n")
+            if set(regs) == regsig.ALL:
+                f.write("    REGS;\n    LOAD;\n")
+            else:
+                f.write(f"    uint16_t {', '.join(r16)};\n")
+                if fl:
+                    f.write(f"    unsigned {', '.join(fl)};\n")
+                f.write(f"    {lifter.copy(regs, False)}\n")
             if owned or resume:
                 f.write("    switch (at) {\n    case 0: break;\n")
                 for a in owned:

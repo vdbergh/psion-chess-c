@@ -34,6 +34,27 @@
   psion_regs`. `--flat` gives the first version instead: one function
   with a label per instruction, whose returns go through a `switch` over
   all addresses.
+- **Signatures.** `tools/regsig.py` finds, for each instruction, the
+  registers and flags it reads and writes. A write to AL or AH counts as
+  a read and a write of AX. For each routine it finds whether it is
+  clean: a plain routine whose stack depth is the same on every path,
+  which returns at the depth it was called with and only calls clean
+  routines, with no indirect jumps or calls, host calls, stop points or
+  trace hooks. A clean routine always returns to its caller. Of the 207
+  routines, 95 are clean. For these the analysis also gives:
+  - *touches*: the registers and flags the routine and its callees may
+    read or write;
+  - *in*: those it may read before writing them;
+  - *out*: those it may write that a caller may read afterwards.
+
+  A clean routine passes only what it touches, which is exact because
+  nothing else sees its registers. The others pass all of them. Each
+  function has a comment with its signature, or with the reasons why it
+  is not clean and where they occur. These comments are the starting
+  point for phase 6b. The hot routines are not clean, so this saves no
+  measurable time: the board updates and ray scans end with a jump
+  through a table, make returns through `[5A4C]`, and the search keeps
+  its frames on the stack.
 - **Memory** is the machine model's 64 KB data segment
   (`machine/machine.h`). The engine uses no segment registers or
   overrides, and SS = ES = DS, so every address is an offset into that
