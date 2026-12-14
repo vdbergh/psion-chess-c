@@ -1,5 +1,5 @@
-/* Playing games with the engine: Lang's game loop, driven through its
- * stop points (see docs/harness.md). Written for this project. */
+/* Playing games with the engine: Lang's game loop (engine/game.c), given
+ * psion-uci's commands (see docs/harness.md). Written for this project. */
 #ifndef PSION_GAME_H
 #define PSION_GAME_H
 
@@ -52,8 +52,5 @@ extern unsigned long game_makes;
  * (1C5C) and the recording of a move (0C26), when the engine is lifted
  * with more trace points (tools/lift.py --trace). */
 extern void (*game_debug_hook)(uint16_t addr, const struct psion_regs *r);
-
-/* The engine's registers between calls (at a stop point). */
-extern struct psion_regs game_regs;
 
 #endif

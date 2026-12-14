@@ -370,9 +370,8 @@ search stopped.
 
 `mov sp,947C` at `2420`, `26EB` and `2818` restarts the game loop with
 an empty stack, like a `longjmp` (new game, take-back, abort). The
-adapter already drives the game loop through stop points, so in C this
-becomes a return to the adapter, or a restart of the loop. It is
-outside the engine core, and the C port could keep it as it is.
+game loop in C (`engine/game.c`) keeps it: it sets SP there (and empties
+the C stacks, `psion_stack_reset()`) and goes on at the label.
 
 ### 7. Smaller cases
 
@@ -388,7 +387,8 @@ outside the engine core, and the C port could keep it as it is.
   cannot see that and reports "pops its return address". In C this is
   a small array used as a stack.
 - **The key handlers.** The game loop calls them through the key table
-  (`call bx` at `25D2`). In C this is a table of function pointers.
+  (`call bx` at `25D2`). In C (`engine/game.c`) the table is still read,
+  and the handler's address chooses the function.
 
 ## All routines accounted for
 

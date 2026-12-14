@@ -37,6 +37,48 @@ void psion_engine_call(uint16_t entry, struct psion_regs *r);
  * address that is not there). */
 uint16_t psion_engine_run(uint16_t entry, uint32_t stops, struct psion_regs *r);
 
+/* Lang's game loop (engine/game.c): what Psion does between its
+ * searches. Psion has no keyboard here: where it would wait for a key,
+ * these functions return, and the next one gives the key (the keys of
+ * Psion's own commands). Each returns the state the loop is then in: */
+#define PSION_GAME_INPUT 0      /* waiting for a key or a move */
+#define PSION_GAME_SETUP 1      /* the same, in set-up mode */
+#define PSION_GAME_OVER 2       /* the same, the game being over */
+#define PSION_GAME_PROMOTION 3  /* at the promotion prompt (Q, R, B, N) */
+#define PSION_GAME_SEARCH 4     /* about to search for its move (244A) */
+#define PSION_GAME_SEARCHED 5   /* the search has returned (244D) */
+/* A command given where the loop does not take it changes nothing. */
+
+/* A game from the start (23B5), with Psion's memory as start-up leaves
+ * it (psion_mem filled by the adapter). */
+int psion_game_start(void);
+int psion_game_state(void);
+int psion_game_new(void);          /* '$': a new game */
+int psion_game_two_player(void);   /* '2': two-player mode */
+int psion_game_compute(void);      /* 'C': Psion moves for the side to
+                                      move (to PSION_GAME_SEARCH) */
+int psion_game_easy(void);         /* 'E': easy mode on or off */
+int psion_game_next_level(void);   /* 'L': the next level */
+int psion_game_take_back(void);    /* 'T': take back a move */
+/* Enter with the cursor on a square (0 = a8, 7 = h8, 8 = a7, ...,
+ * 63 = h1): a move's from-square, then its to-square. */
+int psion_game_enter(int square);
+int psion_game_promote(uint8_t piece);  /* 'Q', 'R', 'B' or 'N' */
+/* Set-up mode: F3 in and out (with the position set up, if it is
+ * legal); an empty board ('E'); the other colour ('C'); a piece of the
+ * colour being set up on a square (its letter, or '0' for none). */
+int psion_game_setup_mode(void);
+int psion_game_setup_clear(void);
+int psion_game_setup_colour(void);
+int psion_game_setup_put(int square, uint8_t piece);
+/* From PSION_GAME_SEARCH: the search (0FFD), to PSION_GAME_SEARCHED;
+ * then Psion plays its move. */
+int psion_game_search(void);
+int psion_game_play(void);
+/* Psion's clock (0B7B), as the timer interrupt calls it once per Psion's
+ * second: during a search. */
+void psion_game_clock_tick(void);
+
 /* The engine's data: the part of its data segment from
  * psion_engine_data_offset on (engine/data.c), as Psion's files have it
  * before Psion starts. */

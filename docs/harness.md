@@ -29,7 +29,7 @@ machine model (`-DPSION_ACCESS`):
   a DOSBox dump there, apart from the clock count `5A7C` and the stack
   below SP.
 
-## The game loop and its stop points
+## The game loop
 
 Lang's game loop runs from `23B5` (start of a game) for ever:
 
@@ -43,37 +43,56 @@ Lang's game loop runs from `23B5` (start of a game) for ever:
 | `2591`..`25AC` | The input loop: `055C` polls the keyboard; a key goes through the key table at `0682` (`25B0`..`25D2`: `call bx`), a move to `2606` |
 | `2606`..`261E` | A move typed: make, `0C26`, and on at `240B` |
 
-`tools/lift.py --stops` gives some instructions a stop point:
-`psion_engine_run(entry, stops, regs)` runs from `entry` until it gets
-to one of the stop points in the mask `stops`, and returns there with
-the registers. It pushes nothing, so the engine continues exactly as if
-it had got to `entry` by itself. The adapter uses:
+It was first run in the lifted code, which the adapter entered and
+stopped at stop points (`tools/lift.py --stops`). Since 2026-12-14 it
+is C, rewritten by hand: `engine/game.c`, with the parts of Psion's
+input it needs:
+- the input (`055C`): a key, Enter on a from-square and a to-square;
+- the promotion prompt (`0703`);
+- the keys that act at once (`0861`; only `$`, the new game at `08DC`,
+  is used);
+- the wait at the end of a game (`0CF3`);
+- the key handlers the adapter uses: `C`, `2`, `E`, `L`, `T`, and set-up
+  mode (F3, and in it `E`, `C`, the piece letters and F3).
 
-- `2597`: the input loop, where Psion waits for a key or a move;
-- `244A`: the call of the search for Psion's own move;
-- `244D`: the return from it.
+There is no keyboard. Where Lang's code polls it for a key, the loop
+returns to its caller, and the caller gives the key by calling the
+function for it (`psion_game_...()`, see `engine/psion_engine.h`); the
+key then goes through Lang's handling as from the poll. The loop also
+returns at the call of the search (`244A`) and at its return (`244D`).
+All the routines the loop calls are called as before (the lifted ones,
+also those that only show something, whose calls into Psion's compiled
+code are the adapter's no-op host functions), and the memory, the
+stack and the registers are what Lang's code leaves. Psion's pondering
+(easy mode off) and the keys the adapter does not use are not there:
+the engine faults on them.
 
-`game.c` then does what the keyboard would:
+The check of the C loop against the lifted one: the same UCI session
+(29 positions in the order of `tests/validate_uci.py`, with takebacks,
+new games, set-ups from FENs with and without castling rights, Black
+to move, promotions and underpromotions, mates, a stalemate, a draw by
+repetition, an illegal position, an illegal move and book moves) gave
+the same 64 KB data segment at the start of each of its 23 searches,
+byte for byte, and the same makes, with Psion's clock and the waiting
+time added to `714E` (the inputs that depend on the wall clock) left
+out in both.
 
-- **A key:** AL = the key, BX = its handler from the key table, and run
-  from `25D2` (`call bx`), as the dispatcher does after its table lookup.
-  Handlers used: `C` (`273B`, Psion moves), `2` (`2706`, two-player
-  mode), `E` (`036F`, easy mode), `L` (`0378`, next level), `T` (`278D`,
-  take back).
-- **A move:** found in the list of legal moves (4-byte entries down
-  from `7C32`, compared masked with `EEEE`), promotion piece set in bits
-  `11` of the from-square, DI = its entry, and run from `2606`.
-- **A search:** `C` stops at `244A`, the search runs to `244D`, then
-  Psion plays its move and returns to the input loop. MOVE-NOW is the
-  key `M` from the poll (`35CD`), handled by the engine as in Psion
-  (`0632` sets `5A6D`). There is also a stop from the make hook, which
-  sets `5A6D` (and `7262` = 0) as MOVE-NOW does, for a search that does
-  not poll.
+`adapter/game.c` gives the loop psion-uci's commands, as the UCI
+program does (see [uci.md](uci.md)):
+
+- **A move:** F3 F3, Enter on the from-square and on the to-square,
+  and the piece at the promotion prompt.
+- **A search:** `C` takes the loop to the call of the search (`244A`);
+  the search runs to `244D`, then Psion plays its move and goes back
+  to the input loop. MOVE-NOW is the key `M` from the poll (`35CD`),
+  handled by the engine as in Psion (`0632` sets `5A6D`). There is also
+  a stop from the make hook, which sets `5A6D` (and `7262` = 0) as
+  MOVE-NOW does, for a search that does not poll.
 
 `game_new()` starts Psion from its files, goes to the input loop, and
 sets up easy mode, two-player mode and level *Infinite*, as psion-uci
 does. A new game re-reads the files; Psion's own new game (`$`, via
-`08DC` and `23D1`) is not used yet.
+`08DC` and `23D1`) is not used there.
 
 ## The random counter `714E`
 
@@ -135,12 +154,3 @@ of the earlier ones, which a fresh start does not have; with them the
 searches differ. A test with several games in one psion-uci session
 therefore matches only its first game; the self-play test checks a
 whole game in one session instead.
-
-## Since then
-
-The harness's game layer (`adapter/game.c`) enters moves straight at
-`2606` and presses keys by calling their handlers. The UCI program goes
-one step further, closer to psion-uci: it gives Psion the very keys
-psion-uci presses, through Psion's own keyboard poll, including set-up
-mode for FEN positions, `$` and takebacks. See [uci.md](uci.md), whose
-validation checks it against psion-uci in whole UCI sessions.

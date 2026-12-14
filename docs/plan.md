@@ -317,6 +317,22 @@ check, and are not in the source.
      That completes 6c. The data stays in the flat 64 KB segment,
      behind named addresses; moving it into C structures is the next
      phase.
+7. **Out of the flat segment.** Moving the data into C structures. It
+   needs everything that touches the data to be C first, so it starts
+   with what still runs lifted outside the search:
+   - **The game loop.** *Done* (2026-12-14): `engine/game.c`, rewritten
+     by hand (see [harness.md](harness.md#the-game-loop)). The adapter
+     no longer drives the lifted loop through stop points and Psion's
+     keyboard poll: it calls the loop's functions for psion-uci's keys.
+     The loop still calls the lifted routines it called, the display
+     routines among them. The same UCI session gives the same data
+     segment at every search start as with the lifted loop, byte for
+     byte.
+   - **The engine routines the loop and the search still call lifted**
+     (about ten: the position from the board `3407`/`3483`/`33D9`, the
+     book `4249`, the clock `0B7B`, the keyboard poll of the search
+     `0632`, the display). *Not started.*
+   - Then the data itself, structure by structure.
 
 ## Open questions
 

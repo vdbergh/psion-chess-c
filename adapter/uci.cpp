@@ -2,12 +2,11 @@
 // author) without DOSBox. Written for this project.
 //
 // psion-uci drives Psion Chess with key presses and reads it back from
-// the screen and memory, while DOSBox runs it in real time. Here the
-// engine (Lang's game loop, lifted to C) runs only while the controller
-// calls it, through psion_io: a key is given at Psion's next keyboard
-// poll, the cursor is the byte Psion's own code keeps for it, and the
-// messages Psion would show come from its message stub. The keys are
-// the ones psion-uci presses, so Psion goes through the same states.
+// the screen and memory, while DOSBox runs it in real time. Here Lang's
+// game loop (engine/game.c) runs only while the controller calls it: it
+// gives the loop Psion's commands (psion_game_...()), the ones psion-uci
+// types, at the same places, so Psion goes through the same states. The
+// messages Psion would show come from its message stub (psion_io).
 // During a search the controller takes over at every keyboard poll of
 // the search (and every 1024 makes): there it reads the input, runs
 // Psion's clock, sends the analysis and decides when to press MOVE-NOW,
@@ -260,7 +259,6 @@ namespace psion {
     static GameState game_state;
 
     static int status_message = MSG_YOUR_MOVE; // the status line shown
-    static bool promotion_prompt = false;      // "PROMOTE TO Q,R,B,N ?"
     static bool illegal_move_seen = false;     // "ILLEGAL MOVE"
     static bool illegal_position_seen = false; // "ILLEGAL POSITION"
 
@@ -370,7 +368,6 @@ namespace psion {
         game_state.moves.push_back(move);
         psion_moved = move;
         illegal_move_seen = false;
-        promotion_prompt = false;
         if (verbose) {
             for (size_t i = 0; i < game_state.moves.size(); i++) {
                 say("%s ", game_state.moves[i].c_str());
@@ -384,19 +381,12 @@ namespace psion {
         if (index <= 7) {
             status_message = index;
         }
-        if (text.compare(0, 10, "PROMOTE TO") == 0) {
-            promotion_prompt = true;
-        } else if (text == "ILLEGAL MOVE") {
+        if (text == "ILLEGAL MOVE") {
             say("Illegal move!\n");
             illegal_move_seen = true;
         } else if (text.compare(0, 16, "ILLEGAL POSITION") == 0) {
             illegal_position_seen = true;
         }
-    }
-
-    // A key to Psion; returns PSION_IO_IDLE or PSION_IO_SEARCH.
-    static int press(int key) {
-        return psion_io_key((uint8_t)key);
     }
 
     static bool psion_started = false;
@@ -426,7 +416,7 @@ namespace psion {
         game_state.thinking = false;
         // The keys psion-uci types ahead ('C' answers the title screen's
         // question, which the port does not have): 2-player mode.
-        press('2');
+        psion_game_two_player();
         psion_started = true;
         return true;
     }
@@ -694,7 +684,7 @@ namespace psion {
     // Called when Psion has played a move in a search.
     static void UciEngineMoved(const std::string &move) {
         game_state.thinking = false;
-        press('2'); // back to 2-player mode
+        psion_game_two_player(); // back to 2-player mode
         if (uci.has_target && !uci.unsupported) {
             uci.target.push_back(move);
             uci.move_added = true;
@@ -945,7 +935,7 @@ namespace psion {
             return true;
         }
         for (int i = 0; i < 32 && psion_mem[MEM_LEVEL] != LEVEL_INFINITE; i++) {
-            press('L');
+            psion_game_next_level();
         }
         uci.level_set = true;
         say("Level %s\n", psion_mem[MEM_LEVEL] == LEVEL_INFINITE
@@ -957,7 +947,7 @@ namespace psion {
     static bool easy_check() {
         while (!psion_mem[MEM_EASY] && uci.easy_presses < MAX_EASY_PRESSES) {
             uci.easy_presses++;
-            press('E');
+            psion_game_easy();
         }
         if (psion_mem[MEM_EASY]) {
             uci.easy_presses = 0;
@@ -1025,13 +1015,18 @@ namespace psion {
 
     /* Setting up a position. */
 
+    // Psion's square for the cursor: 0 = a8, 7 = h8, 8 = a7, ..., 63 = h1.
+    static int cursor_square(int file, int rank) {
+        return (7 - rank) * 8 + file;
+    }
+
     // Psion's set-up mode: F3, then the keys from SetupKeys() (the cursor
     // keys only move the cursor, which the port keeps itself), then F3
     // again to leave it. Returns false if Psion refuses the position.
     static bool set_up(const StartPosition &target) {
         say("Setting up the position\n");
         illegal_position_seen = false;
-        press(PSION_KEY_F3);
+        psion_game_setup_mode();
         if (!in_setup_mode()) {
             say("Not in set-up mode\n");
             return false;
@@ -1047,15 +1042,15 @@ namespace psion {
             case 'D': rank = std::max(rank - 1, 0); break;
             case 'L': file = std::max(file - 1, 0); break;
             case 'R': file = std::min(file + 1, 7); break;
-            case 'c': press('C'); break;
-            case 'e': press('E'); break;
+            case 'c': psion_game_setup_colour(); break;
+            case 'e': psion_game_setup_clear(); break;
             default:
-                psion_io_cursor(file, rank);
-                press(k == '0' ? '0' : toupper((unsigned char)k));
+                psion_game_setup_put(cursor_square(file, rank),
+                                     (uint8_t)toupper((unsigned char)k));
                 break;
             }
         }
-        press(PSION_KEY_F3);
+        psion_game_setup_mode();
         if (illegal_position_seen || in_setup_mode()) {
             return false;
         }
@@ -1068,14 +1063,14 @@ namespace psion {
         say("Set-up failed\n");
         uci_send("info string Cannot set up the position\n");
         uci.unsupported = true;
-        press('$'); // leaves set-up mode: a new game
+        psion_game_new(); // leaves set-up mode: a new game
         game_state.start = StandardStart();
         game_state.moves.clear();
     }
 
     // A new game: '$'.
     static void new_game() {
-        press('$');
+        psion_game_new();
         game_state.start = StandardStart();
         game_state.moves.clear();
     }
@@ -1097,7 +1092,7 @@ namespace psion {
         size_t n = moves.size() - CommonMoves(moves, uci.target);
         for (size_t i = 0; i < n; i++) {
             int ply = psion_ply();
-            press('T');
+            psion_game_take_back();
             if (psion_ply() == ply - 1 && !moves.empty()) {
                 moves.pop_back();
             } else {
@@ -1107,20 +1102,21 @@ namespace psion {
         }
     }
 
-    // Enters a move as psion-uci does: F3 F3 (puts the cursor back), the
-    // cursor on the from-square and Enter, on the to-square and Enter,
-    // and at the promotion prompt the piece.
+    // Enters a move as psion-uci does: F3 F3 (set-up mode in and out,
+    // which puts the cursor back and goes through the game loop again),
+    // the cursor on the from-square and Enter, on the to-square and
+    // Enter, and at the promotion prompt the piece.
     static bool send_move(const std::string &m) {
         illegal_move_seen = false;
         size_t before = game_state.moves.size();
-        press(PSION_KEY_F3);
-        press(PSION_KEY_F3);
-        psion_io_cursor(m[0] - 'a', m[1] - '1');
-        press(PSION_KEY_ENTER);
-        psion_io_cursor(m[2] - 'a', m[3] - '1');
-        press(PSION_KEY_ENTER);
-        if (m.size() == 5 && promotion_prompt) {
-            press(toupper((unsigned char)m[4]));
+        psion_game_setup_mode();
+        psion_game_setup_mode();
+        psion_game_enter(cursor_square(m[0] - 'a', m[1] - '1'));
+        psion_game_enter(cursor_square(m[2] - 'a', m[3] - '1'));
+        if (psion_game_state() == PSION_GAME_PROMOTION) {
+            psion_game_promote(m.size() == 5
+                                   ? (uint8_t)toupper((unsigned char)m[4])
+                                   : 'Q');
         }
         return game_state.moves.size() == before + 1 &&
                game_state.moves.back() == m;
@@ -1150,7 +1146,7 @@ namespace psion {
                     uci.two_player_presses = 0;
                     new_game();
                 } else {
-                    press('2');
+                    psion_game_two_player();
                 }
                 continue;
             }
@@ -1506,7 +1502,7 @@ namespace psion {
         uci.search = SEARCH_RUNNING;
         game_state.thinking = true;
         psion_moved.clear();
-        if (press('C') != PSION_IO_SEARCH) {
+        if (psion_game_compute() != PSION_GAME_SEARCH) {
             // Psion ignored the 'c': it considers the game over.
             uci_send("info string Game over (Psion shows %s)\n",
                      game_over_result().c_str());
@@ -1533,22 +1529,22 @@ namespace psion {
                 fclose(f);
             }
         }
-        int state = psion_io_run(); // the search
+        int state = psion_game_search();
         if (makes_file) {
             fprintf(makes_file, "e\n");
             fflush(makes_file);
         }
         searching = false;
-        if (state == PSION_IO_SEARCHED) {
+        if (state == PSION_GAME_SEARCHED) {
             psion_moved.clear();
-            psion_io_run(); // Psion plays its move
+            psion_game_play(); // Psion plays its move
         }
         UciAnalysis();
         say("Searched %u ms, %lu nodes\n", GetTicks() - uci.thinking_start,
             search_nodes());
         if (psion_moved.empty()) {
             say("Psion did not move\n");
-            press('2');
+            psion_game_two_player();
             finish_search("0000");
             return;
         }
@@ -1629,16 +1625,16 @@ namespace psion {
         uci.movenow_sent = true; // no MOVE-NOW
         add_waiting_time();
         psion_moved.clear();
-        if (press('C') == PSION_IO_SEARCH) {
+        if (psion_game_compute() == PSION_GAME_SEARCH) {
             searching = true;
-            if (psion_io_run() == PSION_IO_SEARCHED) {
+            if (psion_game_search() == PSION_GAME_SEARCHED) {
                 psion_moved.clear();
-                psion_io_run();
+                psion_game_play();
             }
             searching = false;
         }
         uci.search = SEARCH_NONE;
-        press('2');
+        psion_game_two_player();
         if (!psion_moved.empty()) {
             printf("%s\n", psion_moved.c_str());
             fflush(stdout);

@@ -1,17 +1,9 @@
 /* Playing games with the engine (see game.h and docs/harness.md).
  * Written for this project.
  *
- * Everything here runs Lang's own game loop (23B5..2640): the adapter
- * only enters it at the places where Psion acts on a key or a move,
- * and takes over again at its stop points:
- *
- *   2597  the input loop: Psion waits for a key or a move
- *   244A  the call of the search for Psion's own move
- *
- * A key is given as Psion's dispatcher (25B0..25D2) would: the key in
- * AL and its handler (from the key table at 0682) in BX, from 25D2
- * (call bx). A move is given as the move input would: DI pointing at
- * the move in the list of legal moves (top at 7C32), from 2606.
+ * Lang's game loop is the engine's (engine/game.c): this gives it the
+ * commands psion-uci types (as uci.cpp does), and stops the searches as
+ * the caller decides.
  */
 #include <stdio.h>
 #include <string.h>
@@ -20,58 +12,40 @@
 #include "host.h"
 #include "psionmem.h"
 
-struct psion_regs game_regs;
 unsigned long game_makes;
 void (*game_debug_hook)(uint16_t addr, const struct psion_regs *r);
 
-/* Key handlers, from the key table at 0682 (key letter, handler). */
-#define KEY_C 0x273B   /* Psion moves for the side to move */
-#define KEY_2 0x2706   /* two-player mode */
-#define KEY_E 0x036F   /* easy mode (no pondering) on/off */
-#define KEY_L 0x0378   /* next level */
-#define KEY_T 0x278D   /* take back a move */
-
 #define MEM_LEVEL 0x725A
+#define MEM_PLY 0x7260
 #define MEM_TWO_PLAYER 0x7262
 #define MEM_EASY 0x725E
 #define LEVEL_INFINITE 0x0D
-#define MOVE_LIST 0x7C32
 
-static uint16_t run(uint16_t entry, uint32_t stops)
+static int idle(int state)
 {
-    return psion_engine_run(entry, stops, &game_regs);
-}
-
-/* Presses a key at the input loop; returns the next stop. */
-static uint16_t press(uint8_t key, uint16_t handler)
-{
-    game_regs.ax = (uint16_t)((game_regs.ax & 0xFF00) | key);
-    game_regs.bx = handler;
-    return run(0x25D2, PSION_STOP_2597 | PSION_STOP_244A);
+    return state == PSION_GAME_INPUT || state == PSION_GAME_OVER;
 }
 
 int game_new(void)
 {
     psion_load_memory();
-    memset(&game_regs, 0, sizeof game_regs);
-    /* SP and BP as start-up leaves them at 0368. */
-    game_regs.sp = 0x988A;
-    game_regs.bp = 0x988C;
-    if (run(0x23B5, PSION_STOP_2597) != 0x2597)
+    if (psion_game_start() != PSION_GAME_INPUT)
         return 0;
-    if (press('E', KEY_E) != 0x2597 || press('2', KEY_2) != 0x2597)
+    if (!psion_mem[MEM_EASY] && psion_game_easy() != PSION_GAME_INPUT)
         return 0;
-    while (psion_mem[MEM_LEVEL] != LEVEL_INFINITE)
-        if (press('L', KEY_L) != 0x2597)
+    if (psion_game_two_player() != PSION_GAME_INPUT)
+        return 0;
+    for (int i = 0; i < 32 && psion_mem[MEM_LEVEL] != LEVEL_INFINITE; i++)
+        if (psion_game_next_level() != PSION_GAME_INPUT)
             return 0;
-    return 1;
+    return psion_mem[MEM_LEVEL] == LEVEL_INFINITE;
 }
 
 static int square(const char *s)
 {
     if (s[0] < 'a' || s[0] > 'h' || s[1] < '1' || s[1] > '8')
         return -1;
-    return (('8' - s[1]) * 16 + (s[0] - 'a')) * 2;
+    return ('8' - s[1]) * 8 + (s[0] - 'a');
 }
 
 static void square_name(int off, char *out)
@@ -86,32 +60,23 @@ int game_move(const char *uci)
     int from = square(uci), to = uci[0] && uci[1] ? square(uci + 2) : -1;
     if (from < 0 || to < 0)
         return 0;
-    if (psion_mem[MEM_TWO_PLAYER] != 0x80 && press('2', KEY_2) != 0x2597)
+    if (psion_mem[MEM_TWO_PLAYER] != 0x80 && !idle(psion_game_two_player()))
         return 0;
-    uint16_t want = (uint16_t)(to | from << 8);
-    for (uint16_t a = MOVE_LIST - 4; ; a -= 4) {
-        uint16_t m = psion_rw(a);
-        if ((m & 0xEEEE) == 0)
-            return 0;
-        if ((m & 0xEEEE) != want)
-            continue;
-        /* A promotion: the piece in bits 11 of the from-square (00
-         * queen, 10 bishop, 01 rook, 11 knight; see make at 1D01). */
-        switch (uci[4]) {
-        case 'b': m = (uint16_t)((m & ~0x1100) | 0x1000); break;
-        case 'r': m = (uint16_t)((m & ~0x1100) | 0x0100); break;
-        case 'n': m = (uint16_t)(m | 0x1100); break;
-        case 'q': m = (uint16_t)(m & ~0x1100); break;
-        }
-        psion_ww(a, m);
-        game_regs.di = a;
-        return run(0x2606, PSION_STOP_2597 | PSION_STOP_244A) == 0x2597;
-    }
+    uint16_t ply = psion_rw(MEM_PLY);
+    /* As psion-uci: F3 F3, the from-square and Enter, the to-square and
+     * Enter, the piece at the promotion prompt. */
+    psion_game_setup_mode();
+    psion_game_setup_mode();
+    psion_game_enter(from);
+    psion_game_enter(to);
+    if (psion_game_state() == PSION_GAME_PROMOTION)
+        psion_game_promote(uci[4] ? (uint8_t)(uci[4] - 'a' + 'A') : 'Q');
+    return idle(psion_game_state()) && psion_rw(MEM_PLY) == ply + 1;
 }
 
 int game_takeback(void)
 {
-    return press('T', KEY_T) == 0x2597;
+    return idle(psion_game_take_back());
 }
 
 static const struct game_stop *cur_stop;
@@ -155,7 +120,7 @@ static void trace_hook(uint16_t addr, const struct psion_regs *r)
 
 int game_go_begin(void)
 {
-    return press('C', KEY_C) == 0x244A;
+    return psion_game_compute() == PSION_GAME_SEARCH;
 }
 
 int game_go(const struct game_stop *stop, char *move)
@@ -177,18 +142,18 @@ int game_go_search(const struct game_stop *stop)
     host_polls = 0;
     host_poll_hook = poll_hook;
     host_trace_hook = trace_hook;
-    uint16_t at = run(0x244A, PSION_STOP_244D);
+    int state = psion_game_search();
     host_poll_hook = NULL;
     cur_stop = NULL;
     searching = 0;
-    return at == 0x244D;
+    return state == PSION_GAME_SEARCHED;
 }
 
 int game_go_end(char *move)
 {
     move[0] = 0;
     /* Psion plays its move (2451..2471) and goes back to the input loop. */
-    if (run(0x244D, PSION_STOP_2597) != 0x2597)
+    if (!idle(psion_game_play()))
         return 0;
     if (played) {
         int from = (played >> 8) & 0xEE, to = played & 0xEE;

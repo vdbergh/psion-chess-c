@@ -34,24 +34,25 @@ psion-uci drives Psion with key presses, reads the game from Psion's
 memory and the rest from its screen, while DOSBox runs Psion in real
 time. The port keeps the keys but replaces the rest:
 
-- **The engine** is Lang's game loop running in the lifted code. It runs
-  only while the adapter calls it (`adapter/psion_io.c`). It stops where
-  Psion waits for a key: its input poll `055C`, or the keyboard poll of
-  the promotion prompt `075C`. It also stops at the call of the search
-  (`244A`) and its return (`244D`).
-- **The keys** are the ones psion-uci presses. Each is given at Psion's
-  next keyboard poll, as Psion's own keyboard code passes it on:
-  - letters in upper case;
-  - F3 as `14`;
-  - Enter as `1E`.
-
-  The cursor keys only move the cursor, which Psion's code keeps in the
-  byte `0352` (0 = a8 .. 63 = h1). The adapter sets that byte itself
-  before an Enter or a piece key.
+- **The engine** includes Lang's game loop (`engine/game.c`, rewritten
+  by hand from the lifted code: see [harness.md](harness.md#the-game-loop)).
+  It runs only while the adapter calls it. Where Psion would wait for a
+  key (its input loop, set-up mode, the end of a game, the promotion
+  prompt), the loop returns to the adapter, and so it does at the call
+  of the search (`244A`) and at its return (`244D`).
+- **The keys** are the ones psion-uci presses, given as calls at the
+  places where Psion waits for them (`psion_game_...()` in
+  `engine/psion_engine.h`): `$`, `2`, `C`, `E`, `L`, `T`, F3, and in
+  set-up mode `E`, `C`, `0` and the piece letters. A key goes through
+  Lang's own handling (its key table, the keys that act at once). The
+  cursor keys only move the cursor, which Psion's code keeps in the byte
+  `0352` (0 = a8 .. 63 = h1): `psion_game_enter()` and
+  `psion_game_setup_put()` take the square.
 - **A move** is entered as psion-uci does:
-  1. F3 F3, which puts the cursor back;
-  2. the cursor on the from-square, then Enter;
-  3. the cursor on the to-square, then Enter;
+  1. F3 F3 (set-up mode in and out), which puts the cursor back and
+     goes through the game loop again;
+  2. Enter on the from-square;
+  3. Enter on the to-square;
   4. at the promotion prompt, the piece letter.
 - **A position from a FEN**: set-up mode (F3), then the keys of
   `SetupKeys()` from `chess.cpp` (`E`, `C`, `0` and the piece letters,
