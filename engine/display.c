@@ -60,6 +60,7 @@ void show_line(uint16_t score)
     set16(0x7150, score);
     for (unsigned k = 0; k < 16; k += 2)
         set16((uint16_t)(0x7152 + k), get16((uint16_t)(0x70A2 + k)));
+    line_shown();
     if (get8(0x7259) && get16(0x7150) && get16(0x7152))
         psion_fault(0x046C, "the analysis display is not supported");
 }

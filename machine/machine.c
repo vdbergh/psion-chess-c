@@ -3,6 +3,7 @@
 #include "machine.h"
 
 uint8_t psion_mem[65536];
+unsigned long long psion_board_zeros;
 
 #define P2(n) n, n ^ 1, n ^ 1, n
 #define P4(n) P2(n), P2(n ^ 1), P2(n ^ 1), P2(n)

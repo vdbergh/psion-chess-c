@@ -79,6 +79,52 @@ int psion_game_play(void);
  * second: during a search. */
 void psion_game_clock_tick(void);
 
+/* The game's state, for the adapter (engine/game.c). */
+uint8_t psion_game_level(void);          /* 725A: 0..0Dh (0Bh level 11,
+                                            0Dh Infinite), 80h.. its own */
+void psion_game_set_level(uint8_t level);
+int psion_game_easy_on(void);            /* 725E */
+int psion_game_two_player_on(void);      /* 7262 = 80h */
+uint16_t psion_game_ply(void);           /* 7260: plies played (from 14h
+                                            or 15h after a set-up) */
+uint8_t psion_game_iteration(void);      /* 5A67: the iteration counter */
+/* The piece code on a square of the search board (file 0..7 = a..h,
+ * rank 0..7 = 1..8): 0 empty; see DecodeSearchSquare() in chess.cpp. */
+uint8_t psion_game_square(int file, int rank);
+/* Adds to the random number (714E) Psion counts up while it waits. */
+void psion_game_add_random(uint16_t n);
+/* MOVE-NOW as the keyboard poll does it (0662): for a search that does
+ * not poll. */
+void psion_game_move_now(void);
+/* For a ponderhit with Psion's own time management: the time targets
+ * (5A78, 5A7A, in Psion's seconds), the time already spent (713C) and
+ * the search's clock started again (5A7C = 0). */
+void psion_game_set_times(uint16_t target, uint16_t limit, uint16_t spent);
+
+/* What the engine tells the adapter's analysis while it searches (engine/
+ * analysis.c), each when Lang's code writes the variable: */
+struct psion_analysis {
+    void (*iteration)(uint8_t counter);          /* 5A67 */
+    void (*window_low)(uint16_t alpha);          /* 713A: the root window's
+                                                    lower end, 0 at a fail
+                                                    low */
+    void (*window_high)(uint16_t minus_beta);    /* 704C: minus its upper
+                                                    end, 0 at a fail high */
+    void (*ply)(uint8_t ply2, uint16_t last_move);  /* 7076 (ply times 2),
+                                                    and the move made last
+                                                    (5A6E) */
+    void (*line)(uint16_t score, const uint16_t moves[8]);  /* the line
+                                                    shown (7150..7161) */
+    /* Psion's time targets as it computes them (5A78, 5A7A), and the
+     * time of the search (5A7C): the value to keep instead. */
+    uint16_t (*time_target)(uint16_t computed);
+    uint16_t (*time_limit)(uint16_t computed);
+    uint16_t (*search_time)(uint16_t value);
+};
+void psion_set_analysis(const struct psion_analysis *a);
+/* The writes of 0 to the search board since the start: two per node. */
+unsigned long long psion_board_zero_writes(void);
+
 /* The engine's data: the part of its data segment from
  * psion_engine_data_offset on (engine/data.c), as Psion's files have it
  * before Psion starts. */

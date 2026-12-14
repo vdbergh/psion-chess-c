@@ -355,11 +355,12 @@ Outside the engine, the adapter depends on these:
 | `5A6D`, `7262` (written) | `uci.cpp`, `game.c` | MOVE-NOW for a search that does not poll |
 | `4038`..`47CD` | `psion_io.c` | Psion's messages |
 
-The analysis (`nodes.cpp`) works through the machine model's write
-watch (`-DPSION_WATCH`, every write to `5A67`..`7161`), and depends on
+The analysis (`nodes.cpp`) worked through the machine model's write
+watch (`-DPSION_WATCH`, every write to `5A67`..`7161`), and depended on
 the size and order of the writes: the node count is the number of
 writes of `0000` to the board, so even `rep stosw` against a byte loop
-matters (see `engine/board.c`).
+matters (see `engine/board.c`). Since step 2 below, the engine reports
+these writes itself.
 
 ## A first proposal
 
@@ -441,9 +442,17 @@ The steps:
    sub-search list's end mark (`03DC`), and the end marks of the game's
    board and history (`5A40`, `7272`, `7C32`). Those go with their
    structures.
-2. **The adapter's interface:** the analysis without the write watch,
-   and the adapter's direct reads through getters. After this, the
-   adapter no longer depends on the layout.
+2. **The adapter's interface.** *Done* (2026-12-14): the engine reports
+   what the analysis follows (`struct psion_analysis`,
+   `engine/analysis.c`: the iteration, the window, the ply with the
+   move made last, the line shown, the time targets and the time of the
+   search, which the adapter may replace), and counts the writes of 0 to
+   the search board itself (in the accessors, until the board is a
+   structure). The adapter's reads and writes go through getters and
+   setters (`psion_game_level()` and the like). The write watch is gone.
+   The adapter's only direct use of the segment left is the validation's
+   dump of it (`PSION_DUMPS`), and the harness's comparisons with
+   psion-uci's memory, which are about the segment itself.
 3. **Typed views**, structure by structure, in the order below; each
    checked by the segment comparison, `handdiff` and `make validate`:
    the display state and the game's variables; the search's per-ply

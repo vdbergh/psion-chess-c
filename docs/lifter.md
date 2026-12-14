@@ -76,11 +76,11 @@
     list the bytes each run touched, with their values before it, so
     that only those are restored and compared (all of the engine's
     accesses go through `psion_rb()` and the like; a host call in a
-    checked routine stops the program). The adapter's write watch
-    replaces Psion's time targets (`5A78`, `5A7A`) once per search;
-    the check saves and restores that state around the lifted run
-    (`psion_watch_save()`, `psion_watch_restore()`), so that both runs
-    see the same.
+    checked routine stops the program). (Until 2026-12-14 the
+    adapter's write watch replaced Psion's time targets, `5A78` and
+    `5A7A`, once per search, and the check saved and restored that
+    state around the lifted run; the engine now reports those writes
+    itself, from code that is not checked call by call.)
 
   `make handdiff RECORDINGS=DIR` (`tests/handdiff.sh`) checks whole
   searches: it replays the searches that `make validate` recorded
@@ -277,8 +277,8 @@ line. A sampling profile of the single function showed:
   for the compiler to keep them in machine registers.
 
 With functions, 77% of the time is in the lifted routines, 20% in the
-adapter's write watch (`psion_watch()`, for the analysis output) and 2%
-in `enter()`.
+adapter's write watch (`psion_watch()`, for the analysis output; since
+replaced by the engine's own reports, see uci.md) and 2% in `enter()`.
 
 ## Not yet checked
 

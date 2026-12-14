@@ -15,10 +15,6 @@
 unsigned long game_makes;
 void (*game_debug_hook)(uint16_t addr, const struct psion_regs *r);
 
-#define MEM_LEVEL 0x725A
-#define MEM_PLY 0x7260
-#define MEM_TWO_PLAYER 0x7262
-#define MEM_EASY 0x725E
 #define LEVEL_INFINITE 0x0D
 
 static int idle(int state)
@@ -31,14 +27,14 @@ int game_new(void)
     psion_load_memory();
     if (psion_game_start() != PSION_GAME_INPUT)
         return 0;
-    if (!psion_mem[MEM_EASY] && psion_game_easy() != PSION_GAME_INPUT)
+    if (!psion_game_easy_on() && psion_game_easy() != PSION_GAME_INPUT)
         return 0;
     if (psion_game_two_player() != PSION_GAME_INPUT)
         return 0;
-    for (int i = 0; i < 32 && psion_mem[MEM_LEVEL] != LEVEL_INFINITE; i++)
+    for (int i = 0; i < 32 && psion_game_level() != LEVEL_INFINITE; i++)
         if (psion_game_next_level() != PSION_GAME_INPUT)
             return 0;
-    return psion_mem[MEM_LEVEL] == LEVEL_INFINITE;
+    return psion_game_level() == LEVEL_INFINITE;
 }
 
 static int square(const char *s)
@@ -60,9 +56,9 @@ int game_move(const char *uci)
     int from = square(uci), to = uci[0] && uci[1] ? square(uci + 2) : -1;
     if (from < 0 || to < 0)
         return 0;
-    if (psion_mem[MEM_TWO_PLAYER] != 0x80 && !idle(psion_game_two_player()))
+    if (!psion_game_two_player_on() && !idle(psion_game_two_player()))
         return 0;
-    uint16_t ply = psion_rw(MEM_PLY);
+    uint16_t ply = psion_game_ply();
     /* As psion-uci: F3 F3, the from-square and Enter, the to-square and
      * Enter, the piece at the promotion prompt. */
     psion_game_setup_mode();
@@ -71,7 +67,7 @@ int game_move(const char *uci)
     psion_game_enter(to);
     if (psion_game_state() == PSION_GAME_PROMOTION)
         psion_game_promote(uci[4] ? (uint8_t)(uci[4] - 'a' + 'A') : 'Q');
-    return idle(psion_game_state()) && psion_rw(MEM_PLY) == ply + 1;
+    return idle(psion_game_state()) && psion_game_ply() == ply + 1;
 }
 
 int game_takeback(void)
@@ -108,8 +104,7 @@ static void trace_hook(uint16_t addr, const struct psion_regs *r)
             /* As MOVE-NOW does (0662): time up, and no longer in
              * two-player mode. */
             stopped = 1;
-            psion_mem[MEM_TWO_PLAYER] = 0;
-            psion_mem[0x5A6D] = 1;
+            psion_game_move_now();
         }
     } else if (addr == 0x0C26) {
         played = r->dx;
@@ -129,11 +124,13 @@ int game_go(const struct game_stop *stop, char *move)
     return game_go_begin() && game_go_search(stop) && game_go_end(move);
 }
 
-static uint8_t root_board[0x100];   /* the search board at 244A */
+static uint8_t root_board[8][8];    /* the pieces at 244A: [file][rank] */
 
 int game_go_search(const struct game_stop *stop)
 {
-    memcpy(root_board, psion_mem + 0x5B00, sizeof root_board);
+    for (int file = 0; file < 8; file++)
+        for (int rank = 0; rank < 8; rank++)
+            root_board[file][rank] = psion_game_square(file, rank);
     cur_stop = stop;
     stopped = 0;
     played = 0;   /* also set by user moves (0C26): from here on Psion's */
@@ -161,7 +158,8 @@ int game_go_end(char *move)
         square_name(to, move + 2);
         move[4] = 0;
         /* A pawn (code 2C, +80 for Black) reaching the last rank. */
-        if ((root_board[from] & 0x7F) == 0x2C && (to < 0x20 || to >= 0xE0)) {
+        uint8_t piece = root_board[(from >> 1) & 7][7 - (from >> 5)];
+        if ((piece & 0x7F) == 0x2C && (to < 0x20 || to >= 0xE0)) {
             static const char promo[] = "qrbn";
             move[4] = promo[((played >> 8) & 1) | ((played >> 11) & 2)];
             move[5] = 0;

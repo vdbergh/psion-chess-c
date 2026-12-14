@@ -45,8 +45,8 @@ override CFLAGS += -std=gnu99 -Wall -Wno-unused-label
 override CXXFLAGS += -std=gnu++11 -Wall
 
 # The engine for the UCI program: with the trace hooks (make, moves
-# recorded) and the write watch (analysis).
-ENGINE_FLAGS = -DPSION_TRACE -DPSION_WATCH
+# recorded).
+ENGINE_FLAGS = -DPSION_TRACE
 
 MACHINE_OBJS = $(BUILD)/machine/machine.o
 IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
@@ -67,7 +67,7 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code: the lifted routines, and those rewritten by hand.
-ENGINE_CODE = lifted game board book display movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
+ENGINE_CODE = lifted game board book display analysis movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
 	ar rcs $@ $^

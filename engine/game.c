@@ -771,7 +771,7 @@ L23D1:
     set_al(RB(0x7259) | RB(0x7262));
     flags8(al());
     WB(0x725C, al());
-    WW(0x7076, 2);
+    set_ply_word(2);
     WW(0x7078, 0x9074);
     WW(0x9074, 0);
     WW(0x9076, 0);
@@ -896,7 +896,7 @@ L24AD:
     WW(0x5A94, g.ax);
     if (psion_lifted_call_res(0x0D92, 0x24D2, &g) != 0x24D2)
         psion_fault(0x24CF, "the root list returned elsewhere");
-    WW(0x5A7C, 0);
+    set_search_time(0);
     WB(0x713F, 1);
     g.di = pop();
     WW(g.di, pop());
@@ -1025,7 +1025,7 @@ static int key(uint8_t k)
         g.dx = pop();
         g.bx = pop();
         WB(g.bx, (uint8_t)(g.dx >> 8));
-        WW(0x5A7C, pop());
+        set_search_time(pop());
         g.dx = pop();
         g.di = 0x035F;
         for (;;) {
@@ -1131,6 +1131,37 @@ int psion_game_play(void)
     return state = loop(E_244D);
 }
 
+uint8_t psion_game_level(void) { return RB(0x725A); }
+void psion_game_set_level(uint8_t level) { WB(0x725A, level); }
+int psion_game_easy_on(void) { return RB(0x725E) != 0; }
+int psion_game_two_player_on(void) { return RB(0x7262) == 0x80; }
+uint16_t psion_game_ply(void) { return RW(0x7260); }
+uint8_t psion_game_iteration(void) { return RB(0x5A67); }
+
+uint8_t psion_game_square(int file, int rank)
+{
+    return RB(0x5B00 + (7 - rank) * 0x20 + file * 2);
+}
+
+void psion_game_add_random(uint16_t n)
+{
+    WW(0x714E, RW(0x714E) + n);
+}
+
+void psion_game_move_now(void)
+{
+    WB(0x7262, 0);
+    WB(0x5A6D, 1);
+}
+
+void psion_game_set_times(uint16_t target, uint16_t limit, uint16_t spent)
+{
+    WW(0x5A78, target);
+    WW(0x5A7A, limit);
+    WW(0x713C, spent);
+    WW(0x5A7C, 0);
+}
+
 /* 0B7B, Psion's clock, once per Psion's second (in Psion, from the timer
  * interrupt; it saves all registers): while the clock runs (713F), the
  * time of the search (5A7C) counts up; at a timed level, in Psion's
@@ -1141,7 +1172,7 @@ void psion_game_clock_tick(void)
 {
     if (!RB(0x713F))
         return;
-    WW(0x5A7C, RW(0x5A7C) + 1);
+    set_search_time((uint16_t)(RW(0x5A7C) + 1));
     if ((RB(0x5A6B) & 0x80) && RW(0x5A7C) == RW(0x5A7A) &&
         !(RB(0x5A67) & 0x80) && RB(0x725A) != 0x0D)
         WB(0x5A6D, 1);

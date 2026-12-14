@@ -67,17 +67,24 @@ time. The port keeps the keys but replaces the rest:
   stub (`35C0`, message number in AL): YOUR MOVE, THINKING, CHECKMATE,
   STALEMATE, DRAW, SET-UP POSITION WHITE/BLACK, PROMOTE TO, ILLEGAL
   MOVE, and so on. The texts are taken from `Chess7.ovl`. Two-player
-  mode, the level and easy mode are read from memory.
+  mode, the level and easy mode come from the engine
+  (`psion_game_level()` and the like in `engine/psion_engine.h`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
-  in a DOSBox page handler. Here the machine model's write watch
-  (`-DPSION_WATCH`) feeds it every write of the engine to
-  `5A67`..`7161`. That covers:
+  in a DOSBox page handler that sees Psion's writes. Here the engine
+  reports the same writes, with their values, where Lang's code makes
+  them (`struct psion_analysis`, `engine/analysis.c`):
   - the PV Psion copies for its display;
   - the iteration counter;
   - the root window (fail lows and highs);
-  - the ply counter (seldepth);
-  - the writes of 0 to the search board (the node count, as in psion-uci);
-  - Psion's time targets, which the adapter replaces.
+  - the ply counter (seldepth), with the move made last;
+  - Psion's time targets and the time of the search, which the adapter
+    replaces or caps.
+
+  The node count, as in psion-uci, is the writes of 0 to the search
+  board, two per node; the engine counts them
+  (`psion_board_zero_writes()`). Until 2026-12-14 the adapter watched
+  the writes itself (the machine model's write watch over
+  `5A67`..`7161`), and depended on where they were kept.
 - **During a search** the adapter takes over at every keyboard poll of
   the search (and every 1,024 makes, for a search that does not poll).
   There it does what psion-uci does at every tick:

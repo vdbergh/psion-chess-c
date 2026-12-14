@@ -143,7 +143,7 @@ static void schedule_time_used(void)
  * search will try first (for the recapture rule). */
 void psion_time_for_move(uint16_t first)
 {
-    set8(V_STEP, 0);
+    set_iteration(0);
     uint8_t level = get8(V_LEVEL);
     if (level & 0x80)
         return;                         /* a level of its own */
@@ -175,14 +175,14 @@ void psion_time_for_move(uint16_t first)
     uint16_t cap = (uint16_t)(2 * per_move);
     if (normal > cap)
         normal = cap;
-    set16(V_TIME_NORMAL, normal);
+    set_time_normal(normal);
     /* The most: the uncapped normal time times (the moves to go + 3) / 4,
      * at most three times the normal time; plus one. */
     uint16_t most = (uint16_t)((uint16_t)(uncapped * (uint16_t)(to_go + 3)) >> 2);
     uint16_t most_cap = (uint16_t)(3 * normal);
     if (most > most_cap)
         most = most_cap;
-    set16(V_TIME_MOST, (uint16_t)(most + 1));
+    set_time_most((uint16_t)(most + 1));
     /* Three quarters of the normal time (plus one) for the last move
      * before the control, and for a recapture: the move tried first a
      * capture on the square of the opponent's last move, which was not a
@@ -195,7 +195,7 @@ void psion_time_for_move(uint16_t first)
             return;
     }
     normal = get16(V_TIME_NORMAL);
-    set16(V_TIME_NORMAL, (uint16_t)(normal - (normal >> 2) + 1));
+    set_time_normal((uint16_t)(normal - (normal >> 2) + 1));
 }
 
 /* 0F46: the step of the next iteration (5A67), from the time used so far
@@ -242,7 +242,7 @@ int psion_next_iteration(void)
         if (next >= 0x1B)
             next = 0x1B;
     }
-    set8(V_STEP, next);
+    set_iteration(next);
     set8(V_BUDGET, data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
     set16(V_LAST_SCORE, get16(V_SCORE));
     return 1;
@@ -255,13 +255,13 @@ void psion_iteration_window(void)
 {
     if (get8(V_STEP) & 0x03) {
         uint16_t score = get16(V_SCORE);
-        set16(V_ALPHA_NEG, (uint16_t)-(uint16_t)(score + 0x14));
+        set_window_high((uint16_t)-(uint16_t)(score + 0x14));
         uint16_t low = (uint16_t)(score - 0x14);
-        set16(V_WINDOW_LOW, low);
+        set_window_low(low);
         set16(V_SCORE, low);
     } else {
-        set16(V_ALPHA_NEG, 0);
-        set16(V_WINDOW_LOW, 0xF000);
+        set_window_high(0);
+        set_window_low(0xF000);
         set16(V_SCORE, 0xF000);
     }
 }

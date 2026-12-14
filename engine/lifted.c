@@ -138,9 +138,6 @@ static uint32_t check_handwritten(uint16_t entry,
     struct psion_regs r0 = *r, r1;
     unsigned long hosts = host_calls_;
     ntouched_ = 0;
-#ifdef PSION_WATCH
-    psion_watch_save();
-#endif
     recording_ = 1;
     reference_ = 1;
     if (pops_ret == 2) {
@@ -154,9 +151,6 @@ static uint32_t check_handwritten(uint16_t entry,
         a = HAND_RET;
     reference_ = 0;
     recording_ = 0;
-#ifdef PSION_WATCH
-    psion_watch_restore();
-#endif
     r1 = *r;
     /* What the lifted run left, and the memory as it was. */
     uint32_t n1 = ntouched_;

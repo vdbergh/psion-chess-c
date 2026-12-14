@@ -250,6 +250,18 @@ void unselect(void);                    /* 0BC3 */
 void move_typed(void);                  /* 0987 */
 void record_move(uint16_t entry, uint16_t move);  /* 0C26 */
 
+/* engine/analysis.c: the writes the adapter's analysis follows (see
+ * struct psion_analysis): each writes the variable and reports it. */
+void set_iteration(uint8_t v);          /* 5A67 */
+void set_window_low(uint16_t v);        /* 713A */
+void set_window_high(uint16_t minus_beta);  /* 704C */
+void set_ply(uint8_t ply2);             /* 7076 */
+void set_ply_word(uint16_t ply2);       /* 7076, a word (the game loop) */
+void set_time_normal(uint16_t v);       /* 5A78: the adapter may replace it */
+void set_time_most(uint16_t v);         /* 5A7A: the same */
+void set_search_time(uint16_t v);       /* 5A7C: the adapter may cap it */
+void line_shown(void);                  /* after 7150..7161 are written */
+
 /* engine/game.c: the keyboard poll of the search (0632): MOVE-NOW. r:
  * the search's registers, for the adapter's poll. */
 void search_keyboard(struct psion_regs *r);

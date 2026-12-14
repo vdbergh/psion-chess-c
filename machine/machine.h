@@ -45,25 +45,13 @@ void psion_access_site(uint16_t a, int write, int size, uint16_t value);
 #define PSION_SITE(a, w, n, v) ((void)0)
 #endif
 
-/* With -DPSION_WATCH, every write by the engine to DS:5A67..7161 is
- * reported after it is done (for the adapter's analysis: the iteration
- * counter, the search board, the ply counter, the root window and the
- * line Psion copies for its display; see adapter/watch.cpp). size is 1
- * or 2. */
-#define PSION_WATCH_LO 0x5A67
-#define PSION_WATCH_HI 0x7162
-#ifdef PSION_WATCH
-void psion_watch(uint16_t a, unsigned size);
-/* The part of the watch's state that changes memory, saved and restored
- * around the lifted run of the check of a hand-written routine (make
- * handcheck), so that both runs see the same. */
-void psion_watch_save(void);
-void psion_watch_restore(void);
-#define PSION_WAT(a, n) do { if ((uint16_t)((a) - PSION_WATCH_LO) < \
-    PSION_WATCH_HI - PSION_WATCH_LO) psion_watch((a), (n)); } while (0)
-#else
-#define PSION_WAT(a, n) ((void)0)
-#endif
+/* The writes of 0 by the engine to the search board (DS:5B00..5BFF): the
+ * analysis counts nodes by them, two per node (make lifts the piece from
+ * its square, unmake clears the square it went to), as psion-uci does.
+ * Counted here while the board is kept in this memory (docs/data.md). */
+extern unsigned long long psion_board_zeros;
+#define PSION_ZERO(a, v) do { if (!(v) && (uint16_t)((a) - 0x5B00) < 0x100) \
+    psion_board_zeros++; } while (0)
 
 static inline uint8_t psion_rb(uint16_t a)
 {
@@ -85,7 +73,7 @@ static inline void psion_wb(uint16_t a, uint8_t v)
     PSION_ACC(a, 1);
     PSION_SITE(a, 1, 1, v);
     psion_mem[a] = v;
-    PSION_WAT(a, 1);
+    PSION_ZERO(a, v);
 }
 
 static inline void psion_ww(uint16_t a, uint16_t v)
@@ -95,7 +83,7 @@ static inline void psion_ww(uint16_t a, uint16_t v)
     PSION_SITE(a, 1, 2, v);
     psion_mem[a] = (uint8_t)v;
     psion_mem[(uint16_t)(a + 1)] = (uint8_t)(v >> 8);
-    PSION_WAT(a, 2);
+    PSION_ZERO(a, v);
 }
 
 #ifdef __cplusplus

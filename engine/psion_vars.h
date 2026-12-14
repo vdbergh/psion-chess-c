@@ -44,6 +44,8 @@
 #define V_LAST_SCORE      0x5A76  /* word: the score the iteration starts
                                      from */
 #define V_LAST_MOVE       0x5A6E  /* word: the move made last */
+#define V_PLY             0x7076  /* byte (a word for the game loop): the
+                                     ply times 2 */
 
 /* Lang's constant data: the tables and the book (DS:0360..263F, from
  * Chess2.ovl: engine/data.c), read from there rather than from the data

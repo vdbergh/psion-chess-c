@@ -526,7 +526,7 @@ L_12E3: {
         set8(V_BUDGET, (uint8_t)(get8(V_BUDGET) - (((flags & 0x8000) || (move & 1)) ? 2 : 1)));
     /* 131C: the new ply: its list below the parent's (7078 + ply: its
      * start, 14h below), empty. */
-    set8(0x7076, (uint8_t)next);
+    set_ply((uint8_t)next);
     uint16_t list = (uint16_t)(get16((uint16_t)(0x7076 + next)) - 4);
     set16((uint16_t)(0x7078 + next), (uint16_t)(list - 0x14));
     set16((uint16_t)(list - 4), 0);
@@ -685,7 +685,7 @@ L_1444:
 L_145C:
     /* Back at the root: the iteration is done. */
     keep_line(at);
-    set8(0x7076, 2);
+    set_ply(2);
     return HAND_RET;
 L_1466:
     *failed = at;
@@ -699,7 +699,7 @@ L_1469:
 L_1470:
     /* The ply's moves are done: back up (from the root: the iteration
      * is done). */
-    set8(0x7076, (uint8_t)(get8(0x7076) - 2));
+    set_ply((uint8_t)(get8(0x7076) - 2));
     if (get8(0x7076) == 0)
         goto L_145C;
     at = pop_frame(0x1487);
@@ -746,7 +746,7 @@ L_14CD:
 L_14D2:
     if (lo(ply) == 0)
         goto L_1466;
-    WB(0x7076, lo(ply));
+    set_ply(lo(ply));
     at = pop_frame(0x14E7);
     set8(V_SIDE, get8(V_SIDE) ^ 0x80);
     ply = RW(0x7076);
@@ -888,7 +888,7 @@ L_1041:
     set16(V_SCORE, score);
     set16(V_LAST_SCORE, score);
     set8(0x5A6D, 0);
-    set16(V_SEARCH_TIME, 0);
+    set_search_time(0);
     set16(V_SEARCH_TIME2, 0);
     set16(0x70A2, 0);
     set16(0x70A4, 0);
@@ -925,7 +925,7 @@ L_1089:
              * the iteration is searched again with the window from the
              * new score. (The call of 0AFD at 1163 is a bare ret.) */
             best_first(failed);
-            set16(V_ALPHA_NEG, 0);
+            set_window_high(0);
             set16(V_SCORE, get16(V_WINDOW_LOW));
             goto L_1089;
         }
@@ -947,7 +947,7 @@ L_1089:
         if (get8(0x5A6D))
             goto L_10C7;
         if (get16(V_WINDOW_LOW) == score) {
-            set16(V_WINDOW_LOW, 0);
+            set_window_low(0);
             set16(V_SCORE, 0);
             goto L_1089;
         }

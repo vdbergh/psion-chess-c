@@ -7,61 +7,37 @@
  * Node counter.
  *
  * From psion-uci's nodes.cpp (the same author). There a DOSBox page
- * handler sees Psion's writes; here the machine model's write watch
- * (psion_watch(), compiled into the engine with -DPSION_WATCH) reports
- * the engine's writes to DS:5A67..7161 after they are done.
+ * handler sees Psion's writes; here the engine reports them (struct
+ * psion_analysis in engine/psion_engine.h, set by Nodes_Start()), with
+ * their values, when Lang's code writes the variables psion-uci watches.
  *
- * Psion searches on its own board, a 0x88 array of words at DS:5B00. Every
- * move made in the search lifts the piece from its square by writing 0000
+ * Psion searches on its own board, a 0x88 array of words. Every move
+ * made in the search lifts the piece from its square by writing 0000
  * there, and taking the move back clears the square it went to, so two
- * writes of 0000 to that board are one node. (A few other writes of 0000,
- * such as clearing the board at the start of a search, make the count
- * about 0.2% high.)
+ * writes of 0000 to that board are one node (the engine counts them:
+ * psion_board_zero_writes()). (A few other writes of 0000, such as
+ * clearing the board at the start of a search, make the count about 0.2%
+ * high.)
  *
- * The same handler watches the copy of the principal variation that
- * Psion makes for its analysis display (score at DS:7150, moves at
- * 7152..7161), the ply counter of the search (DS:7076), the root alpha
- * (DS:713A, set to 0 by a fail low), and the copies of its board to the
- * game board (DS:28AC). The root node is ply 1: when the ply counter goes
- * to ply 2, a root move has been made, and DS:5A6E holds it.
+ * The engine also reports the copy of the principal variation that
+ * Psion makes for its analysis display (the score and 8 moves), the ply
+ * counter of the search, the iteration counter, and the root window
+ * (alpha set to 0 by a fail low, minus beta by a fail high). The root
+ * node is ply 1: when the ply counter goes to ply 2, a root move has
+ * been made (the move made last, which comes with the ply).
  *
- * For Psion's own time management, it also replaces the target and the
- * hard limit that Psion computes at the start of a search (DS:5A78 and
- * 5A7A, written once each) with the adapter's, and while pondering keeps
- * the time of the search (DS:5A7C, counted up by the clock) at most a cap.
+ * For Psion's own time management, the adapter replaces the target and
+ * the hard limit that Psion computes at the start of a search (written
+ * once each) with its own, and while pondering keeps the time of the
+ * search (counted up by the clock) at most a cap.
  */
 
 namespace psion {
 
-    static const unsigned int BOARD_OFFSET = 0x5B00;
-    static const unsigned int BOARD_SIZE = 0x100;
-
-    static const unsigned int PV_OFFSET = 0x7150;
-    static const unsigned int PV_LAST = PV_OFFSET + 2 + 7 * 2; // last move
-    static const unsigned int ITERATION_OFFSET = 0x5A67;
-    static const unsigned int PLY_OFFSET = 0x7076; // ply * 2
-    static const unsigned int ALPHA_OFFSET = 0x713A; // root alpha
-    static const unsigned int BETA_OFFSET = 0x704C;  // minus root beta
-    static const unsigned int MOVE_OFFSET = 0x5A6E;  // move made last
-    static const unsigned int TARGET_OFFSET = 0x5A78; // Psion's seconds
-    static const unsigned int LIMIT_OFFSET = 0x5A7A;  // ... both words
-    static const unsigned int SEARCH_TIME_OFFSET = 0x5A7C; // ... a word
-
-    static const unsigned int board_lo = BOARD_OFFSET;
-    static const unsigned int board_hi = BOARD_OFFSET + BOARD_SIZE;
-    static const unsigned int pv_base = PV_OFFSET, pv_last = PV_LAST;
-    static const unsigned int iteration_addr = ITERATION_OFFSET;
-    static const unsigned int ply_addr = PLY_OFFSET;
-    static const unsigned int alpha_addr = ALPHA_OFFSET;
-    static const unsigned int move_addr = MOVE_OFFSET;
-    static const unsigned int beta_addr = BETA_OFFSET;
-    static const unsigned int target_addr = TARGET_OFFSET;
-    static const unsigned int limit_addr = LIMIT_OFFSET;
     // The target and the hard limit to write instead of Psion's own at
     // the next start of a search, until each has been written.
     static bool target_armed = false, limit_armed = false;
     static unsigned short armed_target = 0, armed_limit = 0;
-    static const unsigned int search_time_addr = SEARCH_TIME_OFFSET;
     static bool search_time_capped = false;
     static unsigned short search_time_cap = 0;
     static unsigned int max_ply = 0, ply = 0;
@@ -98,21 +74,9 @@ namespace psion {
     // The root move searched last.
     static unsigned short root_move = 0;
 
-    static unsigned char host_readb(unsigned int a) {
-        return psion_mem[a & 0xFFFF];
-    }
-    static unsigned short host_readw(unsigned int a) {
-        return psion_rw((uint16_t)a);
-    }
-    static void host_writew(unsigned int a, unsigned short v) {
-        psion_mem[a & 0xFFFF] = (uint8_t)v;
-        psion_mem[(a + 1) & 0xFFFF] = (uint8_t)(v >> 8);
-    }
-
     static bool is_mate(int value) {
         return abs(value) / 24 >= 256; // as in MemoryAnalysis()
     }
-    static unsigned long long zero_writes = 0;
 
     static const int PV_QUEUE = 16;
     static MemoryPv pv_queue[PV_QUEUE];
@@ -135,19 +99,19 @@ namespace psion {
             pv.moves[i] = 0;
         }
         pv.moves[0] = move;
-        pv.iteration = host_readb(iteration_addr);
+        pv.iteration = iteration;
         pv.max_ply = (unsigned char)max_ply;
         pv.kind = kind;
         push_pv();
     }
 
-    static void queue_pv() {
+    static void queue_pv(uint16_t score, const uint16_t moves[8]) {
         MemoryPv &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
-        pv.score = host_readw(pv_base);
+        pv.score = score;
         for (int i = 0; i < 8; i++) {
-            pv.moves[i] = host_readw(pv_base + 2 + 2 * i);
+            pv.moves[i] = moves[i];
         }
-        pv.iteration = host_readb(iteration_addr);
+        pv.iteration = iteration;
         pv.max_ply = (unsigned char)max_ply;
         pv.kind = PV_LINE;
         int value = (int)pv.score - 0x8000;
@@ -178,85 +142,95 @@ namespace psion {
         }
     }
 
-    // Called after a write of size bytes at addr.
-    static inline void count(unsigned int addr, unsigned int val,
-                             unsigned int size) {
-        if (val == 0 && addr >= board_lo && addr < board_hi) {
-            zero_writes++;
+    // The engine's reports (struct psion_analysis), as Lang's code writes
+    // the variables.
+    static void on_iteration(uint8_t it) {
+        if (it != iteration) {
+            completed_iteration = iteration;
+            drop_known = false;
+            fail_low_open = false;
+            fail_low_seen = false;
+            fail_high_open = false;
+            root_move_count = 0;
+            line_seen = false;
         }
-        if (addr <= pv_last + 1 && addr + size > pv_last + 1) {
-            queue_pv();
-        }
-        if (addr <= iteration_addr && addr + size > iteration_addr) {
-            unsigned char it = host_readb(iteration_addr);
-            if (it != iteration) {
-                completed_iteration = iteration;
-                drop_known = false;
-                fail_low_open = false;
-                fail_low_seen = false;
-                fail_high_open = false;
+        iteration = it;
+    }
+
+    static void on_window_low(uint16_t alpha) {
+        if (alpha == 0) {
+            if (!fail_low_open) {
                 root_move_count = 0;
                 line_seen = false;
-            }
-            iteration = it;
-        }
-        if (addr <= alpha_addr + 1 && addr + size > alpha_addr) {
-            unsigned short alpha = host_readw(alpha_addr);
-            if (alpha == 0) {
-                if (!fail_low_open) {
-                    root_move_count = 0;
-                    line_seen = false;
-                    // A fail low of this iteration's window (the first
-                    // iteration starts with alpha = -infinity).
-                    if (have_line && window_alpha != 0 &&
-                        window_iteration ==
-                            host_readb(iteration_addr)) {
-                        queue_bound(PV_FAIL_LOW, window_alpha, 0);
-                    }
+                // A fail low of this iteration's window (the first
+                // iteration starts with alpha = -infinity).
+                if (have_line && window_alpha != 0 &&
+                    window_iteration == iteration) {
+                    queue_bound(PV_FAIL_LOW, window_alpha, 0);
                 }
-                fail_low_open = true;
-                fail_low_seen = true;
-            } else {
-                window_alpha = alpha;
-                window_iteration = host_readb(iteration_addr);
             }
+            fail_low_open = true;
+            fail_low_seen = true;
+        } else {
+            window_alpha = alpha;
+            window_iteration = iteration;
         }
-        if (addr <= beta_addr + 1 && addr + size > beta_addr) {
-            unsigned short minus_beta = host_readw(beta_addr);
-            unsigned char it = host_readb(iteration_addr);
-            if (minus_beta != 0) {
-                window_beta = (unsigned short)(0x10000 - minus_beta);
-                beta_iteration = it;
-            } else if (!fail_high_open && have_line && window_beta != 0 &&
-                       beta_iteration == it && root_move != 0) {
-                // A fail high of this iteration's window, by the root move
-                // searched last (written with the ply counter still 1).
-                fail_high_open = true;
-                queue_bound(PV_FAIL_HIGH, window_beta, root_move);
-            }
+    }
+
+    static void on_window_high(uint16_t minus_beta) {
+        if (minus_beta != 0) {
+            window_beta = (unsigned short)(0x10000 - minus_beta);
+            beta_iteration = iteration;
+        } else if (!fail_high_open && have_line && window_beta != 0 &&
+                   beta_iteration == iteration && root_move != 0) {
+            // A fail high of this iteration's window, by the root move
+            // searched last (written with the ply counter still 1).
+            fail_high_open = true;
+            queue_bound(PV_FAIL_HIGH, window_beta, root_move);
         }
-        if (addr <= ply_addr && addr + size > ply_addr) {
-            unsigned int new_ply = host_readb(ply_addr) / 2;
-            if (new_ply == 2 && ply == 1) {
-                note_root_move(host_readw(move_addr));
-            }
-            ply = new_ply;
-            if (ply > max_ply) {
-                max_ply = ply;
-            }
+    }
+
+    static void on_ply(uint8_t ply2, uint16_t last_move) {
+        unsigned int new_ply = ply2 / 2;
+        if (new_ply == 2 && ply == 1) {
+            note_root_move(last_move);
         }
-        if (target_armed && addr == target_addr && size == 2) {
-            host_writew(target_addr, armed_target);
+        ply = new_ply;
+        if (ply > max_ply) {
+            max_ply = ply;
+        }
+    }
+
+    static void on_line(uint16_t score, const uint16_t moves[8]) {
+        queue_pv(score, moves);
+    }
+
+    static uint16_t on_time_target(uint16_t v) {
+        if (target_armed) {
             target_armed = false;
+            return armed_target;
         }
-        if (limit_armed && addr == limit_addr && size == 2) {
-            host_writew(limit_addr, armed_limit);
+        return v;
+    }
+
+    static uint16_t on_time_limit(uint16_t v) {
+        if (limit_armed) {
             limit_armed = false;
+            return armed_limit;
         }
-        if (search_time_capped && addr == search_time_addr && size == 2 &&
-            host_readw(search_time_addr) > search_time_cap) {
-            host_writew(search_time_addr, search_time_cap);
-        }
+        return v;
+    }
+
+    static uint16_t on_search_time(uint16_t v) {
+        return search_time_capped && v > search_time_cap ? search_time_cap : v;
+    }
+
+    static const struct psion_analysis analysis = {
+        on_iteration, on_window_low, on_window_high, on_ply, on_line,
+        on_time_target, on_time_limit, on_search_time};
+
+    void Nodes_Start() {
+        psion_set_analysis(&analysis);
     }
 
     bool Nodes_TakePv(MemoryPv &pv) {
@@ -348,30 +322,8 @@ namespace psion {
     }
 
     unsigned long long Nodes_Count() {
-        return zero_writes / 2;
+        return psion_board_zero_writes() / 2;
     }
 
 } // namespace psion
 
-// Called by the engine (machine model) after each write to 5A67..7161.
-extern "C" void psion_watch(uint16_t a, unsigned size) {
-    unsigned int val = size == 2 ? psion_rw(a) : psion_mem[a];
-    psion::count(a, val, size);
-}
-
-// For the check of the hand-written routines (make handcheck), which runs
-// a routine twice from the same state: the part of the watch's state that
-// changes memory (the target and the hard limit still to be written).
-namespace {
-    bool saved_target_armed, saved_limit_armed;
-}
-
-extern "C" void psion_watch_save(void) {
-    saved_target_armed = psion::target_armed;
-    saved_limit_armed = psion::limit_armed;
-}
-
-extern "C" void psion_watch_restore(void) {
-    psion::target_armed = saved_target_armed;
-    psion::limit_armed = saved_limit_armed;
-}

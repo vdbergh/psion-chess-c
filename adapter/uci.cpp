@@ -236,19 +236,9 @@ namespace psion {
         input_cond.wait(g, [] { return !input_lines.empty() || input_eof; });
     }
 
-    /* Psion's state, from its memory and its messages. */
+    /* Psion's state, from the engine (psion_game_...()) and its
+     * messages. */
 
-    const unsigned int MEM_PLY = 0x7260;        // word
-    const unsigned int MEM_MODE = 0x7262;       // 80 in 2-player mode
-    const unsigned int MEM_LEVEL = 0x725A;      // 0B level 11, 0D Infinite
-    const unsigned int MEM_EASY = 0x725E;       // not 0 in easy mode
-    const unsigned int MEM_SETUP_COLOUR = 0x7054; // bit 80: Black
-    const unsigned int MEM_SEARCH_BOARD = 0x5B00; // 0x88 words, a8 first
-    const unsigned int MEM_TARGET = 0x5A78;     // word, S
-    const unsigned int MEM_HARD_LIMIT = 0x5A7A; // word, H
-    const unsigned int MEM_SEARCH_TIME = 0x5A7C; // word, this search
-    const unsigned int MEM_PONDER_TIME = 0x713C; // word, before ponderhit
-    const unsigned int MEM_RANDOM = 0x714E;     // counts input loop passes
     const unsigned char LEVEL_11 = 0x0B, LEVEL_INFINITE = 0x0D;
 
     // Psion's messages (psion_io_message()): the status line.
@@ -266,16 +256,13 @@ namespace psion {
     static bool illegal_move_seen = false;     // "ILLEGAL MOVE"
     static bool illegal_position_seen = false; // "ILLEGAL POSITION"
 
-    static unsigned short mem_word(unsigned int a) {
-        return psion_rw((uint16_t)a);
-    }
-    static int psion_ply() { return mem_word(MEM_PLY); }
-    static bool two_player_mode() { return psion_mem[MEM_MODE] == 0x80; }
+    static int psion_ply() { return psion_game_ply(); }
+    static bool two_player_mode() { return psion_game_two_player_on() != 0; }
     static bool in_setup_mode() {
         return status_message == MSG_SETUP_WHITE ||
                status_message == MSG_SETUP_BLACK;
     }
-    static void set_level(unsigned char level) { psion_mem[MEM_LEVEL] = level; }
+    static void set_level(unsigned char level) { psion_game_set_level(level); }
 
     static bool game_over_shown() {
         return status_message == MSG_CHECKMATE ||
@@ -290,8 +277,8 @@ namespace psion {
     static void read_board(Board board) {
         for (int rank = 0; rank < 8; rank++) {
             for (int file = 0; file < 8; file++) {
-                unsigned a = MEM_SEARCH_BOARD + (7 - rank) * 32 + file * 2;
-                board[file][rank] = DecodeSearchSquare(psion_mem[a]);
+                board[file][rank] =
+                    DecodeSearchSquare(psion_game_square(file, rank));
             }
         }
     }
@@ -415,6 +402,7 @@ namespace psion {
             return false;
         }
         host_notice_hook = notice_hook;
+        Nodes_Start();
         game_state.start = StandardStart();
         game_state.moves.clear();
         game_state.thinking = false;
@@ -432,10 +420,7 @@ namespace psion {
     static unsigned int idle_since = 0;
     static void add_waiting_time() {
         unsigned int now = GetTicks();
-        unsigned short v = mem_word(MEM_RANDOM);
-        v = (unsigned short)(v + (now - idle_since) * 97u);
-        psion_mem[MEM_RANDOM] = (uint8_t)v;
-        psion_mem[MEM_RANDOM + 1] = (uint8_t)(v >> 8);
+        psion_game_add_random((uint16_t)((now - idle_since) * 97u));
     }
 
     /* UCI */
@@ -938,22 +923,22 @@ namespace psion {
         if (uci.level_set) {
             return true;
         }
-        for (int i = 0; i < 32 && psion_mem[MEM_LEVEL] != LEVEL_INFINITE; i++) {
+        for (int i = 0; i < 32 && psion_game_level() != LEVEL_INFINITE; i++) {
             psion_game_next_level();
         }
         uci.level_set = true;
-        say("Level %s\n", psion_mem[MEM_LEVEL] == LEVEL_INFINITE
+        say("Level %s\n", psion_game_level() == LEVEL_INFINITE
                               ? "Infinite" : "not set");
         return true;
     }
 
     const int MAX_EASY_PRESSES = 4;
     static bool easy_check() {
-        while (!psion_mem[MEM_EASY] && uci.easy_presses < MAX_EASY_PRESSES) {
+        while (!psion_game_easy_on() && uci.easy_presses < MAX_EASY_PRESSES) {
             uci.easy_presses++;
             psion_game_easy();
         }
-        if (psion_mem[MEM_EASY]) {
+        if (psion_game_easy_on()) {
             uci.easy_presses = 0;
         }
         return true;
@@ -1261,20 +1246,13 @@ namespace psion {
         return o;
     }
 
-    static void mem_write_word(unsigned int a, unsigned short v) {
-        psion_mem[a] = (uint8_t)v;
-        psion_mem[a + 1] = (uint8_t)(v >> 8);
-    }
-
     static void own_tm_ponderhit(unsigned int now) {
         Nodes_ClearSearchTimeCap();
         OwnTimes o = own_tm_times(0);
         double pondered = (double)(now - uci.thinking_start) * o.seconds_per_ms;
-        mem_write_word(MEM_TARGET, o.target);
-        mem_write_word(MEM_HARD_LIMIT, o.limit);
-        mem_write_word(MEM_PONDER_TIME,
-                       (unsigned short)std::min(pondered, (double)o.target));
-        mem_write_word(MEM_SEARCH_TIME, 0);
+        psion_game_set_times(
+            o.target, o.limit,
+            (unsigned short)std::min(pondered, (double)o.target));
         uci.own_tm_fallback = o.fallback_ms;
     }
 
@@ -1419,7 +1397,7 @@ namespace psion {
         if (!validate_depth || validate_stopped) {
             return false;
         }
-        unsigned char it = psion_mem[0x5A67];
+        unsigned char it = psion_game_iteration();
         if (it == validate_last) {
             return false;
         }
@@ -1455,8 +1433,7 @@ namespace psion {
     static void search_makes() {
         search_step();
         if (uci.movenow_key && uci.movenow_sent) {
-            psion_mem[0x7262] = 0;
-            psion_mem[0x5A6D] = 1;
+            psion_game_move_now();
         }
     }
 

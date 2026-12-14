@@ -6,9 +6,13 @@ namespace psion {
     // Counts the nodes of Psion's search by watching the board it searches
     // on (see psion-uci's docs/search-internals.md), as psion-uci does: the
     // writes of 0 to it, two per node. The count only grows, so a search
-    // takes the difference. (From psion-uci's nodes.cpp; here the engine's
-    // writes come from the machine model's write watch, psion_watch().)
+    // takes the difference. (From psion-uci's nodes.cpp; here the engine
+    // counts them: psion_board_zero_writes().)
     unsigned long long Nodes_Count();
+
+    // Gives the engine the analysis's handlers (psion_set_analysis()):
+    // once, after the engine has been started.
+    void Nodes_Start();
 
     // Psion's principal variation, as 043E copies it for the analysis
     // display: the score (bias 8000, 24 per pawn, for the side to move)
