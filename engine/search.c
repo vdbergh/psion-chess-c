@@ -362,7 +362,7 @@ static int root_time_up(void)
 {
     if (get8(V_STEP) & 0x80)
         return 0;
-    if (get8(V_LEVEL) == 0x0D)
+    if (GAME->level == 0x0D)
         return 0;
     if (!(get8(V_MODE) & 0x80))
         return 0;
@@ -955,7 +955,7 @@ L_1089:
             goto L_10C7;
         /* Level 0: a random move (10EF); else on but at step 1Bh, unless
          * at level 0Dh. */
-        uint8_t level = get8(V_LEVEL);
+        uint8_t level = GAME->level;
         if (level == 0)
             goto L_10EF;
         if (get8(V_STEP) != 0x1B)
@@ -968,18 +968,18 @@ L_10C7:
      * it after MOVE-NOW), AX = 1. */
     if (get8(V_MODE) & 0x80) {
         uint16_t t = get16(V_SEARCH_TIME);
-        if (get8(0x7262))
+        if (GAME->two_player)
             t >>= 1;
-        set16(V_TIME_USED, (uint16_t)(get16(V_TIME_USED) + t));
+        GAME->time_used = (uint16_t)((uint16_t)(GAME->time_used + t));
     }
-    r->di = get16(0x7264);
+    r->di = GAME->history_end;
     set16(r->di, 0);
     r->di = (uint16_t)(r->di + 2);
     r->ax = 1;
     flags16(r, 1, 0);
     return HAND_RET;
 L_10E7:
-    r->di = get16(0x7264);
+    r->di = GAME->history_end;
     set16(r->di, 0);
     r->di = (uint16_t)(r->di + 2);
     r->ax = 0;
@@ -1005,8 +1005,8 @@ L_10EF:
             make_move(at, move, &tried);
             evaluate_move(stack, at, &e);
             unmake_move();
-            uint8_t bits = get8(0x725E) ? 3 : 1;
-            if (!((uint16_t)(e.score + (get8(0x725E) ? 14 : 6)) & 0x8000))
+            uint8_t bits = GAME->easy ? 3 : 1;
+            if (!((uint16_t)(e.score + (GAME->easy ? 14 : 6)) & 0x8000))
                 goto L_1141;            /* the best (SI the root) */
             if ((get8(0x714E) & bits) == 0)
                 break;

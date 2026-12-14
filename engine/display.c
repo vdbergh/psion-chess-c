@@ -55,13 +55,13 @@ void show_board(void)
 
 void show_line(uint16_t score)
 {
-    if (!get8(0x725A))
+    if (!GAME->level)
         return;
     set16(0x7150, score);
     for (unsigned k = 0; k < 16; k += 2)
         set16((uint16_t)(0x7152 + k), get16((uint16_t)(0x70A2 + k)));
     line_shown();
-    if (get8(0x7259) && get16(0x7150) && get16(0x7152))
+    if (GAME->analysis && get16(0x7150) && get16(0x7152))
         psion_fault(0x046C, "the analysis display is not supported");
 }
 
@@ -150,10 +150,10 @@ void unselect(void)
 void move_typed(void)
 {
     unselect();
-    uint16_t t = get16(0x7266);
+    uint16_t t = GAME->time_default;
     uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + get16(0x5A7C));
     a >>= 3;
-    set16(0x7266, a ? a : 1);
+    GAME->time_default = (uint16_t)(a ? a : 1);
 }
 
 void record_move(uint16_t entry, uint16_t move)

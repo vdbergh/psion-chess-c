@@ -257,7 +257,7 @@ uint32_t psion_repetition_twice(struct psion_regs *r)
         flags8(r, 0, 0);
         return HAND_RET;
     }
-    r->ax = RW(0x7264);
+    r->ax = GAME->history_end;
     (void)0x41AE;
     if (psion_repetition(r) != HAND_RET)
         psion_fault(0x41AB, "41BC returned elsewhere");
@@ -352,7 +352,7 @@ restart:
  * since the last irreversible move, with the same side to move. */
 int psion_repeats(void)
 {
-    uint16_t pos = (uint16_t)(get16(0x7264) + get16(0x7076));
+    uint16_t pos = (uint16_t)(GAME->history_end + get16(0x7076));
     set8(0x5A4C, (uint8_t)pos);
     return repeats_from(&pos, (uint8_t)pos);
 }

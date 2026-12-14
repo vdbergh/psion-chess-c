@@ -175,7 +175,7 @@ static int has(uint16_t sq, uint8_t bits) { return (get8(sq) & bits) == bits; }
 void setup_opening_tables(void)
 {
     setup_piece_tables(0x08A1, 0x0899);
-    uint16_t early = (uint16_t)(0x15 - get16(V_GAME_PLY));
+    uint16_t early = (uint16_t)(0x15 - GAME->ply);
     if (!(early & 0x8000)) {
         /* The opening: the knights and bishops out, the centre pawns. */
         set16(0x714A, 0);

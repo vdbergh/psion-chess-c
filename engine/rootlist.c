@@ -123,7 +123,7 @@ int best_first(uint16_t entry)
 void keep_lines(uint16_t entry)
 {
     copy_line(keep_line_at(entry));
-    uint16_t h = get16(0x7264);
+    uint16_t h = GAME->history_end;
     if (get8(h) & 0x10) {
         uint8_t side = get8(V_SIDE);
         if ((side & 0x20) && (get8(0x704F) & 0x80)) {

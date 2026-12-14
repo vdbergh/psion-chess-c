@@ -90,28 +90,28 @@ static uint16_t dec16(struct psion_regs *r, uint16_t a)
 /* 0E84 */
 uint32_t psion_time_used(struct psion_regs *r)
 {
-    uint8_t level = RB(0x725A);
+    uint8_t level = GAME->level;
     set_lo(&r->ax, level);
     flags8(r, level, 0);
     if (!(level & 0x80)) {
         r->ax = level;                          /* cbw */
         r->bx = 0x0417;
         set_lo(&r->ax, data8((uint16_t)(r->bx + lo(r->ax))));  /* xlat */
-        WB(0x7263, lo(r->ax));
-        WW(0x7266, 0x000F);
+        GAME->level_time = (uint8_t)(lo(r->ax));
+        GAME->time_default = 0x000F;
         swap(&r->bx, &r->ax);
-        r->ax = shr16(r, RW(0x7260));
+        r->ax = shr16(r, GAME->ply);
         r->ax = dec16(r, r->ax);
         r->ax = dec16(r, r->ax);
         if (!r->sf) {
             mul16(r, r->bx);
-            WW(0x7268, r->ax);
+            GAME->time_used = (uint16_t)(r->ax);
             return HAND_RET;
         }
     }
     r->ax = 0;
     flags16(r, 0, 0);
-    WW(0x7268, r->ax);
+    GAME->time_used = (uint16_t)(r->ax);
     return HAND_RET;
 }
 
@@ -122,17 +122,17 @@ uint32_t psion_time_used(struct psion_regs *r)
  * the level's time per move times the moves played less two, or 0. */
 static void schedule_time_used(void)
 {
-    uint8_t level = get8(V_LEVEL);
+    uint8_t level = GAME->level;
     uint16_t used = 0;
     if (!(level & 0x80)) {
         uint8_t per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
-        set8(0x7263, per_move);
-        set16(V_LEVEL_TIME_DEF, 0x000F);
-        int16_t moves = (int16_t)((get16(V_GAME_PLY) >> 1) - 2);
+        GAME->level_time = (uint8_t)(per_move);
+        GAME->time_default = 0x000F;
+        int16_t moves = (int16_t)((GAME->ply >> 1) - 2);
         if (moves >= 0)
             used = (uint16_t)(per_move * (uint16_t)moves);
     }
-    set16(V_TIME_USED, used);
+    GAME->time_used = (uint16_t)(used);
 }
 
 /* 0EB1: the time for this move (5A78, the normal time, and 5A7A, the
@@ -144,26 +144,26 @@ static void schedule_time_used(void)
 void psion_time_for_move(uint16_t first)
 {
     set_iteration(0);
-    uint8_t level = get8(V_LEVEL);
+    uint8_t level = GAME->level;
     if (level & 0x80)
         return;                         /* a level of its own */
-    uint16_t moves_played = get16(V_GAME_PLY) >> 1;
+    uint16_t moves_played = GAME->ply >> 1;
     uint16_t per_move, control, to_go, left;
     for (;;) {
         per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
         if (per_move == 0)
-            per_move = get16(V_LEVEL_TIME_DEF);
+            per_move = GAME->time_default;
         control = 20;
         while (control <= moves_played)
             control += 10;
         to_go = (uint16_t)(control - moves_played);
-        left = (uint16_t)(per_move * control - get16(V_TIME_USED));
+        left = (uint16_t)(per_move * control - GAME->time_used);
         if (!(left & 0x8000))
             break;
         /* Behind the schedule: count it again. */
         schedule_time_used();
-        level = get8(V_LEVEL);
-        moves_played = get16(V_GAME_PLY) >> 1;
+        level = GAME->level;
+        moves_played = GAME->ply >> 1;
     }
     /* The normal time: the time left over the moves to go; a quarter less
      * if that is no more than the level's time per move; at most twice
@@ -205,7 +205,7 @@ void psion_time_for_move(uint16_t first)
 int psion_next_iteration(void)
 {
     uint8_t step = get8(V_STEP);
-    uint8_t level = get8(V_LEVEL);
+    uint8_t level = GAME->level;
     uint8_t next;
     if (level & 0x80) {
         /* A level of its own: one iteration, its step the level. */

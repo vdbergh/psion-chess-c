@@ -143,20 +143,20 @@ uint32_t psion_next_ply(struct psion_regs *r)
     uint8_t side = (uint8_t)(RB(0x5A72) ^ 0x80);
     WB(0x5A72, side);
     flags8(r, side, 0);
-    uint16_t ply = (uint16_t)(RW(0x7260) + 1);
-    WW(0x7260, ply);
+    uint16_t ply = (uint16_t)(GAME->ply + 1);
+    GAME->ply = (uint16_t)(ply);
     flags16(r, ply, r->cf);
     uint8_t since = (uint8_t)(RB(0x5A73) + 1);
     WB(0x5A73, since);
     flags8(r, since, r->cf);
     r->ax = 0;
-    r->di = RW(0x7264);
+    r->di = GAME->history_end;
     uint16_t t = RW(r->di) & 0x1111;
     if (t != 0)
         WB(0x5A73, 0);
     r->di = (uint16_t)(r->di + 2);
     flags16(r, r->di, 0);
-    WW(0x7264, r->di);
+    GAME->history_end = (uint16_t)(r->di);
     r->si = pop(r);
     return HAND_RET;
 }
@@ -234,13 +234,13 @@ uint32_t psion_copy_board_5A00(struct psion_regs *r)
 /* 2937 */
 uint32_t psion_search_start(struct psion_regs *r)
 {
-    WW(0x7256, RW(0x7260));
-    WB(0x7258, RB(0x5A72));
+    GAME->start_ply = (uint16_t)(GAME->ply);
+    GAME->start_side = (uint8_t)(RB(0x5A72));
     r->ax = 0xFFFF;
     r->di = 0x7274;
     WW(r->di, r->ax);
     r->di = (uint16_t)(r->di + 2 * step(r));
-    WW(0x7264, r->di);
+    GAME->history_end = (uint16_t)(r->di);
     r->di = 0x7216;
     return psion_copy_board(r);
 }

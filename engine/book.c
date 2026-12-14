@@ -67,7 +67,7 @@ static uint8_t origin(uint8_t square, uint16_t at)
  * same square through the game and through the book (AL FFh); else 0. */
 static int same_path(void)
 {
-    uint16_t at = get16(0x7264);
+    uint16_t at = GAME->history_end;
     for (;;) {
         at = (uint16_t)(at - 2);
         uint16_t m = get16(at);
@@ -76,7 +76,7 @@ static int same_path(void)
         if ((m & 0xEEEE) != get16((uint16_t)(at + 0x1604)))
             break;
     }
-    at = get16(0x7264);
+    at = GAME->history_end;
     for (;;) {
         at = (uint16_t)(at - 2);
         uint8_t to = get8(at);
@@ -138,14 +138,14 @@ static void candidate(uint16_t entry, uint8_t played)
 int book_move(uint16_t list_end)
 {
     set8(CHOICE, 0);
-    if (get16(0x7260) > 0x18 || get16(0x7256) != 0)
+    if (GAME->ply > 0x18 || GAME->start_ply != 0)
         return get8(CHOICE) != 0;
     set16(LIST_END, list_end);
     set16(0x8878, 0xFFFF);
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
     uint16_t at = BOOK;     /* DI */
-    uint16_t ply = get16(0x7260);
+    uint16_t ply = GAME->ply;
     goto entry;
 next:
     /* 4272: the end of a list: back up. */

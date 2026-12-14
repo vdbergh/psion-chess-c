@@ -778,7 +778,7 @@ static uint32_t check_handwritten(uint16_t entry,
                 fprintf(stderr, "  DS:%04X: lifted %02X, by hand %02X\\n", x, after[x], psion_mem[x]);
             bad++;
         }
-        if (accessed[x] != access_[x]) {
+        if (accessed[x] != access_[x] && !psion_viewed(x)) {
             if (bad < 20)
                 fprintf(stderr, "  DS:%04X: first %s by the lifted code, %s by hand\\n", x,
                         accessed[x] == 1 ? "read" : accessed[x] == 2 ? "written" : "not accessed",

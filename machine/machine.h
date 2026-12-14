@@ -20,7 +20,9 @@ struct psion_regs {
 };
 
 /* The engine's data segment (DS = SS = ES). */
-extern uint8_t psion_mem[65536];
+/* Aligned for the engine's typed views of its data (engine/psion_vars.h,
+ * docs/data.md). */
+extern uint8_t psion_mem[65536] __attribute__((aligned(16)));
 
 /* Parity of a byte: 1 if the number of set bits is even (PF). */
 extern const uint8_t psion_parity[256];

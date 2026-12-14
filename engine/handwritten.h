@@ -250,6 +250,10 @@ void unselect(void);                    /* 0BC3 */
 void move_typed(void);                  /* 0987 */
 void record_move(uint16_t entry, uint16_t move);  /* 0C26 */
 
+/* engine/views.c: whether the byte is in a typed view (the check of the
+ * routines rewritten by hand compares its value, not its first access). */
+int psion_viewed(uint16_t a);
+
 /* engine/analysis.c: the writes the adapter's analysis follows (see
  * struct psion_analysis): each writes the variable and reports it. */
 void set_iteration(uint8_t v);          /* 5A67 */

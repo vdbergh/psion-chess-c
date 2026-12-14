@@ -120,7 +120,7 @@ int setup_board(void)
 
 int new_board(void)
 {
-    set16(0x7260, 0);
+    GAME->ply = 0;
     for (unsigned k = 0; k < 10; k += 2)
         set16((uint16_t)(0x5A6A + k), 0);
     /* The back ranks from the table at 072E, the pawns between. */

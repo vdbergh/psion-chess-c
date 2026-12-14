@@ -461,6 +461,13 @@ The steps:
    evaluation's tables; the move lists and the history; the position
    (the search board, the piece lists, the attack tables, the balance
    and the masks).
+
+   Done so far: the game's variables (`7256`..`7269`: `struct
+   game_vars`, `GAME`; 2026-12-14). The views are in
+   `engine/psion_vars.h`, with a compile-time check of each field's
+   offset; `engine/views.c` lists their ranges for the per-call check;
+   `tools/viewconv.py` rewrites the accessors' calls on a structure's
+   fields as accesses through its view.
 4. **Out of the segment**, structure by structure: each view's storage
    becomes a C object. The segment comparison then compares the
    structures (written into a dump at their old places, by the test,
