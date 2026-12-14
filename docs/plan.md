@@ -235,7 +235,7 @@ check, and are not in the source.
        touched and every register. `tests/handcheck.py` runs searches
        in positions that reach every part of the rewritten code, by
        depth and by Psion's own time management.
-   - **6c, readable C.** *In progress* (2026-12-13). With functional
+   - **6c, readable C.** *Done* (2026-12-13..14). With functional
      equivalence as the criterion (the same moves, and the same memory
      outside the stack at every make: `make handdiff`, `make validate`),
      the hand-written code drops what only mirrors the 8086: values in
@@ -296,14 +296,27 @@ check, and are not in the source.
      with the mate exits of `1799` as two more decisions); their
      register adapters are gone.
 
-     Left (2026-12-14): the search loop and the sub-search still pass
-     their state to make, unmake, the move generator and the attack
-     test in Lang's registers (`engine/search.c`), and some of what
-     those leave is read (BX after make and unmake: the move tried
-     before, `13AC`); next, the loop's values as named C variables,
-     with those dependencies explicit. The routines the lifted game
-     loop calls (`engine/helpers.c`, the register versions in
-     `repeat.c`, `0E84`, `361C`) keep Lang's registers: the boundary.
+     Then (2026-12-14) make, unmake and the move generator as C entries
+     (`make_move()`, `unmake_move()`, `gen_moves_except()`); what
+     Lang's code leaves in the registers is kept aside (`struct left`
+     in `makemove.c`) for the adapters of the game loop's lifted
+     callers. The search loop, the sub-search and the driver keep their
+     values in named C variables (`iteration_search()`: the move's
+     entry, the ply, the phase, make's result, the score and the
+     bound), and the one dependency on what make and unmake leave is
+     explicit: `tried`, BX after them, compared with the killer and the
+     recapture as the move tried before (`13AC`, `136C`). Lang's
+     registers are left only at the boundary with the lifted code: the
+     driver's entry and return (`244A`), the lifted routines it and the
+     search call (`3407`, `30B0`, `0D8C`, `4249`; `0632` the keyboard,
+     `0AEF` the display), the evaluation's entry (`2974`, kept for its
+     check at each call), and the adapters of the routines the lifted
+     game loop calls (`engine/helpers.c`, the register versions in
+     `repeat.c`, `attacked.c` and the others, `0E84`, `361C`).
+
+     That completes 6c. The data stays in the flat 64 KB segment,
+     behind named addresses; moving it into C structures is the next
+     phase.
 
 ## Open questions
 

@@ -271,13 +271,14 @@ backing up ply by ply:
    - it notes the new best move (`11A6`, `114C`..`1155`) and starts the
      iteration's search again (`1159`, `1089`).
 
-   In C: `1267` returns a status (`ROOT_CUTOFF`), and the driver
-   searches again.
+   In C (`engine/search.c`): `iteration_search()` returns
+   `HAND_JUMP | 1147` with the failed move's entry, and the driver puts
+   it first and searches again.
 3. **Cutoff in the sub-search `0D92`.** It pushes SI and `03E0`, and on
    a cutoff (`0DC5`) unmakes, drops those two words and its own return
    address (`add sp,6` at `0D9C`), and goes on at the caller's cutoff
-   path (`14CA`). In C: `0D92` returns `CUTOFF`, and its caller backs
-   up.
+   path (`14CA`). In C: `subsearch()` returns `SUB_CUTOFF` with the
+   move's entry, and its caller goes on at its cutoff path.
 
 The other returns that `tools/stackfx.py` flags (`10E6`, `10EE`,
 `1465`) are balanced. The analysis only loses track of the depth where
