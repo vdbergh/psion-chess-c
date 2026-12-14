@@ -38,14 +38,6 @@
 
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
-static void flags8(struct psion_regs *r, uint8_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = res >> 7;
-    r->pf = EVEN(res);
-}
-
 static void flags16(struct psion_regs *r, uint16_t res, int cf)
 {
     r->cf = (uint8_t)cf;
