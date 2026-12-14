@@ -973,7 +973,7 @@ L_10C7:
         GAME->time_used = (uint16_t)((uint16_t)(GAME->time_used + t));
     }
     r->di = GAME->history_end;
-    set16(r->di, 0);
+    set_hist16(r->di, 0);
     r->di = (uint16_t)(r->di + 2);
     r->ax = 1;
     flags16(r, 1, 0);

@@ -151,7 +151,7 @@ uint32_t psion_next_ply(struct psion_regs *r)
     flags8(r, since, r->cf);
     r->ax = 0;
     r->di = GAME->history_end;
-    uint16_t t = RW(r->di) & 0x1111;
+    uint16_t t = hist16(r->di) & 0x1111;
     if (t != 0)
         STATE->reversible = 0;
     r->di = (uint16_t)(r->di + 2);
@@ -238,7 +238,7 @@ uint32_t psion_search_start(struct psion_regs *r)
     GAME->start_side = (uint8_t)(STATE->side);
     r->ax = 0xFFFF;
     r->di = 0x7274;
-    WW(r->di, r->ax);
+    set_hist16(r->di, r->ax);
     r->di = (uint16_t)(r->di + 2 * step(r));
     GAME->history_end = (uint16_t)(r->di);
     r->di = 0x7216;

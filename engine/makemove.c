@@ -470,14 +470,14 @@ legal: {
         /* 1DE0: the move into the history (7264 + ply); a move back of
          * the side's move two plies before is looked at (1E68). */
         uint16_t hist = (uint16_t)(GAME->history_end + PLY2);
-        set16((uint16_t)(hist - 2), move);
+        set_hist16((uint16_t)(hist - 2), move);
         uint16_t back = swap_bytes(move);
         l->di = hist;
         l->dx = back;
-        if (back == get16((uint16_t)(hist - 6))) {
+        if (back == hist16((uint16_t)(hist - 6))) {
             /* 1E68: unless a special move came in between, whether the
              * other side's move in between can be taken back (1A51). */
-            uint16_t between = get16((uint16_t)(hist - 4));
+            uint16_t between = hist16((uint16_t)(hist - 4));
             if (!(between & 0x1111)) {
                 STATE->side = (uint8_t)((uint8_t)~STATE->side);
                 int back_too = move_possible(swap_bytes(between));
@@ -490,7 +490,7 @@ legal: {
             }
             flags16(l, between & 0x1111, 0);
         } else {
-            flags16(l, (uint16_t)(back - get16((uint16_t)(hist - 6))), back < get16((uint16_t)(hist - 6)));
+            flags16(l, (uint16_t)(back - hist16((uint16_t)(hist - 6))), back < hist16((uint16_t)(hist - 6)));
         }
         STATE->move_back = 0x02;             /* 1DF2 */
         l->ax = bp;

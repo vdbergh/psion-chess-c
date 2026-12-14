@@ -143,7 +143,7 @@ L_41CA:
     /* The move before: irreversible ends the test (ZF clear). */
     r->di = dec16(r, r->di);
     r->di = dec16(r, r->di);
-    r->ax = RW(r->di);
+    r->ax = hist16(r->di);
     flags16(r, r->ax & 0x1111, 0);
     if (r->ax & 0x1111)
         return HAND_RET;
@@ -315,7 +315,7 @@ restart:
     piece[0] = piece[1] = piece[2] = piece[3] = 1;
     for (;;) {
         *pos = (uint16_t)(*pos - 2);
-        uint16_t move = get16(*pos);
+        uint16_t move = hist16(*pos);
         if (move & 0x1111)
             return 0;                   /* irreversible */
         uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);

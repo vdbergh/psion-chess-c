@@ -180,7 +180,7 @@ static int key_at_once(void)
             g.di = (uint16_t)(g.di + 2);
         }
         if (g.ax != GAME->start_ply)
-            WW(0x7276, g.ax);
+            set_hist16(0x7276, g.ax);
         VARS->replay = (uint8_t)(al());
         g.ax++;
         WB(0x0357, al());
@@ -565,7 +565,7 @@ static enum entry setup_done(void)
     if (al() & 0x80)
         return illegal_position();      /* the side not to move in check */
     g.ax = 0;
-    WW(0x7276, 0);
+    set_hist16(0x7276, 0);
     WW(g.si, 0);
     WW(g.si + 2, 0);
     STATE->side = (uint8_t)(~STATE->side);
@@ -592,7 +592,7 @@ static enum entry take_back(void)
 {
     g.dx = (uint16_t)((g.dx & 0xFF00) | 1);
     g.di = (uint16_t)(GAME->history_end - 2);
-    g.ax = (uint16_t)(RW(g.di) + 1);
+    g.ax = (uint16_t)(hist16(g.di) + 1);
     if (!g.ax) {
         /* 278A: no move to take back. */
         set_al(2);
@@ -638,7 +638,7 @@ static enum entry take_back(void)
             /* 280C: the next move of the game. */
             VARS->clock_on = 0;
             g.si = GAME->history_end;
-            g.ax = RW(g.si);
+            g.ax = hist16(g.si);
             g.si = (uint16_t)(g.si + 2);
             set_al(al() & 0xEF);
             stack_reset();
@@ -850,7 +850,7 @@ L244D:
     g.dx = RW(g.si);
     call(0x1C5C, 0x246A);
     call(0x28D2, 0x246D);
-    WW(g.di, g.ax);
+    set_hist16(g.di, g.ax);
     g.dx = RW(g.si);
     record_move(g.si, g.dx);
     goto L241D;
@@ -890,7 +890,7 @@ L24AD:
     call(0x30B0, 0x24C2);
     LIST_BASE(2) = 0x9074;
     g.di = GAME->history_end;
-    push(RW(g.di));
+    push(hist16(g.di));
     push(g.di);
     /* 0D8C: the root moves scored (0D92, with 1633 for the root's ply). */
     g.ax = 0x1633;
@@ -900,7 +900,7 @@ L24AD:
     set_search_time(0);
     VARS->clock_on = 1;
     g.di = pop();
-    WW(g.di, pop());
+    set_hist16(g.di, pop());
     if (g.zf)
         goto L248E;
     g.dx = RW(0x70A4);
@@ -955,7 +955,7 @@ L2606:
     move_typed();
     call(0x2974, 0x2614);
     call(0x28D2, 0x2617);
-    WW(g.di, g.ax);
+    set_hist16(g.di, g.ax);
     g.dx = RW(g.si);
     record_move(g.si, g.dx);
     goto L240B;

@@ -124,7 +124,7 @@ void keep_lines(uint16_t entry)
 {
     copy_line(keep_line_at(entry));
     uint16_t h = GAME->history_end;
-    if (get8(h) & 0x10) {
+    if (hist8(h) & 0x10) {
         uint8_t side = STATE->side;
         if ((side & 0x20) && (get8(0x704F) & 0x80)) {
             uint16_t b = (uint16_t)(get16(0x5A42) + 2);

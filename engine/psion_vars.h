@@ -230,6 +230,28 @@ static inline void set_eval16(uint16_t a, uint16_t v)
     set_eval8((uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
 
+/* The history (DS:7272..7AFF): the moves of the game and then of the
+ * search, a word a ply from 7276 (7274: FFFFh, the start mark;
+ * GAME->history_end the next ply's address). The book compares it with
+ * its path, 1604h above (book.c). Addressed by Lang's addresses, through
+ * a byte view, as the evaluation's tables. */
+#define HISTORY VIEW(uint8_t, 0x7272)
+static inline uint8_t *hist_at(uint16_t a)
+{
+    return HISTORY + (uint16_t)(a - 0x7272);
+}
+static inline uint8_t hist8(uint16_t a) { return *hist_at(a); }
+static inline uint16_t hist16(uint16_t a)
+{
+    return (uint16_t)(hist8(a) | hist8((uint16_t)(a + 1)) << 8);
+}
+static inline void set_hist8(uint16_t a, uint8_t v) { *hist_at(a) = v; }
+static inline void set_hist16(uint16_t a, uint16_t v)
+{
+    set_hist8(a, (uint8_t)v);
+    set_hist8((uint16_t)(a + 1), (uint8_t)(v >> 8));
+}
+
 /* A word in a view (the segment is a byte array). */
 typedef uint16_t __attribute__((may_alias)) view_word;
 

@@ -70,7 +70,7 @@ static int same_path(void)
     uint16_t at = GAME->history_end;
     for (;;) {
         at = (uint16_t)(at - 2);
-        uint16_t m = get16(at);
+        uint16_t m = hist16(at);
         if (m == 0xFFFF)
             return 1;
         if ((m & 0xEEEE) != get16((uint16_t)(at + 0x1604)))
@@ -198,7 +198,7 @@ entry:
         set16((uint16_t)(PATH + 2 * depth), m);
         int found = 0;
         for (uint16_t k = 0; k < ply; k++)
-            if ((get16((uint16_t)(GAME_MOVES + 2 * k)) & 0xEEEE) == m) {
+            if ((hist16((uint16_t)(GAME_MOVES + 2 * k)) & 0xEEEE) == m) {
                 found = 1;
                 break;
             }
