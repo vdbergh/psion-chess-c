@@ -102,6 +102,24 @@ VIEW_CHECK(struct game_vars, history_end, 0x7264, 0x7256);
 VIEW_CHECK(struct game_vars, time_used, 0x7268, 0x7256);
 #define GAME VIEW(struct game_vars, 0x7256)
 
+/* A word in a view (the segment is a byte array). */
+typedef uint16_t __attribute__((may_alias)) view_word;
+
+/* The search's per-ply data: arrays indexed by the ply counter (7076, the
+ * ply times 2: p2 below; the root is ply 1, p2 = 2), a word per ply. */
+#define PLY2           (*VIEW(uint8_t, 0x7076))   /* the ply counter */
+#define PLY_ROUTINE(p2) (VIEW(view_word, 0x5A92)[(p2) / 2])  /* the ply's
+                                       routine (a code address, 195B) */
+#define KILLER(p2)     (VIEW(view_word, 0x6FFE)[(p2) / 2])  /* its killer */
+#define BOUND(p2)      (VIEW(view_word, 0x704A)[(p2) / 2])  /* its bound
+                                       (the root's, 704C: minus the window's
+                                       upper end) */
+#define LIST_BASE(p2)  (VIEW(view_word, 0x7076)[(p2) / 2])  /* the base of
+                                       its move list (7078 the root's; the
+                                       array's element 0 is the counter) */
+#define LINE(p2)       (VIEW(view_word, 0x7090) + 9 * ((p2) / 2))  /* its
+                                       line: 9 words, ending in 0 */
+
 /* Lang's constant data: the tables and the book (DS:0360..263F, from
  * Chess2.ovl: engine/data.c), read from there rather than from the data
  * segment (where the start-up image still has them). Only for the parts

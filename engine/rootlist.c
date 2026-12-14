@@ -29,7 +29,7 @@
 static uint16_t keep_line_at(uint16_t entry)
 {
     uint16_t at = 0x6E02;
-    uint16_t d = (uint16_t)(get16(0x7078) - entry - 8);
+    uint16_t d = (uint16_t)(LIST_BASE(2) - entry - 8);
     if (d & 0x8000)
         return at;                      /* not a root move */
     if (d > 0xA4)

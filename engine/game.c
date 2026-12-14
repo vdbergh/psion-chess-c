@@ -773,7 +773,7 @@ L23D1:
     flags8(al());
     GAME->shown = (uint8_t)(al());
     set_ply_word(2);
-    WW(0x7078, 0x9074);
+    LIST_BASE(2) = 0x9074;
     WW(0x9074, 0);
     WW(0x9076, 0);
     g.ax = 0;
@@ -886,15 +886,15 @@ L24AD:
      * expected (70A4) or the book's: the hint (7C34). */
     WB(0x5A6B, 0);
     show_status();
-    WW(0x7078, 0x7C32);
+    LIST_BASE(2) = 0x7C32;
     call(0x30B0, 0x24C2);
-    WW(0x7078, 0x9074);
+    LIST_BASE(2) = 0x9074;
     g.di = GAME->history_end;
     push(RW(g.di));
     push(g.di);
     /* 0D8C: the root moves scored (0D92, with 1633 for the root's ply). */
     g.ax = 0x1633;
-    WW(0x5A94, g.ax);
+    PLY_ROUTINE(2) = g.ax;
     if (psion_lifted_call_res(0x0D92, 0x24D2, &g) != 0x24D2)
         psion_fault(0x24CF, "the root list returned elsewhere");
     set_search_time(0);

@@ -83,7 +83,7 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
             continue;
         }
         struct ply_eval p;
-        enum ply_decision d = ply_step(stack, get16((uint16_t)(0x5A92 + get16(0x7076))), at, &p);
+        enum ply_decision d = ply_step(stack, PLY_ROUTINE(PLY2), at, &p);
         if (d == PLY_MATE_ROOT || d == PLY_MATE)
             psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
         unmake_move();
@@ -270,7 +270,7 @@ static enum ply_decision ply_1799(struct ply_eval *p)
         if (!reply) {
             /* 173B: no reply: mate. The bound from the ply (17BC
              * negates it: the mate's score). */
-            uint16_t ply = get16(0x7076);
+            uint16_t ply = PLY2;
             p->score = new_bound(ply, p->bound_at, p->entry);
             return (uint8_t)ply == 2 ? PLY_MATE_ROOT : PLY_MATE;
         }
@@ -447,13 +447,13 @@ static uint32_t iteration_search(struct psion_regs *r, uint16_t at, uint16_t *fa
 L_1247:
     /* A repetition (41B5): the move unmade, scored as a draw (143B). */
     tried = unmake_move();
-    ply = RW(0x7076);
+    ply = PLY2;
     goto L_143B;
 L_1255:
     /* A move back (make's result negative: it takes back the side's
      * move two plies before): skipped (unmade) when the ply's bound
      * (704C + ply) is negative. */
-    if (!(RB(0x704D + get16(0x7076)) & 0x80))
+    if (!(BOUND(PLY2 + 2) & 0x8000))
         goto L_1276;
     tried = unmake_move();
 L_1264:
@@ -473,7 +473,7 @@ L_1267: {
 L_1276:
     if (psion_repeats())
         goto L_1247;
-    ply = RW(0x7076);
+    ply = PLY2;
     if (lo(ply) != 2)
         goto L_12D9;
     /* At the root: the move not marked; whether the time is up (the
@@ -495,8 +495,8 @@ L_12D6:
 L_12D9:
     /* The ply's bounds: the one two plies up (704A + ply) as the next
      * ply's. */
-    bound = RW(0x704A + ply);
-    WW(0x704A + ply + 4, bound);
+    bound = BOUND(ply);
+    BOUND(ply + 4) = bound;
 L_12E3: {
     /* Go down a ply, after the move at `at`: a mate in fewer plies
      * already (the bound and the new ply beyond FFFFh): unmade, back up
@@ -527,8 +527,8 @@ L_12E3: {
     /* 131C: the new ply: its list below the parent's (7078 + ply: its
      * start, 14h below), empty. */
     set_ply((uint8_t)next);
-    uint16_t list = (uint16_t)(get16((uint16_t)(0x7076 + next)) - 4);
-    set16((uint16_t)(0x7078 + next), (uint16_t)(list - 0x14));
+    uint16_t list = (uint16_t)(LIST_BASE(next) - 4);
+    LIST_BASE(next + 2) = (uint16_t)(list - 0x14);
     set16((uint16_t)(list - 4), 0);
     set16((uint16_t)(list + 4), 0);
     at = list;
@@ -597,7 +597,7 @@ L_13A8:
 L_13AC: {
     /* The ply's killer (6FFE + ply), unless it was the move tried
      * before, if it can be played (1A51). */
-    uint16_t killer = RW(0x6FFE + get16(0x7076));
+    uint16_t killer = KILLER(PLY2);
     if (killer == tried)
         goto L_13EB;
     if (!move_possible(killer))
@@ -610,11 +610,11 @@ L_13AC: {
 L_13C5:
     /* A move made: beyond the step's plies (5A66) on at 1511; else the
      * ply's routine (5A92 + ply). */
-    if (get8(0x7076) > get8(0x5A66))
+    if (PLY2 > get8(0x5A66))
         goto L_1511;
     {
         struct ply_eval p;
-        decision = ply_step(stack, get16((uint16_t)(0x5A92 + get16(0x7076))), at, &p);
+        decision = ply_step(stack, PLY_ROUTINE(PLY2), at, &p);
     }
     if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
         goto L_mate;
@@ -639,7 +639,7 @@ L_13EB: {
             xchg(&skip1, &skip2);
     }
     at = gen_moves_except(skip1, skip2, stack);
-    if (get8(0x7076) > get8(0x5A66))
+    if (PLY2 > get8(0x5A66))
         goto L_14FE;
     uint16_t best, cut;
     if (subsearch(at, stack, &best, &cut) == SUB_CUTOFF) {
@@ -699,18 +699,18 @@ L_1469:
 L_1470:
     /* The ply's moves are done: back up (from the root: the iteration
      * is done). */
-    set_ply((uint8_t)(get8(0x7076) - 2));
-    if (get8(0x7076) == 0)
+    set_ply((uint8_t)(PLY2 - 2));
+    if (PLY2 == 0)
         goto L_145C;
     at = pop_frame(0x1487);
     set8(V_SIDE, get8(V_SIDE) ^ 0x80);
     if (get8(0x5A6D))
         goto L_1470;                    /* MOVE-NOW: all the way up */
-    ply = get16(0x7076);
+    ply = PLY2;
     if (get8(0x5A68) == 0)
         goto L_142A;
 L_14A2:
-    score = RW(0x704E + ply);
+    score = BOUND(ply + 4);
 L_14A4: {
     /* The score of the ply below (for its side; the ply's bounds at
      * 704A + ply and 704C + ply): at or below the first a cutoff;
@@ -739,7 +739,7 @@ L_14C7:
 L_14CA:
     /* A cutoff: the move kept (15FF, the killer), back up a ply (from
      * the root: a fail high, 1466). */
-    ply = RW(0x7076);
+    ply = PLY2;
 L_14CD:
     store_move(ply, at);
     ply = with_lo(ply, (uint8_t)(lo(ply) - 2));
@@ -749,7 +749,7 @@ L_14D2:
     set_ply(lo(ply));
     at = pop_frame(0x14E7);
     set8(V_SIDE, get8(V_SIDE) ^ 0x80);
-    ply = RW(0x7076);
+    ply = PLY2;
 L_14EF:
     /* The ply's next move: by the sub-search's list (1264) at the step's
      * plies, else one by one (14FE). */
@@ -777,7 +777,7 @@ L_1511:
         goto L_14FE;
     if (made & 0x8000)
         goto L_1530;
-    decision = ply_step(stack, get16((uint16_t)(0x5A92 + get16(0x7076))), at, &eval);
+    decision = ply_step(stack, PLY_ROUTINE(PLY2), at, &eval);
 L_1520:
     if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
         goto L_mate;
@@ -787,7 +787,7 @@ L_1520:
         goto L_14C7;
     /* Deeper: the bound below the next ply (the routine's ply's bound,
      * at bound_at + 2), and down. */
-    ply = RW(0x7076);
+    ply = PLY2;
     bound = eval.bound;
     WW(eval.bound_at + 2, bound);
     goto L_12E3;
@@ -803,7 +803,7 @@ L_1530:
     /* A move back: skipped when the ply's bound is negative (as 1255),
      * a draw if it repeats (1247); else evaluated (a score at or above
      * even taken as even, 8000h) and the ply's routine at its entry + 3. */
-    if (RB(0x704D + get16(0x7076)) & 0x80)
+    if (BOUND(PLY2 + 2) & 0x8000)
         goto L_14FB;
     if (psion_repeats())
         goto L_1247;
@@ -814,7 +814,7 @@ L_1530:
     }
     /* (Lang's DI, the routine's "score with the threats", is the table's
      * address here.) */
-    eval.threats = (uint16_t)(0x5A92 + get16(0x7076));
+    eval.threats = (uint16_t)(0x5A92 + PLY2);
     decision = ply_step(stack, (uint16_t)(get16(eval.threats) + 3), at, &eval);
     goto L_1520;
 }
@@ -877,7 +877,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
     }
 L_103B:
     r->ax = 0x1633;                     /* 0D8C: 0D92 for the root */
-    set16(0x5A94, r->ax);
+    PLY_ROUTINE(2) = r->ax;
     CALL(0x0D92, 0x103E);
     if (r->zf)
         return HAND_RET;                /* no legal move */

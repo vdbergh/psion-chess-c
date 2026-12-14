@@ -12,6 +12,11 @@
 
 static const struct { uint16_t lo, hi; } views[] = {
     { 0x7256, 0x7269 },     /* struct game_vars */
+    { 0x5A92, 0x5AB9 },     /* PLY_ROUTINE */
+    { 0x6FFE, 0x7027 },     /* KILLER */
+    { 0x704A, 0x7075 },     /* BOUND */
+    { 0x7076, 0x708F },     /* PLY2, LIST_BASE */
+    { 0x7090, 0x7123 },     /* LINE */
 };
 
 int psion_viewed(uint16_t a)

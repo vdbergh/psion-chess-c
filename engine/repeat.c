@@ -352,7 +352,7 @@ restart:
  * since the last irreversible move, with the same side to move. */
 int psion_repeats(void)
 {
-    uint16_t pos = (uint16_t)(GAME->history_end + get16(0x7076));
+    uint16_t pos = (uint16_t)(GAME->history_end + PLY2);
     set8(0x5A4C, (uint8_t)pos);
     return repeats_from(&pos, (uint8_t)pos);
 }

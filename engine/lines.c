@@ -30,10 +30,8 @@
 static void killer(uint16_t ply, uint16_t entry)
 {
     if ((get8((uint16_t)(entry + 3)) & 0x03) == 0)
-        set16((uint16_t)(0x6FFE + ply), get16(entry));
+        KILLER(ply) = get16(entry);
 }
-
-static uint16_t line_of(uint16_t ply) { return (uint16_t)(0x7090 + 9 * ply); }
 
 /* From the ply 11h on (the sign of ply - 11h, a byte): the killer
  * alone (1623). */
@@ -45,16 +43,15 @@ void store_line(uint16_t ply, uint16_t entry)
     killer(ply, entry);
     if (deep(ply))
         return;
-    uint16_t at = line_of(ply);
-    set16(at, get16(entry));
-    at = (uint16_t)(at + 2);
+    /* The move, then the next ply's line (9 words on). */
+    view_word *at = LINE(ply);
+    *at++ = get16(entry);
     if ((uint8_t)ply == 0x10)
         return;
     uint16_t w;
     do {
-        w = get16((uint16_t)(at + 0x10));
-        set16(at, w);
-        at = (uint16_t)(at + 2);
+        w = at[8];
+        *at++ = w;
     } while (w != 0);
 }
 
@@ -64,7 +61,7 @@ void store_move(uint16_t ply, uint16_t entry)
     killer(ply, entry);
     if (deep(ply))
         return;
-    set16(line_of(ply), get16(entry));
+    LINE(ply)[0] = get16(entry);
 }
 
 /* 163A */
@@ -72,10 +69,10 @@ uint32_t psion_check_and_bound(struct psion_regs *r)
 {
     if (psion_gives_check(r) != HAND_RET)
         psion_fault(0x163A, "1B1D returned elsewhere");
-    r->ax = get16(0x7076);
+    r->ax = PLY2;
     uint32_t s = (uint32_t)0x704C + r->ax;
     r->bx = (uint16_t)s;
-    r->dx = get16((uint16_t)(r->bx - 2));
+    r->dx = BOUND(r->ax);
     r->ax = (uint16_t)(r->ax + 1);
     /* the flags of inc ax (CF from the add before) */
     r->cf = s > 0xFFFF;

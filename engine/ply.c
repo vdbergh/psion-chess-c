@@ -42,15 +42,15 @@ uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
     if (v <= get16(bound_at))
         return v;
     set16(bound_at, v);
-    uint16_t ply = get16(0x7076);
+    uint16_t ply = PLY2;
     uint16_t move = get16(entry);
     if ((get8((uint16_t)(entry + 3)) & 0x03) == 0)
-        set16((uint16_t)(0x6FFE + ply), move);
+        KILLER(ply) = move;
     if ((uint8_t)((uint8_t)ply - 0x11) & 0x80) {
-        uint16_t at = (uint16_t)(0x7090 + 9 * ply);
-        set16(at, move);
-        set16((uint16_t)(at + 2), 0);
-        set16((uint16_t)(at + 0x12), 0);
+        view_word *line = LINE(ply);
+        line[0] = move;
+        line[1] = 0;
+        line[9] = 0;                    /* the next ply's line */
         return ply;
     }
     return move;
@@ -65,27 +65,27 @@ uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
 void ply_schedule(void)
 {
     uint8_t step = get8(V_STEP);
-    uint16_t at = 0x5A94;
+    unsigned p2 = 2;                    /* from the root's (5A94) */
     uint8_t plies = step & 0x1C;
     if (step & 0x03) {
         set8(0x5A66, plies);
         uint16_t row = (uint16_t)(0x0416 + ((step & 0x03) << 4));
         uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
-        for (int k = 0; k < 16; k++, at = (uint16_t)(at + 2)) {
+        for (int k = 0; k < 16; k++, p2 += 2) {
             uint16_t w = data16(from);
             from = (uint16_t)(from + 2);
-            set16(at, from <= row ? 0x1633 : w);
+            PLY_ROUTINE(p2) = from <= row ? 0x1633 : w;
         }
-        for (int k = 0; k < 3; k++, at = (uint16_t)(at + 2), from = (uint16_t)(from + 2))
-            set16(at, data16(from));
+        for (int k = 0; k < 3; k++, p2 += 2, from = (uint16_t)(from + 2))
+            PLY_ROUTINE(p2) = data16(from);
         return;
     }
     /* 1992 */
-    for (int k = 0; k < plies / 2; k++, at = (uint16_t)(at + 2))
-        set16(at, 0x163A);
+    for (int k = 0; k < plies / 2; k++, p2 += 2)
+        PLY_ROUTINE(p2) = 0x163A;
     set8(0x5A66, plies ? 2 : 0);
-    set16(at, 0x1706);
-    set16((uint16_t)(at + 2), 0x1754);
+    PLY_ROUTINE(p2) = 0x1706;
+    PLY_ROUTINE(p2 + 2) = 0x1754;
 }
 
 /* 1A51: whether the move (DH from, DL to: the low bytes of their

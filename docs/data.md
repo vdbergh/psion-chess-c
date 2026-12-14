@@ -462,8 +462,17 @@ The steps:
    (the search board, the piece lists, the attack tables, the balance
    and the masks).
 
-   Done so far: the game's variables (`7256`..`7269`: `struct
-   game_vars`, `GAME`; 2026-12-14). The views are in
+   Done so far (2026-12-14):
+   - the game's variables (`7256`..`7269`: `struct game_vars`, `GAME`);
+   - the search's per-ply arrays, indexed by the ply counter (`PLY2`,
+     `7076`): the routines (`PLY_ROUTINE`, `5A92`), the killers
+     (`KILLER`, `6FFE`), the bounds (`BOUND`, `704A`), the move lists'
+     bases (`LIST_BASE`, `7076`: its element 0 is the counter) and the
+     lines (`LINE`, `7090`, 9 words each). Where Lang's code passes one
+     of their addresses in a register (the bound at `704C` + ply in BX
+     after the evaluation, the next base's address on the move
+     generator's stack), the address stays, until those interfaces are
+     plain C. The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
    offset; `engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` rewrites the accessors' calls on a structure's

@@ -52,8 +52,8 @@ static void king_captured(struct eval *e, int black_king)
     e->before = e->score;
     e->threats = e->score;
     set8((uint16_t)(e->entry + 2), 0);
-    e->bound_at = (uint16_t)(0x704C + get16(0x7076));
-    e->bound = get16((uint16_t)(e->bound_at - 2));
+    e->bound_at = (uint16_t)(0x704C + PLY2);
+    e->bound = BOUND(PLY2);
 }
 
 /* 2974: evaluate the position after the move whose entry in the move

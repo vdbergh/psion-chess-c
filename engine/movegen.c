@@ -351,7 +351,7 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
 
     /* The ply's base, and SP pointed at it (the old SP, after a push of
      * where the next ply's base goes, kept at 6FE). */
-    uint16_t slot = (uint16_t)(0x7076 + RW(0x7076));
+    uint16_t slot = (uint16_t)(0x7076 + PLY2);
     uint16_t base = RW(slot);
     slot = (uint16_t)(slot + 2);
     /* (Lang's SP has the return address on top; ours does not.) */

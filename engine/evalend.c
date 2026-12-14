@@ -566,8 +566,8 @@ done:
     e->before = before;
     set8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
     set8((uint16_t)(e->entry + 3), (uint8_t)(get8((uint16_t)(e->entry + 3)) | entry_flags >> 8));
-    e->bound_at = (uint16_t)(0x704C + get16(0x7076));
-    e->bound = get16((uint16_t)(e->bound_at - 2));
+    e->bound_at = (uint16_t)(0x704C + PLY2);
+    e->bound = BOUND(PLY2);
 }
 
 /* 2A3B: the black king's handler, which finishes the evaluation. */

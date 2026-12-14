@@ -469,7 +469,7 @@ king_line: {
 legal: {
         /* 1DE0: the move into the history (7264 + ply); a move back of
          * the side's move two plies before is looked at (1E68). */
-        uint16_t hist = (uint16_t)(GAME->history_end + get16(0x7076));
+        uint16_t hist = (uint16_t)(GAME->history_end + PLY2);
         set16((uint16_t)(hist - 2), move);
         uint16_t back = swap_bytes(move);
         l->di = hist;

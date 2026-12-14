@@ -47,14 +47,14 @@ void set_window_high(uint16_t minus_beta)
 
 void set_ply(uint8_t ply2)
 {
-    set8(V_PLY, ply2);
+    PLY2 = ply2;
     if (an && an->ply)
         an->ply(ply2, get16(V_LAST_MOVE));
 }
 
 void set_ply_word(uint16_t ply2)
 {
-    set16(V_PLY, ply2);
+    LIST_BASE(0) = ply2;            /* the counter, as a word */
     if (an && an->ply)
         an->ply((uint8_t)ply2, get16(V_LAST_MOVE));
 }
