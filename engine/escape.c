@@ -239,7 +239,7 @@ static uint16_t interpose(uint16_t entry)
 uint16_t check_reply(uint16_t entry)
 {
     uint16_t king = get16(0x67DE);
-    if (!(get8(V_SIDE) & 0x80))
+    if (!(STATE->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | get8(0x675E));
     set16(KING_AT, king);
     uint16_t cx = get16((uint16_t)(entry + 2));

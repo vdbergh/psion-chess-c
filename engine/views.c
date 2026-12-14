@@ -12,6 +12,7 @@
 
 static const struct { uint16_t lo, hi; } views[] = {
     { 0x7256, 0x7269 },     /* struct game_vars */
+    { 0x5A62, 0x5A85 },     /* struct state */
     { 0x5A92, 0x5AB9 },     /* PLY_ROUTINE */
     { 0x6FFE, 0x7027 },     /* KILLER */
     { 0x704A, 0x7075 },     /* BOUND */

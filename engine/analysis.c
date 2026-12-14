@@ -26,7 +26,7 @@ unsigned long long psion_board_zero_writes(void)
 
 void set_iteration(uint8_t v)
 {
-    set8(V_STEP, v);
+    STATE->step = (uint8_t)(v);
     if (an && an->iteration)
         an->iteration(v);
 }
@@ -49,29 +49,29 @@ void set_ply(uint8_t ply2)
 {
     PLY2 = ply2;
     if (an && an->ply)
-        an->ply(ply2, get16(V_LAST_MOVE));
+        an->ply(ply2, STATE->last_move);
 }
 
 void set_ply_word(uint16_t ply2)
 {
     LIST_BASE(0) = ply2;            /* the counter, as a word */
     if (an && an->ply)
-        an->ply((uint8_t)ply2, get16(V_LAST_MOVE));
+        an->ply((uint8_t)ply2, STATE->last_move);
 }
 
 void set_time_normal(uint16_t v)
 {
-    set16(V_TIME_NORMAL, an && an->time_target ? an->time_target(v) : v);
+    STATE->time_normal = (uint16_t)(an && an->time_target ? an->time_target(v) : v);
 }
 
 void set_time_most(uint16_t v)
 {
-    set16(V_TIME_MOST, an && an->time_limit ? an->time_limit(v) : v);
+    STATE->time_most = (uint16_t)(an && an->time_limit ? an->time_limit(v) : v);
 }
 
 void set_search_time(uint16_t v)
 {
-    set16(V_SEARCH_TIME, an && an->search_time ? an->search_time(v) : v);
+    STATE->search_time = (uint16_t)(an && an->search_time ? an->search_time(v) : v);
 }
 
 void line_shown(void)

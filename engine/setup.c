@@ -208,9 +208,9 @@ static void king_not_castled(int black)
         v = 0;
     uint16_t w = (uint16_t)(int16_t)(int8_t)(v + 4);
     if (black)
-        set16(0x5A64, (uint16_t)-w);
+        STATE->king_black = (uint16_t)((uint16_t)-w);
     else
-        set16(0x5A62, w);
+        STATE->king_white = (uint16_t)(w);
 }
 
 /* 3A7B..3AC1: the corners: 2, 3 and 4 at 6270.. for a rook on its
@@ -237,8 +237,8 @@ static void corners(void)
  * game. */
 static void kings_and_pawns(void)
 {
-    set16(0x5A62, 1);
-    set16(0x5A64, 0xFFFF);
+    STATE->king_white = 1;
+    STATE->king_black = 0xFFFF;
     setup_piece_table(0x0901, 0x08F9, 0x6600, 0x64, 0);
     uint16_t wk = get16(0x675E), bk = get16(0x67DE);
     if (get8(wk) & 0x04)
@@ -256,7 +256,7 @@ static void kings_and_pawns(void)
      * in their corners. */
     if ((get8(bk) & 0x04) && (get8(wk) & 0x04) && ((wk ^ bk) & 0x08)) {
         uint16_t list = (bk & 0x08) ? 0x083D : 0x0834;
-        uint8_t v = (get8(V_SIDE) & 0x40) ? 3 : 2;
+        uint8_t v = (STATE->side & 0x40) ? 3 : 2;
         for (;;) {
             uint8_t sq = get8(list++);
             if (sq == 0)
@@ -350,7 +350,7 @@ uint32_t psion_setup(struct psion_regs *r)
     (void)r;
     uint16_t kinds;
     uint8_t material = count_material(&kinds);
-    set8(V_SIDE, get8(V_SIDE) & 0x80);
+    STATE->side = (uint8_t)(STATE->side & 0x80);
     if (material > 0x33) {
         /* the opening */
         setup_opening_tables();
@@ -359,7 +359,7 @@ uint32_t psion_setup(struct psion_regs *r)
         return HAND_RET;
     }
     inc_word(0x714A);
-    set8(V_SIDE, get8(V_SIDE) | 0x40);
+    STATE->side = (uint8_t)(STATE->side | 0x40);
     if (material > 0x27 && (material > 0x2C || (kinds & 0x8000))) {
         /* the middle game */
         setup_opening_tables();
@@ -369,9 +369,9 @@ uint32_t psion_setup(struct psion_regs *r)
     }
     /* 372D */
     inc_word(0x714A);
-    set8(V_SIDE, get8(V_SIDE) | 0x20);
-    set16(0x5A62, 0);
-    set16(0x5A64, 0);
+    STATE->side = (uint8_t)(STATE->side | 0x20);
+    STATE->king_white = 0;
+    STATE->king_black = 0;
     if (material > 0x23) {
         setup_piece_tables(0x08A1, 0x0899);
         setup_king_table_b();
@@ -383,7 +383,7 @@ uint32_t psion_setup(struct psion_regs *r)
     /* 3750 */
     inc_word(0x714A);
     if (material <= 0x19)
-        set8(V_SIDE, (uint8_t)(get8(V_SIDE) + 1));
+        STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
     if (kinds & 0x2000) {
         /* with pawns */
         setup_piece_tables(0x08D1, 0x08D1);
@@ -395,7 +395,7 @@ uint32_t psion_setup(struct psion_regs *r)
     }
     /* without pawns */
     set16(0x714A, 0);
-    set8(V_SIDE, (uint8_t)(get8(V_SIDE) + 1));
+    STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
     setup_piece_values();
     ending(material);
     return HAND_RET;

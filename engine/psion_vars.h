@@ -102,6 +102,54 @@ VIEW_CHECK(struct game_vars, history_end, 0x7264, 0x7256);
 VIEW_CHECK(struct game_vars, time_used, 0x7268, 0x7256);
 #define GAME VIEW(struct game_vars, 0x7256)
 
+/* The state of the search and the game loop (DS:5A62..5A85). */
+struct __attribute__((may_alias)) state {
+    uint16_t king_white;    /* 5A62: the value of the white king's move
+                               (castling or not), by the set-up */
+    uint16_t king_black;    /* 5A64: the same for black (negated) */
+    uint8_t sorted_plies;   /* 5A66: the plies of the step that the
+                               sub-search sorts (195B) */
+    uint8_t step;           /* 5A67: the iteration's step (the analysis
+                               follows it: set_iteration()) */
+    uint8_t move_back;      /* 5A68: 2 when make finds a move back
+                               (1DF2), 0 from the search */
+    uint8_t unused_5a69;
+    uint8_t mode;           /* 5A6A: the game loop's mode: 0 playing, 1
+                               and 3 set-up, 80h.. the game over */
+    uint8_t own_search;     /* 5A6B: bit 7 Psion's search, 1 pondering */
+    uint8_t step_go_on;     /* 5A6C: the step chosen to go on past half
+                               the time */
+    uint8_t time_up;        /* 5A6D: time up, or MOVE-NOW */
+    uint16_t last_move;     /* 5A6E: the move made last (its entry: the
+                               move, then the two bytes below) */
+    uint8_t last_checker;   /* 5A70: the checking piece's square (bit 0: a
+                               double check) */
+    uint8_t last_flags;     /* 5A71: the check and the threats (bit 7 in
+                               check, bit 6 a double check, ...) */
+    uint8_t side;           /* 5A72: bit 7 the side to move (black), the
+                               game's phase in the low bits */
+    uint8_t reversible;     /* 5A73: the plies since the last
+                               irreversible move */
+    uint16_t takeback_end;  /* 5A74: where a takeback stops (history) */
+    uint16_t last_score;    /* 5A76: the score the iteration starts from */
+    uint16_t time_normal;   /* 5A78: the normal time for this move */
+    uint16_t time_most;     /* 5A7A: the most time for this move */
+    uint16_t search_time;   /* 5A7C: the time of the search so far */
+    uint8_t unused_5a7e;    /* 5A7E: 46h before Psion's search */
+    uint8_t unused_5a7f;
+    uint16_t entry_move;    /* 5A80: a move entry for the game loop (the
+                               takeback's moves; set-up's square) */
+    uint16_t entry_info;    /* 5A82 */
+    uint16_t typed;         /* 5A84: a move typed while Psion ponders */
+};
+VIEW_CHECK(struct state, step, 0x5A67, 0x5A62);
+VIEW_CHECK(struct state, mode, 0x5A6A, 0x5A62);
+VIEW_CHECK(struct state, last_move, 0x5A6E, 0x5A62);
+VIEW_CHECK(struct state, side, 0x5A72, 0x5A62);
+VIEW_CHECK(struct state, search_time, 0x5A7C, 0x5A62);
+VIEW_CHECK(struct state, typed, 0x5A84, 0x5A62);
+#define STATE VIEW(struct state, 0x5A62)
+
 /* A word in a view (the segment is a byte array). */
 typedef uint16_t __attribute__((may_alias)) view_word;
 

@@ -472,7 +472,13 @@ The steps:
      of their addresses in a register (the bound at `704C` + ply in BX
      after the evaluation, the next base's address on the move
      generator's stack), the address stays, until those interfaces are
-     plain C. The views are in
+     plain C.
+   - the state of the search and the game loop (`5A62`..`5A85`: `struct
+     state`, `STATE`): the step, the modes, the move made last and its
+     check flags, the side to move, the time targets and the time of
+     the search, the game loop's move entry. A byte of a word field, or
+     two byte fields written as one word, are still read or written
+     with the accessors (8 places). The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
    offset; `engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` rewrites the accessors' calls on a structure's

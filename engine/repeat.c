@@ -251,7 +251,7 @@ uint32_t psion_repetition(struct psion_regs *r)
 /* 41A1 */
 uint32_t psion_repetition_twice(struct psion_regs *r)
 {
-    cmp8(r, RB(0x5A73), 0x64);
+    cmp8(r, STATE->reversible, 0x64);
     if (!r->cf) {
         set_lo(&r->ax, 0);
         flags8(r, 0, 0);

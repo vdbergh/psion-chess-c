@@ -67,7 +67,7 @@ void show_line(uint16_t score)
 
 void show_search_line(void)
 {
-    if (get8(0x5A6B) & 0x80)
+    if (STATE->own_search & 0x80)
         show_line(get16(0x704E));
 }
 
@@ -97,9 +97,9 @@ void show_message(uint8_t m)
 
 void show_status(void)
 {
-    uint8_t mode = get8(0x5A6A);
+    uint8_t mode = STATE->mode;
     if (mode == 0) {
-        if (get8(0x5A6B) & 0x80) {
+        if (STATE->own_search & 0x80) {
             message(1);                 /* THINKING */
             clear_text();
         } else if (get8(0x7146) & 0x80) {
@@ -151,7 +151,7 @@ void move_typed(void)
 {
     unselect();
     uint16_t t = GAME->time_default;
-    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + get16(0x5A7C));
+    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE->search_time);
     a >>= 3;
     GAME->time_default = (uint16_t)(a ? a : 1);
 }
@@ -168,7 +168,7 @@ void record_move(uint16_t entry, uint16_t move)
 #endif
     (void)entry;
     (void)move;
-    uint8_t m = get8(0x5A6B);
+    uint8_t m = STATE->own_search;
     if (m && !(m & 0x80)) {
         for (unsigned k = 0; k < 0x40; k += 2)
             set16((uint16_t)(0x5A00 + k), get16((uint16_t)(0x7C38 + k)));

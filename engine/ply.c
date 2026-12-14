@@ -64,11 +64,11 @@ uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
  * then 1706 and 1754 (5A66: 2, or 0 without them). */
 void ply_schedule(void)
 {
-    uint8_t step = get8(V_STEP);
+    uint8_t step = STATE->step;
     unsigned p2 = 2;                    /* from the root's (5A94) */
     uint8_t plies = step & 0x1C;
     if (step & 0x03) {
-        set8(0x5A66, plies);
+        STATE->sorted_plies = (uint8_t)(plies);
         uint16_t row = (uint16_t)(0x0416 + ((step & 0x03) << 4));
         uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
         for (int k = 0; k < 16; k++, p2 += 2) {
@@ -83,7 +83,7 @@ void ply_schedule(void)
     /* 1992 */
     for (int k = 0; k < plies / 2; k++, p2 += 2)
         PLY_ROUTINE(p2) = 0x163A;
-    set8(0x5A66, plies ? 2 : 0);
+    STATE->sorted_plies = (uint8_t)(plies ? 2 : 0);
     PLY_ROUTINE(p2) = 0x1706;
     PLY_ROUTINE(p2 + 2) = 0x1754;
 }
@@ -163,7 +163,7 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
     if (!((uint8_t)(0x40 + dh) & 0x80))
         return 0;
     uint8_t beside = (uint8_t)((to & 0x0E) + (dh & 0xE0));
-    uint16_t last = get16(V_LAST_MOVE);
+    uint16_t last = STATE->last_move;
     if (!((last >> 8) & 0x01))
         return 0;               /* the last move not a double step */
     return (uint8_t)last == beside;
@@ -178,7 +178,7 @@ static int castling(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         return 0;
     if ((uint8_t)to != dl)
         return 0;
-    if (get8(0x5A71) & 0x80)
+    if (STATE->last_flags & 0x80)
         return 0;               /* in check */
     uint16_t attacks = (piece & 0x80) ? 0x300 : 0x480;
     uint16_t rook;
@@ -239,7 +239,7 @@ int move_possible(uint16_t move)
     uint8_t piece = get8(from);
     if (piece == 0)
         return 0;
-    if ((get8(V_SIDE) ^ piece) & 0x80)
+    if ((STATE->side ^ piece) & 0x80)
         return 0;
     if ((uint8_t)from != dh)
         return special(from, piece, move);

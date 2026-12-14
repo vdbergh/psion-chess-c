@@ -279,7 +279,7 @@ static uint16_t king(struct gen *g, uint16_t slot, uint16_t attacks)
     uint16_t cx = 0;
 
     /* Castling: the king has not moved (bit 2) and is not in check. */
-    if (!(RB(bx) & 0x04) && !(RB(0x5A71) & 0x80)) {
+    if (!(RB(bx) & 0x04) && !(STATE->last_flags & 0x80)) {
         uint8_t al = RB(bx + 2) | RB(bx + 4);
         if (al == 0 && (al = RB(bx + 6)) != 0 && !(al & 0x04)
                 && (cx = RW(bx + attacks + 2) | RW(bx + attacks + 4)) == 0) {
@@ -362,7 +362,7 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
 
     /* The side to move (bit 7 of 5A72: black), and its piece list. */
     uint16_t dx, si;
-    if (RB(0x5A72) & 0x80) {
+    if (STATE->side & 0x80) {
         dx = 0x0020;
         si = (uint16_t)(RW(0x5A46) - 0x20);
     } else {

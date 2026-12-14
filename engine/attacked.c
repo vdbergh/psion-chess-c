@@ -301,7 +301,7 @@ uint32_t psion_gives_check(struct psion_regs *r)
 {
     uint16_t entry = r->si;
     r->ax = get16(0x67DE);
-    if (get8(V_SIDE) & 0x80)
+    if (STATE->side & 0x80)
         r->ax = (uint16_t)((r->ax & 0xFF00) | get8(0x675E));
     if (psion_attacked(r) != HAND_RET || r->zf) {
         set8((uint16_t)(entry + 2), 1);

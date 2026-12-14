@@ -63,7 +63,7 @@ static void copy_line(uint16_t at)
 /* 11A6 */
 int best_first(uint16_t entry)
 {
-    if (get8(V_STEP) & 0x03) {
+    if (STATE->step & 0x03) {
         set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) & 0xFB);
         uint16_t move = get16(entry), flags = get16((uint16_t)(entry + 2));
         uint16_t to = entry, from = (uint16_t)(entry + 4);
@@ -125,7 +125,7 @@ void keep_lines(uint16_t entry)
     copy_line(keep_line_at(entry));
     uint16_t h = GAME->history_end;
     if (get8(h) & 0x10) {
-        uint8_t side = get8(V_SIDE);
+        uint8_t side = STATE->side;
         if ((side & 0x20) && (get8(0x704F) & 0x80)) {
             uint16_t b = (uint16_t)(get16(0x5A42) + 2);
             set16(0x5A42, b);

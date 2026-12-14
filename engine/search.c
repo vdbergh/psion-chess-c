@@ -243,7 +243,7 @@ static uint16_t pop_frame(uint16_t at)
     if (nframes <= 0)
         psion_fault(at, "search: no frame to back up to");
     const struct frame *f = &frames[--nframes];
-    set16(V_LAST_MOVE, f->move[0]);
+    STATE->last_move = (uint16_t)(f->move[0]);
     set16(V_LAST_MOVE + 2, f->move[1]);
     set16(V_BUDGET, f->budget);
     unmake_move();
@@ -264,9 +264,9 @@ static enum ply_decision ply_1799(struct ply_eval *p)
         return PLY_CUTOFF;              /* 1754 */
     if ((get8((uint16_t)(p->entry + 3)) & 0xC0) == 0x80) {
         /* A check (not a capture): has the other side a reply? */
-        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+        STATE->side = (uint8_t)((uint8_t)~STATE->side);
         uint16_t reply = check_reply(p->entry);
-        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+        STATE->side = (uint8_t)((uint8_t)~STATE->side);
         if (!reply) {
             /* 173B: no reply: mate. The bound from the ply (17BC
              * negates it: the mate's score). */
@@ -360,19 +360,19 @@ enum { TRY_RECAPTURE = 1, TRY_KILLER = 2, TRY_MOVES = 3 };
  * below the score the iteration started from. */
 static int root_time_up(void)
 {
-    if (get8(V_STEP) & 0x80)
+    if (STATE->step & 0x80)
         return 0;
     if (GAME->level == 0x0D)
         return 0;
-    if (!(get8(V_MODE) & 0x80))
+    if (!(STATE->own_search & 0x80))
         return 0;
-    uint16_t normal = get16(V_TIME_NORMAL);
-    if ((uint16_t)(normal + 3 * (normal >> 3)) > get16(V_SEARCH_TIME))
+    uint16_t normal = STATE->time_normal;
+    if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE->search_time)
         return 0;
     uint16_t score = get16(V_SCORE);
     if (score == get16(V_WINDOW_LOW))
         return 0;
-    return (uint16_t)(score + 0x0C) > get16(V_LAST_SCORE);
+    return (uint16_t)(score + 0x0C) > STATE->last_score;
 }
 
 /* 155F..15CA: under threat (5A71 bit 2), beyond the step's plies, only
@@ -390,7 +390,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
         return 1;
     if (get8((uint16_t)(entry + 3)) & 0x20)
         return 1;
-    uint8_t king = get8((get8(V_SIDE) & 0x80) ? 0x675E : 0x67DE);
+    uint8_t king = get8((STATE->side & 0x80) ? 0x675E : 0x67DE);
     uint16_t line = (uint16_t)(0x055D + king - to);
     uint8_t dirs = data8(line);
     if (dirs == 0)
@@ -506,8 +506,8 @@ L_12E3: {
         ply = next;
         goto L_12CC;
     }
-    set8(V_SIDE, get8(V_SIDE) ^ 0x80);
-    set8(0x5A68, 0);
+    STATE->side = (uint8_t)(STATE->side ^ 0x80);
+    STATE->move_back = 0;
     /* 12F4: the frame: the budget, the place in the list, the parent's
      * move; the move (its word and its flags) into 5A6E, 5A70. */
     uint16_t move = get16(at), flags = get16((uint16_t)(at + 2));
@@ -515,10 +515,10 @@ L_12E3: {
         psion_fault(0x12F4, "search: too many plies");
     frames[nframes].budget = get16(V_BUDGET);
     frames[nframes].next = at;
-    frames[nframes].move[0] = get16(V_LAST_MOVE);
+    frames[nframes].move[0] = STATE->last_move;
     frames[nframes].move[1] = get16(V_LAST_MOVE + 2);
     nframes++;
-    set16(V_LAST_MOVE, move);
+    STATE->last_move = (uint16_t)(move);
     set16(V_LAST_MOVE + 2, flags);
     /* The depth budget: one less, two for some moves (A0h: for a check,
      * or a special move). */
@@ -610,7 +610,7 @@ L_13AC: {
 L_13C5:
     /* A move made: beyond the step's plies (5A66) on at 1511; else the
      * ply's routine (5A92 + ply). */
-    if (PLY2 > get8(0x5A66))
+    if (PLY2 > STATE->sorted_plies)
         goto L_1511;
     {
         struct ply_eval p;
@@ -639,7 +639,7 @@ L_13EB: {
             xchg(&skip1, &skip2);
     }
     at = gen_moves_except(skip1, skip2, stack);
-    if (PLY2 > get8(0x5A66))
+    if (PLY2 > STATE->sorted_plies)
         goto L_14FE;
     uint16_t best, cut;
     if (subsearch(at, stack, &best, &cut) == SUB_CUTOFF) {
@@ -664,7 +664,7 @@ L_142A: {
     /* No legal move at the ply below: a mate if the move there gave
      * check (the score the ply, the distance), unless marked (its score
      * kept, 14A2); a draw if not, unless marked. */
-    WB(0x5A68, lo(ply));
+    STATE->move_back = (uint8_t)(lo(ply));
     uint8_t f = get8((uint16_t)(at + 3)) & 0x84;
     if (f == 0x80) {
         score = ply;
@@ -703,11 +703,11 @@ L_1470:
     if (PLY2 == 0)
         goto L_145C;
     at = pop_frame(0x1487);
-    set8(V_SIDE, get8(V_SIDE) ^ 0x80);
-    if (get8(0x5A6D))
+    STATE->side = (uint8_t)(STATE->side ^ 0x80);
+    if (STATE->time_up)
         goto L_1470;                    /* MOVE-NOW: all the way up */
     ply = PLY2;
-    if (get8(0x5A68) == 0)
+    if (STATE->move_back == 0)
         goto L_142A;
 L_14A2:
     score = BOUND(ply + 4);
@@ -748,12 +748,12 @@ L_14D2:
         goto L_1466;
     set_ply(lo(ply));
     at = pop_frame(0x14E7);
-    set8(V_SIDE, get8(V_SIDE) ^ 0x80);
+    STATE->side = (uint8_t)(STATE->side ^ 0x80);
     ply = PLY2;
 L_14EF:
     /* The ply's next move: by the sub-search's list (1264) at the step's
      * plies, else one by one (14FE). */
-    if (lo(ply) > get8(0x5A66))
+    if (lo(ply) > STATE->sorted_plies)
         goto L_14FE;
     goto L_1264;
 L_14FB:
@@ -765,7 +765,7 @@ L_14FE: {
     uint16_t move = RW(at);
     if (move == 0)
         goto L_1469;
-    if ((get8(0x5A71) & 0x04) && !matters_under_threat(move, at))
+    if ((STATE->last_flags & 0x04) && !matters_under_threat(move, at))
         goto L_14FE;
     made = make_move(at, move, &tried);
 }
@@ -847,7 +847,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
     uint16_t score;                     /* the root's score */
     nframes = 0;
     CALL(0x3679, 0x1000);
-    if (!(get8(V_MODE) & 0x80)) {
+    if (!(STATE->own_search & 0x80)) {
         CALL(0x30B0, 0x103B);
         goto L_103B;
     }
@@ -886,8 +886,8 @@ L_1041:
     /* The root's score as the iteration's start; the clock and MOVE-NOW
      * cleared, no line (70A2); the book (4249, SI the list's end). */
     set16(V_SCORE, score);
-    set16(V_LAST_SCORE, score);
-    set8(0x5A6D, 0);
+    STATE->last_score = (uint16_t)(score);
+    STATE->time_up = 0;
     set_search_time(0);
     set16(V_SEARCH_TIME2, 0);
     set16(0x70A2, 0);
@@ -937,14 +937,14 @@ L_1089:
          * the window's lower bound (failing low): searched again with
          * the window from 0 (1125). */
         score = get16(V_SCORE);
-        set16(V_LAST_SCORE, score);
+        STATE->last_score = (uint16_t)(score);
         if ((score >> 8) == 0xFF)
             goto L_10C7;
-        if ((get8(V_STEP) & 0x03) == 0)
+        if ((STATE->step & 0x03) == 0)
             goto L_10E7;
         if ((score >> 8) == 0)
             goto L_10C7;
-        if (get8(0x5A6D))
+        if (STATE->time_up)
             goto L_10C7;
         if (get16(V_WINDOW_LOW) == score) {
             set_window_low(0);
@@ -958,7 +958,7 @@ L_1089:
         uint8_t level = GAME->level;
         if (level == 0)
             goto L_10EF;
-        if (get8(V_STEP) != 0x1B)
+        if (STATE->step != 0x1B)
             goto L_107E;
         if (level == 0x0D)
             goto L_107E;
@@ -966,8 +966,8 @@ L_1089:
 L_10C7:
     /* The end: the search's time into the clock account (7268, half of
      * it after MOVE-NOW), AX = 1. */
-    if (get8(V_MODE) & 0x80) {
-        uint16_t t = get16(V_SEARCH_TIME);
+    if (STATE->own_search & 0x80) {
+        uint16_t t = STATE->search_time;
         if (GAME->two_player)
             t >>= 1;
         GAME->time_used = (uint16_t)((uint16_t)(GAME->time_used + t));

@@ -202,7 +202,7 @@ static int attacked_by(uint16_t head, uint16_t at, uint8_t *slot)
  * 0708 notes the check and the checking piece's slot. */
 static uint16_t king_safety(uint16_t score)
 {
-    uint8_t side = get8(V_SIDE);
+    uint8_t side = STATE->side;
     score = (uint16_t)((int16_t)score >> (side & 3));
     int white_to_move = !(side & 0x80);
     /* The other side's king, and the side to move's attacks on it: all
@@ -319,7 +319,7 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
  * (5A61 clear); the score gets it, and the material balance (5A42). */
 static uint16_t pawn_structure(uint16_t score)
 {
-    uint8_t side = get8(V_SIDE);
+    uint8_t side = STATE->side;
     if (side & 0x80)
         set8(0x0708, (uint8_t)(get8(0x0708) | 0x10));
     uint16_t kept = get16(0x5A60);
@@ -555,7 +555,7 @@ more:
     bp = (uint16_t)(bp + 3);
     if (!((uint8_t)((theirs >> 8) - 0x10) & 0x80))
         bp = (uint16_t)(bp + 2);
-    if (get8(0x5A71) & 0xB0)
+    if (STATE->last_flags & 0xB0)
         goto done;
 last_move:
     if (get8(V_LAST_MOVE + 2) & 0x10)

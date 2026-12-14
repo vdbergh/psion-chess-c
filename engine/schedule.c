@@ -194,7 +194,7 @@ void psion_time_for_move(uint16_t first)
         if (!recapture)
             return;
     }
-    normal = get16(V_TIME_NORMAL);
+    normal = STATE->time_normal;
     set_time_normal((uint16_t)(normal - (normal >> 2) + 1));
 }
 
@@ -204,7 +204,7 @@ void psion_time_for_move(uint16_t first)
  * starts from (5A76) is the root's last. */
 int psion_next_iteration(void)
 {
-    uint8_t step = get8(V_STEP);
+    uint8_t step = STATE->step;
     uint8_t level = GAME->level;
     uint8_t next;
     if (level & 0x80) {
@@ -219,15 +219,15 @@ int psion_next_iteration(void)
     } else {
         uint8_t add = 4;
         if (level != 0x0D) {
-            uint16_t used = (uint16_t)(get16(V_SEARCH_TIME) + get16(V_SEARCH_TIME2));
-            uint16_t half = get16(V_TIME_NORMAL) >> 1;
+            uint16_t used = (uint16_t)(STATE->search_time + get16(V_SEARCH_TIME2));
+            uint16_t half = STATE->time_normal >> 1;
             if (used >= half) {
                 /* Half the normal time used: stop, unless the adapter's
                  * search says go on (then a step of 2, noted in 5A6C). */
-                if (get8(V_MODE) & 0x80)
+                if (STATE->own_search & 0x80)
                     return 0;
                 add = 2;
-                set8(V_STEP_GO_ON, 2);
+                STATE->step_go_on = 2;
             } else {
                 /* Steps of 2 with more than 3/16 of the normal time used,
                  * of 4 with less than 3/32, else of 2 after step 9. */
@@ -244,7 +244,7 @@ int psion_next_iteration(void)
     }
     set_iteration(next);
     set8(V_BUDGET, data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
-    set16(V_LAST_SCORE, get16(V_SCORE));
+    STATE->last_score = (uint16_t)(get16(V_SCORE));
     return 1;
 }
 
@@ -253,7 +253,7 @@ int psion_next_iteration(void)
  * the even steps. */
 void psion_iteration_window(void)
 {
-    if (get8(V_STEP) & 0x03) {
+    if (STATE->step & 0x03) {
         uint16_t score = get16(V_SCORE);
         set_window_high((uint16_t)-(uint16_t)(score + 0x14));
         uint16_t low = (uint16_t)(score - 0x14);

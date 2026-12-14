@@ -242,13 +242,13 @@ static uint16_t play(uint16_t entry, uint16_t move, struct left *l);
 static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
-    if (!(get8(0x5A71) & 0x40))
+    if (!(STATE->last_flags & 0x40))
         set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
     uint16_t from_at = (uint16_t)(0x5B00 | (from & 0xEE));
     uint8_t piece = get8(from_at);
     if ((piece & 0x3A) == 0)
         return play(entry, move, l);            /* the king moves */
-    uint8_t checker = get8(0x5A70);
+    uint8_t checker = STATE->last_checker;
     if (checker & 0x01)
         return not_legal(l, from_at);   /* a double check */
     checker &= 0xEE;
@@ -440,7 +440,7 @@ king_line: {
          * square the piece left (the table at 055C: the step, 055D the
          * kinds that attack along it)? The first piece from the king:
          * the other side's, a slider of the kind. */
-        uint8_t side = get8(V_SIDE);
+        uint8_t side = STATE->side;
         uint8_t king = get8((side & 0x80) ? 0x67DE : 0x675E);
         uint16_t diffsq = (uint16_t)(((move >> 8) & 0xEE) - king);
         uint16_t line = (uint16_t)(0x055C + diffsq);
@@ -479,10 +479,10 @@ legal: {
              * other side's move in between can be taken back (1A51). */
             uint16_t between = get16((uint16_t)(hist - 4));
             if (!(between & 0x1111)) {
-                set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+                STATE->side = (uint8_t)((uint8_t)~STATE->side);
                 int back_too = move_possible(swap_bytes(between));
-                set8(V_SIDE, (uint8_t)~get8(V_SIDE));
-                set8(0x5A68, 0x02);
+                STATE->side = (uint8_t)((uint8_t)~STATE->side);
+                STATE->move_back = 0x02;
                 l->dx = back_too ? swap_bytes(between) : 0;
                 l->zf = !back_too;
                 l->ax = bp;
@@ -492,7 +492,7 @@ legal: {
         } else {
             flags16(l, (uint16_t)(back - get16((uint16_t)(hist - 6))), back < get16((uint16_t)(hist - 6)));
         }
-        set8(0x5A68, 0x02);             /* 1DF2 */
+        STATE->move_back = 0x02;             /* 1DF2 */
         l->ax = bp;
         return 2;
     }
@@ -542,7 +542,7 @@ king: {
 /* 1C5C */
 static uint16_t make_any(uint16_t entry, uint16_t move, struct left *l)
 {
-    if (get8(0x5A71) & 0x80)
+    if (STATE->last_flags & 0x80)
         return answer_check(entry, move, l);  /* in check */
     return play(entry, move, l);
 }

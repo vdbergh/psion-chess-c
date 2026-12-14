@@ -80,8 +80,8 @@ static uint16_t piece_values(uint16_t *dx)
         v = value_rows(&at, v, dx);
         v = (uint16_t)((v & 0xFF00) | data8(si++));
     } while (v != 0);
-    set16(0x5A62, 0);
-    set16(0x5A64, 0);
+    STATE->king_white = 0;
+    STATE->king_black = 0;
     for (int k = 0; k < 16; k++) {
         set16((uint16_t)(0x6200 + 2 * k), 0);
         set16((uint16_t)(0x62E0 + 2 * k), 0);

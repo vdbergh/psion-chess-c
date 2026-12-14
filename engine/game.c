@@ -136,12 +136,12 @@ static int game_over_wait(void)
     push(0x25A1);
     g.cx = 0x10;
     push(g.cx);
-    uint8_t mode = RB(0x5A6A);  /* ror al,1: CF the low bit */
+    uint8_t mode = STATE->mode;  /* ror al,1: CF the low bit */
     set_al(RB(0x675E));
     if (mode & 1) {
         call(0x0D49, 0x0D04);
         set_al(RB(0x67DE));
-    } else if (RB(0x5A72) & 0x80) {
+    } else if (STATE->side & 0x80) {
         set_al(RB(0x67DE));
     }
     call(0x0D49, 0x0D13);
@@ -171,7 +171,7 @@ static int key_at_once(void)
         /* 08DC: a new game. */
         GAME->two_player = (uint8_t)(GAME->two_player & 0x80);
         g.ax = 0;
-        uint8_t searching = RB(0x5A6B);
+        uint8_t searching = STATE->own_search;
         if (searching) {
             g.di = GAME->history_end;
             if (!(searching & 0x80))
@@ -187,7 +187,7 @@ static int key_at_once(void)
         return 1;
     }
     if (k == RB(0x4039)) {
-        uint8_t mode = RB(0x5A6A);
+        uint8_t mode = STATE->mode;
         if (mode == 0 || (mode & 0x80))
             psion_fault(0x08CD, "key not supported (quit)");
     }
@@ -238,7 +238,7 @@ static enum input promotion_prompt(void)
 {
     push(0x05FD);
     push(g.dx);
-    push(RW(0x5A7C));
+    push(STATE->search_time);
     push(g.ax);
     unselect();
     clear_text();
@@ -275,7 +275,7 @@ static enum input enter(void)
         flags8(al());
         return IN_RET;
     }
-    if (RB(0x5A6A))
+    if (STATE->mode)
         return none();
     set_al(RB(0x0352));
     if (al() & 0xC0)
@@ -346,7 +346,7 @@ static enum input input(uint8_t key)
     if (key_at_once())
         return IN_NEW;
     pop();
-    uint8_t mode = RB(0x5A6A);
+    uint8_t mode = STATE->mode;
     enum input in;
     if (mode & 0x80) {
         flags8(al());
@@ -454,9 +454,9 @@ static enum entry setup_mode(void)
     clear_line();
     unselect();
     GAME->shown = 2;
-    g.ax = RB(0x5A72);
+    g.ax = STATE->side;
     WW(0x7054, g.ax);
-    WB(0x5A6A, 3);
+    STATE->mode = 3;
     show_status();
     g.ax = 0;
     zero_flags();
@@ -469,7 +469,7 @@ static enum entry setup_changed(void)
 {
     WB(0x7055, 3);
     show_board();
-    WB(0x5A6A, 3);
+    STATE->mode = 3;
     set_al(0x80);
     pop();
     return E_25D4;
@@ -534,7 +534,7 @@ static enum entry illegal_position(void)
 {
     set_al(1);
     WB(0x7055, 1);
-    WB(0x5A6A, 1);
+    STATE->mode = 1;
     stack_reset();
     return E_2591;
 }
@@ -544,14 +544,14 @@ static enum entry illegal_position(void)
 static enum entry setup_done(void)
 {
     g.ax = RW(0x7054);
-    if (!ah() && !((al() ^ RB(0x5A72)) & 0x80)) {
-        WB(0x5A6A, 0);
+    if (!ah() && !((al() ^ STATE->side) & 0x80)) {
+        STATE->mode = 0;
         return E_2405;
     }
-    WB(0x5A6A, 0);
+    STATE->mode = 0;
     g.ax = RW(0x7054);
     GAME->user = (uint8_t)(al());
-    WB(0x5A72, al());
+    STATE->side = (uint8_t)(al());
     g.ax = (al() & 0x80) ? 0x15 : 0x14;
     GAME->ply = (uint16_t)(g.ax);
     if (!setup_board())
@@ -568,9 +568,9 @@ static enum entry setup_done(void)
     WW(0x7276, 0);
     WW(g.si, 0);
     WW(g.si + 2, 0);
-    WB(0x5A72, ~RB(0x5A72));
+    STATE->side = (uint8_t)(~STATE->side);
     call(0x1B1D, 0x26D6);
-    WB(0x5A72, ~RB(0x5A72));
+    STATE->side = (uint8_t)(~STATE->side);
     call(0x0E84, 0x26DD);
     return E_23FA;
 }
@@ -600,9 +600,9 @@ static enum entry take_back(void)
         return E_25D4;
     }
     GAME->shown = 2;
-    WW(0x5A74, g.di);
+    STATE->takeback_end = (uint16_t)(g.di);
     WB(0x7054, (uint8_t)g.dx);
-    WB(0x5A6A, 0);
+    STATE->mode = 0;
     g.ax = 0x7276;
     GAME->history_end = (uint16_t)(g.ax);
     g.ax = (uint16_t)(g.ax - g.di);
@@ -615,20 +615,20 @@ static enum entry take_back(void)
         g.si = (uint16_t)(g.si + 2);
     }
     GAME->ply = (uint16_t)(GAME->start_ply);
-    WB(0x5A72, GAME->start_side);
+    STATE->side = (uint8_t)(GAME->start_side);
     g.ax = 0;
-    WB(0x5A73, 0);
+    STATE->reversible = 0;
     g.di = 0x5A6E;
     push(g.di);
-    WW(0x5A6E, 0);
+    STATE->last_move = 0;
     WW(0x5A70, 0);
     g.di = 0x5A72;
     if (!setup_board())
         return illegal_position();
     g.si = pop();
-    WB(0x5A72, ~RB(0x5A72));
+    STATE->side = (uint8_t)(~STATE->side);
     call(0x1B1D, 0x27E5);
-    WB(0x5A72, ~RB(0x5A72));
+    STATE->side = (uint8_t)(~STATE->side);
     g.ax = pop();
     if (!g.ax) {
         unselect();
@@ -648,10 +648,10 @@ static enum entry take_back(void)
             WW(g.si, g.ax);
             g.dx = g.ax;
             g.ax = 0;
-            WW(0x5A82, 0);
+            STATE->entry_info = 0;
             call(0x1C5C, 0x2858);
             call(0x1B1D, 0x285B);
-            g.ax = (uint16_t)(GAME->history_end + 2 - RW(0x5A74));
+            g.ax = (uint16_t)(GAME->history_end + 2 - STATE->takeback_end);
             if (!g.ax) {
                 call(0x28D2, 0x2886);
                 replayed();
@@ -666,13 +666,13 @@ static enum entry take_back(void)
     WB(0x7146, 0);
     set_al(RB(0x7054));
     if (al() & 0x80) {
-        set_al((RB(0x5A72) & 0x80) ? 0 : 0xFF);
+        set_al((STATE->side & 0x80) ? 0 : 0xFF);
         GAME->user = (uint8_t)(al());
         call(0x2953, 0x28A9);
         show_board();
         return E_241D;
     }
-    set_al((RB(0x5A72) & 0x80) ? 0xFF : 0);
+    set_al((STATE->side & 0x80) ? 0xFF : 0);
     GAME->user = (uint8_t)(al());
     return E_2405;
 }
@@ -725,7 +725,7 @@ static int input_done(void)
     if (g.sf)
         return loop(E_2606);
     uint16_t di = 0x067F;
-    if (RB(0x5A6A) & 0x80) {
+    if (STATE->mode & 0x80) {
         GAME->two_player = (uint8_t)(GAME->two_player & 0x80);
         di = 0x0691;
     }
@@ -783,7 +783,7 @@ L23D1:
 L23FA:
     call(0x2937, 0x2400);
     set_al(0);
-    WB(0x5A73, 0);
+    STATE->reversible = 0;
 L2405:
     call(0x2953, 0x2408);
     show_board();
@@ -810,7 +810,7 @@ L241D:
     {
         /* Whose turn: Psion's if the side to move (5A72) is not the
          * user's (725B), unless in two-player mode (7262 = 80). */
-        set_al(RB(0x5A72));
+        set_al(STATE->side);
         uint16_t t = g.ax;
         g.ax = g.bx;
         g.bx = t;
@@ -825,9 +825,9 @@ L241D:
             goto L24A6;
     }
     /* Psion's turn. */
-    WB(0x5A7E, 0x46);
+    STATE->unused_5a7e = 0x46;
     set_al(0xFF);
-    WB(0x5A6B, 0xFF);
+    STATE->own_search = 0xFF;
     WB(0x713F, 0xFF);
     show_thinking();
     return PSION_GAME_SEARCH;
@@ -856,7 +856,7 @@ L244D:
     goto L241D;
 L247A:
     /* No move. */
-    if (!(RB(0x5A67) & 3)) {
+    if (!(STATE->step & 3)) {
         show_message_0C();
         GAME->user = (uint8_t)(~GAME->user);
         goto L240E;
@@ -867,12 +867,12 @@ L248E:
     /* The user has no legal move: mate (80) or stalemate (81). */
     set_al(0x80);
 L2490:
-    if (!(RB(0x5A71) & 0x80))
+    if (!(STATE->last_flags & 0x80))
         g.ax++;
 L2498:
     /* The game is over. */
-    WB(0x5A6A, al());
-    WB(0x5A6B, 0);
+    STATE->mode = (uint8_t)(al());
+    STATE->own_search = 0;
     unselect();
     goto L2591;
 L24A6:
@@ -884,7 +884,7 @@ L24AD:
         goto L24A6;
     /* The user's turn: the legal moves (list at 7C32), then the move
      * expected (70A4) or the book's: the hint (7C34). */
-    WB(0x5A6B, 0);
+    STATE->own_search = 0;
     show_status();
     LIST_BASE(2) = 0x7C32;
     call(0x30B0, 0x24C2);
@@ -934,7 +934,7 @@ L2594:
     show_status();
 L2597:
     /* The input loop: the next key. */
-    set_al(RB(0x5A6A));
+    set_al(STATE->mode);
     flags8(al());
     if (g.sf)
         return game_over_wait();
@@ -984,7 +984,7 @@ static int key(uint8_t k)
         /* 25F5 */
         if (g.zf)
             return state = loop(E_25ED);
-        WB(0x5A6A, 3);
+        STATE->mode = 3;
         g.di = 0x06BC;
         if (!g.sf)
             return state = dispatch(g.di);
@@ -1137,7 +1137,7 @@ void psion_game_set_level(uint8_t level) { GAME->level = (uint8_t)(level); }
 int psion_game_easy_on(void) { return GAME->easy != 0; }
 int psion_game_two_player_on(void) { return GAME->two_player == 0x80; }
 uint16_t psion_game_ply(void) { return GAME->ply; }
-uint8_t psion_game_iteration(void) { return RB(0x5A67); }
+uint8_t psion_game_iteration(void) { return STATE->step; }
 
 uint8_t psion_game_square(int file, int rank)
 {
@@ -1152,15 +1152,15 @@ void psion_game_add_random(uint16_t n)
 void psion_game_move_now(void)
 {
     GAME->two_player = 0;
-    WB(0x5A6D, 1);
+    STATE->time_up = 1;
 }
 
 void psion_game_set_times(uint16_t target, uint16_t limit, uint16_t spent)
 {
-    WW(0x5A78, target);
-    WW(0x5A7A, limit);
+    STATE->time_normal = (uint16_t)(target);
+    STATE->time_most = (uint16_t)(limit);
     WW(0x713C, spent);
-    WW(0x5A7C, 0);
+    STATE->search_time = 0;
 }
 
 /* 0B7B, Psion's clock, once per Psion's second (in Psion, from the timer
@@ -1173,10 +1173,10 @@ void psion_game_clock_tick(void)
 {
     if (!RB(0x713F))
         return;
-    set_search_time((uint16_t)(RW(0x5A7C) + 1));
-    if ((RB(0x5A6B) & 0x80) && RW(0x5A7C) == RW(0x5A7A) &&
-        !(RB(0x5A67) & 0x80) && GAME->level != 0x0D)
-        WB(0x5A6D, 1);
+    set_search_time((uint16_t)(STATE->search_time + 1));
+    if ((STATE->own_search & 0x80) && STATE->search_time == STATE->time_most &&
+        !(STATE->step & 0x80) && GAME->level != 0x0D)
+        STATE->time_up = 1;
 }
 
 /* 0632: the keyboard poll of the search. The adapter gives only MOVE-NOW
@@ -1197,14 +1197,14 @@ void search_keyboard(struct psion_regs *r)
     if (k == RB(0x403C) || k == RB(0x4039) || k == RB(0x403A) ||
         k == RB(0x4054) || k == RB(0x4055))
         psion_fault(0x0861, "key not supported in a search");
-    if (RB(0x5A6D))
+    if (STATE->time_up)
         return;
-    if (!(RB(0x5A6B) & 0x80))
+    if (!(STATE->own_search & 0x80))
         psion_fault(0x0678, "a key while Psion ponders is not supported");
     if (k == RB(0x4047) || k == RB(0x4051))
         psion_fault(0x064B, "key not supported in a search");
     if (k == RB(0x403D)) {
         GAME->two_player = 0;
-        WB(0x5A6D, 1);
+        STATE->time_up = 1;
     }
 }
