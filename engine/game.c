@@ -1036,14 +1036,15 @@ static int key(uint8_t k)
                 break;
         }
         set_al(RB(g.di + 4));
+        /* 078B: the move with the piece's bits in its from-square, made
+         * once from the first of the move's entries; then down the list
+         * to the entry that is that move (079B jumps back to the
+         * compare, not to the making). */
         g.di = g.dx;
-        for (;;) {
-            g.bx = ml16(g.di);
-            set_bh((uint8_t)(((g.bx >> 8) & 0xEE) | al()));
-            if (g.bx == ml16(g.di))
-                break;
+        g.bx = ml16(g.di);
+        set_bh((uint8_t)(((g.bx >> 8) & 0xEE) | al()));
+        while (g.bx != ml16(g.di))
             g.di = (uint16_t)(g.di - 4);
-        }
         g.dx = g.di;
         pop();
         in = move_found();

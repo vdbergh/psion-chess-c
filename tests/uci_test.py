@@ -900,6 +900,22 @@ class UciTest(unittest.TestCase):
             'h7g8n', 'f6g8', 'a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7',
             'a6a7', 'b7c6', 'a7b8q'], timeout=60)
 
+    def test_promotion_each_piece(self):
+        """The GUI's promotion to each piece, where the move list holds
+        other moves before the promotion's entries: Psion finds the entry
+        with the piece (v4.2 picked another move: "Psion does not accept
+        d7d8r", bestmove 0000, in a CCRL gauntlet game). Black takes the
+        new piece."""
+        e = self.engine
+        fen = '8/3Pk3/5p1p/1nNpp1p1/1p4P1/1P3P2/1P3K1P/8 w - - 1 38'
+        for piece in 'qrbn':
+            e.send('position fen %s moves d7d8%s' % (fen, piece))
+            e.send('go depth 3')
+            line, before = e.expect('bestmove', 30)
+            self.assertFalse([l for l in before if 'does not accept' in l],
+                             before)
+            self.assertEqual(line.split()[1], 'e7d8', (piece, line))
+
     def test_go_depth_nodes(self):
         """go depth and go nodes, alone and with movetime: the first limit
         reached ends the search."""
