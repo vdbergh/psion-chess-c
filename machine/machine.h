@@ -34,6 +34,17 @@ void psion_access(uint16_t a, int write);
 #define PSION_ACC(a, w) ((void)0)
 #endif
 
+/* With -DPSION_ACCESS_SITES, every access is reported with its size, the
+ * value written, and (by the function, which must not be inlined) the
+ * call site: for the map of the data (tools/datamap.py, adapter/
+ * tracer.c). */
+#ifdef PSION_ACCESS_SITES
+void psion_access_site(uint16_t a, int write, int size, uint16_t value);
+#define PSION_SITE(a, w, n, v) psion_access_site((a), (w), (n), (v))
+#else
+#define PSION_SITE(a, w, n, v) ((void)0)
+#endif
+
 /* With -DPSION_WATCH, every write by the engine to DS:5A67..7161 is
  * reported after it is done (for the adapter's analysis: the iteration
  * counter, the search board, the ply counter, the root window and the
@@ -57,6 +68,7 @@ void psion_watch_restore(void);
 static inline uint8_t psion_rb(uint16_t a)
 {
     PSION_ACC(a, 0);
+    PSION_SITE(a, 0, 1, 0);
     return psion_mem[a];
 }
 
@@ -64,12 +76,14 @@ static inline uint16_t psion_rw(uint16_t a)
 {
     PSION_ACC(a, 0);
     PSION_ACC((uint16_t)(a + 1), 0);
+    PSION_SITE(a, 0, 2, 0);
     return (uint16_t)(psion_mem[a] | (psion_mem[(uint16_t)(a + 1)] << 8));
 }
 
 static inline void psion_wb(uint16_t a, uint8_t v)
 {
     PSION_ACC(a, 1);
+    PSION_SITE(a, 1, 1, v);
     psion_mem[a] = v;
     PSION_WAT(a, 1);
 }
@@ -78,6 +92,7 @@ static inline void psion_ww(uint16_t a, uint16_t v)
 {
     PSION_ACC(a, 1);
     PSION_ACC((uint16_t)(a + 1), 1);
+    PSION_SITE(a, 1, 2, v);
     psion_mem[a] = (uint8_t)v;
     psion_mem[(uint16_t)(a + 1)] = (uint8_t)(v >> 8);
     PSION_WAT(a, 2);

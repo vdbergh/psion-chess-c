@@ -13,4 +13,5 @@ tests/unit/psionfiles_test.tmp/
 __pycache__/
 psion.exe
 build-windows/
+build-datamap/
 data/

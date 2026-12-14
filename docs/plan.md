@@ -338,7 +338,11 @@ check, and are not in the source.
      replay, and its dispatch (`psion_call()`) for the routines that
      keep Lang's registers. The segment at each search start is the
      same as before but for the dead stack below SP.
-   - Then the data itself, structure by structure.
+   - Then the data itself, structure by structure. First the analysis:
+     [data.md](data.md) (a map of the segment from a trace of every
+     access, the addresses stored as data, the shared memory, what the
+     adapter reads, a first proposal and an order of work). *Draft*
+     (2026-12-14).
 
 ## Open questions
 
