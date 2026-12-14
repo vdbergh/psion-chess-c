@@ -98,20 +98,9 @@ HANDWRITTEN = {
     0x4373: ("psion_origin_square", "ret"),
     0x1C5C: ("psion_make", "search"),
     0x1FB8: ("psion_unmake", "search"),
-    0x1633: ("psion_ply_evaluate", "ret", "bx dx si bp sp zf sf"),
-    0x1821: ("psion_ply_quiescence", "ret", "bx dx si bp sp zf sf"),
-    0x186D: ("psion_ply_quiescence_checks", "ret", "bx dx si bp sp zf sf"),
-    0x1895: ("psion_ply_margin_5", "ret", "bx dx si bp sp zf sf"),
-    0x18DA: ("psion_ply_margin_8", "ret", "bx dx si bp sp zf sf"),
-    0x18FC: ("psion_ply_margin_23", "ret", "bx dx si bp sp zf sf"),
-    0x1919: ("psion_ply_margin_44", "ret", "bx dx si bp sp zf sf"),
-    0x1934: ("psion_ply_margin_96", "ret", "bx dx si bp sp zf sf"),
     0x0D92: ("psion_subsearch", "search"),
     0x1267: ("psion_iteration_search", "search"),
     0x0FFD: ("psion_search_driver", "search"),
-    0x175A: ("psion_ply_budget_4", "search"),
-    0x1778: ("psion_ply_budget", "search"),
-    0x1796: ("psion_ply_mate", "search"),
 }
 
 

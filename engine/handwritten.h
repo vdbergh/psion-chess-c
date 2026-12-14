@@ -191,27 +191,27 @@ void psion_search_reset(void);
 uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
 uint32_t psion_unmake(struct psion_regs *r);             /* 1FB8 */
 
-/* engine/plies.c: the per-ply routines that return normally. */
-uint32_t psion_ply_evaluate(struct psion_regs *r);       /* 1633 */
-uint32_t psion_ply_quiescence(struct psion_regs *r);     /* 1821 */
-uint32_t psion_ply_quiescence_checks(struct psion_regs *r);/* 186D */
-uint32_t psion_ply_margin_5(struct psion_regs *r);       /* 1895 */
-uint32_t psion_ply_margin_8(struct psion_regs *r);       /* 18DA */
-uint32_t psion_ply_margin_23(struct psion_regs *r);      /* 18FC */
-uint32_t psion_ply_margin_44(struct psion_regs *r);      /* 1919 */
-uint32_t psion_ply_margin_96(struct psion_regs *r);      /* 1934 */
-/* The routines above at their entry + 3 (the evaluation done): the
- * function for the address, or 0. */
-uint32_t (*psion_ply_after_evaluation(uint16_t at))(struct psion_regs *);
+/* engine/plies.c: the per-ply routines (the table at 5A92+ply). What
+ * they read: the move's entry and the evaluation's results as 2974
+ * leaves them, the ply's bound (the one below) and where its own is
+ * kept. Their decision: the move is done, to be searched deeper, or a
+ * cutoff; or (1799, engine/search.c) a mate: at the root, or below. */
+struct ply_eval {
+    uint16_t entry;     /* SI: the move's entry in its list */
+    uint16_t score;     /* BP: the evaluation, for the side that moved */
+    uint16_t before;    /* CX: the score before the threats */
+    uint16_t threats;   /* DI: the score with the threats */
+    uint16_t bound;     /* DX: the bound below the ply */
+    uint16_t bound_at;  /* BX: the ply's own bound is the word there */
+};
+enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF, PLY_MATE_ROOT, PLY_MATE };
+int ply_decide(uint16_t at, struct ply_eval *p, enum ply_decision *d);
 
 /* engine/search.c: the search (not checked call by call; see
  * tests/handdiff.sh). */
 uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
 uint32_t psion_iteration_search(struct psion_regs *r);   /* 1267 */
 uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
-uint32_t psion_ply_budget_4(struct psion_regs *r);       /* 175A */
-uint32_t psion_ply_budget(struct psion_regs *r);         /* 1778 */
-uint32_t psion_ply_mate(struct psion_regs *r);           /* 1796 */
 
 /* engine/setup.c: the set-up of the evaluation before a search. */
 uint32_t psion_setup(struct psion_regs *r);              /* 3679 */

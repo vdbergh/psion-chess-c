@@ -27,31 +27,15 @@
  *   1919  a margin of 44 against it, or the score before the threats more
  *   1934  a margin of 96, likewise
  *
- * The decisions are plain C (struct ply_eval in, enum ply_decision out).
- * Each routine's entry (psion_ply_*) adapts them to Lang's registers, for
- * the search and the check of each call: the decision in ZF/SF (and AL),
- * the score in BP; the registers the search reads after (BX, DX, SI, BP)
- * are Lang's. Each routine's entry + 3 skips the evaluation (the search
- * uses it at 155B when it has evaluated already):
- * psion_ply_after_evaluation.
+ * The decisions are plain C (struct ply_eval in, enum ply_decision out,
+ * engine/handwritten.h); ply_decide() takes a routine by its address at
+ * its entry + 3 (the evaluation done). The search (engine/search.c,
+ * ply_step) evaluates first for the routines at their entry, and has the
+ * routines that can end a ply's search (175A, 1778, 1796).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
 #include "psion_vars.h"
-
-enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF };
-
-/* What the per-ply routines read: the move's entry and the evaluation's
- * results as 2974 leaves them (BP, CX, DI), the ply's bound (DX: the one
- * below) and where its own is kept (BX). */
-struct ply_eval {
-    uint16_t entry;     /* SI: the move's entry in its list */
-    uint16_t score;     /* BP: the evaluation, for the side that moved */
-    uint16_t before;    /* CX: the score before the threats */
-    uint16_t threats;   /* DI: the score with the threats */
-    uint16_t bound;     /* DX: the bound below the ply */
-    uint16_t bound_at;  /* BX: the ply's own bound is the word there */
-};
 
 static uint8_t move_flags(const struct ply_eval *p) { return get8((uint16_t)(p->entry + 3)); }
 
@@ -227,67 +211,19 @@ static enum ply_decision deeper(struct ply_eval *p)
     return PLY_DEEPER;
 }
 
-/* --- Lang's registers -------------------------------------------- */
-
-static struct ply_eval from_regs(const struct psion_regs *r)
-{
-    struct ply_eval p = { r->si, r->bp, r->cx, r->di, r->dx, r->bx };
-    return p;
-}
-
-/* The decision in the flags (and AL), the score in BP. */
-static uint32_t to_regs(struct psion_regs *r, const struct ply_eval *p, enum ply_decision d)
-{
-    r->bp = p->score;
-    uint8_t al = d == PLY_DONE ? 0 : d == PLY_DEEPER ? 1 : 0x80;
-    r->ax = (uint16_t)((r->ax & 0xFF00) | al);
-    r->zf = d == PLY_DONE;
-    r->sf = d == PLY_CUTOFF;
-    r->cf = 0;
-    r->pf = psion_parity[al];
-    return HAND_RET;
-}
-
-static uint32_t run(struct psion_regs *r, enum ply_decision (*decide)(struct ply_eval *))
-{
-    struct ply_eval p = from_regs(r);
-    return to_regs(r, &p, decide(&p));
-}
-
-/* call 2974 */
-static void evaluate(struct psion_regs *r)
-{
-    if (psion_evaluate(r) != HAND_RET)
-        psion_fault(0x2974, "2974 returned elsewhere");
-}
-
-#define PLY_ENTRY(name, decide) \
-    uint32_t name(struct psion_regs *r) { evaluate(r); return run(r, decide); } \
-    static uint32_t name##_evaluated(struct psion_regs *r) { return run(r, decide); }
-
-PLY_ENTRY(psion_ply_evaluate, deeper)                     /* 1633 */
-PLY_ENTRY(psion_ply_quiescence, quiescence)               /* 1821 */
-PLY_ENTRY(psion_ply_quiescence_checks, quiescence_checks) /* 186D */
-PLY_ENTRY(psion_ply_margin_5, margin_5)                   /* 1895 */
-PLY_ENTRY(psion_ply_margin_8, margin_8)                   /* 18DA */
-PLY_ENTRY(psion_ply_margin_23, margin_23)                 /* 18FC */
-PLY_ENTRY(psion_ply_margin_44, margin_44)                 /* 1919 */
-PLY_ENTRY(psion_ply_margin_96, margin_96)                 /* 1934 */
-
-/* The routines at their entry + 3, the evaluation done (the search calls
- * them so at 155B): the address's routine, or 0 if it is not one of
- * these. */
-uint32_t (*psion_ply_after_evaluation(uint16_t at))(struct psion_regs *)
+/* The routine at its entry + 3 (the evaluation done): its decision on
+ * p (the score as it leaves it), or 0 if `at` is not one of these. */
+int ply_decide(uint16_t at, struct ply_eval *p, enum ply_decision *d)
 {
     switch (at) {
-    case 0x1636: return psion_ply_evaluate_evaluated;
-    case 0x1824: return psion_ply_quiescence_evaluated;
-    case 0x1870: return psion_ply_quiescence_checks_evaluated;
-    case 0x1898: return psion_ply_margin_5_evaluated;
-    case 0x18DD: return psion_ply_margin_8_evaluated;
-    case 0x18FF: return psion_ply_margin_23_evaluated;
-    case 0x191C: return psion_ply_margin_44_evaluated;
-    case 0x1937: return psion_ply_margin_96_evaluated;
+    case 0x1636: *d = deeper(p); return 1;
+    case 0x1824: *d = quiescence(p); return 1;
+    case 0x1870: *d = quiescence_checks(p); return 1;
+    case 0x1898: *d = margin_5(p); return 1;
+    case 0x18DD: *d = margin_8(p); return 1;
+    case 0x18FF: *d = margin_23(p); return 1;
+    case 0x191C: *d = margin_44(p); return 1;
+    case 0x1937: *d = margin_96(p); return 1;
     }
     return 0;
 }

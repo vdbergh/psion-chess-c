@@ -67,6 +67,9 @@ static void call(struct psion_regs *r, uint16_t entry, uint16_t ret)
 #define SUB_LIST_END 0x0408
 #define SUB_MOVES    10
 
+static enum ply_decision ply_step(struct psion_regs *r, uint16_t at, uint16_t entry,
+                                  struct ply_eval *p);
+
 /* 0D92 */
 uint32_t psion_subsearch(struct psion_regs *r)
 {
@@ -83,9 +86,12 @@ uint32_t psion_subsearch(struct psion_regs *r)
             WW(r->si, 1);               /* 0DA7: illegal */
             continue;
         }
-        r->di = (uint16_t)(0x5A92 + get16(0x7076));
-        call(r, RW(r->di), 0x0DC3);
-        int done = r->zf, cutoff = r->sf;
+        struct ply_eval p;
+        enum ply_decision d = ply_step(r, get16((uint16_t)(0x5A92 + get16(0x7076))), r->si, &p);
+        if (d == PLY_MATE_ROOT || d == PLY_MATE)
+            psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
+        int done = d == PLY_DONE, cutoff = d == PLY_CUTOFF;
+        r->bp = p.score;
         call(r, 0x1FB8, done ? 0x0DA5 : cutoff ? 0x0D9C : 0x0DCA);
         if (done) {
             r->bp = 1;                  /* 0DA2: done with it */
@@ -191,7 +197,6 @@ static void xchg(uint16_t *a, uint16_t *b)
     *b = t;
 }
 
-static uint8_t log8(struct psion_regs *r, uint8_t res) { flags8(r, res, 0); return res; }
 
 /* A near call that may end elsewhere (a per-ply routine's non-local
  * exit, after which the lifted code has gone on): then pass it up. */
@@ -241,146 +246,100 @@ static uint32_t pop_frame(struct psion_regs *r, uint16_t ret)
     return psion_lifted_call_res(0x1FB8, ret, r);
 }
 
-/* The per-ply routines that can leave into the search (175A, 1778,
- * 1796; 1731..1757, 1799..17BB): a score beyond DX is a cutoff (1754);
- * else, for a check (bits C0h of the move's fourth byte, odd), whether
- * the side in check has a reply (206B): if not, a mate: the bound and
- * the line (17BC), the move unmade, and the search goes on at 14BA (at
- * the root) or at 1470 (below), the routine's return address dropped
- * (HAND_JUMP | 14BA or 1470). Else 17BC, the new bound. */
-/* 17BC with CL = 0: the new bound (BX the ply's bound), and the move
- * done (ZF). */
-static uint32_t bound_done(struct psion_regs *r)
+/* The per-ply routines that can end the search of a ply (175A, 1778,
+ * 1796; 1731..1757, 1799..17BB). 1799: a score beyond the bound below
+ * is a cutoff (1754); else, for a check (bits C0h of the move's fourth
+ * byte, 80h), whether the side in check has a reply (206B): if not, a
+ * mate: the bound and the line (17BC); the search unmakes the move and
+ * goes on at 14BA (at the root) or at 1470 (below). Else 17BC, the new
+ * bound, and the move is done. */
+static enum ply_decision ply_1799(struct ply_eval *p)
 {
-    r->bp = new_bound(r->bp, r->bx, r->si);
-    r->zf = 1;
-    r->sf = 0;
-    return HAND_RET;
-}
-
-static uint32_t ply_1799(struct psion_regs *r)
-{
-    r->bp = (uint16_t)-r->bp;
-    if (r->bp <= r->dx) {
-        /* 1754: a cutoff (SF) */
-        set_lo(&r->ax, log8(r, (uint8_t)(lo(r->ax) | 0x80)));
-        return HAND_RET;
+    p->score = (uint16_t)-p->score;
+    if (p->score <= p->bound)
+        return PLY_CUTOFF;              /* 1754 */
+    if ((get8((uint16_t)(p->entry + 3)) & 0xC0) == 0x80) {
+        /* A check (not a capture): has the other side a reply? */
+        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+        uint16_t reply = check_reply(p->entry);
+        set8(V_SIDE, (uint8_t)~get8(V_SIDE));
+        if (!reply) {
+            /* 173B: no reply: mate. The bound from the ply (17BC
+             * negates it: the mate's score). */
+            uint16_t ply = get16(0x7076);
+            p->score = new_bound(ply, p->bound_at, p->entry);
+            return (uint8_t)ply == 2 ? PLY_MATE_ROOT : PLY_MATE;
+        }
     }
-    if ((RB(r->si + 3) & 0xC0) != 0x80)
-        return bound_done(r);
-    /* A check (not a capture): has the other side a reply (206B)? */
-    set8(V_SIDE, (uint8_t)~get8(V_SIDE));
-    uint16_t reply = check_reply(r->si);
-    set8(V_SIDE, (uint8_t)~get8(V_SIDE));
-    if (reply)
-        return bound_done(r);
-    /* 173B: no reply: mate. The bound from the ply (17BC negates it:
-     * the mate's score), the move unmade; at the root a new best move
-     * (14BA), else the ply is done (1470). */
-    uint16_t ply = RW(0x7076);
-    r->ax = r->bp;
-    r->bp = ply;
-    if ((uint8_t)ply == 2) {
-        r->bp = new_bound(r->bp, r->bx, r->si);
-        psion_lifted_call(0x1FB8, 0x1738, r);
-        return HAND_JUMP | 0x14BA;
-    }
-    r->bp = new_bound(r->bp, r->bx, r->si);
-    psion_lifted_call(0x1FB8, 0x174E, r);
-    r->si = (uint16_t)(r->si - 4);
-    return HAND_JUMP | 0x1470;
+    p->score = new_bound(p->score, p->bound_at, p->entry);
+    return PLY_DONE;
 }
 
 /* 175D, 177B: by the depth budget (714C): one less after the move, two
  * for a check or a special move (as going down, 12E3), and 4 more at
  * 175D: while it lasts 1799, else the quiescence (1824). */
-static uint32_t ply_budget(struct psion_regs *r, int add4)
+static enum ply_decision ply_budget(struct ply_eval *p, int add4)
 {
-    uint8_t flags = RB(r->si + 3);
+    uint8_t flags = get8((uint16_t)(p->entry + 3));
     uint8_t budget = get8(V_BUDGET);
     if (flags & 0xA0)
-        budget = (uint8_t)(budget - (((flags & 0x80) || (RB(r->si) & 0x01)) ? 2 : 1));
+        budget = (uint8_t)(budget - (((flags & 0x80) || (get8(p->entry) & 0x01)) ? 2 : 1));
     if (add4)
         budget = (uint8_t)(budget + 4);
-    set_lo(&r->ax, budget);
     if (!(budget & 0x80))
-        return ply_1799(r);
-    return psion_ply_after_evaluation(0x1824)(r);
+        return ply_1799(p);
+    enum ply_decision d;
+    ply_decide(0x1824, p, &d);
+    return d;
 }
 
-static void evaluate(struct psion_regs *r, uint16_t ret)
+/* The evaluation after the move at `entry` (2974, through its entry:
+ * checked at each call), its results into p. */
+static void evaluate_move(struct psion_regs *r, uint16_t entry, struct ply_eval *p)
 {
-    psion_lifted_call(0x2974, ret, r);
+    uint16_t si = r->si;
+    r->si = entry;
+    psion_lifted_call(0x2974, 0x1636, r);
+    r->si = si;
+    p->entry = entry;
+    p->score = r->bp;
+    p->before = r->cx;
+    p->threats = r->di;
+    p->bound = r->dx;
+    p->bound_at = r->bx;
 }
 
-/* 175A */
-uint32_t psion_ply_budget_4(struct psion_regs *r)
+/* The ply's routine `at` (the word at 5A92 + ply, or 3 more: the
+ * evaluation done, in p) after the move at `entry`: its decision, and
+ * the score as it leaves it in p. */
+static enum ply_decision ply_step(struct psion_regs *r, uint16_t at, uint16_t entry,
+                                  struct ply_eval *p)
 {
-    evaluate(r, 0x175D);
-    return ply_budget(r, 1);
-}
-
-/* 1778 */
-uint32_t psion_ply_budget(struct psion_regs *r)
-{
-    evaluate(r, 0x177B);
-    return ply_budget(r, 0);
-}
-
-/* 1796 */
-uint32_t psion_ply_mate(struct psion_regs *r)
-{
-    evaluate(r, 0x1799);
-    return ply_1799(r);
-}
-
-/* A call of the ply's routine at entry (or at entry + 3), returning to
- * ret: the hand-written routines directly (the + 3 ones and those that
- * can leave into the search), the others through their wrappers. */
-static uint32_t per_ply(struct psion_regs *r, uint16_t entry, uint16_t ret)
-{
-    uint32_t res = 0;
-    uint32_t (*f)(struct psion_regs *) = 0;
-    switch (entry) {
-    case 0x175A: f = psion_ply_budget_4; break;
-    case 0x175D: res = ply_budget(r, 1); break;
-    case 0x1778: f = psion_ply_budget; break;
-    case 0x177B: res = ply_budget(r, 0); break;
-    case 0x1796: f = psion_ply_mate; break;
-    case 0x1799: f = ply_1799; break;
-    case 0x1706:
-    case 0x1754:
-        /* The routines of the iterations of the even steps (1706..1757),
-         * which the UCI program's levels never use: they have a move
-         * loop of their own, with Lang's frames on the machine stack. */
-        psion_fault(entry, "search: the even steps' per-ply routines are not supported");
-        return 0;
-    default: f = psion_ply_after_evaluation(entry);
+    switch (at) {
+    case 0x1633: case 0x1821: case 0x186D: case 0x1895: case 0x18DA:
+    case 0x18FC: case 0x1919: case 0x1934: case 0x175A: case 0x1778:
+    case 0x1796:
+        evaluate_move(r, entry, p);
+        at = (uint16_t)(at + 3);
+        break;
     }
-    if (res == 0) {
-        if (!f)
-            return psion_lifted_call_res(entry, ret, r);
-        res = f(r);
+    switch (at) {
+    case 0x175D:
+        return ply_budget(p, 1);
+    case 0x177B:
+        return ply_budget(p, 0);
+    case 0x1799:
+        return ply_1799(p);
     }
-    return res == HAND_RET ? ret : res;
+    enum ply_decision d;
+    if (!ply_decide(at, p, &d))
+        /* The routines of the iterations of the even steps (1706..1757,
+         * 163A), which the UCI program's levels never use: they have a
+         * move loop of their own, with Lang's frames on the machine
+         * stack. */
+        psion_fault(at, "search: the even steps' per-ply routines are not supported");
+    return d;
 }
-
-/* The per-ply routine's decision (engine/plies.c): the move is done, to
- * be searched deeper, or a cutoff. */
-enum { PLY_DONE, PLY_DEEPER, PLY_CUTOFF };
-
-/* A call of the ply's routine in the loop, its decision into d; its exits
- * (a mate found, 173B) are jumps there. */
-#define PER_PLY(entry, ret, d) do { \
-        uint32_t res_ = per_ply(r, (uint16_t)(entry), (ret)); \
-        if (res_ == (HAND_JUMP | 0x14BA)) \
-            goto L_14BA; \
-        if (res_ == (HAND_JUMP | 0x1470)) \
-            goto L_1470; \
-        if (res_ != (ret)) \
-            return res_; \
-        d = r->zf ? PLY_DONE : r->sf ? PLY_CUTOFF : PLY_DEEPER; \
-    } while (0)
 
 /* The phase of a ply's moves, in the fourth byte of its list's head:
  * the recapture being tried (then the killer), the killer (then the
@@ -461,7 +420,8 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
  * The frames and the undo blocks stay on the machine stack. */
 uint32_t psion_iteration_search(struct psion_regs *r)
 {
-    int decision;
+    enum ply_decision decision = PLY_DONE;
+    struct ply_eval ply = { 0, 0, 0, 0, 0, 0 };
     goto L_1267;
 L_1247:
     /* A repetition (41B5): the move unmade, scored as a draw (143B). */
@@ -651,11 +611,11 @@ L_13C5:
     if (get8(0x7076) > get8(0x5A66))
         goto L_1511;
     {
-        uint16_t made = r->bp;
-        r->di = (uint16_t)(0x5A92 + get16(0x7076));
-        PER_PLY(RW(r->di), 0x13DB, decision);
-        r->bp = made;
+        struct ply_eval p;
+        decision = ply_step(r, get16((uint16_t)(0x5A92 + get16(0x7076))), r->si, &p);
     }
+    if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
+        goto L_mate;
     if (decision == PLY_DONE)
         goto L_13E6;
     if (decision == PLY_CUTOFF)
@@ -819,16 +779,29 @@ L_1511:
         goto L_14FE;
     if (r->bp & 0x8000)
         goto L_1530;
-    r->di = (uint16_t)(0x5A92 + get16(0x7076));
-    PER_PLY(RW(r->di), 0x1520, decision);
+    decision = ply_step(r, get16((uint16_t)(0x5A92 + get16(0x7076))), r->si, &ply);
 L_1520:
+    if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
+        goto L_mate;
     if (decision == PLY_DONE)
         goto L_14FB;
     if (decision == PLY_CUTOFF)
         goto L_14C7;
+    /* Deeper: the bound below the next ply (the routine's ply's bound,
+     * at bound_at + 2), and down. */
     r->ax = RW(0x7076);
+    r->bx = ply.bound_at;
+    r->dx = ply.bound;
     WW(r->bx + 2, r->dx);
     goto L_12E3;
+L_mate:
+    /* A mate (1799, 173B): the move unmade; at the root a new best
+     * move, else the ply is done (the list from the move before). */
+    CALL(0x1FB8, 0x1738);
+    if (decision == PLY_MATE_ROOT)
+        goto L_14BA;
+    r->si = (uint16_t)(r->si - 4);
+    goto L_1470;
 L_1530:
     /* A move back: skipped when the ply's bound is negative (as 1255),
      * a draw if it repeats (1247); else evaluated (a score at or
@@ -838,14 +811,15 @@ L_1530:
         goto L_14FB;
     if (psion_repeats())
         goto L_1247;
-    CALL(0x2974, 0x1544);
-    if (r->bp & 0x8000) {
-        r->bp = 0x8000;
-        r->cx = 0x8000;
+    evaluate_move(r, r->si, &ply);
+    if (ply.score & 0x8000) {
+        ply.score = 0x8000;
+        ply.before = 0x8000;
     }
-    r->di = (uint16_t)(0x5A92 + get16(0x7076));
-    r->ax = (uint16_t)(RW(r->di) + 3);
-    PER_PLY(r->ax, 0x155D, decision);
+    /* (Lang's DI, the routine's "score with the threats", is the table's
+     * address here.) */
+    ply.threats = (uint16_t)(0x5A92 + get16(0x7076));
+    decision = ply_step(r, (uint16_t)(get16(ply.threats) + 3), r->si, &ply);
     goto L_1520;
 }
 
