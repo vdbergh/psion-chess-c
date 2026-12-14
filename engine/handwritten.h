@@ -42,6 +42,10 @@ void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
 uint32_t psion_lifted_call_res(uint16_t entry, uint16_t ret, struct psion_regs *r);
 
 /* engine/movegen.c */
+/* 30B4: the moves of the side to move but skip1 and skip2 into the ply's
+ * list (7076/7078), Lang's SP at `stack` (a word below it is used);
+ * returns the top of the list. */
+uint16_t gen_moves_except(uint16_t skip1, uint16_t skip2, uint16_t stack);
 uint32_t psion_gen_moves(struct psion_regs *r);          /* 30B0 */
 uint32_t psion_gen_moves_except(struct psion_regs *r);   /* 30B4 */
 
@@ -188,6 +192,13 @@ void psion_stack_reset(void);
 void psion_search_reset(void);
 
 /* engine/makemove.c: make and unmake. */
+/* 1C5C: make the move at `entry` in the move list (`move` its word):
+ * 0 if illegal (taken back), 2, or FF02h/0002h for a move back (see
+ * makemove.c); *bx what Lang's code leaves in BX. */
+uint16_t make_move(uint16_t entry, uint16_t move, uint16_t *bx);
+/* 1FB8: unmake the last move made; returns what Lang's code leaves in
+ * BX. */
+uint16_t unmake_move(void);
 uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
 uint32_t psion_unmake(struct psion_regs *r);             /* 1FB8 */
 

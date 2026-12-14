@@ -334,14 +334,19 @@ static uint16_t king(struct gen *g, uint16_t slot, uint16_t attacks)
     return cx;
 }
 
-/* 30B4: generate the moves, leaving out BP and AX (kept at 6FC). */
-uint32_t psion_gen_moves_except(struct psion_regs *r)
+/* What Lang's registers are left with (for the lifted callers). */
+struct gen_left {
+    uint16_t ax, bx, cx, dx, di;
+};
+
+/* 30B4: generate the moves, leaving out skip1 and skip2 (Lang's BP and
+ * AX; skip2 kept at 6FC), Lang's SP at `stack`. Returns the top of the
+ * list (SI). */
+static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct gen_left *l)
 {
     struct gen g;
-    if (r->df)
-        psion_fault(0x30B4, "move generator with the direction flag set");
-    g.skip1 = r->bp;
-    WW(0x06FC, r->ax);
+    g.skip1 = skip1;
+    WW(0x06FC, skip2);
 
     /* The ply's base, and SP pointed at it (the old SP, after a push of
      * where the next ply's base goes, kept at 6FE). */
@@ -349,7 +354,7 @@ uint32_t psion_gen_moves_except(struct psion_regs *r)
     uint16_t base = RW(slot);
     slot = (uint16_t)(slot + 2);
     /* (Lang's SP has the return address on top; ours does not.) */
-    uint16_t sp = (uint16_t)(r->sp - 4);
+    uint16_t sp = (uint16_t)(stack - 4);
     WW(sp, slot);
     WW(0x06FE, sp);
     g.list = base;
@@ -445,18 +450,39 @@ uint32_t psion_gen_moves_except(struct psion_regs *r)
     si = RW(di - 4);
     WW(si + 2, cx);
 
-    r->ax = end;
-    r->bx = g.bx;
-    r->cx = cx;
-    r->dx = (uint16_t)(g.dh << 8 | g.side);
-    r->si = si;
-    r->di = di;
+    if ((uint16_t)(sp + 2) != stack)
+        psion_fault(0x30B4, "move generator: the stack not back");
+    l->ax = end;
+    l->bx = g.bx;
+    l->cx = cx;
+    l->dx = (uint16_t)(g.dh << 8 | g.side);
+    l->di = di;
+    return si;
+}
+
+uint16_t gen_moves_except(uint16_t skip1, uint16_t skip2, uint16_t stack)
+{
+    struct gen_left l;
+    return generate(skip1, skip2, stack, &l);
+}
+
+/* 30B4 with Lang's registers */
+uint32_t psion_gen_moves_except(struct psion_regs *r)
+{
+    if (r->df)
+        psion_fault(0x30B4, "move generator with the direction flag set");
+    struct gen_left l;
+    r->si = generate(r->bp, r->ax, r->sp, &l);
+    r->ax = l.ax;
+    r->bx = l.bx;
+    r->cx = l.cx;
+    r->dx = l.dx;
+    r->di = l.di;
     /* The flags of the king's last "or cl,cl". */
     r->cf = 0;
-    r->zf = (uint8_t)cx == 0;
-    r->sf = ((uint8_t)cx) >> 7;
-    r->pf = EVEN(cx);
-    r->sp = (uint16_t)(sp + 2);
+    r->zf = (uint8_t)l.cx == 0;
+    r->sf = ((uint8_t)l.cx) >> 7;
+    r->pf = EVEN(l.cx);
     return HAND_RET;
 }
 
