@@ -72,12 +72,12 @@ void ply_schedule(void)
         uint16_t row = (uint16_t)(0x0416 + ((step & 0x03) << 4));
         uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
         for (int k = 0; k < 16; k++, at = (uint16_t)(at + 2)) {
-            uint16_t w = get16(from);
+            uint16_t w = data16(from);
             from = (uint16_t)(from + 2);
             set16(at, from <= row ? 0x1633 : w);
         }
         for (int k = 0; k < 3; k++, at = (uint16_t)(at + 2), from = (uint16_t)(from + 2))
-            set16(at, get16(from));
+            set16(at, data16(from));
         return;
     }
     /* 1992 */
@@ -114,13 +114,13 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     uint16_t t = (uint16_t)(0x055D + to - from);
-    uint8_t kinds = get8(t);
+    uint8_t kinds = data8(t);
     uint8_t sliding = piece & 0x12;
     if (sliding) {
         /* 1ACD: a slider: the squares between empty. */
         if (!(kinds & sliding))
             return 0;
-        int16_t step = (int8_t)get8((uint16_t)(t - 1));
+        int16_t step = (int8_t)data8((uint16_t)(t - 1));
         for (uint16_t at = (uint16_t)(from + step);; at = (uint16_t)(at + step)) {
             if (at == to)
                 return arrive(to, dl, piece);
@@ -133,7 +133,7 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
     if (!(piece & 0x1A)) {
         if (!(piece & 0x01)) {
             /* 1AE6: a knight: no step between the squares */
-            if (get8((uint16_t)(t - 1)) != 0)
+            if (data8((uint16_t)(t - 1)) != 0)
                 return 0;
             return arrive(to, dl, piece);
         }
@@ -146,7 +146,7 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         return arrive(to, dl, piece);
     }
     /* 1A89: a pawn: forwards for its side. */
-    if (!((get8((uint16_t)(t - 1)) ^ piece) & 0x80))
+    if (!((data8((uint16_t)(t - 1)) ^ piece) & 0x80))
         return 0;
     if ((uint8_t)to == dl) {
         /* a step straight on, to an empty square */

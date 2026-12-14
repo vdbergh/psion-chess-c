@@ -66,7 +66,7 @@ static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
 {
     if (pin & 0x80)
         pin = (uint8_t)-pin;
-    uint16_t step = get16(steps);
+    uint16_t step = data16(steps);
     steps = (uint16_t)(steps + 2);
     uint16_t sq = at;
     for (;;) {
@@ -91,7 +91,7 @@ static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
             step = (uint16_t)(int16_t)(int8_t)step;
             sq = (uint16_t)(((sq + step) & 0xFF00) | (at & 0xFF));
         }
-        uint8_t next = get8(steps);
+        uint8_t next = data8(steps);
         steps = (uint16_t)(steps + 1);
         step = (uint16_t)((step & 0xFF00) | next);
         if (next == 0)
@@ -108,7 +108,7 @@ static void unpin_knight(uint16_t at, uint16_t table, uint16_t steps, uint16_t w
         uint8_t hit = get8(sq);
         if (hit != 0 && !EVEN(hit))
             unpin_hit(sq, table, weight);
-        uint8_t step = get8(steps);
+        uint8_t step = data8(steps);
         steps = (uint16_t)(steps + 1);
         if (step == 0)
             return;
@@ -160,9 +160,9 @@ static void work_list(struct eval *e)
             uint16_t at = (uint16_t)(0x5B00 | (item >> 8));
             uint8_t pin = (uint8_t)item;
             uint16_t row = (uint16_t)((get8(at) & 0xB8) + 0x077E);
-            uint16_t table = get16(row), steps = get16((uint16_t)(row + 2));
-            uint16_t handler = get16((uint16_t)(row + 4));
-            uint16_t weight = get16((uint16_t)(row + 6));
+            uint16_t table = data16(row), steps = data16((uint16_t)(row + 2));
+            uint16_t handler = data16((uint16_t)(row + 4));
+            uint16_t weight = data16((uint16_t)(row + 6));
             switch (handler) {
             case 0x2993:
                 unpin_slider(at, table, steps, weight, pin);

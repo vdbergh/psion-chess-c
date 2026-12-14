@@ -96,7 +96,7 @@ uint32_t psion_time_used(struct psion_regs *r)
     if (!(level & 0x80)) {
         r->ax = level;                          /* cbw */
         r->bx = 0x0417;
-        set_lo(&r->ax, RB(r->bx + lo(r->ax)));  /* xlat */
+        set_lo(&r->ax, data8((uint16_t)(r->bx + lo(r->ax))));  /* xlat */
         WB(0x7263, lo(r->ax));
         WW(0x7266, 0x000F);
         swap(&r->bx, &r->ax);
@@ -125,7 +125,7 @@ static void schedule_time_used(void)
     uint8_t level = get8(V_LEVEL);
     uint16_t used = 0;
     if (!(level & 0x80)) {
-        uint8_t per_move = get8(V_LEVEL_TIMES + level);
+        uint8_t per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
         set8(0x7263, per_move);
         set16(V_LEVEL_TIME_DEF, 0x000F);
         int16_t moves = (int16_t)((get16(V_GAME_PLY) >> 1) - 2);
@@ -150,7 +150,7 @@ void psion_time_for_move(uint16_t first)
     uint16_t moves_played = get16(V_GAME_PLY) >> 1;
     uint16_t per_move, control, to_go, left;
     for (;;) {
-        per_move = get8(V_LEVEL_TIMES + level);
+        per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
         if (per_move == 0)
             per_move = get16(V_LEVEL_TIME_DEF);
         control = 20;
@@ -243,7 +243,7 @@ int psion_next_iteration(void)
             next = 0x1B;
     }
     set8(V_STEP, next);
-    set8(V_BUDGET, get8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
+    set8(V_BUDGET, data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
     set16(V_LAST_SCORE, get16(V_SCORE));
     return 1;
 }

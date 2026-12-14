@@ -54,7 +54,7 @@ static uint16_t pawn(uint16_t at, uint8_t square, uint8_t v)
     add(at, v);
     add((uint16_t)(at + 4), v);
     uint8_t s = (uint8_t)(square >> 1 | square << 7);   /* ror 1 */
-    uint8_t bit = get8((uint16_t)(0x065C + (s & 0x07)));
+    uint8_t bit = data8((uint16_t)(0x065C + (s & 0x07)));
     set8(0x5A61, bit);
     uint16_t mask = (uint16_t)(0x5A50 + ((s & 0x78) >> 3));
     set8(mask, get8(mask) ^ bit);

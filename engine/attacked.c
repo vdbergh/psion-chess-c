@@ -96,7 +96,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
             continue;
         }
         k->line = (uint16_t)(sq - k->target);
-        k->kinds = get8((uint16_t)(k->line + 0x055D));
+        k->kinds = data8((uint16_t)(k->line + 0x055D));
         if (k->kinds == 0)
             continue;
         k->kinds &= k->code;
@@ -105,7 +105,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         k->kinds &= 0x13;
         if (k->kinds == 0) {
             /* 1BC2: a knight (no step) or a pawn (a step) */
-            uint8_t step = get8((uint16_t)(k->line + 0x055C));
+            uint8_t step = data8((uint16_t)(k->line + 0x055C));
             k->ax = (uint16_t)((k->ax & 0xFF00) | step);
             if (step != 0) {
                 /* 1BAD: a pawn attacks only forwards: the step's sign
@@ -156,7 +156,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
             return 1;
         }
         /* 1B93: a slider: its line from the piece to the square. */
-        k->ax = (uint16_t)(int16_t)(int8_t)get8((uint16_t)(k->line + 0x055C));
+        k->ax = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(k->line + 0x055C));
         k->line = (uint16_t)(k->line + k->target);
         k->kinds = 0;
         int blocked = 0;

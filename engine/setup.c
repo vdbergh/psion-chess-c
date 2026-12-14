@@ -63,7 +63,7 @@ static uint8_t count_material(uint16_t *kinds)
                 break;                  /* the end of the board */
         }
         /* 3697: the piece's value by its kind */
-        uint8_t v = get8((uint16_t)(0x0846 + ((code & 0x38) >> 3)));
+        uint8_t v = data8((uint16_t)(0x0846 + ((code & 0x38) >> 3)));
         if (v == 0)
             continue;
         if (v & 0x80) {
@@ -290,9 +290,9 @@ static void ending(uint8_t material)
         king = get16(0x675E);
     }
     for (int k = 0; k < 8; k++) {
-        uint8_t rank = get8((uint16_t)(0x0911 + k));
+        uint8_t rank = data8((uint16_t)(0x0911 + k));
         for (int j = 0; j < 8; j++) {
-            uint8_t v = (uint8_t)(get8((uint16_t)(0x0911 + j)) + rank);
+            uint8_t v = (uint8_t)(data8((uint16_t)(0x0911 + j)) + rank);
             if (v == 0)
                 v = 6;
             uint8_t quarter = (uint8_t)(v >> 2);

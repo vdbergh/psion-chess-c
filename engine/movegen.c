@@ -32,6 +32,7 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -137,7 +138,7 @@ static void slider(struct gen *g, uint16_t slot, uint16_t dirs, uint8_t step)
              * square before the ray's end (sub bx,cx; mov bl,ah). */
             bx = (uint16_t)(((uint16_t)(bx - d) & 0xFF00) | fsq);
         }
-        step = (uint8_t)(step + RB(++dirs));
+        step = (uint8_t)(step + data8(++dirs));
         if (step == 0)
             break;
     }
@@ -166,7 +167,7 @@ static void leaper(struct gen *g, uint16_t slot)
                     add(g, g->side, move);
             }
         }
-        uint8_t d = RB(++dirs);
+        uint8_t d = data8(++dirs);
         if (d == 0)
             break;
         bx = (uint16_t)(bx + d);
@@ -326,7 +327,7 @@ static uint16_t king(struct gen *g, uint16_t slot, uint16_t attacks)
                 cx = 0;
             }
         }
-        cx = (uint16_t)((cx & 0xFF00) | RB(++dirs));
+        cx = (uint16_t)((cx & 0xFF00) | data8(++dirs));
         if ((uint8_t)cx == 0)
             break;
     }

@@ -92,7 +92,7 @@ static int same_path(void)
  * leaves it (0 or FFh, from same_origins()). */
 static void candidate(uint16_t entry, uint8_t played)
 {
-    uint16_t book = get16(entry);
+    uint16_t book = data16(entry);
     uint8_t flags = played;
     if (book & 0x10)
         flags = (uint8_t)(flags + 2);
@@ -150,7 +150,7 @@ int book_move(uint16_t list_end)
 next:
     /* 4272: the end of a list: back up. */
     for (;;) {
-        uint16_t w = get16(at);
+        uint16_t w = data16(at);
         if (!(w & 0x1000) || (get8(CHOICE) & 0x80)) {
             if (--depth < 0) {
                 return get8(CHOICE) != 0;
@@ -165,7 +165,7 @@ next:
             unsigned open = 1;
             for (;;) {
                 at = (uint16_t)(at + 2);
-                uint8_t f = (uint8_t)(get16(at) >> 8) & 0x11;
+                uint8_t f = (uint8_t)(data16(at) >> 8) & 0x11;
                 if (psion_parity[f])
                     continue;           /* 00 or 11 */
                 if (!(f & 0x01)) {
@@ -182,7 +182,7 @@ next:
 entry:
     /* 4299: the entry at `at`. */
     for (;;) {
-        uint16_t m = get16(at);
+        uint16_t m = data16(at);
         if (ply == (uint16_t)depth) {
             /* 42CD: a candidate. */
             if (m & 0x0001)

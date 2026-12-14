@@ -29,6 +29,7 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -188,16 +189,16 @@ uint32_t psion_square_tables(struct psion_regs *r)
         if ((bl & 0xC0) == 0xC0)
             r->si = (uint16_t)(r->si + 3);
         for (;;) {
-            al = RB(r->si);
+            al = data8(r->si);
             r->si = (uint16_t)(r->si + step(r));
             if (al & bl)
                 break;
             r->si = (uint16_t)(r->si + 2);
         }
-        al = RB(r->si);
+        al = data8(r->si);
         r->si = (uint16_t)(r->si + step(r));
         WB(r->bx + 0x100, (uint8_t)(bl - al));
-        al = RB(r->si);
+        al = data8(r->si);
         r->si = (uint16_t)(r->si + step(r));
         set_lo(&r->ax, al);
         WB(r->bx, al);

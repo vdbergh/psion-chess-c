@@ -1054,6 +1054,8 @@ static int key(uint8_t k)
 
 int psion_game_start(void)
 {
+    if (psion_engine_data_offset != 0x0360)
+        psion_fault(0x23B5, "engine/data.c does not start at 0360");
     struct psion_regs z = {0};
     g = z;
     /* SP and BP as start-up leaves them at 0368. */

@@ -45,6 +45,23 @@
                                      from */
 #define V_LAST_MOVE       0x5A6E  /* word: the move made last */
 
+/* Lang's constant data: the tables and the book (DS:0360..263F, from
+ * Chess2.ovl: engine/data.c), read from there rather than from the data
+ * segment (where the start-up image still has them). Only for the parts
+ * the engine never writes (docs/data.md). The read is still reported to
+ * the access hook (-DPSION_ACCESS: the check of the routines rewritten by
+ * hand and the harness compare what is read), not to the map's tracer. */
+#define LANG_DATA_OFFSET 0x0360
+static inline uint8_t data8(uint16_t a)
+{
+    PSION_ACC(a, 0);
+    return psion_engine_data[(uint16_t)(a - LANG_DATA_OFFSET)];
+}
+static inline uint16_t data16(uint16_t a)
+{
+    return (uint16_t)(data8(a) | data8((uint16_t)(a + 1)) << 8);
+}
+
 static inline uint8_t get8(uint16_t a) { return psion_rb(a); }
 static inline uint16_t get16(uint16_t a) { return psion_rw(a); }
 static inline void set8(uint16_t a, uint8_t v) { psion_wb(a, v); }

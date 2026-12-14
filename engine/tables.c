@@ -78,7 +78,7 @@ static uint16_t piece_values(uint16_t *dx)
     uint16_t at = 0x6100, si = 0x082E, v = 0x48;
     do {
         v = value_rows(&at, v, dx);
-        v = (uint16_t)((v & 0xFF00) | get8(si++));
+        v = (uint16_t)((v & 0xFF00) | data8(si++));
     } while (v != 0);
     set16(0x5A62, 0);
     set16(0x5A64, 0);
@@ -123,9 +123,9 @@ void setup_piece_table(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t ba
     uint8_t dl = (uint8_t)(base + style);
     dh = (uint8_t)(dh - 2 * style);
     for (int k = 0; k < 8; k++) {
-        uint8_t rank = (uint8_t)(get8((uint16_t)(ranks + k)) + dl);
+        uint8_t rank = (uint8_t)(data8((uint16_t)(ranks + k)) + dl);
         for (int j = 0; j < 8; j++) {
-            uint8_t v = (uint8_t)(get8((uint16_t)(rows + j)) + rank);
+            uint8_t v = (uint8_t)(data8((uint16_t)(rows + j)) + rank);
             set8((uint16_t)(table + 0x20 * k + 2 * j), v);
             set8((uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + dh));
         }
@@ -234,7 +234,7 @@ void setup_opening_tables(void)
 static void square_table(uint16_t rows)
 {
     for (int k = 0; k < 8; k++) {
-        uint16_t v = (uint16_t)(int16_t)(int8_t)get8((uint16_t)(rows + k));
+        uint16_t v = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(rows + k));
         for (int j = 0; j < 8; j++) {
             set16((uint16_t)(0x6200 + 0x20 * k + 2 * j), v);
             set16((uint16_t)(0x62F0 - 0x20 * k + 2 * j), (uint16_t)-v);
@@ -250,14 +250,14 @@ void setup_square_tables(uint16_t rows)
     square_table(rows);
     for (int black = 0; black < 2; black++) {
         uint16_t si = 0x084C;
-        uint8_t v = get8(si++);
+        uint8_t v = data8(si++);
         do {
-            uint8_t sq = get8(si++);
+            uint8_t sq = data8(si++);
             if (black)
                 add8((uint16_t)(0x6200 | (uint8_t)(sq ^ 0xF0)), (uint8_t)-v);
             else
                 add8((uint16_t)(0x6200 | sq), v);
-            v = get8(si++);
+            v = data8(si++);
         } while (v != 0);
     }
 }

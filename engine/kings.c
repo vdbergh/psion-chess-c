@@ -48,14 +48,14 @@ static int pawn_at(uint16_t sq) { return (get8(sq) & 0x28) == 0x28; }
 /* 3B2A: the list into the table at 6200. */
 static void list_into_table(uint16_t list, uint8_t side)
 {
-    uint8_t v = get8(list++);
+    uint8_t v = data8(list++);
     do {
-        uint8_t sq = get8(list++);
+        uint8_t sq = data8(list++);
         if (side & 0x80)
             add8((uint16_t)((0x6200 | (uint8_t)(sq ^ side)) + 0x10), (uint8_t)-v);
         else
             add8((uint16_t)(0x6200 | sq), v);
-        v = get8(list++);
+        v = data8(list++);
     } while (v != 0);
 }
 
@@ -67,17 +67,17 @@ static uint8_t list_score(uint16_t list, uint8_t side)
 {
     uint8_t score = 0;
     for (;;) {
-        uint8_t v = get8(list++);
+        uint8_t v = data8(list++);
         if (v == 0)
             break;
-        uint8_t sq = (uint8_t)(get8(list++) ^ side);
+        uint8_t sq = (uint8_t)(data8(list++) ^ side);
         if (pawn_at((uint16_t)(0x5B00 | sq))) {
             score = (uint8_t)(score + v - 1);
             list = (uint16_t)(list + 2);
             continue;
         }
-        v = get8(list++);
-        sq = (uint8_t)(get8(list++) ^ side);
+        v = data8(list++);
+        sq = (uint8_t)(data8(list++) ^ side);
         if (pawn_at((uint16_t)(0x5B00 | sq)))
             score = (uint8_t)(score + v);
     }

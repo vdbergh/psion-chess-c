@@ -49,7 +49,7 @@ static int pinned(uint16_t sq)
 {
     uint16_t king = get16(KING_AT);
     uint16_t line = (uint16_t)(0x055C + (uint16_t)(sq - king));
-    int8_t step = (int8_t)get8(line);
+    int8_t step = (int8_t)data8(line);
     if (step == 0)
         return king == sq;      /* not on a line: the king's square itself */
     uint8_t colour = get8(king);
@@ -72,7 +72,7 @@ static int pinned(uint16_t sq)
         return 0;
     if (!((colour ^ code) & 0x80))
         return 0;
-    return (code & 0x12 & get8((uint16_t)(line + 1))) != 0;
+    return (code & 0x12 & data8((uint16_t)(line + 1))) != 0;
 }
 
 /* 20B2: can the king step to a square that is not attacked? Its steps:
@@ -105,7 +105,7 @@ static uint16_t king_escape(void)
                 }
             }
         }
-        step = (int8_t)get8(steps++);
+        step = (int8_t)data8(steps++);
         if (step == 0)
             break;
     }
@@ -209,7 +209,7 @@ static uint16_t interpose(uint16_t entry)
 {
     uint16_t king = get16(KING_AT);
     uint16_t checker = (uint16_t)(0x5B00 | (0xEE & get8((uint16_t)(entry + 2))));
-    int8_t step = (int8_t)get8((uint16_t)(0x055C + (uint16_t)(checker - king)));
+    int8_t step = (int8_t)data8((uint16_t)(0x055C + (uint16_t)(checker - king)));
     if (step == 0)
         return 0;               /* not on a line */
     uint16_t dir = (get8(king) & 0x80) ? 0x0020 : 0xFFE0;

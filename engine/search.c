@@ -392,10 +392,10 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
         return 1;
     uint8_t king = get8((get8(V_SIDE) & 0x80) ? 0x675E : 0x67DE);
     uint16_t line = (uint16_t)(0x055D + king - to);
-    uint8_t dirs = get8(line);
+    uint8_t dirs = data8(line);
     if (dirs == 0)
         return 0;
-    int8_t step = (int8_t)get8((uint16_t)(line - 1));
+    int8_t step = (int8_t)data8((uint16_t)(line - 1));
     uint8_t piece = get8((uint16_t)(0x5B00 | (from & 0xEE)));
     if (piece & 0x12) {
         /* a slider */

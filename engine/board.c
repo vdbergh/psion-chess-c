@@ -69,12 +69,12 @@ static int put_pieces(uint8_t kind, struct lists *l)
          * in the table at 073E (8 bytes each), three words. */
         uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
         set16((uint16_t)(slot + 0x40), where);
-        set16(slot, get16(entry));
-        set16((uint16_t)(slot + 0x20), get16((uint16_t)(entry + 2)));
-        uint16_t attacks = get16((uint16_t)(entry + 4));
+        set16(slot, data16(entry));
+        set16((uint16_t)(slot + 0x20), data16((uint16_t)(entry + 2)));
+        uint16_t attacks = data16((uint16_t)(entry + 4));
         set16((uint16_t)(slot + 0x60), attacks);
         /* The piece's value on its square, from the kind's table. */
-        uint16_t value = get16((uint16_t)((where & 0xFF) + get16((uint16_t)(entry + 6))));
+        uint16_t value = get16((uint16_t)((where & 0xFF) + data16((uint16_t)(entry + 6))));
         if (!value)
             return 0;
         l->material = (uint16_t)(l->material + value);
@@ -125,7 +125,7 @@ int new_board(void)
         set16((uint16_t)(0x5A6A + k), 0);
     /* The back ranks from the table at 072E, the pawns between. */
     for (unsigned k = 0; k < 8; k++)
-        set8((uint16_t)(GAME_BOARD + k), get8((uint16_t)(0x072E + k)));
+        set8((uint16_t)(GAME_BOARD + k), data8((uint16_t)(0x072E + k)));
     for (unsigned k = 0; k < 8; k++)
         set8((uint16_t)(GAME_BOARD + 0x08 + k), 0xAC);
     for (unsigned k = 0; k < 0x20; k++)
@@ -133,6 +133,6 @@ int new_board(void)
     for (unsigned k = 0; k < 8; k++)
         set8((uint16_t)(GAME_BOARD + 0x30 + k), 0x2C);
     for (unsigned k = 0; k < 8; k++)
-        set8((uint16_t)(GAME_BOARD + 0x38 + k), get8((uint16_t)(0x0736 + k)));
+        set8((uint16_t)(GAME_BOARD + 0x38 + k), data8((uint16_t)(0x0736 + k)));
     return setup_board();
 }

@@ -137,7 +137,7 @@ static void end_block(void)
 
 static uint16_t piece_info(uint16_t code, int k)
 {
-    return get16((uint16_t)(0x073E + (code & 0xB8) + 2 * k));
+    return data16((uint16_t)(0x073E + (code & 0xB8) + 2 * k));
 }
 
 /* The undo records, from 1FBC on: for each square the old contents and
@@ -268,10 +268,10 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
     if (!(piece & 0x80))
         king = (uint16_t)((king & 0xFF00) | get8(0x675E));
     uint16_t d = (uint16_t)(to_at - king);
-    int8_t step = (int8_t)get8((uint16_t)(0x055C + d));
+    int8_t step = (int8_t)data8((uint16_t)(0x055C + d));
     if (step == 0)
         return not_legal(l, d);
-    if ((uint8_t)step != get8((uint16_t)(0x055C + (uint16_t)((0x5B00 | checker) - king))))
+    if ((uint8_t)step != data8((uint16_t)(0x055C + (uint16_t)((0x5B00 | checker) - king))))
         return not_legal(l, d);
     for (uint16_t at = (uint16_t)(king + (uint16_t)(int16_t)step);;
          at = (uint16_t)(at + (uint16_t)(int16_t)step)) {
@@ -294,12 +294,12 @@ static uint16_t take_back(uint16_t entry, struct left *l)
  * page and the start of the piece's values by square). */
 #define PIECE_ENTRY(code) ((uint16_t)(0x073E + ((code) & 0xB8)))
 
-static uint8_t entry_kind(uint16_t e) { return get8((uint16_t)(e + 5)); }
+static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
 
 /* The piece's value at a square: in its table's page, from its start. */
 static uint16_t value_at(uint16_t e, uint8_t sq)
 {
-    uint16_t table = get16((uint16_t)(e + 6));
+    uint16_t table = data16((uint16_t)(e + 6));
     return get16((uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
 }
 
@@ -386,7 +386,7 @@ move_piece: {
                     ne = (uint16_t)(ne - 0x10);
                     if (promo == 0x11) {
                         ne = (uint16_t)(ne + 0x18);
-                        psion_attacks_add(get8(list), get8((uint16_t)(ne - 1)));
+                        psion_attacks_add(get8(list), data8((uint16_t)(ne - 1)));
                         newcode = 0x64;
                     }
                 }
@@ -403,10 +403,10 @@ move_piece: {
             if (head < get16(end))
                 set16(end, head);
             set8(sq_at, newcode);
-            add_balance(get16((uint16_t)(get16(ne) + (uint8_t)sq_at)));
-            set16((uint16_t)(head + 0x60), get16((uint16_t)(ne - 2)));
-            set16((uint16_t)(head + 0x20), get16((uint16_t)(ne - 4)));
-            set16(head, get16((uint16_t)(ne - 6)));
+            add_balance(get16((uint16_t)(data16(ne) + (uint8_t)sq_at)));
+            set16((uint16_t)(head + 0x60), data16((uint16_t)(ne - 2)));
+            set16((uint16_t)(head + 0x20), data16((uint16_t)(ne - 4)));
+            set16(head, data16((uint16_t)(ne - 6)));
             goto special;
         }
         /* 1D7A: an ordinary move: the balance by the piece's values, its
@@ -444,7 +444,7 @@ king_line: {
         uint8_t king = get8((side & 0x80) ? 0x67DE : 0x675E);
         uint16_t diffsq = (uint16_t)(((move >> 8) & 0xEE) - king);
         uint16_t line = (uint16_t)(0x055C + diffsq);
-        int8_t step = (int8_t)get8(line);
+        int8_t step = (int8_t)data8(line);
         l->bx = (uint16_t)(side << 8);
         l->cx = diffsq;
         if (step) {
@@ -459,7 +459,7 @@ king_line: {
             if (!psion_parity[c]) {
                 l->cx = (uint16_t)((side ^ c) << 8 | c);
                 if ((side ^ c) & 0x80) {
-                    l->cx = (uint16_t)((side ^ c) << 8 | (c & 0x12 & get8((uint16_t)(line + 1))));
+                    l->cx = (uint16_t)((side ^ c) << 8 | (c & 0x12 & data8((uint16_t)(line + 1))));
                     if ((uint8_t)l->cx)
                         return take_back(entry, l);
                 }

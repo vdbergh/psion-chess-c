@@ -248,7 +248,7 @@ void setup_passed_pawn(uint16_t sq, int black)
             add8((uint16_t)(a + 0xB00), weight);
             add8((uint16_t)(a + 0xB10), (uint8_t)-weight);
         }
-        d = (uint16_t)(int16_t)(int8_t)get8(steps++);
+        d = (uint16_t)(int16_t)(int8_t)data8(steps++);
     } while (d != 0);
 }
 
@@ -300,13 +300,13 @@ static void file_groups(uint16_t table, uint16_t values, uint16_t gaps)
         }
         for (;;) {
             /* 415A: a group: its first file */
-            sum = (uint8_t)(sum + get8((uint16_t)(values + f)));
+            sum = (uint8_t)(sum + data8((uint16_t)(values + f)));
             f++;
             SHIFT();
             if (out) {
                 /* 416A: its other files */
                 do {
-                    sum = (uint8_t)(sum + get8((uint16_t)(values + f)));
+                    sum = (uint8_t)(sum + data8((uint16_t)(values + f)));
                     f++;
                     SHIFT();
                 } while (out);
@@ -315,7 +315,7 @@ static void file_groups(uint16_t table, uint16_t values, uint16_t gaps)
                 f++;                    /* 4157 */
             } else {
                 /* the gap after a single file */
-                sum = (uint8_t)(sum - gap - get8((uint16_t)(gaps + f)));
+                sum = (uint8_t)(sum - gap - data8((uint16_t)(gaps + f)));
                 gap = 1;
                 f++;
             }

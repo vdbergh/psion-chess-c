@@ -404,35 +404,59 @@ Not a design yet: what the analysis suggests, to be discussed.
 
 ## Order of work
 
-Each step moves one structure and is checked before the next:
+**Typed views first.** A structure need not leave the segment to get
+its type: it can first become a typed view onto its place in
+`psion_mem`. Some examples:
+- `struct pieces { uint16_t eval[16], gen[16], square[16], flags[16]; }`
+  at `6700` (white) and `6780` (black), which is exactly the slot
+  layout;
+- `uint16_t *bound` at `704A`;
+- `struct entry { uint16_t move, info; }` over the move lists.
 
-1. Constants: the tables Lang only reads, and the book. Self-contained.
-2. The adapter's interface: the analysis without the write watch, and
-   the adapter's direct reads through getters. After this, the adapter
-   no longer depends on the layout.
-3. The display state and the game's variables (`game.c`, `display.c`,
-   `book.c`).
-4. The search's per-ply data and scalars, separating the block at
-   `7050`.
-5. The evaluation's tables (`6100`..`6DFF`): built and read by C code
-   that already names them.
-6. The move lists and the history.
-7. The position: the search board, the piece lists, the attack tables,
-   the balance and the masks. This is the core, the most connected, and
-   the one that changes make, the generator, the evaluation and the
-   attack test together.
+The code then reads and writes names and types, while the memory, and
+with it the segment comparison and `handdiff`, stays the same: nothing
+is written back. Moving a structure out of the segment is a later and
+smaller step: its view points to a C object instead. Conditions:
+- **little-endian hosts:** x86 and ARM, and the Windows build;
+- **alignment and aliasing:** `psion_mem` 2-byte aligned, and the word
+  views through a `may_alias` type, since reading a byte array through
+  `uint16_t *` breaks C's aliasing rule otherwise;
+- **the hooks.** Access through a view does not go through the
+  accessors, so neither the analysis's write watch, nor the access hook
+  (the per-call check, the harness's input check), nor the map's tracer
+  sees it. The analysis matters most: its node count is the writes of
+  zero to the search board. So the adapter's interface comes before any
+  view of the watched area (`5A67`..`7161`, the board among it). For
+  the rest, the per-call check sees less, and the segment comparison
+  and `handdiff` remain.
 
-**The check at each step.** A step changes where data lives, so the
-segment comparison would stop working as the data leaves the segment.
-During the move, a projection writes the moved structure back into its
-old place in the segment at the points where the comparison and
-`handdiff` look (each search's start, each make). Then:
-- the segment comparison (byte-identical but for the dead stack);
-- `handdiff` (make by make);
-- `make validate`.
+The steps:
 
-All of these stay valid. Each projection is removed once its
-structure's step is done and the check has passed.
+1. **Constants.** *Done* (2026-12-14): Lang's tables and the book are
+   read from `engine/data.c` (`data8()`, `data16()` in
+   `engine/psion_vars.h`) instead of from the segment. The map's
+   tracer finds 127 bytes of constants still read from the segment
+   (8,468 before): the key tables and letters of Psion's interface
+   (`0360`..`0367`, `0682`..`06CD`, `06DE`..`06EA`, `4038`..), the
+   sub-search list's end mark (`03DC`), and the end marks of the game's
+   board and history (`5A40`, `7272`, `7C32`). Those go with their
+   structures.
+2. **The adapter's interface:** the analysis without the write watch,
+   and the adapter's direct reads through getters. After this, the
+   adapter no longer depends on the layout.
+3. **Typed views**, structure by structure, in the order below; each
+   checked by the segment comparison, `handdiff` and `make validate`:
+   the display state and the game's variables; the search's per-ply
+   data and scalars (the block at `7050` becomes two views: the bounds
+   and the set-up's counts, which share memory as in Lang's code); the
+   evaluation's tables; the move lists and the history; the position
+   (the search board, the piece lists, the attack tables, the balance
+   and the masks).
+4. **Out of the segment**, structure by structure: each view's storage
+   becomes a C object. The segment comparison then compares the
+   structures (written into a dump at their old places, by the test,
+   not by the engine). The memory shared by unrelated uses separates
+   here.
 
 ## Open questions
 
