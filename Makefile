@@ -14,7 +14,7 @@
 #                     build-datamap), a UCI session, the report
 #   make lift         regenerate engine/lifted.c, engine/data.c and
 #                     adapter/psion_data.c from Psion's files
-#   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (32-bit,
+#   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
 #                     posix threads); "make check TARGET=windows" runs
 #                     the unit tests under Wine
 #
@@ -23,8 +23,8 @@
 
 TARGET ?= native
 ifeq ($(TARGET),windows)
-CC = i686-w64-mingw32-gcc-posix
-CXX = i686-w64-mingw32-g++-posix
+CC = x86_64-w64-mingw32-gcc-posix
+CXX = x86_64-w64-mingw32-g++-posix
 BUILD = build-windows
 EXE = .exe
 RUN = wine

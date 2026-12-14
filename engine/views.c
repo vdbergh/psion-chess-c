@@ -111,11 +111,14 @@ OBJ(start_position, 0x40);
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
 
+static void place_table(void);
+
 /* After the start-up image is loaded: the structures from it, and their
  * old places in the segment marked (an access there is a fault). */
 void psion_views_load(void)
 {
 #ifndef PSION_ACCESS
+    place_table();
     for (unsigned k = 0; k < NREGIONS; k++) {
         const struct region *r = &regions[k];
         unsigned n = (unsigned)(r->hi - r->lo + 1);
@@ -135,6 +138,32 @@ void psion_views_store(void)
         memcpy(psion_mem + r->lo, r->obj, (unsigned)(r->hi - r->lo + 1));
     }
 #endif
+}
+
+/* psion_place()'s table for addresses not known when compiling. */
+uint8_t psion_region_of[65536];
+intptr_t psion_region_delta[32];
+
+static void place_table(void)
+{
+    static const struct { uint8_t *obj; uint16_t base, lo, hi; } order[] = {
+#define X(name, base, lo, hi) { psion_o_##name, base, lo, hi },
+        PSION_REGIONS(X)
+#undef X
+    };
+    unsigned n = sizeof order / sizeof order[0];
+    if (n >= sizeof psion_region_delta / sizeof psion_region_delta[0])
+        psion_fault(0, "too many regions");
+    for (unsigned k = n; k-- > 0;) {       /* the first in the order wins */
+        psion_region_delta[k + 1] = (intptr_t)order[k].obj - order[k].base;
+        memset(psion_region_of + order[k].lo, (int)(k + 1),
+               (size_t)(order[k].hi - order[k].lo + 1));
+    }
+}
+
+void psion_place_fault(uint16_t a)
+{
+    psion_fault(a, "not an address of the engine's structures");
 }
 
 void psion_moved_fault(uint16_t a)

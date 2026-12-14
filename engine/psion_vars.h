@@ -81,30 +81,54 @@ extern uint8_t psion_o_posv[], psion_o_state[], psion_o_routines[],
 #define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
 #define BOARD_PLACE(a) PLACE(psion_o_board, 0x5ABA, a)   /* 5ABA..60FF */
 #define LISTS_PLACE(a) PLACE(psion_o_lists, 0x7B00, a)   /* 7B00..9077 */
-static inline uint8_t *psion_place(uint16_t a)
+/* The regions of psion_place(), in its order (the first that holds an
+ * address wins): the object, its base address, the region's range. */
+#define PSION_REGIONS(X) \
+    X(lists, 0x7B00, 0x7B00, 0x9077) \
+    X(board, 0x5ABA, 0x5ABA, 0x60FF) \
+    X(pieces, 0x6700, 0x6700, 0x67FF) \
+    X(tables, 0x6100, 0x6100, 0x6DFF) \
+    X(search, 0x6FFE, 0x6FFE, 0x7161) \
+    X(state, 0x5A62, 0x5A62, 0x5A85) \
+    X(routines, 0x5A92, 0x5A92, 0x5AB9) \
+    X(posv, 0x5A42, 0x5A42, 0x5A61) \
+    X(game, 0x7256, 0x7256, 0x7269) \
+    X(history, 0x7272, 0x7272, 0x7AFF) \
+    X(scratch, 0x06FC, 0x06FC, 0x0709) \
+    X(sorted, 0x03DC, 0x03DC, 0x0407) \
+    X(game_board, 0x5A00, 0x5A00, 0x5A41) \
+    X(roots, 0x6E00, 0x6E00, 0x6FFB) \
+    X(start_position, 0x7216, 0x7216, 0x7255) \
+    X(book_choice, 0x2640, 0x2640, 0x2643) \
+    X(display, 0x0352, 0x0352, 0x0357) \
+    X(text, 0x039B, 0x039B, 0x03DA) \
+    X(line_in_use, 0x71A3, 0x71A3, 0x71A3)
+
+/* For an address not known when compiling: its region's number (1 on, in
+ * the order above; 0 for none) and each region's object minus its base,
+ * set up by psion_views_load() (engine/views.c). */
+extern uint8_t psion_region_of[65536];
+extern intptr_t psion_region_delta[];
+void psion_place_fault(uint16_t a);
+
+static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
 {
-    if (IN(a, 0x7B00, 0x9077)) return LISTS_PLACE(a);
-    if (IN(a, 0x5ABA, 0x60FF)) return BOARD_PLACE(a);
-    if (IN(a, 0x6700, 0x67FF)) return PLACE(psion_o_pieces, 0x6700, a);
-    if (IN(a, 0x6100, 0x6DFF)) return PLACE(psion_o_tables, 0x6100, a);
-    if (IN(a, 0x6FFE, 0x7161)) return PLACE(psion_o_search, 0x6FFE, a);
-    if (IN(a, 0x5A62, 0x5A85)) return PLACE(psion_o_state, 0x5A62, a);
-    if (IN(a, 0x5A92, 0x5AB9)) return PLACE(psion_o_routines, 0x5A92, a);
-    if (IN(a, 0x5A42, 0x5A61)) return PLACE(psion_o_posv, 0x5A42, a);
-    if (IN(a, 0x7256, 0x7269)) return PLACE(psion_o_game, 0x7256, a);
-    if (IN(a, 0x7272, 0x7AFF)) return PLACE(psion_o_history, 0x7272, a);
-    if (IN(a, 0x0700, 0x0709)) return PLACE(psion_o_scratch, 0x06FC, a);
-    if (IN(a, 0x03DC, 0x0407)) return PLACE(psion_o_sorted, 0x03DC, a);
-    if (IN(a, 0x06FC, 0x06FF)) return PLACE(psion_o_scratch, 0x06FC, a);
-    if (IN(a, 0x5A00, 0x5A41)) return PLACE(psion_o_game_board, 0x5A00, a);
-    if (IN(a, 0x6E00, 0x6FFB)) return PLACE(psion_o_roots, 0x6E00, a);
-    if (IN(a, 0x7216, 0x7255)) return PLACE(psion_o_start_position, 0x7216, a);
-    if (IN(a, 0x2640, 0x2643)) return PLACE(psion_o_book_choice, 0x2640, a);
-    if (IN(a, 0x0352, 0x0357)) return PLACE(psion_o_display, 0x0352, a);
-    if (IN(a, 0x039B, 0x03DA)) return PLACE(psion_o_text, 0x039B, a);
-    if (IN(a, 0x71A3, 0x71A3)) return PLACE(psion_o_line_in_use, 0x71A3, a);
-    psion_fault(a, "not an address of the engine's structures");
+#ifdef PSION_ACCESS
     return psion_mem + a;
+#else
+    if (__builtin_constant_p(a)) {
+#define X(name, base, lo, hi) \
+        if (IN(a, lo, hi)) return PLACE(psion_o_##name, base, a);
+        PSION_REGIONS(X)
+#undef X
+        psion_place_fault(a);
+        return psion_mem + a;
+    }
+    uint8_t k = psion_region_of[a];
+    if (__builtin_expect(k == 0, 0))
+        psion_place_fault(a);
+    return (uint8_t *)(psion_region_delta[k] + a);
+#endif
 }
 #define VIEW(type, at) ((type *)(void *)psion_place((uint16_t)(at)))
 #define VIEW_CHECK(type, field, at, base) \
@@ -465,6 +489,8 @@ static inline uint8_t *var_at(uint16_t a)
           || (uint16_t)(a - 0x7136) <= 0x7161 - 0x7136
           || (uint16_t)(a - 0x7256) <= 0x7269 - 0x7256))
         psion_fault(a, "not an address of the views");
+    if (IN(a, 0x6FFE, 0x7161))
+        return PLACE(psion_o_search, 0x6FFE, a);
     return psion_place(a);
 }
 static inline uint8_t var8(uint16_t a) { return *var_at(a); }
@@ -487,10 +513,11 @@ static inline void set_var16(uint16_t a, uint16_t v)
  * Anything else is a fault. The board's writes of 0 are counted. */
 static inline uint8_t *pos_at(uint16_t a)
 {
-    if (!((uint16_t)(a - 0x5ABA) <= 0x60FF - 0x5ABA
-          || (uint16_t)(a - 0x6700) <= 0x67FF - 0x6700))
+    if (IN(a, 0x5ABA, 0x60FF))
+        return BOARD_PLACE(a);
+    if (!IN(a, 0x6700, 0x67FF))
         psion_fault(a, "not an address of the position");
-    return psion_place(a);
+    return PLACE(psion_o_pieces, 0x6700, a);
 }
 static inline uint8_t pos8(uint16_t a) { return *pos_at(a); }
 static inline uint16_t pos16(uint16_t a)

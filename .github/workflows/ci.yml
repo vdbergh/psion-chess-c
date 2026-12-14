@@ -131,8 +131,7 @@ jobs:
           name: validation-recordings
           path: validate-tmp
 
-  # Cross-compiled with MinGW-w64: a 32-bit executable, which also runs on
-  # 64-bit Windows.
+  # Cross-compiled with MinGW-w64: a 64-bit (x86-64) executable.
   build-windows:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -146,7 +145,7 @@ jobs:
         timeout-minutes: 5
         run: |
           apt="sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30"
-          $apt update && $apt install -y g++-mingw-w64-i686
+          $apt update && $apt install -y g++-mingw-w64-x86-64
 
       - name: Build
         run: |
@@ -155,10 +154,10 @@ jobs:
 
       - name: Package
         run: |
-          name=psion-chess-c-windows-x86
+          name=psion-chess-c-windows-x64
           mkdir -p "$name/docs"
           cp psion.exe README.md LICENSE "$name/"
-          i686-w64-mingw32-strip "$name/psion.exe"
+          x86_64-w64-mingw32-strip "$name/psion.exe"
           cp docs/*.md "$name/docs/"
           zip -r "$name.zip" "$name"
           mkdir windows-tests
@@ -166,8 +165,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: psion-chess-c-windows-x86
-          path: psion-chess-c-windows-x86.zip
+          name: psion-chess-c-windows-x64
+          path: psion-chess-c-windows-x64.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -189,7 +188,7 @@ jobs:
       run:
         shell: bash
     env:
-      PACKAGE: psion-chess-c-windows-x86
+      PACKAGE: psion-chess-c-windows-x64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -287,7 +286,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: psion-chess-c-windows-x86
+          name: psion-chess-c-windows-x64
 
       - uses: actions/download-artifact@v4
         with:
@@ -307,10 +306,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           linux="psion-chess-c-$GITHUB_REF_NAME-linux-x86_64.tar.gz"
-          windows="psion-chess-c-$GITHUB_REF_NAME-windows-x86.zip"
+          windows="psion-chess-c-$GITHUB_REF_NAME-windows-x64.zip"
           macos="psion-chess-c-$GITHUB_REF_NAME-macos-arm64.tar.gz"
           mv psion-chess-c-linux-x86_64.tar.gz "$linux"
-          mv psion-chess-c-windows-x86.zip "$windows"
+          mv psion-chess-c-windows-x64.zip "$windows"
           mv psion-chess-c-macos-arm64.tar.gz "$macos"
           notes="docs/releases/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then

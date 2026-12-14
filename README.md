@@ -40,7 +40,7 @@ the lifter.
     make                # ./psion
     make check          # unit tests
     make integration    # UCI tests against ./psion
-    make TARGET=windows # psion.exe, with MinGW-w64 (32-bit, posix threads)
+    make TARGET=windows # psion.exe, with MinGW-w64 (x86-64, posix threads)
 
 CI (`.github/workflows/ci.yml`) builds for Linux, Windows and macOS, runs
 the unit and integration tests with Psion's files, and runs
