@@ -50,29 +50,29 @@ static int put_pieces(uint8_t kind, struct lists *l)
         uint16_t square = (uint16_t)((((i << 2) & 0xE0) + ((i << 1) & 0x0E)));
         uint16_t where = (uint16_t)(SEARCH_BOARD + square);
         uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
-        set8(where, code);
+        set_pos8(where, code);
         /* Its slot in the list of its colour: 2 bytes lower each. */
         uint16_t slot;
         if (code & 0x80) {
-            set8(0x5A46, (uint8_t)(get8(0x5A46) - 2));
-            slot = get16(0x5A46);
+            POSV->first[1] = (uint16_t)((POSV->first[1] & 0xFF00) | (uint8_t)(POSV->first[1] - 2));
+            slot = POSV->first[1];
             if (slot == 0x677E)
                 return 0;
         } else {
-            set16(0x5A44, (uint16_t)(get16(0x5A44) - 2));
-            slot = get16(0x5A44);
+            POSV->first[0] = (uint16_t)(POSV->first[0] - 2);
+            slot = POSV->first[0];
             if (slot == 0x66FE)
                 return 0;
         }
-        set8((uint16_t)(where + 1), (uint8_t)slot);
+        set_pos8((uint16_t)(where + 1), (uint8_t)slot);
         /* The list's four tables: the square, and from the kind's entry
          * in the table at 073E (8 bytes each), three words. */
         uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
-        set16((uint16_t)(slot + 0x40), where);
-        set16(slot, data16(entry));
-        set16((uint16_t)(slot + 0x20), data16((uint16_t)(entry + 2)));
+        set_pos16((uint16_t)(slot + 0x40), where);
+        set_pos16(slot, data16(entry));
+        set_pos16((uint16_t)(slot + 0x20), data16((uint16_t)(entry + 2)));
         uint16_t attacks = data16((uint16_t)(entry + 4));
-        set16((uint16_t)(slot + 0x60), attacks);
+        set_pos16((uint16_t)(slot + 0x60), attacks);
         /* The piece's value on its square, from the kind's table. */
         uint16_t value = eval16((uint16_t)((where & 0xFF) + data16((uint16_t)(entry + 6))));
         if (!value)
@@ -91,30 +91,31 @@ int setup_board(void)
      * of 0 to the search board, see adapter/nodes.cpp). */
     for (unsigned row = 0; row < 8; row++)
         for (unsigned k = 0; k < 16; k += 2)
-            set16((uint16_t)(SEARCH_BOARD + row * 0x20 + k), 0);
+            set_pos16((uint16_t)(SEARCH_BOARD + row * 0x20 + k), 0);
     for (unsigned k = 0; k < 0x400; k += 2)
-        set16((uint16_t)(0x5C80 + k), 0);
-    for (unsigned k = 0; k < 0x10; k += 2)
-        set16((uint16_t)(0x5A52 + k), 0);
+        set_pos16((uint16_t)(0x5C80 + k), 0);
+    for (unsigned k = 0; k < 0x0E; k++)
+        set_pawn8((uint16_t)(0x5A52 + k), 0);
+    POSV->pawn_word = 0;                /* 5A60, 5A61 with them */
     struct lists l = { 0x8000 };
-    set16(0x5A44, 0x6720);
-    set16(0x5A46, 0x67A0);
+    POSV->first[0] = 0x6720;
+    POSV->first[1] = 0x67A0;
     /* The kings first: one each. */
     if (!put_pieces(0x00, &l))
         return 0;
-    if (get16(0x5A44) != 0x671E || get16(0x5A46) != 0x679E)
+    if (POSV->first[0] != 0x671E || POSV->first[1] != 0x679E)
         return 0;
     if (!put_pieces(0x10, &l) || !put_pieces(0x08, &l) ||
         !put_pieces(0x18, &l))
         return 0;
     /* The ends of the lists without the pawns. */
-    set16(0x5A48, get16(0x5A44));
-    set16(0x5A4A, get16(0x5A46));
+    POSV->head[0] = POSV->first[0];
+    POSV->head[1] = POSV->first[1];
     if (!put_pieces(0x20, &l) || !put_pieces(0x28, &l))
         return 0;
-    set16(0x5A42, l.material);
-    set16(0x5A44, (uint16_t)(get16(0x5A44) + 0x40));
-    set16(0x5A46, (uint16_t)(get16(0x5A46) + 0x40));
+    POSV->balance = l.material;
+    POSV->first[0] = (uint16_t)(POSV->first[0] + 0x40);
+    POSV->first[1] = (uint16_t)(POSV->first[1] + 0x40);
     return 1;
 }
 

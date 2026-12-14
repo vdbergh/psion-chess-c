@@ -53,7 +53,7 @@
 
 static void unpin_hit(uint16_t sq, uint16_t table, uint16_t weight)
 {
-    set16((uint16_t)(sq + table), (uint16_t)(get16((uint16_t)(sq + table)) - weight));
+    set_pos16((uint16_t)(sq + table), (uint16_t)(pos16((uint16_t)(sq + table)) - weight));
 }
 
 /* 2993: a pinned slider. Its steps: the first as a word, the others as
@@ -74,7 +74,7 @@ static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
             uint8_t hit;
             do {
                 sq = (uint16_t)(sq + step);
-                hit = (uint8_t)((step >> 8) | get8(sq));
+                hit = (uint8_t)((step >> 8) | pos8(sq));
                 step = (uint16_t)((step & 0xFF) | hit << 8);
             } while (hit == 0);
             if (!EVEN(hit))
@@ -83,7 +83,7 @@ static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
             sq = (uint16_t)(((sq - step) & 0xFF00) | (at & 0xFF));
             do {
                 sq = (uint16_t)(sq - step);
-                hit = (uint8_t)((step >> 8) | get8(sq));
+                hit = (uint8_t)((step >> 8) | pos8(sq));
                 step = (uint16_t)((step & 0xFF) | hit << 8);
             } while (hit == 0);
             if (!EVEN(hit))
@@ -105,7 +105,7 @@ static void unpin_knight(uint16_t at, uint16_t table, uint16_t steps, uint16_t w
 {
     uint16_t sq = (uint16_t)(at - 0x42);
     for (;;) {
-        uint8_t hit = get8(sq);
+        uint8_t hit = pos8(sq);
         if (hit != 0 && !EVEN(hit))
             unpin_hit(sq, table, weight);
         uint8_t step = data8(steps);
@@ -125,7 +125,7 @@ static void unpin_pawn(uint16_t at, uint16_t table, uint16_t step,
     uint16_t sq = (uint16_t)(at + step);
     uint8_t s = (uint8_t)step;
     if (s != pin && s != (uint8_t)-pin) {
-        uint8_t hit = get8(sq);
+        uint8_t hit = pos8(sq);
         if (hit != 0 && !EVEN(hit))
             unpin_hit(sq, table, weight);
         s = (uint8_t)(s + 4);
@@ -133,7 +133,7 @@ static void unpin_pawn(uint16_t at, uint16_t table, uint16_t step,
             return;
     }
     sq = (uint16_t)(sq + 4);
-    uint8_t hit = get8(sq);
+    uint8_t hit = pos8(sq);
     if (hit != 0 && !EVEN(hit))
         unpin_hit(sq, table, weight);
 }
@@ -159,7 +159,7 @@ static void work_list(struct eval *e)
         if (!dup) {
             uint16_t at = (uint16_t)(0x5B00 | (item >> 8));
             uint8_t pin = (uint8_t)item;
-            uint16_t row = (uint16_t)((get8(at) & 0xB8) + 0x077E);
+            uint16_t row = (uint16_t)((pos8(at) & 0xB8) + 0x077E);
             uint16_t table = data16(row), steps = data16((uint16_t)(row + 2));
             uint16_t handler = data16((uint16_t)(row + 4));
             uint16_t weight = data16((uint16_t)(row + 6));
@@ -207,9 +207,9 @@ static uint16_t king_safety(uint16_t score)
     int white_to_move = !(side & 0x80);
     /* The other side's king, and the side to move's attacks on it: all
      * of them (300h/480h) and the direct ones (180h/190h). */
-    uint16_t king = get16(white_to_move ? 0x67DE : 0x675E);
-    uint8_t direct = get8((uint16_t)(king + (white_to_move ? 0x180 : 0x190)));
-    uint8_t all = (uint8_t)(get8((uint16_t)(king + (white_to_move ? 0x300 : 0x480))) + direct);
+    uint16_t king = pos16(white_to_move ? 0x67DE : 0x675E);
+    uint8_t direct = pos8((uint16_t)(king + (white_to_move ? 0x180 : 0x190)));
+    uint8_t all = (uint8_t)(pos8((uint16_t)(king + (white_to_move ? 0x300 : 0x480))) + direct);
     int sgn = white_to_move ? 1 : -1;
     if (all == 0)
         return score;
@@ -224,7 +224,7 @@ static uint16_t king_safety(uint16_t score)
         return score;
     }
     uint8_t slot = 0;           /* a direct attack: there is an attacker */
-    attacked_by(get16(white_to_move ? 0x5A48 : 0x5A4A), king, &slot);
+    attacked_by((white_to_move ? POSV->head[0] : POSV->head[1]), king, &slot);
     set16(0x0708, (uint16_t)(0x8000 | slot));
     return score;
 }
@@ -255,18 +255,18 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
             sq = (uint16_t)(sq - 2);
             mask = (uint8_t)(mask + mask);
         }
-        if (get8(sq) == 0) {
+        if (pos8(sq) == 0) {
             /* Can one of the side's pieces stop it: the first slot of the
              * side's list whose handler & 11h is 0, with a value, and
              * below 10h? */
-            uint16_t slot = get16(black ? 0x5A46 : 0x5A44);
+            uint16_t slot = (black ? POSV->first[1] : POSV->first[0]);
             uint8_t v;
             for (;;) {
-                uint16_t handler = get16(slot);
+                uint16_t handler = pos16(slot);
                 slot = (uint16_t)(slot + 2);
                 if (handler & 0x11)
                     continue;
-                v = get8((uint16_t)(slot + 0x1E));
+                v = pos8((uint16_t)(slot + 0x1E));
                 if (v == 0)
                     break;
                 v = (uint8_t)(v - 0x10);
@@ -276,31 +276,31 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
             if (!to_move) {
                 if (v != 0) {
                     score = (uint16_t)(score + sgn * 6);
-                    if (get16((uint16_t)(sq + own)) == 0) {
+                    if (pos16((uint16_t)(sq + own)) == 0) {
                         /* The square ahead safe, with the pawn off its
                          * square? */
                         uint16_t behind = (uint16_t)(sq + (black ? 0x20 : -0x20));
-                        uint16_t pawn = get16(behind);
-                        set16(behind, 0);
+                        uint16_t pawn = pos16(behind);
+                        set_pos16(behind, 0);
                         uint8_t slot_found;
-                        int attacked = attacked_by(get16(black ? 0x5A4A : 0x5A48), sq, &slot_found);
-                        set16(behind, pawn);
+                        int attacked = attacked_by((black ? POSV->head[1] : POSV->head[0]), sq, &slot_found);
+                        set_pos16(behind, pawn);
                         if (!attacked)
                             score = (uint16_t)(score + sgn * 0x20);
                     }
-                } else if (get8((uint16_t)(sq + own + 1)) == 0 ||
-                           get8((uint16_t)(sq + opp + 1)) != 0) {
+                } else if (pos8((uint16_t)(sq + own + 1)) == 0 ||
+                           pos8((uint16_t)(sq + opp + 1)) != 0) {
                     score = (uint16_t)(score + sgn * 0x48);
                 }
             } else {
                 set8(0x0709, (uint8_t)(get8(0x0709) | 0x18));
                 if (v == 0) {
-                    if (get8((uint16_t)(sq + opp + 1)) != 0) {
+                    if (pos8((uint16_t)(sq + opp + 1)) != 0) {
                         score = (uint16_t)(score + sgn * 0x48);
                     } else {
                         uint8_t a = black
-                            ? (uint8_t)(get8((uint16_t)(sq + 0x49F)) | get8((uint16_t)(sq + 0x481)) | get8((uint16_t)(sq + 0x4A3)))
-                            : (uint8_t)(get8((uint16_t)(sq + 0x2E3)) | get8((uint16_t)(sq + 0x301)) | get8((uint16_t)(sq + 0x2DF)));
+                            ? (uint8_t)(pos8((uint16_t)(sq + 0x49F)) | pos8((uint16_t)(sq + 0x481)) | pos8((uint16_t)(sq + 0x4A3)))
+                            : (uint8_t)(pos8((uint16_t)(sq + 0x2E3)) | pos8((uint16_t)(sq + 0x301)) | pos8((uint16_t)(sq + 0x2DF)));
                         if (a == 0)
                             score = (uint16_t)(score + sgn * 0x48);
                     }
@@ -322,33 +322,33 @@ static uint16_t pawn_structure(uint16_t score)
     uint8_t side = STATE->side;
     if (side & 0x80)
         set8(0x0708, (uint8_t)(get8(0x0708) | 0x10));
-    uint16_t kept = get16(0x5A60);
+    uint16_t kept = POSV->pawn_word;
     uint8_t value = (uint8_t)kept;
     if ((kept >> 8) != 0) {
         uint8_t lo_mask, hi_mask;
         if (side & 0x40) {
             /* The pawns on the seventh rank: black's (5A52), white's
              * (5A5D). */
-            uint8_t black7 = get8(0x5A52), white7 = get8(0x5A5D);
+            uint8_t black7 = pawn8(0x5A52), white7 = pawn8(0x5A5D);
             if (black7 | white7) {
                 score = seventh_rank(score, white7, 0, side);
                 score = seventh_rank(score, black7, 1, side);
             } else {
-                set8(0x5A61, 0);
+                POSV->last_file = 0;
             }
             /* 2AB3: the files' masks through the table at 6D00: for each
              * group, a pawn's file against its neighbours'. */
             uint16_t p = 0x5A53;
-            uint8_t a = get8(p++);
+            uint8_t a = pawn8(p++);
             uint8_t acc_and = a, acc_or = a, isol = 0xFF, both = black7;
             lo_mask = black7;
             for (int i = 0; i < 5; i++) {
                 isol &= eval8((uint16_t)(0x6D00 + a));
-                a = get8(p);
+                a = pawn8(p);
                 lo_mask |= a;
                 acc_and &= eval8((uint16_t)(0x6D00 + a));
-                both |= (uint8_t)(get8(p++) & isol);
-                a = get8(p++);
+                both |= (uint8_t)(pawn8(p++) & isol);
+                a = pawn8(p++);
                 acc_and |= a;
                 acc_or |= a;
             }
@@ -356,19 +356,19 @@ static uint16_t pawn_structure(uint16_t score)
             hi_mask = acc_or;
         } else {
             /* 2AE7: no pawn can promote soon: the masks or'ed. */
-            uint16_t m = get16(0x5A52);
+            uint16_t m = pawn16(0x5A52);
             for (int i = 0; i < 5; i++)
-                m |= get16((uint16_t)(0x5A54 + 2 * i));
+                m |= pawn16((uint16_t)(0x5A54 + 2 * i));
             lo_mask = (uint8_t)m;
             hi_mask = (uint8_t)(m >> 8);
             value = 0;
         }
         /* 2AFA */
         value = (uint8_t)(value + eval8((uint16_t)(0x6B00 + lo_mask)) - eval8((uint16_t)(0x6A00 + hi_mask)));
-        set8(0x5A60, value);
+        POSV->pawn_score = value;
     }
     score = (uint16_t)(score + (int16_t)(int8_t)value);
-    return (uint16_t)(score + get16(0x5A42));
+    return (uint16_t)(score + POSV->balance);
 }
 
 /* --- 4. The exchanges --------------------------------------------- */
@@ -449,7 +449,7 @@ static void record_threat(uint8_t threat, uint16_t slot)
 {
     uint8_t flags = get8(0x0708);
     if (!(flags & 0x10)) {
-        uint8_t sq = get8((uint16_t)(slot - 2));
+        uint8_t sq = pos8((uint16_t)(slot - 2));
         if (flags == sq) {
             threat = (uint8_t)(threat + 2);
             set8(0x0709, (uint8_t)(get8(0x0709) | 0x40));
@@ -479,25 +479,25 @@ static uint16_t exchanges(uint16_t score, int black)
 {
     uint16_t mine = black ? 0x190 : 0x180, theirs = black ? 0x180 : 0x190;
     uint16_t mine2 = black ? 0x480 : 0x300, theirs2 = black ? 0x300 : 0x480;
-    uint16_t slot = get16(black ? 0x5A46 : 0x5A44);
+    uint16_t slot = (black ? POSV->first[1] : POSV->first[0]);
     for (;;) {
-        uint16_t sq = get16(slot);
+        uint16_t sq = pos16(slot);
         slot = (uint16_t)(slot + 2);
-        uint16_t att = get16((uint16_t)(sq + theirs));
-        set16((uint16_t)(sq + theirs), 0);
-        att = (uint16_t)(att + get16((uint16_t)(sq + theirs2)));
+        uint16_t att = pos16((uint16_t)(sq + theirs));
+        set_pos16((uint16_t)(sq + theirs), 0);
+        att = (uint16_t)(att + pos16((uint16_t)(sq + theirs2)));
         if (att != 0 && (att & 0xFF) == 0)
             att = (uint16_t)((att >> 8) & 0xC0);    /* only the second wave */
         if (att == 0) {
-            set16((uint16_t)(sq + mine), 0);
+            set_pos16((uint16_t)(sq + mine), 0);
             continue;
         }
-        uint8_t value = get8((uint16_t)(slot + 0x1E));
+        uint8_t value = pos8((uint16_t)(slot + 0x1E));
         if (value == 0)
             return score;
-        uint16_t def = get16((uint16_t)(sq + mine));
-        set16((uint16_t)(sq + mine), 0);
-        def = (uint16_t)(def + get16((uint16_t)(sq + mine2)));
+        uint16_t def = pos16((uint16_t)(sq + mine));
+        set_pos16((uint16_t)(sq + mine), 0);
+        def = (uint16_t)(def + pos16((uint16_t)(sq + mine2)));
         uint8_t threat = value;
         if (def == 0 || exchange(value, att, def, &score, &threat))
             record_threat(threat, slot);

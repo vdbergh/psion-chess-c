@@ -100,14 +100,14 @@ void setup_pawn_neighbours(uint16_t sq, int black)
     uint16_t side = black ? 0x0710 : 0x0700;
     uint8_t v = black ? 0xFF : 0x01;
     add8((uint16_t)(own + sq), v);
-    if (!piece(get8((uint16_t)(sq - 2)))) {
+    if (!piece(pos8((uint16_t)(sq - 2)))) {
         add8((uint16_t)(own + sq - 2), v);
         add8((uint16_t)(side + sq - 2), v);
         if (eval8((uint16_t)(side + sq + 0x1E)))
             add8((uint16_t)(side + sq + 0x1E), v);
         if (eval8((uint16_t)(side + sq - 0x22)))
             add8((uint16_t)(side + sq - 0x22), v);
-        if (piece(get8((uint16_t)(sq + 2))))
+        if (piece(pos8((uint16_t)(sq + 2))))
             return;
     }
     /* 3DE6 */
@@ -140,17 +140,17 @@ void setup_passed_pawn(uint16_t sq, int black)
         at = (uint16_t)(at + step);
         if ((at >> 8) != (sq >> 8))
             break;
-        uint8_t c = get8(at);
+        uint8_t c = pos8(at);
         if (enemy_pawn(c, side)) {
             blocked = 1;
             break;
         }
-        c = get8((uint16_t)(at + 2));
+        c = pos8((uint16_t)(at + 2));
         if (!psion_parity[c] && enemy_pawn(c, side)) {
             blocked = 1;
             break;
         }
-        c = get8((uint16_t)(at - 2));
+        c = pos8((uint16_t)(at - 2));
         if (!psion_parity[c] && enemy_pawn(c, side)) {
             blocked = 1;
             break;
@@ -162,9 +162,9 @@ void setup_passed_pawn(uint16_t sq, int black)
         /* 3E54: the enemy king's distance to the last square, against
          * the pawn's to it. */
         at = (uint16_t)(at - step);
-        uint8_t king = get8(0x675E);    /* read first, as Lang's */
-        if (!(get8(sq) & 0x80))
-            king = get8(0x67DE);
+        uint8_t king = pos8(0x675E);    /* read first, as Lang's */
+        if (!(pos8(sq) & 0x80))
+            king = pos8(0x67DE);
         uint8_t files = (uint8_t)((at & 0x0E) - (king & 0x0E));
         if (files & 0x80)
             files = (uint8_t)-files;
@@ -182,7 +182,7 @@ void setup_passed_pawn(uint16_t sq, int black)
         /* 3EA1: the pawn's square, and the squares behind it. */
         uint8_t page = (uint8_t)(sq >> 8);
         at = sq;
-        if (!(get8(sq) & 0x80)) {
+        if (!(pos8(sq) & 0x80)) {
             add8((uint16_t)(sq + 0x700), (uint8_t)-v);
             if (!(kinds & 0x40))
                 front = (uint16_t)(front - 0x20);
@@ -207,14 +207,14 @@ void setup_passed_pawn(uint16_t sq, int black)
         }
     }
     /* 3EE6: the neighbours. */
-    if (!(get8(sq) & 0x80)) {
-        if (get8((uint16_t)(sq + 0x40)) != 0xFF) {
-            if (get8((uint16_t)(sq + 2)) != 0xFF) {
+    if (!(pos8(sq) & 0x80)) {
+        if (pos8((uint16_t)(sq + 0x40)) != 0xFF) {
+            if (pos8((uint16_t)(sq + 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x702), 1);
                 if (eval8((uint16_t)(sq + 0x6E2)))
                     add8((uint16_t)(sq + 0x6E2), 2);
             }
-            if (get8((uint16_t)(sq - 2)) != 0xFF) {
+            if (pos8((uint16_t)(sq - 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x6FE), 1);
                 if (eval8((uint16_t)(sq + 0x6DE)))
                     add8((uint16_t)(sq + 0x6DE), 2);
@@ -222,13 +222,13 @@ void setup_passed_pawn(uint16_t sq, int black)
         }
         add8((uint16_t)(sq + 0xAE0), (uint8_t)-weight);
     } else {
-        if (get8((uint16_t)(sq - 0x40)) != 0xFF) {
-            if (get8((uint16_t)(sq + 2)) != 0xFF) {
+        if (pos8((uint16_t)(sq - 0x40)) != 0xFF) {
+            if (pos8((uint16_t)(sq + 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x712), (uint8_t)-1);
                 if (eval8((uint16_t)(sq + 0x732)))
                     add8((uint16_t)(sq + 0x732), (uint8_t)-2);
             }
-            if (get8((uint16_t)(sq - 2)) != 0xFF) {
+            if (pos8((uint16_t)(sq - 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x70E), (uint8_t)-1);
                 if (eval8((uint16_t)(sq + 0x72E)))
                     add8((uint16_t)(sq + 0x72E), (uint8_t)-2);
@@ -244,7 +244,7 @@ void setup_passed_pawn(uint16_t sq, int black)
     uint16_t steps = 0x0876, d = 0;
     do {
         uint16_t a = (uint16_t)(front + d);
-        if (get8(a) != 0xFF) {
+        if (pos8(a) != 0xFF) {
             add8((uint16_t)(a + 0xB00), weight);
             add8((uint16_t)(a + 0xB10), (uint8_t)-weight);
         }
@@ -255,15 +255,15 @@ void setup_passed_pawn(uint16_t sq, int black)
 /* 3F9D */
 void setup_pawn_file(uint16_t sq, uint16_t table, uint8_t v)
 {
-    uint8_t c = get8(sq);
+    uint8_t c = pos8(sq);
     if (c != 0) {
         if (psion_parity[c])
             return;                     /* a piece */
         if (pawn(c)) {
             /* A pawn: not beside another pawn. */
-            uint8_t right = get8((uint16_t)(sq + 2));
+            uint8_t right = pos8((uint16_t)(sq + 2));
             if (right != 0 && (psion_parity[right] || pawn(right))) {
-                uint8_t left = get8((uint16_t)(sq - 2));
+                uint8_t left = pos8((uint16_t)(sq - 2));
                 if (left != 0 && (psion_parity[left] || pawn(left)))
                     return;
             }
@@ -273,10 +273,10 @@ void setup_pawn_file(uint16_t sq, uint16_t table, uint8_t v)
     if (!get8((uint16_t)(sq + table)))
         return;
     add8((uint16_t)(sq + table), v);
-    uint8_t t = get8((uint16_t)(sq + 2));
+    uint8_t t = pos8((uint16_t)(sq + 2));
     if (t == 0 || !psion_parity[t])
         add8((uint16_t)(sq + table + 2), v);
-    t = get8((uint16_t)(sq - 2));
+    t = pos8((uint16_t)(sq - 2));
     if (t == 0 || !psion_parity[t])
         add8((uint16_t)(sq + table - 2), v);
 }
@@ -368,7 +368,7 @@ void setup_file_tables_at(uint8_t first, uint16_t white, uint16_t black, uint16_
 /* 40EA: by the kings' wings (bit 3 of their squares). */
 void setup_file_tables(void)
 {
-    uint16_t white = (get8(0x675E) & 0x08) ? 0x0929 : 0x0931;
-    uint16_t black = (get8(0x67DE) & 0x08) ? 0x0929 : 0x0931;
+    uint16_t white = (pos8(0x675E) & 0x08) ? 0x0929 : 0x0931;
+    uint16_t black = (pos8(0x67DE) & 0x08) ? 0x0929 : 0x0931;
     setup_file_tables_at(4, white, black, 0x0950);
 }

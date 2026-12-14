@@ -137,12 +137,12 @@ static int game_over_wait(void)
     g.cx = 0x10;
     push(g.cx);
     uint8_t mode = STATE->mode;  /* ror al,1: CF the low bit */
-    set_al(RB(0x675E));
+    set_al(pos8(0x675E));
     if (mode & 1) {
         call(0x0D49, 0x0D04);
-        set_al(RB(0x67DE));
+        set_al(pos8(0x67DE));
     } else if (STATE->side & 0x80) {
-        set_al(RB(0x67DE));
+        set_al(pos8(0x67DE));
     }
     call(0x0D49, 0x0D13);
     show_board();
@@ -755,7 +755,7 @@ static int loop(enum label e)
 L23B5:
     /* A game: the tables at 5ABA.., the evaluation's, level 3. */
     for (g.cx = 0xC6, g.di = 0x5ABA; g.cx; g.cx--) {
-        WW(g.di, 0xFFFF);
+        set_pos16(g.di, 0xFFFF);
         g.di = (uint16_t)(g.di + 2);
     }
     g.ax = 0xFFFF;
@@ -1141,7 +1141,7 @@ uint8_t psion_game_iteration(void) { return STATE->step; }
 
 uint8_t psion_game_square(int file, int rank)
 {
-    return RB(0x5B00 + (7 - rank) * 0x20 + file * 2);
+    return pos8(0x5B00 + (7 - rank) * 0x20 + file * 2);
 }
 
 void psion_game_add_random(uint16_t n)

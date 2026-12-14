@@ -230,7 +230,7 @@ L_4233:
      * else go on. */
     r->ax = r->di;
     {
-        uint8_t al = (uint8_t)((lo(r->ax) ^ RB(0x5A4C)) & 0x02);
+        uint8_t al = (uint8_t)((lo(r->ax) ^ POSV->parity) & 0x02);
         set_lo(&r->ax, al);
         flags8(r, al, 0);
         if (al == 0)
@@ -242,7 +242,7 @@ L_4233:
 /* 41BC */
 uint32_t psion_repetition(struct psion_regs *r)
 {
-    WB(0x5A4C, lo(r->ax));
+    POSV->parity = lo(r->ax);
     xchg(&r->di, &r->ax);
     return repetition(r);
 }
@@ -353,7 +353,7 @@ restart:
 int psion_repeats(void)
 {
     uint16_t pos = (uint16_t)(GAME->history_end + PLY2);
-    set8(0x5A4C, (uint8_t)pos);
+    POSV->parity = (uint8_t)pos;
     return repeats_from(&pos, (uint8_t)pos);
 }
 

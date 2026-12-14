@@ -10,54 +10,59 @@
  * away. Lang passed the square in AL and the piece's kind in AH and in
  * the flags of AH; by the kind the attacks are:
  *
- * - steps to the 8 neighbouring squares (the counts in the high bits:
- *   C0h is -40h), from the table at 5E03 (white) or 5F83 (black), with
- *   one more square for the king's side;
- * - the knight's 8 jumps, from 5E24 (white) or 5FA4 (black), counted
- *   one each;
- * - a pawn's two captures, from 5DDE (white) or 5F9E (black), and its
- *   bit in the pawn-file masks at 5A50.. (the bit of the file, from the
- *   table at 065C, also in 5A61; a mask per rank and side: for black,
- *   the square with bit 4 set).
+ * - steps to the 8 neighbouring squares, in the odd byte of the side's
+ *   attack counts (ATTACKS: the counts in the high bits, C0h is -40h),
+ *   and the king's own square in the other side's;
+ * - the knight's 8 jumps, in the even byte, counted one each;
+ * - a pawn's two captures, in the even byte (40h each), and its bit in
+ *   the pawn-file masks at 5A50.. (the bit of the file, from the table
+ *   at 065C, also in 5A61; a mask per rank and side: for black, the
+ *   square with bit 4 set).
  *
- * The tables have rows of 20h bytes, files two bytes apart: a square's
- * entry is the table's base + the square & EEh. Only make and unmake
- * call these; they return where Lang's code leaves BX (make and unmake
- * leave it to their callers, which read it).
+ * Lang's code reaches the counts from a base per kind of piece and side
+ * (5E03, 5E24, 5DDE for white, 5F83, 5FA4, 5F9E for black) + the piece's
+ * square: these are the tables at 5E00 and 5F80 + the attacked square,
+ * which is how they are written here. Only make and unmake call these;
+ * they return where Lang's code leaves BX (make and unmake leave it to
+ * their callers, which read it).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static void add(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
+/* The pieces' attacks on the squares around s: the steps (the king's
+ * and its neighbours, the odd byte) and the knight's jumps (the even
+ * byte), in Lang's order. */
+static const int8_t steps[8] = { 2, -2, 0x1E, 0x20, 0x22, -0x1E, -0x20, -0x22 };
+static const int8_t jumps[8] = { 0x24, -0x24, 0x1C, -0x1C, 0x42, -0x42, 0x3E, -0x3E };
 
-/* 1EC2: the 8 neighbours of the square's entry */
-static void neighbours(uint16_t at, uint8_t v)
+/* 1EC2 */
+static void neighbours(int black, int s, uint8_t v)
 {
-    static const int16_t off[8] = { 0, -4, 0x1C, 0x1E, 0x20, -0x20, -0x22, -0x24 };
     for (int i = 0; i < 8; i++)
-        add((uint16_t)(at + off[i]), v);
+        ATTACKS(black, s + steps[i]).steps += v;
 }
 
-/* 1FA0: the knight's 8 jumps */
-static void jumps(uint16_t at, uint8_t v)
+/* 1FA0 */
+static void knight(int black, int s, uint8_t v)
 {
-    static const int16_t off[8] = { 0, -0x48, -0x8, -0x40, 0x1E, -0x66, 0x1A, -0x62 };
     for (int i = 0; i < 8; i++)
-        add((uint16_t)(at + off[i]), v);
+        ATTACKS(black, s + jumps[i]).near += v;
 }
 
 /* 1F28: a pawn's two captures, and its bit in the file masks (toggled:
  * the same for adding and taking away). */
-static uint16_t pawn(uint16_t at, uint8_t square, uint8_t v)
+static uint16_t pawn(int black, int s, uint8_t v)
 {
-    add(at, v);
-    add((uint16_t)(at + 4), v);
-    uint8_t s = (uint8_t)(square >> 1 | square << 7);   /* ror 1 */
-    uint8_t bit = data8((uint16_t)(0x065C + (s & 0x07)));
-    set8(0x5A61, bit);
-    uint16_t mask = (uint16_t)(0x5A50 + ((s & 0x78) >> 3));
-    set8(mask, get8(mask) ^ bit);
+    int ahead = black ? 0x20 : -0x20;
+    ATTACKS(black, s + ahead - 2).near += v;
+    ATTACKS(black, s + ahead + 2).near += v;
+    uint8_t square = (uint8_t)(black ? s | 0x10 : s);
+    uint8_t r = (uint8_t)(square >> 1 | square << 7);   /* ror 1 */
+    uint8_t bit = data8((uint16_t)(0x065C + (r & 0x07)));
+    POSV->last_file = bit;
+    uint16_t mask = (uint16_t)(0x5A50 + ((r & 0x78) >> 3));
+    set_pawn8(mask, pawn8(mask) ^ bit);
     return mask;
 }
 
@@ -76,26 +81,34 @@ static enum attacker attacker(uint8_t kind)
     return kind == 1 ? PAWN : STEPS;
 }
 
+/* What Lang's code leaves in BX: the address its tables were reached
+ * from (a table's base + the square). */
+static uint16_t base(int black, enum attacker k, int s)
+{
+    static const uint16_t at[3][2] = {
+        { 0x5E24, 0x5FA4 },             /* KNIGHT */
+        { 0x5E03, 0x5F83 },             /* STEPS */
+    };
+    return (uint16_t)(at[k][black] + s);
+}
+
 /* 1F16: add the attacks of the piece of the kind on the square. */
 uint16_t psion_attacks_add(uint8_t square, uint8_t kind)
 {
-    uint8_t sq = square & 0xEE;
+    int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
-    switch (attacker(kind)) {
+    enum attacker k = attacker(kind);
+    switch (k) {
     case KNIGHT:                        /* 1F72, 1F96 */
-        jumps((uint16_t)((black ? 0x5FA4 : 0x5E24) + sq), 0x01);
-        return (uint16_t)((black ? 0x5FA4 : 0x5E24) + sq);
-    case STEPS:                         /* 1EA4, 1EB4 */
-        if (black) {
-            add((uint16_t)(0x5F83 + sq - 0x182), 0xC0);
-            neighbours((uint16_t)(0x5F83 + sq), 0xC0);
-        } else {
-            add((uint16_t)(0x5E03 + sq + 0x17E), 0xC0);
-            neighbours((uint16_t)(0x5E03 + sq), 0xC0);
-        }
-        return (uint16_t)((black ? 0x5F83 : 0x5E03) + sq);
+        knight(black, s, 0x01);
+        return base(black, k, s);
+    case STEPS:                         /* 1EA4, 1EB4: the king's square
+                                           counts in the other side's table */
+        ATTACKS(!black, s).steps += 0xC0;
+        neighbours(black, s, 0xC0);
+        return base(black, k, s);
     case PAWN:                          /* 1F08, 1F1E */
-        return pawn((uint16_t)((black ? 0x5F9E : 0x5DDE) + sq), black ? sq | 0x10 : sq, 0x40);
+        return pawn(black, s, 0x40);
     }
     return 0;
 }
@@ -103,25 +116,21 @@ uint16_t psion_attacks_add(uint8_t square, uint8_t kind)
 /* 1F4A: take away the attacks of the piece of the kind on the square. */
 uint16_t psion_attacks_remove(uint8_t square, uint8_t kind)
 {
-    uint8_t sq = square & 0xEE;
+    int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
-    switch (attacker(kind)) {
+    enum attacker k = attacker(kind);
+    switch (k) {
     case KNIGHT:                        /* 1F7E, 1F8A */
-        jumps((uint16_t)((black ? 0x5FA4 : 0x5E24) + sq), 0xFF);
-        return (uint16_t)((black ? 0x5FA4 : 0x5E24) + sq);
-    case STEPS:                         /* 1EEC, 1EDA */
-        if (black) {
-            set16((uint16_t)(0x5F83 + sq - 0x2F3), 0);
-            add((uint16_t)(0x5F83 + sq - 0x182), 0x40);
-            neighbours((uint16_t)(0x5F83 + sq), 0x40);
-        } else {
-            set16((uint16_t)(0x5E03 + sq - 0x183), 0);
-            add((uint16_t)(0x5E03 + sq + 0x17E), 0x40);
-            neighbours((uint16_t)(0x5E03 + sq), 0x40);
-        }
-        return (uint16_t)((black ? 0x5F83 : 0x5E03) + sq);
+        knight(black, s, 0xFF);
+        return base(black, k, s);
+    case STEPS:                         /* 1EEC, 1EDA: also the sliders'
+                                           attacks on the square, cleared */
+        *(view_word *)&RAYS(black, s) = 0;
+        ATTACKS(!black, s).steps += 0x40;
+        neighbours(black, s, 0x40);
+        return base(black, k, s);
     case PAWN:                          /* 1F64, 1F52 */
-        return pawn((uint16_t)((black ? 0x5F9E : 0x5DDE) + sq), black ? sq | 0x10 : sq, 0xC0);
+        return pawn(black, s, 0xC0);
     }
     return 0;
 }

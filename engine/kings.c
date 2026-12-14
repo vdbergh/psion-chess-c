@@ -43,7 +43,7 @@
 
 static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v)); }
 
-static int pawn_at(uint16_t sq) { return (get8(sq) & 0x28) == 0x28; }
+static int pawn_at(uint16_t sq) { return (pos8(sq) & 0x28) == 0x28; }
 
 /* 3B2A: the list into the table at 6200. */
 static void list_into_table(uint16_t list, uint8_t side)
@@ -95,7 +95,7 @@ static void file_ahead(uint16_t sq, uint16_t step, uint16_t t1, uint16_t t2, int
     uint8_t v = 2;
     for (;;) {
         sq = (uint16_t)(sq + step);
-        uint8_t code = get8(sq);
+        uint8_t code = pos8(sq);
         if (code != 0 && psion_parity[code])
             return;
         add8((uint16_t)(sq + t1), black ? v : (uint8_t)-v);

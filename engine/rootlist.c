@@ -127,10 +127,10 @@ void keep_lines(uint16_t entry)
     if (hist8(h) & 0x10) {
         uint8_t side = STATE->side;
         if ((side & 0x20) && (get8(0x704F) & 0x80)) {
-            uint16_t b = (uint16_t)(get16(0x5A42) + 2);
-            set16(0x5A42, b);
+            uint16_t b = (uint16_t)(POSV->balance + 2);
+            POSV->balance = b;
             if (side & 0x80)
-                set16(0x5A42, (uint16_t)(b - 4));
+                POSV->balance = (uint16_t)(b - 4);
         }
     }
 }

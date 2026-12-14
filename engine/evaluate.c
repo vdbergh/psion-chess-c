@@ -47,7 +47,7 @@ static void king_captured(struct eval *e, int black_king)
     psion_notice("a king was captured in the search (Psion 2.13 allows a king "
                  "next to the other king); scored as lost for its side");
     uint8_t to = (uint8_t)(ENTRY(e->entry)->to & 0xEE);
-    int mover_black = (get8((uint16_t)(0x5B00 + to)) & 0x80) != 0;
+    int mover_black = (CELL(to).piece & 0x80) != 0;
     e->score = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);
     e->before = e->score;
     e->threats = e->score;
@@ -69,40 +69,38 @@ void evaluation(uint16_t entry, struct eval *e)
     set16(0x0704, 0);
     set16(0x0706, 1);
     set16(0x0708, (uint16_t)(ENTRY(entry)->to & 0xEE));
-    /* The pieces. */
-    uint16_t at = get16(0x5A48);
-    uint16_t handler = get16(at);
-    at = (uint16_t)(at + 2);
-    for (;;) {
+    /* The pieces: white's from its head (5A48: the address of the
+     * slot's handler), then black's (5A4A). */
+    int black = 0;
+    int n = (POSV->head[0] - 0x6700) / 2;
+    for (;; n++) {
+        if (n == 16) {
+            /* The side's king is gone, and Lang's walk runs past its
+             * list. */
+            king_captured(e, black);
+            return;
+        }
+        uint16_t handler = PIECES(black)->eval[n];
         switch (handler) {
         case 0x2989:
             break;
         case 0x298C:
-            at = get16(0x5A4A);
+            black = 1;
+            n = (POSV->head[1] - 0x6780) / 2 - 1;
             break;
-        case 0x2E2E: scan_slider(e, at, 0, BISHOP); break;
-        case 0x2E36: scan_slider(e, at, 0, QUEEN); break;
-        case 0x2E3B: scan_slider(e, at, 0, ROOK); break;
-        case 0x2F6F: scan_slider(e, at, 1, BISHOP); break;
-        case 0x2F77: scan_slider(e, at, 1, QUEEN); break;
-        case 0x2F7C: scan_slider(e, at, 1, ROOK); break;
+        case 0x2E2E: scan_slider(e, n, 0, BISHOP); break;
+        case 0x2E36: scan_slider(e, n, 0, QUEEN); break;
+        case 0x2E3B: scan_slider(e, n, 0, ROOK); break;
+        case 0x2F6F: scan_slider(e, n, 1, BISHOP); break;
+        case 0x2F77: scan_slider(e, n, 1, QUEEN); break;
+        case 0x2F7C: scan_slider(e, n, 1, ROOK); break;
         case 0x2A3B:
             eval_finish(e);
             return;
         default:
-            if ((uint16_t)(at - 2 - 0x6720) < 0x20) {
-                king_captured(e, 0);
-                return;
-            }
-            if ((uint16_t)(at - 2 - 0x67A0) < 0x20) {
-                king_captured(e, 1);
-                return;
-            }
             psion_fault(handler, "evaluation: unknown handler");
             return;
         }
-        handler = get16(at);            /* lodsw; jmp ax */
-        at = (uint16_t)(at + 2);
     }
 }
 

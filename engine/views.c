@@ -25,6 +25,10 @@ static const struct { uint16_t lo, hi; } views[] = {
     { 0x7B00, 0x7C37 },     /* the move lists (ENTRY) */
     { 0x7C78, 0x7E77 },
     { 0x8878, 0x9077 },
+    { 0x5A42, 0x5A61 },     /* the position: its variables (POSV) */
+    { 0x5ABA, 0x60FF },     /* the board (CELL), the attack tables
+                               (ATTACKS, RAYS) and what is between */
+    { 0x6700, 0x67FF },     /* the piece lists (PIECES) */
 };
 
 int psion_viewed(uint16_t a)

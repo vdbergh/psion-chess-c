@@ -156,18 +156,18 @@ void setup_piece_tables(uint16_t rows, uint16_t ranks)
  * sq+7E0h. */
 static void pawn_bonus(uint16_t sq, uint8_t v)
 {
-    if ((get8(sq) & 0x28) == 0x28)
+    if ((pos8(sq) & 0x28) == 0x28)
         add8((uint16_t)(sq + 0x830), v);
 }
 
 static void pawn_malus(uint16_t sq, uint8_t v)
 {
-    if ((get8(sq) & 0x28) == 0x28)
+    if ((pos8(sq) & 0x28) == 0x28)
         add8((uint16_t)(sq + 0x7E0), (uint8_t)-v);
 }
 
 /* The bits all set at sq. */
-static int has(uint16_t sq, uint8_t bits) { return (get8(sq) & bits) == bits; }
+static int has(uint16_t sq, uint8_t bits) { return (pos8(sq) & bits) == bits; }
 
 /* 377D */
 void setup_opening_tables(void)
@@ -283,12 +283,12 @@ static void rows_by_bits(uint16_t row, uint8_t bits, uint8_t dl)
 void setup_square_tables_bits(uint16_t rows, uint8_t dl, uint8_t dh)
 {
     square_table(rows);
-    uint8_t bits = get8(0x5A53);
+    uint8_t bits = pawn8(0x5A53);
     rows_by_bits(0x6240, bits, dl);
-    bits |= get8(0x5A55);
+    bits |= pawn8(0x5A55);
     rows_by_bits(0x6260, bits, dh);
-    bits = get8(0x5A5C);
+    bits = pawn8(0x5A5C);
     rows_by_bits(0x62B0, bits, (uint8_t)-dl);
-    bits |= get8(0x5A5A);
+    bits |= pawn8(0x5A5A);
     rows_by_bits(0x6290, bits, (uint8_t)-dh);
 }

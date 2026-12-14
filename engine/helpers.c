@@ -212,7 +212,7 @@ uint32_t psion_copy_board(struct psion_regs *r)
     r->si = 0x5B00;
     for (r->cx = 8; r->cx != 0; r->cx = (uint16_t)(r->cx - 1)) {
         for (int i = 0; i < 8; i++) {
-            WB(r->di, RB(r->si));
+            WB(r->di, pos8(r->si));
             r->si = (uint16_t)(r->si + step(r) + 1);
             r->di = (uint16_t)(r->di + step(r));
         }

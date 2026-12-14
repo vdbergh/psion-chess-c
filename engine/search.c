@@ -390,13 +390,13 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
         return 1;
     if (ENTRY(entry)->flags & 0x20)
         return 1;
-    uint8_t king = get8((STATE->side & 0x80) ? 0x675E : 0x67DE);
+    uint8_t king = pos8((STATE->side & 0x80) ? 0x675E : 0x67DE);
     uint16_t line = (uint16_t)(0x055D + king - to);
     uint8_t dirs = data8(line);
     if (dirs == 0)
         return 0;
     int8_t step = (int8_t)data8((uint16_t)(line - 1));
-    uint8_t piece = get8((uint16_t)(0x5B00 | (from & 0xEE)));
+    uint8_t piece = pos8((uint16_t)(0x5B00 | (from & 0xEE)));
     if (piece & 0x12) {
         /* a slider */
         if ((piece & 0x12 & dirs) == 0)
@@ -406,7 +406,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
             sq = (uint16_t)(sq + (uint16_t)(int16_t)step);
             if ((uint8_t)sq == king)
                 return 1;
-            if (get8(sq))
+            if (pos8(sq))
                 return 0;
         }
     }

@@ -278,6 +278,151 @@ struct __attribute__((may_alias)) entry {
 /* A word in a view (the segment is a byte array). */
 typedef uint16_t __attribute__((may_alias)) view_word;
 
+/* The position (docs/data.md, "The position"). A square is Lang's byte:
+ * row × 20h + file × 2 (a8 = 00, h1 = EEh). The code computes with a
+ * square as an int offset from a8 (the guards are at -46h..-1 and
+ * 100h..145h), and these say where its data is. Still at Lang's places
+ * in the segment, so the views can be checked against his code. */
+
+/* The search board (5ABA..5C45): a word per square, the piece's code and
+ * its slot's byte (the low byte of the slot's address: 00..1E white,
+ * 80..9E black); FFFF off the board. Its writes of 0 are the node count
+ * (machine.h, PSION_ZERO). */
+struct __attribute__((may_alias)) cell {
+    union {
+        uint16_t word;
+        struct { uint8_t piece, slot; };
+    };
+};
+#define BOARD_AT 0x5B00
+#define CELL(s) (*VIEW(struct cell, (uint16_t)(BOARD_AT + (s))))
+static inline void set_cell(int s, uint16_t v)
+{
+    PSION_ZERO((uint16_t)(BOARD_AT + s), v);
+    CELL(s).word = v;
+}
+static inline void set_piece(int s, uint8_t v)
+{
+    PSION_ZERO((uint16_t)(BOARD_AT + s), v);
+    CELL(s).piece = v;
+}
+
+/* The piece lists (6700 white, 6780 black): 16 slots a side, the king's
+ * the last. A slot's four words are 20h bytes apart: the evaluation's
+ * handler, the move generator's, the square's board address (5ABA, the
+ * first guard, for a captured piece) and the flags. */
+struct __attribute__((may_alias)) pieces {
+    view_word eval[16], gen[16], at[16], flags[16];
+};
+#define PIECES(black) VIEW(struct pieces, (black) ? 0x6780 : 0x6700)
+#define SQUARE_OF(black, n) ((int)PIECES(black)->at[n] - BOARD_AT)
+/* A slot's byte on the board, and back. */
+#define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
+#define SLOT_SIDE(b) ((b) >> 7)
+#define SLOT_NUM(b) (((b) >> 1) & 0x0F)
+/* A slot's square word by its address (6740..675F, 67C0..67DF), as
+ * Lang's code walks the lists. A walk can run past a list's end when a
+ * king has been captured (engine/evaluate.c), and reads on as Lang's. */
+static inline uint16_t at_word(uint16_t a)
+{
+    if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
+        return PIECES((a & 0x80) != 0)->at[(a >> 1) & 0x0F];
+    return psion_rw(a);
+}
+
+/* For the code that still passes Lang's addresses (and leaves them in
+ * his registers, checked): a word of the piece lists by its address
+ * (6700..67FF), and a square's cell by its board address. */
+#define LIST_WORD(a) (((view_word *)(void *)PIECES(((a) & 0x80) != 0))[((a) & 0x7F) >> 1])
+#define CELL_AT(a) CELL((int)(uint16_t)(a) - BOARD_AT)
+#define set_cell_at(a, v) set_cell((int)(uint16_t)(a) - BOARD_AT, v)
+
+/* The attack counts (5E00 white, 5F80 black, + the attacked square): the
+ * even byte counts pawns (40h each) and knights (1 each), the odd byte
+ * the king's and the other steps. */
+struct __attribute__((may_alias)) att {
+    union {
+        uint16_t word;
+        struct { uint8_t near, steps; };
+    };
+};
+#define ATTACKS(black, s) (*VIEW(struct att, (uint16_t)(((black) ? 0x5F80 : 0x5E00) + (s))))
+
+/* The position's variables (5A42..5A61). */
+struct __attribute__((may_alias)) pos_vars {
+    uint16_t balance;       /* 5A42: material and position, 8000h biased */
+    uint16_t first[2];      /* 5A44 white, 5A46 black: the first slot in
+                               use (the address of its square's word;
+                               while the set-up fills the lists, the
+                               next slot's - 40h) */
+    uint16_t head[2];       /* 5A48, 5A4A: the first slot without the
+                               pawns (the address of its handler) */
+    union {
+        uint16_t king_at;   /* 5A4C: the king's board address (escape.c) */
+        uint8_t parity;     /* the repetition test's parity (repeat.c) */
+    };
+    uint16_t unused;        /* 5A4E */
+    uint8_t pawn_files[16]; /* 5A50: a byte of file bits per rank and
+                               side (the pawns' masks) */
+    union {
+        uint16_t pawn_word;
+        struct {
+            uint8_t pawn_score; /* 5A60: the pawn structure's score */
+            uint8_t last_file;  /* 5A61: the last file bit */
+        };
+    };
+};
+VIEW_CHECK(struct pos_vars, first, 0x5A44, 0x5A42);
+VIEW_CHECK(struct pos_vars, head, 0x5A48, 0x5A42);
+VIEW_CHECK(struct pos_vars, king_at, 0x5A4C, 0x5A42);
+VIEW_CHECK(struct pos_vars, pawn_files, 0x5A50, 0x5A42);
+VIEW_CHECK(struct pos_vars, pawn_word, 0x5A60, 0x5A42);
+#define POSV VIEW(struct pos_vars, 0x5A42)
+/* The pawns' masks by Lang's addresses (5A50..5A5F). */
+static inline uint8_t pawn8(uint16_t a) { return POSV->pawn_files[(uint16_t)(a - 0x5A50)]; }
+static inline uint16_t pawn16(uint16_t a)
+{
+    return (uint16_t)(pawn8(a) | pawn8((uint16_t)(a + 1)) << 8);
+}
+static inline void set_pawn8(uint16_t a, uint8_t v) { POSV->pawn_files[(uint16_t)(a - 0x5A50)] = v; }
+
+/* The position by Lang's addresses, for the code that still computes
+ * them (as eval8() for the evaluation's tables): the board and the attack
+ * tables (5ABA..60FF: a captured piece's square is 5ABA, and the
+ * exchanges reach its "attacks" at 5C3A and 5C4A, between the two) and
+ * the piece lists (6700..67FF).
+ * Anything else is a fault. The board's writes of 0 are counted. */
+static inline uint8_t *pos_at(uint16_t a)
+{
+    if (!((uint16_t)(a - 0x5ABA) <= 0x60FF - 0x5ABA
+          || (uint16_t)(a - 0x6700) <= 0x67FF - 0x6700))
+        psion_fault(a, "not an address of the position");
+    return psion_mem + a;
+}
+static inline uint8_t pos8(uint16_t a) { return *pos_at(a); }
+static inline uint16_t pos16(uint16_t a)
+{
+    return (uint16_t)(pos8(a) | pos8((uint16_t)(a + 1)) << 8);
+}
+static inline void set_pos8(uint16_t a, uint8_t v)
+{
+    PSION_ZERO(a, v);
+    *pos_at(a) = v;
+}
+static inline void set_pos16(uint16_t a, uint16_t v)
+{
+    PSION_ZERO(a, v);
+    *pos_at(a) = (uint8_t)v;
+    *pos_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+}
+
+/* The sliders' attacks, written by the evaluation (5C80 white, 5C90
+ * black, + the square: the left and right halves of each row): the first
+ * piece a slider meets on a line (the even byte), and the pieces behind
+ * it (x-rays, the odd byte). */
+struct __attribute__((may_alias)) ray { uint8_t first, xray; };
+#define RAYS(black, s) (*VIEW(struct ray, (uint16_t)(((black) ? 0x5C90 : 0x5C80) + (s))))
+
 /* The search's per-ply data: arrays indexed by the ply counter (7076, the
  * ply times 2: p2 below; the root is ply 1, p2 = 2), a word per ply. */
 #define PLY2           (*VIEW(uint8_t, 0x7076))   /* the ply counter */

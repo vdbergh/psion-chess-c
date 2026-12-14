@@ -37,6 +37,7 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
 
 #define RB(a) psion_rb((uint16_t)(a))
 #define RW(a) psion_rw((uint16_t)(a))
@@ -50,11 +51,11 @@
 struct scan {
     struct eval *e;
     int black;          /* which side's piece */
-    uint16_t table;     /* its attack table: 180h (white), 190h (black) */
-    uint16_t king;      /* the word holding the enemy king's square */
-    uint16_t ax, bx, cx, bp;
+    uint8_t king;       /* the enemy king's square */
+    uint16_t ax, cx, bp;
+    int sq;             /* BX: the square reached */
     uint8_t dl, dh;
-    uint16_t di;        /* the piece's square */
+    int di;             /* the piece's square */
 };
 
 /* A piece of the scanning side: bit 7 clear for white, set for black. */
@@ -68,20 +69,23 @@ static void count(struct scan *s)
     s->bp = (uint16_t)(s->black ? s->bp - 1 : s->bp + 1);
 }
 
-static void add_attack(struct scan *s, uint16_t offset)
+static void add_attack(struct scan *s, int xray)
 {
-    uint16_t a = (uint16_t)(s->bx + s->table + offset);
-    WB(a, RB(a) + s->dh);
+    struct ray *r = &RAYS(s->black, s->sq);
+    if (xray)
+        r->xray = (uint8_t)(r->xray + s->dh);
+    else
+        r->first = (uint8_t)(r->first + s->dh);
 }
 
 /* The square after bx in direction d that is not empty; counts the empty
  * ones if `counting`. Returns its contents (AL). */
-static uint8_t next_piece(struct scan *s, uint16_t d, int counting)
+static uint8_t next_piece(struct scan *s, int d, int counting)
 {
     uint8_t al;
     for (;;) {
-        s->bx = (uint16_t)(s->bx + d);
-        al = RB(s->bx);
+        s->sq += d;
+        al = CELL(s->sq).piece;
         if (al != 0)
             return al;
         if (counting)
@@ -90,13 +94,12 @@ static uint8_t next_piece(struct scan *s, uint16_t d, int counting)
 }
 
 /* One half-line from the piece's square, in direction d. */
-static void half_line(struct scan *s, uint16_t d)
+static void half_line(struct scan *s, int d)
 {
     uint8_t al, ah;
     s->ax = 0;
-    s->bx = s->di;
-    s->bx = (uint16_t)(s->bx + d);
-    al = RB(s->bx);
+    s->sq = s->di + d;
+    al = CELL(s->sq).piece;
     if (al == 0) {
         count(s);
         al = next_piece(s, d, 1);
@@ -108,7 +111,7 @@ static void half_line(struct scan *s, uint16_t d)
         goto xray;
 
     /* An enemy piece. */
-    ah = (uint8_t)s->bx;
+    ah = (uint8_t)s->sq;
     s->ax = (uint16_t)(ah << 8 | al);
     al &= s->dl;
     if (al != 0) {
@@ -135,7 +138,7 @@ static void half_line(struct scan *s, uint16_t d)
     s->ax = (uint16_t)(ah << 8 | al);
     if (EVEN(al) || own(s, al))
         return;
-    if (ah == RB(s->king)) {
+    if (ah == s->king) {
         /* The first piece is the king: a skewer. */
         add_attack(s, 0);
         goto bonus;
@@ -173,16 +176,15 @@ xray_on:
 
 /* The common part: the lines in turn, as the step in CX, the types to
  * x-ray through in DL and the attack weight in DH say. */
-static void scan(struct eval *e, uint16_t after, int black, uint16_t dx, uint16_t cx,
+static void scan(struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
                  int save_bp, uint16_t handler)
 {
     struct scan s;
     s.e = e;
     s.black = black;
-    s.table = black ? 0x0190 : 0x0180;
-    s.king = black ? 0x675E : 0x67DE;
+    s.king = (uint8_t)SQUARE_OF(!black, 15);
     s.ax = handler;             /* Lang's AX: the handler's address */
-    s.bx = 0;
+    s.sq = 0;
     s.bp = e->score;
     s.dl = (uint8_t)dx;
     s.dh = (uint8_t)(dx >> 8);
@@ -195,11 +197,11 @@ static void scan(struct eval *e, uint16_t after, int black, uint16_t dx, uint16_
         s.ax = t;
         WW(0x0700, s.ax);
     }
-    s.di = RW(after + 0x3E);    /* the piece's square */
+    s.di = SQUARE_OF(black, n);
 
     for (;;) {
-        half_line(&s, s.cx);
-        half_line(&s, (uint16_t)-s.cx);
+        half_line(&s, (int16_t)s.cx);
+        half_line(&s, -(int16_t)s.cx);
         uint8_t cl = (uint8_t)(s.cx - 4);
         s.cx = (uint16_t)((s.cx & 0xFF00) | cl);
         if (EVEN(cl))
@@ -224,17 +226,17 @@ static void scan(struct eval *e, uint16_t after, int black, uint16_t dx, uint16_
     e->score = s.bp;
 }
 
-void scan_slider(struct eval *e, uint16_t after, int black, enum slider kind)
+void scan_slider(struct eval *e, int n, int black, enum slider kind)
 {
     switch (kind) {
     case BISHOP:
-        scan(e, after, black, 0x0110, 0x22, 0, black ? 0x2F6F : 0x2E2E);
+        scan(e, n, black, 0x0110, 0x22, 0, black ? 0x2F6F : 0x2E2E);
         break;
     case QUEEN:
-        scan(e, after, black, 0x0402, 0x02, 1, black ? 0x2F77 : 0x2E36);
+        scan(e, n, black, 0x0402, 0x02, 1, black ? 0x2F77 : 0x2E36);
         break;
     case ROOK:
-        scan(e, after, black, 0x1002, 0x02, 1, black ? 0x2F7C : 0x2E3B);
+        scan(e, n, black, 0x1002, 0x02, 1, black ? 0x2F7C : 0x2E3B);
         break;
     }
 }

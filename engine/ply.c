@@ -101,7 +101,7 @@ void ply_schedule(void)
  * is (no capture), or an enemy piece and a capture. */
 static int arrive(uint16_t to, uint8_t dl, uint8_t piece)
 {
-    uint8_t there = get8(to);
+    uint8_t there = pos8(to);
     if (there == 0)
         return (uint8_t)to == dl;
     if ((uint8_t)to == dl)
@@ -124,7 +124,7 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         for (uint16_t at = (uint16_t)(from + step);; at = (uint16_t)(at + step)) {
             if (at == to)
                 return arrive(to, dl, piece);
-            if (get8(at) != 0)
+            if (pos8(at) != 0)
                 return 0;
         }
     }
@@ -138,9 +138,9 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
             return arrive(to, dl, piece);
         }
         /* 1AF5: the king: to a square not attacked. */
-        uint16_t count = get16((uint16_t)(to + 0x480));
+        uint16_t count = pos16((uint16_t)(to + 0x480));
         if (piece & 0x80)
-            count = get16((uint16_t)(to + 0x300));
+            count = pos16((uint16_t)(to + 0x300));
         if (count != 0)
             return 0;
         return arrive(to, dl, piece);
@@ -152,12 +152,12 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         /* a step straight on, to an empty square */
         if ((kinds & 0x22) != 0x22)
             return 0;
-        return get8(to) == 0;
+        return pos8(to) == 0;
     }
     /* 1AA3: a capture, or en passant to an empty square */
     if ((kinds & 0x30) != 0x30)
         return 0;
-    uint8_t there = get8(to);
+    uint8_t there = pos8(to);
     if (there != 0)
         return ((there ^ piece) & 0x80) != 0;
     if (!((uint8_t)(0x40 + dh) & 0x80))
@@ -184,24 +184,24 @@ static int castling(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
     uint16_t rook;
     if (dl < dh) {
         /* the queen's side */
-        if ((get16((uint16_t)(from - 2)) | get16((uint16_t)(attacks + from - 2))) != 0 ||
+        if ((pos16((uint16_t)(from - 2)) | pos16((uint16_t)(attacks + from - 2))) != 0 ||
             (uint16_t)(from - 4) != to)
             return 0;
-        if ((get16((uint16_t)(from - 4)) | get16((uint16_t)(attacks + from - 4))) != 0)
+        if ((pos16((uint16_t)(from - 4)) | pos16((uint16_t)(attacks + from - 4))) != 0)
             return 0;
-        if (get16((uint16_t)(from - 6)) != 0)
+        if (pos16((uint16_t)(from - 6)) != 0)
             return 0;
         rook = (uint16_t)(from - 8);
     } else {
-        if ((get16((uint16_t)(from + 2)) | get16((uint16_t)(attacks + from + 2))) != 0 ||
+        if ((pos16((uint16_t)(from + 2)) | pos16((uint16_t)(attacks + from + 2))) != 0 ||
             (uint16_t)(from + 4) != to)
             return 0;
-        if ((get16((uint16_t)(from + 4)) | get16((uint16_t)(attacks + from + 4))) != 0)
+        if ((pos16((uint16_t)(from + 4)) | pos16((uint16_t)(attacks + from + 4))) != 0)
             return 0;
         rook = (uint16_t)(from + 6);
     }
     /* 19FC: the rook, unmoved */
-    uint8_t code = get8(rook);
+    uint8_t code = pos8(rook);
     return code != 0 && (code & 0x35) == 0;
 }
 
@@ -217,7 +217,7 @@ static int special(uint16_t from, uint8_t piece, uint16_t move)
     if ((uint8_t)(0x40 + dh) & 0x80)
         return 0;
     uint16_t two = (uint16_t)(from + ((piece & 0x80) ? 0x40 : 0xFFC0));
-    uint8_t code = get8(two);
+    uint8_t code = pos8(two);
     if (!psion_parity[code])
         return 0;
     if (code != 0)
@@ -227,7 +227,7 @@ static int special(uint16_t from, uint8_t piece, uint16_t move)
     if (dh & 0x10)
         return 0;
     uint16_t between = (uint16_t)(from + (uint16_t)((int16_t)(uint16_t)(two - from) >> 1));
-    if (get8(between) != 0)
+    if (pos8(between) != 0)
         return 0;
     return dl == (uint8_t)to;
 }
@@ -236,7 +236,7 @@ int move_possible(uint16_t move)
 {
     uint8_t dh = (uint8_t)(move >> 8);
     uint16_t from = (uint16_t)(0x5B00 | (dh & 0xEE));
-    uint8_t piece = get8(from);
+    uint8_t piece = pos8(from);
     if (piece == 0)
         return 0;
     if ((STATE->side ^ piece) & 0x80)

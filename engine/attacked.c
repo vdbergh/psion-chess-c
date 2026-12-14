@@ -86,11 +86,11 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         /* 1B76: the next square of the list and the piece on it */
         k->kinds = 0;
         k->code = 0;
-        uint16_t sq = get16(k->at);
+        uint16_t sq = at_word(k->at);
         k->at = (uint16_t)(k->at + 2);
         k->ax = k->line;
         k->line = sq;
-        k->code = get8(sq);
+        k->code = CELL(sq - BOARD_AT).piece;
         if (psion_parity[k->code]) {
             go_on = 0;          /* an empty slot */
             continue;
@@ -127,7 +127,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
                     continue;
                 }
                 w->has_slot = 1;
-                w->slot = get8((uint16_t)(k->at - 2));
+                w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
                 result(w, k, 1);
                 flags_of(w, v);
                 return 1;
@@ -141,12 +141,12 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         k->kinds = (uint8_t)(k->kinds - 1);
         if (k->kinds == 0) {
             /* 1BD7: the king: only if the square is not defended. */
-            uint8_t d = get8((uint16_t)(k->target + ((k->code & 0x80) ? 0x300 : 0x480)));
+            uint8_t d = ATTACKS(!(k->code & 0x80), k->target - BOARD_AT).near;
             k->ax = (uint16_t)((k->ax & 0xFF00) | d);
             if (d != 0)
                 return none(w, k);
             w->has_slot = 1;
-            w->slot = get8((uint16_t)(k->at - 2));
+            w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
             k->ax = (uint16_t)(k->ax + 1);
             result(w, k, 1);
             w->cf = 0;
@@ -164,7 +164,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
             k->line = (uint16_t)(k->line - k->ax);
             if (k->target == k->line)
                 break;
-            k->kinds = get8(k->line);
+            k->kinds = CELL(k->line - BOARD_AT).piece;
             if (k->kinds != 0) {
                 blocked = 1;
                 break;
@@ -177,7 +177,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
 attacked:
         /* 1BCF */
         w->has_slot = 1;
-        w->slot = get8((uint16_t)(k->at - 2));
+        w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
         k->ax = (uint16_t)((k->ax & 0xFF00) | (uint8_t)(k->ax | 1));
         result(w, k, 1);
         flags_of(w, (uint8_t)k->ax);
@@ -209,18 +209,18 @@ int attacked_by_side(uint16_t target, int white, struct walk *w)
     uint16_t head;
     uint8_t cl;
     if (white) {
-        head = get16(0x5A48);
-        cl = get8((uint16_t)(target + 0x300));
+        head = POSV->head[0];
+        cl = ATTACKS(0, target - BOARD_AT).near;
         w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
         if (cl == 0)
             return attacked_by_list(head, target, w);
-        head = get16(0x5A44);
+        head = POSV->first[0];
     } else {
-        cl = (uint8_t)((uint8_t)w->cx | get8((uint16_t)(target + 0x480)));
+        cl = (uint8_t)((uint8_t)w->cx | ATTACKS(1, target - BOARD_AT).near);
         w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
-        head = get16(0x5A46);
+        head = POSV->first[1];
         if (cl == 0)
-            return attacked_by_list(get16(0x5A4A), target, w);
+            return attacked_by_list(POSV->head[1], target, w);
     }
     /* 1B6B: the squares from there */
     struct walker k = { head, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
@@ -230,7 +230,7 @@ int attacked_by_side(uint16_t target, int white, struct walk *w)
 /* 1B46: the square `sq`, by the other colour than its piece's. */
 int attacked_square(uint16_t sq, struct walk *w)
 {
-    uint8_t cl = 0x80 & get8(sq);
+    uint8_t cl = 0x80 & CELL(sq - BOARD_AT).piece;
     w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
     return attacked_by_side(sq, cl != 0, w);
 }
@@ -300,9 +300,9 @@ uint32_t psion_attacked(struct psion_regs *r)
 uint32_t psion_gives_check(struct psion_regs *r)
 {
     uint16_t entry = r->si;
-    r->ax = get16(0x67DE);
+    r->ax = PIECES(1)->at[15];
     if (STATE->side & 0x80)
-        r->ax = (uint16_t)((r->ax & 0xFF00) | get8(0x675E));
+        r->ax = (uint16_t)((r->ax & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     if (psion_attacked(r) != HAND_RET || r->zf) {
         set8((uint16_t)(entry + 2), 1);
         return HAND_RET;

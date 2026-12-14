@@ -500,6 +500,21 @@ The steps:
      down, the search's from `9074` down, the one kept at `7C78`), the
      move made last (`5A6E`) and the game loop's (`5A80`); 52 places.
      (The game loop's `enum entry`, its labels, became `enum label`.)
+   - the position (step 1 of "The position: a design for review"
+     below): the board (`CELL`, a cell per square: the piece and its
+     slot's byte), the piece lists (`PIECES`: per side four arrays of 16
+     words), the attack counts (`ATTACKS`, by the attacked square), the
+     sliders' attacks (`RAYS`) and the position's variables (`POSV`,
+     `5A42`..`5A61`: the balance, the lists' first slots and heads,
+     `5A4C`, the pawns' masks). The move generator, the sliders, the
+     evaluation's walk, the attack updates and the check replies compute
+     with squares and slot numbers; the rest (makemove, the set-up, the
+     tables, the end of the evaluation, the per-ply routines) still
+     computes Lang's addresses and reaches the position through
+     `pos8()`, `pos16()` and their setters, which fault on an address
+     outside it. Found with the tracer (both the map's session and the
+     handcheck positions): no accessor call reaches the position any
+     more.
 
    The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
@@ -620,6 +635,29 @@ meanings in Lang's code):
 - the adapter's check of the board after a set-up (`5B00`), which
   becomes a getter.
 
+### What step 1 found (2026-12-14)
+
+Done as above, with the answers recommended below; the views give an
+identical segment, makes and output.
+
+- The attack tables are one table per side by the attacked square, as
+  expected; and taking a king off its square also clears the sliders'
+  entry of that square (`5E03 + s - 183h` is `5C80 + s`).
+- The position is one range, `5ABA`..`60FF`, not three: a captured
+  piece's square is `5ABA`, and the exchanges at the end of the
+  evaluation read and clear its "attacks" at `5ABA + 180h`/`190h`
+  (`5C3A`, `5C4A`: between the guard rows and the sliders' table; the
+  first is a guard word, which this sets to 0). A C object for the
+  position must keep that: the guard rows, the gap and the tables in
+  one array, or the captured square's entries mapped to a spare.
+- `6080`..`60FF` (the open question below): the attack updates of
+  pieces near the edge, through the guard bytes of the tables.
+- After a king is captured, the walks run past the end of a list into
+  the next words (`at_word()` reads on as Lang's).
+- makemove's undo records and Lang's registers (checked against his
+  code at each call) hold board and list addresses; those stay until
+  the register checks go.
+
 ### Questions for the review
 
 1. Keep Lang's square byte as the square type for now (recommended),
@@ -631,17 +669,20 @@ meanings in Lang's code):
 
 ## Open questions
 
-- **The attack tables' exact layout:** which of the bytes at
-  `5C80`..`607F` are which counts, per kind of piece. `attacks.c` and
-  `sliders.c` have it in code, not yet as a table.
+- **The attack tables' exact layout:** answered by the views
+  (`engine/psion_vars.h`): per side a table by the attacked square at
+  `5E00`/`5F80` (the even byte pawns, `40h` each, and knights; the odd
+  byte the king's and other steps) and the sliders' at `5C80`/`5C90`
+  (the first piece met, the x-rays). What the counts' bits mean to the
+  exchanges is still only in `evalend.c`.
 - **`[slot+60h]`**, the piece list's flags word: its bits are used by
   the attack test and the exchanges, not yet described.
 - **The info word of a move-list entry**: its bits (capture, check,
   searched deeper, and the evaluation's flags) are spread over
   `plies.c`, `evalend.c` and `attacked.c`.
-- **`6080`..`60FF`**: 29 bytes touched by `add` (attacks.c) in this
-  run. Probably a table's tail reached from squares near the edge; to
-  be checked.
+- **`6080`..`60FF`**: 29 bytes touched by the attack updates
+  (attacks.c): black's tables' guard bytes, reached from squares near
+  the edge (answered, see "What step 1 found").
 - **The run's coverage.** Paths the run did not take (en passant,
   castling through check, underpromotion in the search, Psion's own
   levels in a long game) may touch bytes not in the map. The integration

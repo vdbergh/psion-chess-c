@@ -67,9 +67,9 @@ struct eval {
 };
 
 /* engine/sliders.c: the sliding pieces' handlers (2E2E.. white,
- * 2F6F.. black), `after` just past the piece's slot in its list. */
+ * 2F6F.. black), for the piece in slot n of its side's list. */
 enum slider { BISHOP, ROOK, QUEEN };
-void scan_slider(struct eval *e, uint16_t after, int black, enum slider kind);
+void scan_slider(struct eval *e, int n, int black, enum slider kind);
 
 /* engine/evalend.c: the end of the evaluation (2A3B, the black king's
  * handler): the king's safety, the pins, the pawns, the exchanges. */
