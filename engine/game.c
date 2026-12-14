@@ -14,17 +14,21 @@
  *   2621..28CF  the key handlers: set-up mode, two-player mode, Psion's
  *               move, take back
  *   036F, 0378  easy mode, the level
+ *   0632, 0B7B  during a search: the keyboard poll (MOVE-NOW), the clock
  *
  * Psion's user interface is not here: there is no keyboard, and the
  * places where Lang's code polls it for a key are where these functions
  * return to the caller (the adapter), which gives the next key by
  * calling the function for it. Everything else the loop does, it does as
- * in Lang's code, with the routines it calls (also those that only show
- * something: they remain the lifted ones, and their calls into Psion's
- * compiled code are the adapter's host functions). The memory, the stack
- * and the registers are left as Lang's code leaves them (with the
- * adapter giving the same keys at the same places as it did through
- * Psion's keyboard poll: see docs/harness.md).
+ * in Lang's code, with the routines it calls: those with Lang's
+ * registers (the routines rewritten by hand that keep them: make, the
+ * evaluation, the move generator, the search and the helpers), and the
+ * readable C ones (the board's set-up, the book, what is shown:
+ * engine/board.c, book.c, display.c). Its memory is what Lang's code
+ * leaves, but for the dead stack below SP (the C routines push nothing),
+ * with the adapter giving the same keys at the same places as it did
+ * through Psion's keyboard poll (see docs/harness.md). It keeps Lang's
+ * registers (g) where the routines it calls take them.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -99,7 +103,8 @@ static uint16_t pop(void)
     return v;
 }
 
-/* call entry, returning to ret. */
+/* call entry, returning to ret: a routine rewritten by hand that takes
+ * Lang's registers (psion_call() in engine/lifted.c dispatches it). */
 static void call(uint16_t entry, uint16_t ret)
 {
     psion_lifted_call(entry, ret, &g);
@@ -139,7 +144,7 @@ static int game_over_wait(void)
         set_al(RB(0x67DE));
     }
     call(0x0D49, 0x0D13);
-    call(0x0416, 0x0D16);
+    show_board();
     /* 0D55: a pause (713F = 0 all the while), then the poll (055C). */
     push(0x0D19);
     g.cx = 0x13;
@@ -157,7 +162,7 @@ static int key_at_once(void)
 {
     if (RB(0x71A3)) {
         push(g.ax);
-        call(0x0499, 0x086C);
+        clear_text();
         g.ax = pop();
     }
     uint8_t k = al();
@@ -207,10 +212,9 @@ static enum input none(void)
 /* 0606: ILLEGAL MOVE */
 static enum input illegal(void)
 {
-    call(0x0499, 0x0609);
+    clear_text();
     set_al(0x0A);
-    call(0x04BA, 0x060E);
-    call(0x09CA, 0x0611);
+    show_message(al());
     return none();
 }
 
@@ -235,9 +239,8 @@ static enum input promotion_prompt(void)
     push(g.dx);
     push(RW(0x5A7C));
     push(g.ax);
-    call(0x0BC3, 0x070C);
-    call(0x09C6, 0x070F);
-    call(0x0499, 0x0712);
+    unselect();
+    clear_text();
     g.ax = pop();
     g.bx = 0x5A00;
     g.di = g.bx;
@@ -254,12 +257,11 @@ static enum input promotion_prompt(void)
     WB(g.bx, al());
     push(g.bx);
     push(g.ax);
-    call(0x0416, 0x0737);
-    call(0x09C2, 0x073A);
+    show_board();
     g.dx = 0x10 - 1;
     push(g.dx);
     set_al(0x0B);               /* PROMOTE TO Q,R,B,N ? */
-    call(0x04BA, 0x0756);
+    show_message(al());
     g.cx = 0;
     return IN_PROMPT;
 }
@@ -293,7 +295,6 @@ static enum input enter(void)
         g.ax++;
         WB(0x7144, al());
         host(0x3542);
-        call(0x09C6, 0x062F);
         return none();
     }
     g.ax &= 0xEEEE;
@@ -314,7 +315,7 @@ static enum input enter(void)
             /* 05D2: the square of another piece that can move: that
              * one is chosen instead (or none, if it is the same). */
             push(g.ax);
-            call(0x0BC3, 0x05D6);
+            unselect();
             g.ax = pop();
             push(g.ax);
             call(0x0D80, 0x05DB);
@@ -326,7 +327,6 @@ static enum input enter(void)
                 WB(0x7144, al());
                 host(0x3542);
             }
-            call(0x09C6, 0x05EF);
             g.ax = 0;
             zero_flags();
             return IN_RET;
@@ -406,7 +406,6 @@ static enum entry compute(void)
 {
     set_al(0);
     WB(0x7262, 0);
-    call(0x09C6, 0x2743);
     WB(0x725C, 0xFF);
     return E_24A6;
 }
@@ -451,14 +450,13 @@ static enum entry next_level(void)
 /* 270E, F3: set-up mode. */
 static enum entry setup_mode(void)
 {
-    call(0x0494, 0x2711);
-    call(0x0BC3, 0x2714);
-    call(0x09C6, 0x2717);
+    clear_line();
+    unselect();
     WB(0x725C, 2);
     g.ax = RB(0x5A72);
     WW(0x7054, g.ax);
     WB(0x5A6A, 3);
-    call(0x095A, 0x272C);
+    show_status();
     g.ax = 0;
     zero_flags();
     pop();
@@ -469,9 +467,7 @@ static enum entry setup_mode(void)
 static enum entry setup_changed(void)
 {
     WB(0x7055, 3);
-    call(0x09C6, 0x2666);
-    call(0x0416, 0x2669);
-    call(0x0AFE, 0x266C);
+    show_board();
     WB(0x5A6A, 3);
     set_al(0x80);
     pop();
@@ -532,6 +528,16 @@ static enum entry setup_piece(void)
     return setup_changed();
 }
 
+/* 26E0: ILLEGAL POSITION (set-up mode 1), and the input loop again. */
+static enum entry illegal_position(void)
+{
+    set_al(1);
+    WB(0x7055, 1);
+    WB(0x5A6A, 1);
+    stack_reset();
+    return E_2591;
+}
+
 /* 267A, F3 (or Esc) in set-up mode: back to the game, with the position
  * set up if it was changed. */
 static enum entry setup_done(void)
@@ -539,33 +545,24 @@ static enum entry setup_done(void)
     g.ax = RW(0x7054);
     if (!ah() && !((al() ^ RB(0x5A72)) & 0x80)) {
         WB(0x5A6A, 0);
-        call(0x09C6, 0x268F);
         return E_2405;
     }
-    call(0x0AFE, 0x2695);
     WB(0x5A6A, 0);
     g.ax = RW(0x7054);
     WB(0x725B, al());
     WB(0x5A72, al());
     g.ax = (al() & 0x80) ? 0x15 : 0x14;
     WW(0x7260, g.ax);
-    call(0x3407, 0x26B1);
+    if (!setup_board())
+        return illegal_position();
     g.si = 0x5A6E;
     g.ax = 0;
     WW(g.si, 0);
     WW(g.si + 2, 0);
     call(0x1B1D, 0x26BE);
     set_al(RB(g.si + 3));
-    if (al() & 0x80) {
-        /* 26E0: the side not to move is in check: ILLEGAL POSITION
-         * (set-up mode 1). */
-        set_al(1);
-        WB(0x7055, 1);
-        WB(0x5A6A, 1);
-        call(0x09CA, 0x26EB);
-        stack_reset();
-        return E_2591;
-    }
+    if (al() & 0x80)
+        return illegal_position();      /* the side not to move in check */
     g.ax = 0;
     WW(0x7276, 0);
     WW(g.si, 0);
@@ -575,6 +572,17 @@ static enum entry setup_done(void)
     WB(0x5A72, ~RB(0x5A72));
     call(0x0E84, 0x26DD);
     return E_23FA;
+}
+
+/* 28AF: a move played again, recorded in the game (0C26) when the replay
+ * says so (7054: 0 or 2). */
+static void replayed(void)
+{
+    uint8_t how = RB(0x7054);
+    if (how == 0 || how == 2) {
+        g.dx = RW(g.si);
+        record_move(g.si, g.dx);
+    }
 }
 
 /* 278D, 'T': take back a move: the game is played again from its start
@@ -614,17 +622,17 @@ static enum entry take_back(void)
     WW(0x5A6E, 0);
     WW(0x5A70, 0);
     g.di = 0x5A72;
-    call(0x0AFE, 0x27DA);
-    call(0x3407, 0x27DD);
+    if (!setup_board())
+        return illegal_position();
     g.si = pop();
     WB(0x5A72, ~RB(0x5A72));
     call(0x1B1D, 0x27E5);
     WB(0x5A72, ~RB(0x5A72));
     g.ax = pop();
     if (!g.ax) {
-        call(0x0BC3, 0x27F1);
+        unselect();
     } else {
-        call(0x0BC3, 0x280C);
+        unselect();
         for (;;) {
             /* 280C: the next move of the game. */
             WB(0x713F, 0);
@@ -644,16 +652,13 @@ static enum entry take_back(void)
             call(0x1B1D, 0x285B);
             g.ax = (uint16_t)(RW(0x7264) + 2 - RW(0x5A74));
             if (!g.ax) {
-                call(0x09AA, 0x2883);
                 call(0x28D2, 0x2886);
-                call(0x28AF, 0x2889);
+                replayed();
                 break;
             }
             g.ax = (uint16_t)(g.ax + 0x10);
-            if (!(g.ax & 0x8000))
-                call(0x09AA, 0x2878);
             call(0x28D2, 0x287B);
-            call(0x28AF, 0x287E);
+            replayed();
         }
     }
     /* 2889 */
@@ -662,14 +667,12 @@ static enum entry take_back(void)
     if (al() & 0x80) {
         set_al((RB(0x5A72) & 0x80) ? 0 : 0xFF);
         WB(0x725B, al());
-        call(0x09C6, 0x28A6);
         call(0x2953, 0x28A9);
-        call(0x0416, 0x28AC);
+        show_board();
         return E_241D;
     }
     set_al((RB(0x5A72) & 0x80) ? 0xFF : 0);
     WB(0x725B, al());
-    call(0x09C6, 0x28CF);
     return E_2405;
 }
 
@@ -702,7 +705,6 @@ static int dispatch(uint16_t di)
         set_bl(RB(di));
         if (!(uint8_t)g.bx) {
             g.di = di;
-            call(0x09CA, 0x25EB);
             return loop(E_2594);
         }
         cmp8(al(), (uint8_t)g.bx);
@@ -759,16 +761,16 @@ L23B5:
     call(0x361C, 0x23C3);
     WB(0x725A, 3);
     call(0x28FC, 0x23CB);
-    call(0x33D9, 0x23CE);
-    call(0x04C7, 0x23D1);
+    if (!new_board())
+        goto L26E0;
 L23D1:
     /* A new game: the start position. */
-    call(0x33D9, 0x23D4);
+    if (!new_board())
+        goto L26E0;
     call(0x0E84, 0x23D7);
     set_al(RB(0x7259) | RB(0x7262));
     flags8(al());
     WB(0x725C, al());
-    call(0x0AFE, 0x23E4);
     WW(0x7076, 2);
     WW(0x7078, 0x9074);
     WW(0x9074, 0);
@@ -777,20 +779,18 @@ L23D1:
     zero_flags();
     g.di = 0x9078;
     WB(0x725B, 0);
-    call(0x0D6C, 0x23FA);
 L23FA:
-    call(0x09C6, 0x23FD);
     call(0x2937, 0x2400);
     set_al(0);
     WB(0x5A73, 0);
 L2405:
     call(0x2953, 0x2408);
-    call(0x0416, 0x240B);
+    show_board();
 L240B:
     /* A move has been played. */
-    call(0x0494, 0x240E);
+    clear_line();
 L240E:
-    call(0x0BC3, 0x2411);
+    unselect();
     WW(0x70A4, 0);
     WW(0x7152, 0);
     g.ax = 0xFFFF;
@@ -799,7 +799,6 @@ L240E:
     g.pf = 1;
     WW(0x7E74, 0xFFFF);
 L241D:
-    call(0x0907, 0x2420);
     stack_reset();
     call(0x41A1, 0x2426);
     if (g.zf) {
@@ -829,7 +828,7 @@ L241D:
     set_al(0xFF);
     WB(0x5A6B, 0xFF);
     WB(0x713F, 0xFF);
-    call(0x0974, 0x244A);
+    show_thinking();
     return PSION_GAME_SEARCH;
 L244D:
     /* The search has returned: Psion plays its move (SI its entry). */
@@ -847,18 +846,17 @@ L244D:
         g.di = (uint16_t)(g.di + 2);
         g.si = (uint16_t)(g.si + 2);
     }
-    call(0x0981, 0x2465);
     g.dx = RW(g.si);
     call(0x1C5C, 0x246A);
     call(0x28D2, 0x246D);
     WW(g.di, g.ax);
     g.dx = RW(g.si);
-    call(0x0C26, 0x2474);
+    record_move(g.si, g.dx);
     goto L241D;
 L247A:
     /* No move. */
     if (!(RB(0x5A67) & 3)) {
-        call(0x0B01, 0x2488);
+        show_message_0C();
         WB(0x725B, ~RB(0x725B));
         goto L240E;
     }
@@ -874,7 +872,7 @@ L2498:
     /* The game is over. */
     WB(0x5A6A, al());
     WB(0x5A6B, 0);
-    call(0x0BC3, 0x24A3);
+    unselect();
     goto L2591;
 L24A6:
     WB(0x725B, ~RB(0x725B));
@@ -886,14 +884,17 @@ L24AD:
     /* The user's turn: the legal moves (list at 7C32), then the move
      * expected (70A4) or the book's: the hint (7C34). */
     WB(0x5A6B, 0);
-    call(0x095A, 0x24B9);
+    show_status();
     WW(0x7078, 0x7C32);
     call(0x30B0, 0x24C2);
     WW(0x7078, 0x9074);
     g.di = RW(0x7264);
     push(RW(g.di));
     push(g.di);
-    if (psion_lifted_call_res(0x0D8C, 0x24D2, &g) != 0x24D2)
+    /* 0D8C: the root moves scored (0D92, with 1633 for the root's ply). */
+    g.ax = 0x1633;
+    WW(0x5A94, g.ax);
+    if (psion_lifted_call_res(0x0D92, 0x24D2, &g) != 0x24D2)
         psion_fault(0x24CF, "the root list returned elsewhere");
     WW(0x5A7C, 0);
     WB(0x713F, 1);
@@ -918,17 +919,18 @@ L24AD:
     psion_fault(0x2502, "Psion's pondering (easy mode off) is not supported");
 L2547:
     g.si = pop();
-    call(0x4249, 0x254B);
+    book_move(g.si);
     g.dx = RW(g.si - 4);
     push(g.si);
 L254F:
     g.si = pop();
     WW(0x7C34, g.dx);
     goto L2597;
+L26E0:
+    illegal_position();
 L2591:
-    call(0x09D0, 0x2594);
 L2594:
-    call(0x04CD, 0x2597);
+    show_status();
 L2597:
     /* The input loop: the next key. */
     set_al(RB(0x5A6A));
@@ -949,27 +951,16 @@ L2606:
     g.si = g.di;
     g.dx = RW(g.si);
     call(0x1C5C, 0x260D);
-    call(0x0987, 0x2610);
+    move_typed();
     call(0x2974, 0x2614);
     call(0x28D2, 0x2617);
     WW(g.di, g.ax);
     g.dx = RW(g.si);
-    call(0x0C26, 0x261E);
+    record_move(g.si, g.dx);
     goto L240B;
 L25D4:
-    /* After a key's handler: what to show. */
-    flags8(al());
-    if (g.sf) {
-        if (g.pf)
-            call(0x09C6, 0x25DD);
-        goto L2591;
-    }
-    if (g.zf)
-        goto L2594;
-    if (g.pf)
-        call(0x09CA, 0x25EB);
-    else
-        call(0x09C6, 0x25E6);
+    /* After a key's handler: AL said what to show (only the drawing
+     * differs). */
     goto L2594;
 }
 
@@ -1009,7 +1000,7 @@ static int key(uint8_t k)
         set_ah(0);
         push(g.ax);
         call(0x2953, 0x0D42);
-        call(0x0416, 0x0D45);
+        show_board();
         g.ax = pop();
         g.cf = 0;
         g.zf = g.ax == 0;
@@ -1138,12 +1129,48 @@ int psion_game_play(void)
     return state = loop(E_244D);
 }
 
+/* 0B7B, Psion's clock, once per Psion's second (in Psion, from the timer
+ * interrupt; it saves all registers): while the clock runs (713F), the
+ * time of the search (5A7C) counts up; at a timed level, in Psion's
+ * own search, reaching the most time for the move (5A7A) is "time up"
+ * (5A6D), unless the iteration's step says not yet (5A67 bit 7) or the
+ * level is Infinite. (The rest draws the clock.) */
 void psion_game_clock_tick(void)
 {
-    /* As the timer interrupt: on the engine's stack below SP, with all
-     * registers kept (the handler at 00E1 saves them). In the port it
-     * comes at a keyboard poll of the search: SP is the search's there
-     * (the registers the search works on are g). */
-    struct psion_regs t = g;
-    psion_engine_call(0x0B7B, &t);
+    if (!RB(0x713F))
+        return;
+    WW(0x5A7C, RW(0x5A7C) + 1);
+    if ((RB(0x5A6B) & 0x80) && RW(0x5A7C) == RW(0x5A7A) &&
+        !(RB(0x5A67) & 0x80) && RB(0x725A) != 0x0D)
+        WB(0x5A6D, 1);
+}
+
+/* 0632: the keyboard poll of the search. The adapter gives only MOVE-NOW
+ * (403D, 'M'): no longer two-player mode, and time up (5A6D). Psion's
+ * other keys there (the hint, the analysis display; and a move typed
+ * while Psion ponders) are not supported. */
+void search_keyboard(struct psion_regs *r)
+{
+    struct psion_regs t = *r;
+    if (!psion_host_call(0x35CD, &t))
+        psion_fault(0x35CD, "unknown host address");
+    uint8_t k = (uint8_t)t.ax;
+    if (!k)
+        return;
+    /* 0861 */
+    if (RB(0x71A3))
+        clear_text();
+    if (k == RB(0x403C) || k == RB(0x4039) || k == RB(0x403A) ||
+        k == RB(0x4054) || k == RB(0x4055))
+        psion_fault(0x0861, "key not supported in a search");
+    if (RB(0x5A6D))
+        return;
+    if (!(RB(0x5A6B) & 0x80))
+        psion_fault(0x0678, "a key while Psion ponders is not supported");
+    if (k == RB(0x4047) || k == RB(0x4051))
+        psion_fault(0x064B, "key not supported in a search");
+    if (k == RB(0x403D)) {
+        WB(0x7262, 0);
+        WB(0x5A6D, 1);
+    }
 }

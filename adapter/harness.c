@@ -243,14 +243,8 @@ static int rec_poll(unsigned long poll, const struct psion_regs *r)
         cur->ilevel++;
     }
     while (cur->itick < cur->nticks && cur->ticks[cur->itick] <= poll) {
-        /* As the timer interrupt would: the clock routine runs on the
-         * engine's stack, below the current SP, and all registers are
-         * kept. */
-        struct psion_regs t = *r;
-        void (*save)(uint16_t, const struct psion_regs *) = host_trace_hook;
-        host_trace_hook = NULL;
-        psion_engine_call(0x0B7B, &t);
-        host_trace_hook = save;
+        /* As the timer interrupt would. */
+        psion_game_clock_tick();
         cur->itick++;
     }
     return cur->key_poll && poll == cur->key_poll ? cur->key : 0;

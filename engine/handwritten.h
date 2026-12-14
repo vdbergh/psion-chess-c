@@ -224,6 +224,36 @@ uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
 uint32_t psion_iteration_search(struct psion_regs *r);   /* 1267 */
 uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
 
+/* engine/board.c: the search board from the game's board (3407); a new
+ * game's board, then the same (33D9). 0 if the position cannot be set up
+ * (Lang's code goes to 26E0, ILLEGAL POSITION). */
+int setup_board(void);
+int new_board(void);
+
+/* engine/book.c: the opening book (4249), for the list of legal moves
+ * ending at list_end: its move put last in the list. Whether a book
+ * move was chosen. */
+int book_move(uint16_t list_end);
+
+/* engine/display.c: what the engine shows (the drawing itself is gone),
+ * by Lang's routines: */
+void show_board(void);                  /* 0416 */
+void show_line(uint16_t score);         /* 043E */
+void show_search_line(void);            /* 0AEF */
+void clear_line(void);                  /* 0494 */
+void clear_text(void);                  /* 0499 */
+void show_message(uint8_t m);           /* 04BA */
+void show_status(void);                 /* 04CD */
+void show_thinking(void);               /* 0974 */
+void show_message_0C(void);             /* 0B01 */
+void unselect(void);                    /* 0BC3 */
+void move_typed(void);                  /* 0987 */
+void record_move(uint16_t entry, uint16_t move);  /* 0C26 */
+
+/* engine/game.c: the keyboard poll of the search (0632): MOVE-NOW. r:
+ * the search's registers, for the adapter's poll. */
+void search_keyboard(struct psion_regs *r);
+
 /* engine/setup.c: the set-up of the evaluation before a search. */
 uint32_t psion_setup(struct psion_regs *r);              /* 3679 */
 

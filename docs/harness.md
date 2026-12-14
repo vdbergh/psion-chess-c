@@ -60,10 +60,13 @@ returns to its caller, and the caller gives the key by calling the
 function for it (`psion_game_...()`, see `engine/psion_engine.h`); the
 key then goes through Lang's handling as from the poll. The loop also
 returns at the call of the search (`244A`) and at its return (`244D`).
-All the routines the loop calls are called as before (the lifted ones,
-also those that only show something, whose calls into Psion's compiled
-code are the adapter's no-op host functions), and the memory, the
-stack and the registers are what Lang's code leaves. Psion's pondering
+The routines the loop calls are C as well: those rewritten by hand with
+Lang's registers (make, the evaluation, the move generator, the search,
+the helpers), and readable C for the board's set-up (`engine/board.c`),
+the book (`book.c`) and what is shown (`display.c`: the drawing, which
+was Psion's compiled code, is gone; what the routines keep in memory,
+and Psion's messages through the stub `35C0`, remain). The memory is
+what Lang's code leaves, but for the dead stack below SP. Psion's pondering
 (easy mode off) and the keys the adapter does not use are not there:
 the engine faults on them.
 
@@ -75,7 +78,9 @@ repetition, an illegal position, an illegal move and book moves) gave
 the same 64 KB data segment at the start of each of its 23 searches,
 byte for byte, and the same makes, with Psion's clock and the waiting
 time added to `714E` (the inputs that depend on the wall clock) left
-out in both.
+out in both. With the routines it calls in C too, the same holds but
+for the dead stack (`9000`..`947B`, and start-up's below `988A`), where
+the lifted routines left return addresses and saved registers.
 
 `adapter/game.c` gives the loop psion-uci's commands, as the UCI
 program does (see [uci.md](uci.md)):

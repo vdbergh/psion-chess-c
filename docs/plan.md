@@ -324,14 +324,20 @@ check, and are not in the source.
      by hand (see [harness.md](harness.md#the-game-loop)). The adapter
      no longer drives the lifted loop through stop points and Psion's
      keyboard poll: it calls the loop's functions for psion-uci's keys.
-     The loop still calls the lifted routines it called, the display
-     routines among them. The same UCI session gives the same data
-     segment at every search start as with the lifted loop, byte for
-     byte.
-   - **The engine routines the loop and the search still call lifted**
-     (about ten: the position from the board `3407`/`3483`/`33D9`, the
-     book `4249`, the clock `0B7B`, the keyboard poll of the search
-     `0632`, the display). *Not started.*
+     The same UCI session gives the same data segment at every search
+     start as with the lifted loop, byte for byte.
+   - **The engine routines the loop and the search still called
+     lifted.** *Done* (2026-12-14): the board's set-up (`3407`, `3483`,
+     `33D9`: `engine/board.c`), the book (`4249`: `book.c`), what the
+     engine shows (`0416`..`0C26`: `display.c`, the drawing gone, the
+     memory it keeps and Psion's messages left), the clock (`0B7B`) and
+     the keyboard poll of the search (`0632`, in `game.c`), and the
+     root list's entry (`0D8C`). No translated 8086 code runs in the UCI
+     program any more (coverage of the integration tests): `lifted.c` is
+     there for the check of the hand-written routines and the harness's
+     replay, and its dispatch (`psion_call()`) for the routines that
+     keep Lang's registers. The segment at each search start is the
+     same as before but for the dead stack below SP.
    - Then the data itself, structure by structure.
 
 ## Open questions

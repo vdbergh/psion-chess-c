@@ -23,13 +23,14 @@
  * are named C values (see iteration_search), and the search's frames are
  * a C array (docs/stack.md). It calls make, unmake, the move generator
  * and the per-ply routines as C; the evaluation through its entry (with
- * Lang's registers: checked at each call). Lang's registers remain only
- * at the boundary with the game loop's lifted code: the driver's entry
- * and return, the lifted routines it and the search call (3407, 30B0,
- * 0D8C, 4249; 0632 the keyboard, 0AEF the display), and the adapters of
- * 0D92 and 1267 for the lifted code. The search is not checked call by
- * call (its calls reach the clock and the keyboard): tests/handdiff.sh
- * compares whole recorded searches, make by make, with the lifted code.
+ * Lang's registers: checked at each call). The board's set-up (3407), the
+ * book (4249), the keyboard (0632) and the display (0AEF) are C too.
+ * Lang's registers remain at the driver's entry and return (the game
+ * loop's call at 244A), in the register versions it calls (3679, 30B0,
+ * 0D92), and in the adapters of 0D92 and 1267 for the lifted code. The
+ * search is not checked call by call (its calls reach the clock and the
+ * keyboard): tests/handdiff.sh compares whole recorded searches, make by
+ * make, with the lifted code.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -208,16 +209,14 @@ static void xchg(uint16_t *a, uint16_t *b)
             return res_; \
     } while (0)
 
-/* The calls of the search to lifted code, with Lang's registers in r
- * (those that matter: SI the move's entry, SP; the direction flag
- * clear): 0632 (the keyboard: a key may end the search elsewhere, the
- * lifted code going on: then passed up) and 0AEF (the display of a new
- * best root move). */
-#define LIFTED(entry, ret, at) do { \
+/* The keyboard poll of the search (0632, engine/game.c), with Lang's
+ * registers in r as they were there (SI the move's entry, SP), for the
+ * adapter's poll. */
+#define KEYBOARD(at) do { \
         r->si = (at); \
         r->sp = stack; \
         r->df = 0; \
-        CALL(entry, ret); \
+        search_keyboard(r); \
     } while (0)
 
 /* The frames of the search (docs/stack.md, pattern 4; Lang kept them on
@@ -433,7 +432,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
  *          and the recapture as the move tried before (13AC, 136C)
  *   score  the score of the ply below (BP)
  *   bound  the bound of the ply below (DX at 12E3)
- * r is only for the lifted code it calls (0632, 0AEF), Lang's SP at
+ * r is only for the keyboard poll (the adapter's), Lang's SP at
  * `stack`. Returns HAND_RET (the iteration done, or the time up),
  * HAND_JUMP | 1147 (a root move failed high: *failed its entry), or
  * where the lifted code went on. */
@@ -632,7 +631,7 @@ L_13EB: {
      * (the list's [at+4] and [at+8]: the killer last), then searched one
      * ply deeper by the sub-search at the plies of the step (5A66), or
      * one by one. */
-    LIFTED(0x0632, 0x13EE, at);
+    KEYBOARD(at);
     uint16_t skip1 = 0, skip2 = RW(at + 4);
     if (skip2 != 0) {
         skip1 = RW(at + 8);
@@ -730,7 +729,7 @@ L_14A4: {
 }
 L_14BA:
     /* A new best root move: shown (0AEF), first in the list (11A6). */
-    LIFTED(0x0AEF, 0x14BD, at);
+    show_search_line();
     if (best_first(at))
         goto L_145C;
     ply = 2;
@@ -840,9 +839,9 @@ uint32_t psion_iteration_search(struct psion_regs *r)
  * 0D8C finds no move. */
 uint32_t psion_search_driver(struct psion_regs *r)
 {
-    /* The game loop's registers (r) are for the lifted code it calls
-     * (3407, 30B0 and 0D8C, 4249, 0632) and for its own return (AX, SI
-     * and ZF; Lang's SP at `stack`). */
+    /* The game loop's registers (r) are for the routines it calls with
+     * them (3679, 30B0, 0D92, the keyboard poll) and for its own return
+     * (AX, SI and ZF; Lang's SP at `stack`). */
     const uint16_t stack = r->sp;
     uint16_t root;                      /* the root's first move */
     uint16_t score;                     /* the root's score */
@@ -858,7 +857,8 @@ uint32_t psion_search_driver(struct psion_regs *r)
      * evaluated. */
     r->ax = 0;
     set16(0x7152, 0);
-    CALL(0x3407, 0x100F);
+    if (!setup_board())
+        psion_fault(0x100C, "the position cannot be set up");
     CALL(0x30B0, 0x1012);
     r->ax = (uint16_t)(get16(0x7E74) + 1);
     if (r->ax == 0)
@@ -876,7 +876,9 @@ uint32_t psion_search_driver(struct psion_regs *r)
         goto L_1041;
     }
 L_103B:
-    CALL(0x0D8C, 0x103E);
+    r->ax = 0x1633;                     /* 0D8C: 0D92 for the root */
+    set16(0x5A94, r->ax);
+    CALL(0x0D92, 0x103E);
     if (r->zf)
         return HAND_RET;                /* no legal move */
     score = r->bp;
@@ -892,7 +894,7 @@ L_1041:
     set16(0x70A4, 0);
     r->ax = 0;
     r->di = 0x70A6;
-    CALL(0x4249, 0x105B);
+    r->zf = !book_move(r->si);
     root = (uint16_t)(r->si - 4);
     r->si = root;
     if (!r->zf)
@@ -1019,6 +1021,6 @@ L_10EF:
 L_1141:
     r->sp = stack;
     r->df = 0;
-    CALL(0x0632, 0x1145);
+    search_keyboard(r);
     goto L_10C7;
 }
