@@ -68,7 +68,7 @@ static uint8_t count_material(uint16_t *kinds)
             continue;
         if (v & 0x80) {
             /* a minor piece: counted, its place kept; 3 */
-            set16(0x7056, sq);
+            COUNTS->last_minor = (uint16_t)(sq);
             if (code & 0x80)
                 minors = (uint16_t)(minors + 0x0100);
             else
@@ -85,11 +85,11 @@ static uint8_t count_material(uint16_t *kinds)
                 cx |= 0x8000;                           /* a queen */
         }
     }
-    set8(0x7052, balance);
+    COUNTS->balance = (uint8_t)(balance);
     set16(0x7058, cx);
-    set16(0x7050, minors);
-    set16(0x714A, 1);
-    set8(0x7054, balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
+    COUNTS->minors = (uint16_t)(minors);
+    VARS->phase = 1;
+    COUNTS->style = (uint8_t)(balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
     *kinds = cx;
     return material;
 }
@@ -278,7 +278,7 @@ static void kings_and_pawns(void)
  * against the bare king, the corner of the piece's colour. */
 static void ending(uint8_t material)
 {
-    uint8_t bal = (uint8_t)(get8(0x7052) + 0x80);
+    uint8_t bal = (uint8_t)(COUNTS->balance + 0x80);
     uint16_t table, king = get16(0x67DE);       /* read first, as Lang's */
     if (bal > 0x83) {
         table = 0x6600;
@@ -315,10 +315,10 @@ static void ending(uint8_t material)
     /* 3CF6 */
     if (material != 6)
         return;
-    uint8_t balance = get8(0x7052);
+    uint8_t balance = COUNTS->balance;
     if (balance != 6 && balance != 0xFA)
         return;
-    uint16_t minors = get16(0x7050);
+    uint16_t minors = COUNTS->minors;
     if (((uint8_t)minors & (uint8_t)(minors >> 8)) != 0)
         return;
     add8((uint16_t)((off ^ 0x22) + 0x6100), 2);
@@ -394,7 +394,7 @@ uint32_t psion_setup(struct psion_regs *r)
         return HAND_RET;
     }
     /* without pawns */
-    set16(0x714A, 0);
+    VARS->phase = 0;
     STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
     setup_piece_values();
     ending(material);

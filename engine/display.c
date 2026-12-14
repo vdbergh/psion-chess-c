@@ -46,9 +46,9 @@ static void message(uint8_t m)
 
 void show_board(void)
 {
-    if (get8(0x713F)) {
-        set8(0x713F, 0);
-        set8(0x713F, 0xFF);
+    if (VARS->clock_on) {
+        VARS->clock_on = 0;
+        VARS->clock_on = 0xFF;
     }
     set8(0x0357, 0);
 }
@@ -57,11 +57,11 @@ void show_line(uint16_t score)
 {
     if (!GAME->level)
         return;
-    set16(0x7150, score);
-    for (unsigned k = 0; k < 16; k += 2)
-        set16((uint16_t)(0x7152 + k), get16((uint16_t)(0x70A2 + k)));
+    VARS->shown_score = (uint16_t)(score);
+    for (unsigned k = 0; k < 8; k++)
+        VARS->shown_line[k] = LINE(2)[k];  /* the root's line (70A2) */
     line_shown();
-    if (GAME->analysis && get16(0x7150) && get16(0x7152))
+    if (GAME->analysis && VARS->shown_score && VARS->shown_line[0])
         psion_fault(0x046C, "the analysis display is not supported");
 }
 
@@ -85,7 +85,7 @@ void clear_text(void)
 
 void clear_line(void)
 {
-    set16(0x7152, 0);
+    VARS->shown_line[0] = 0;
     clear_text_line();
 }
 
@@ -102,7 +102,7 @@ void show_status(void)
         if (STATE->own_search & 0x80) {
             message(1);                 /* THINKING */
             clear_text();
-        } else if (get8(0x7146) & 0x80) {
+        } else if (VARS->replay & 0x80) {
             message(7);
             clear_text();
         } else {
@@ -113,12 +113,12 @@ void show_status(void)
     if (!(mode & 0x80)) {
         /* Set-up mode: SET-UP POSITION WHITE or BLACK; 1, ILLEGAL
          * POSITION. */
-        message(get8(0x7054) & 0x80 ? 6 : 5);
+        message(COUNTS->style & 0x80 ? 6 : 5);
         if (mode == 1)
             show_message(8);
         return;
     }
-    if (get8(0x7146) & 0x80) {
+    if (VARS->replay & 0x80) {
         message(7);
         clear_text();
         return;
@@ -137,14 +137,14 @@ void show_message_0C(void)
 
 void show_thinking(void)
 {
-    set16(0x7136, 0);
-    set16(0x7138, 0);
+    VARS->unused_7136 = 0;
+    VARS->unused_7138 = 0;
     show_status();
 }
 
 void unselect(void)
 {
-    set8(0x7144, 0);
+    VARS->chosen = 0;
 }
 
 void move_typed(void)

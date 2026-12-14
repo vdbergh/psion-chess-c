@@ -41,8 +41,6 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define STYLE 0x7054
-
 static void add8(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
 
 /* 3648: eight rows of eight words v and eight of -v at *at, v first
@@ -54,7 +52,7 @@ static uint16_t value_rows(uint16_t *at, uint16_t v, uint16_t *dx)
     uint16_t step = (uint16_t)(v >> 4);
     if ((uint8_t)step > 0x0A)
         step = (uint16_t)((step & 0xFF00) | 0x0A);
-    uint8_t style = get8(STYLE);
+    uint8_t style = COUNTS->style;
     if (style) {
         if (style & 0x80)
             step = (uint16_t)-step;
@@ -98,7 +96,7 @@ void setup_piece_values(void)
 /* 361C */
 uint32_t psion_piece_values_plain(struct psion_regs *r)
 {
-    set8(STYLE, 0);
+    COUNTS->style = 0;
     r->si = piece_values(&r->dx);
     r->ax = 0;
     r->bx = 0;
@@ -119,7 +117,7 @@ void setup_piece_table(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t ba
 {
     if ((uint8_t)table != 0)
         psion_fault(0x3958, "set-up: a table not at a page");
-    uint8_t style = get8(STYLE);
+    uint8_t style = COUNTS->style;
     uint8_t dl = (uint8_t)(base + style);
     dh = (uint8_t)(dh - 2 * style);
     for (int k = 0; k < 8; k++) {
@@ -137,7 +135,7 @@ void setup_piece_table(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t ba
 static void piece_table_castling(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base)
 {
     uint16_t dx = base;
-    uint16_t rights = get16(0x7050);
+    uint16_t rights = COUNTS->minors;
     if ((uint8_t)rights)
         dx = (uint16_t)(dx + 0xFE02);
     if (rights >> 8)
@@ -178,7 +176,7 @@ void setup_opening_tables(void)
     uint16_t early = (uint16_t)(0x15 - GAME->ply);
     if (!(early & 0x8000)) {
         /* The opening: the knights and bishops out, the centre pawns. */
-        set16(0x714A, 0);
+        VARS->phase = 0;
         add8(0x616C, (uint8_t)-2);
         add8(0x6162, (uint8_t)-2);
         add8(0x619C, 2);

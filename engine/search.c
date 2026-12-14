@@ -285,7 +285,7 @@ static enum ply_decision ply_1799(struct ply_eval *p)
 static enum ply_decision ply_budget(struct ply_eval *p, int add4)
 {
     uint8_t flags = get8((uint16_t)(p->entry + 3));
-    uint8_t budget = get8(V_BUDGET);
+    uint8_t budget = VARS->budget;
     if (flags & 0xA0)
         budget = (uint8_t)(budget - (((flags & 0x80) || (get8(p->entry) & 0x01)) ? 2 : 1));
     if (add4)
@@ -370,7 +370,7 @@ static int root_time_up(void)
     if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE->search_time)
         return 0;
     uint16_t score = get16(V_SCORE);
-    if (score == get16(V_WINDOW_LOW))
+    if (score == VARS->window_low)
         return 0;
     return (uint16_t)(score + 0x0C) > STATE->last_score;
 }
@@ -523,7 +523,7 @@ L_12E3: {
     /* The depth budget: one less, two for some moves (A0h: for a check,
      * or a special move). */
     if (flags & 0xA000)
-        set8(V_BUDGET, (uint8_t)(get8(V_BUDGET) - (((flags & 0x8000) || (move & 1)) ? 2 : 1)));
+        VARS->budget = (uint8_t)((uint8_t)(VARS->budget - (((flags & 0x8000) || (move & 1)) ? 2 : 1)));
     /* 131C: the new ply: its list below the parent's (7078 + ply: its
      * start, 14h below), empty. */
     set_ply((uint8_t)next);
@@ -856,7 +856,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
      * (over the 200h bytes below the list's end) and its first move
      * evaluated. */
     r->ax = 0;
-    set16(0x7152, 0);
+    VARS->shown_line[0] = 0;
     if (!setup_board())
         psion_fault(0x100C, "the position cannot be set up");
     CALL(0x30B0, 0x1012);
@@ -889,7 +889,7 @@ L_1041:
     STATE->last_score = (uint16_t)(score);
     STATE->time_up = 0;
     set_search_time(0);
-    set16(V_SEARCH_TIME2, 0);
+    VARS->pondered = 0;
     set16(0x70A2, 0);
     set16(0x70A4, 0);
     r->ax = 0;
@@ -926,7 +926,7 @@ L_1089:
              * new score. (The call of 0AFD at 1163 is a bare ret.) */
             best_first(failed);
             set_window_high(0);
-            set16(V_SCORE, get16(V_WINDOW_LOW));
+            set16(V_SCORE, VARS->window_low);
             goto L_1089;
         }
     }
@@ -946,7 +946,7 @@ L_1089:
             goto L_10C7;
         if (STATE->time_up)
             goto L_10C7;
-        if (get16(V_WINDOW_LOW) == score) {
+        if (VARS->window_low == score) {
             set_window_low(0);
             set16(V_SCORE, 0);
             goto L_1089;
@@ -1015,7 +1015,7 @@ L_10EF:
         /* 1134: the move chosen goes first. */
         best_first(at);
         set16(0x70A4, 0);
-        set16(0x7152, 0);
+        VARS->shown_line[0] = 0;
         r->si = at;
     }
 L_1141:

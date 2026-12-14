@@ -387,7 +387,7 @@ static int exchange(uint8_t value, uint16_t attackers, uint16_t defenders,
     uint8_t def = (uint8_t)defenders, def2 = (uint8_t)(defenders >> 8);
     uint8_t gain = value, best = value, floor = 0xFF, piece;
     if ((def & 0xC0) == 0)
-        *score = (uint16_t)(*score - get16(0x714A));
+        *score = (uint16_t)(*score - VARS->phase);
     piece = def;
     if (piece == 0) {
         piece = def2;

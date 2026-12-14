@@ -174,7 +174,7 @@ void setup_passed_pawn(uint16_t sq, int black)
         uint8_t far = ranks >= files ? ranks : files;
         /* 3E87: the value: 1, or 2 (5 without bit 6 of 7059: no
          * pieces) when the king is too far. */
-        uint8_t kinds = get8(0x7059);
+        uint8_t kinds = COUNTS->kinds;
         uint8_t v = 1;
         if (dist < far)
             v = (kinds & 0x40) ? 2 : 5;
@@ -238,8 +238,8 @@ void setup_passed_pawn(uint16_t sq, int black)
     }
     /* 3F4E: around the square in front, by the steps at 0876; one more
      * for the last of the passed pawns (7058). */
-    set8(0x7058, (uint8_t)(get8(0x7058) - 1));
-    if (get8(0x7058) == 0)
+    COUNTS->pawns = (uint8_t)((uint8_t)(COUNTS->pawns - 1));
+    if (COUNTS->pawns == 0)
         weight = (uint8_t)(weight + 1);
     uint16_t steps = 0x0876, d = 0;
     do {

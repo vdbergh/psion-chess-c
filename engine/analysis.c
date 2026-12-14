@@ -33,7 +33,7 @@ void set_iteration(uint8_t v)
 
 void set_window_low(uint16_t v)
 {
-    set16(V_WINDOW_LOW, v);
+    VARS->window_low = (uint16_t)(v);
     if (an && an->window_low)
         an->window_low(v);
 }
@@ -80,6 +80,6 @@ void line_shown(void)
         return;
     uint16_t moves[8];
     for (int k = 0; k < 8; k++)
-        moves[k] = get16((uint16_t)(0x7152 + 2 * k));
-    an->line(get16(0x7150), moves);
+        moves[k] = VARS->shown_line[k];
+    an->line(VARS->shown_score, moves);
 }

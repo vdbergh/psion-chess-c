@@ -112,7 +112,7 @@ static void xchg(uint16_t *a, uint16_t *b)
 /* 4186 */
 uint32_t psion_random(struct psion_regs *r)
 {
-    r->ax = RW(0x714E);
+    r->ax = VARS->random;
     push(r, r->bx);
     r->bx = r->ax;
     r->bx = add16(r, r->bx, 5);
@@ -125,7 +125,7 @@ uint32_t psion_random(struct psion_regs *r)
     r->ax = (uint16_t)(r->ax << 5 | r->ax >> 11);               /* rol ax,5 */
     r->cf = (uint8_t)(r->ax & 1);
     r->ax = sub16(r, r->ax, r->bx);
-    WW(0x714E, add16(r, RW(0x714E), r->ax));
+    VARS->random = (uint16_t)(add16(r, VARS->random, r->ax));
     r->bx = pop(r);
     return HAND_RET;
 }
@@ -360,9 +360,9 @@ int psion_repeats(void)
 /* 4186: the next random number (714E). */
 void psion_random_next(void)
 {
-    uint16_t x = get16(0x714E);
+    uint16_t x = VARS->random;
     uint16_t b = (uint16_t)(x + 5);
     b = (uint16_t)((b >> 7 | b << 9) ^ x);
     uint16_t a = (uint16_t)((uint16_t)(x << 5 | x >> 11) - b);
-    set16(0x714E, (uint16_t)(x + a));
+    VARS->random = (uint16_t)((uint16_t)(x + a));
 }

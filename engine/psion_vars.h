@@ -150,6 +150,59 @@ VIEW_CHECK(struct state, search_time, 0x5A7C, 0x5A62);
 VIEW_CHECK(struct state, typed, 0x5A84, 0x5A62);
 #define STATE VIEW(struct state, 0x5A62)
 
+/* The variables at DS:7136..7161: the root window's lower end, the
+ * clock, the phase, the depth budget, the random number, and the line
+ * shown for the analysis display. */
+struct __attribute__((may_alias)) vars7136 {
+    uint16_t unused_7136;   /* 7136, 7138: cleared when Psion thinks */
+    uint16_t unused_7138;
+    uint16_t window_low;    /* 713A: the root window's lower end, 0 after a
+                               fail low (set_window_low()) */
+    uint16_t pondered;      /* 713C: the time of the search before a
+                               ponderhit */
+    uint8_t unused_713e;
+    uint8_t clock_on;       /* 713F: the clock counts (0B7B) */
+    uint8_t unused_7140[4];
+    uint8_t chosen;         /* 7144: the from-square chosen with Enter, + 1 */
+    uint8_t unused_7145;
+    uint8_t replay;         /* 7146: bit 7 replaying the game (R) */
+    uint8_t unused_7147[3];
+    uint16_t phase;         /* 714A: the game's phase, 0..4 (3679) */
+    uint8_t budget;         /* 714C: the depth budget (the root's) */
+    uint8_t unused_714d;
+    uint16_t random;        /* 714E: the random number (4186; counted up
+                               while Psion waits for a key) */
+    uint16_t shown_score;   /* 7150: the line shown: its score */
+    uint16_t shown_line[8]; /* 7152: its moves, ending in 0 */
+};
+VIEW_CHECK(struct vars7136, window_low, 0x713A, 0x7136);
+VIEW_CHECK(struct vars7136, clock_on, 0x713F, 0x7136);
+VIEW_CHECK(struct vars7136, chosen, 0x7144, 0x7136);
+VIEW_CHECK(struct vars7136, phase, 0x714A, 0x7136);
+VIEW_CHECK(struct vars7136, random, 0x714E, 0x7136);
+VIEW_CHECK(struct vars7136, shown_line, 0x7152, 0x7136);
+#define VARS VIEW(struct vars7136, 0x7136)
+
+/* The set-up's counts before a search (3679, DS:7050..7059), and set-up
+ * mode's colour (7054, 7055) between searches. During a search the same
+ * bytes hold the bounds of the plies 3 and on (BOUND): Lang's code uses
+ * them for both, at different times (docs/data.md, "Shared memory"). */
+struct __attribute__((may_alias)) counts {
+    uint16_t minors;        /* 7050: the minor pieces of each side, from -1
+                               (white's in the low byte) */
+    uint8_t balance;        /* 7052: the material balance */
+    uint8_t unused_7053;
+    uint8_t style;          /* 7054: who is ahead: 0, 1 white, FFh black;
+                               in set-up mode the colour set up (bit 7) */
+    uint8_t changed;        /* 7055: set-up mode: the board was changed */
+    uint16_t last_minor;    /* 7056: where the last minor piece was */
+    uint8_t pawns;          /* 7058: the pawns */
+    uint8_t kinds;          /* 7059: 20h pawns, 40h pieces, 80h a queen */
+};
+VIEW_CHECK(struct counts, style, 0x7054, 0x7050);
+VIEW_CHECK(struct counts, kinds, 0x7059, 0x7050);
+#define COUNTS VIEW(struct counts, 0x7050)
+
 /* A word in a view (the segment is a byte array). */
 typedef uint16_t __attribute__((may_alias)) view_word;
 

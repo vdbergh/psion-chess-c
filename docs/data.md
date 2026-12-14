@@ -478,7 +478,15 @@ The steps:
      check flags, the side to move, the time targets and the time of
      the search, the game loop's move entry. A byte of a word field, or
      two byte fields written as one word, are still read or written
-     with the accessors (8 places). The views are in
+     with the accessors (8 places).
+   - the variables at `7136`..`7161` (`struct vars7136`, `VARS`): the
+     window's lower end, the time before a ponderhit, the clock on, the
+     chosen square, the phase, the depth budget, the random number and
+     the line shown;
+   - the set-up's counts at `7050`..`7059` (`struct counts`, `COUNTS`),
+     a second view of bytes that also hold the bounds (`BOUND`), as in
+     Lang's code. Accesses of another size than the field's stay with
+     the accessors (9 places). The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
    offset; `engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` rewrites the accessors' calls on a structure's

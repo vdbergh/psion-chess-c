@@ -219,7 +219,7 @@ int psion_next_iteration(void)
     } else {
         uint8_t add = 4;
         if (level != 0x0D) {
-            uint16_t used = (uint16_t)(STATE->search_time + get16(V_SEARCH_TIME2));
+            uint16_t used = (uint16_t)(STATE->search_time + VARS->pondered);
             uint16_t half = STATE->time_normal >> 1;
             if (used >= half) {
                 /* Half the normal time used: stop, unless the adapter's
@@ -243,7 +243,7 @@ int psion_next_iteration(void)
             next = 0x1B;
     }
     set_iteration(next);
-    set8(V_BUDGET, data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
+    VARS->budget = (uint8_t)(data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
     STATE->last_score = (uint16_t)(get16(V_SCORE));
     return 1;
 }
