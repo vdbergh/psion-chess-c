@@ -51,27 +51,6 @@ namespace psion {
     // level Infinite without a change, so that one never counts here.
     unsigned char Nodes_CompletedIteration();
 
-    // For time management (docs/implementation.md). Once the current
-    // iteration has shown its first line (the previous best move searched
-    // again): true, with drop the score of the previous iteration's last
-    // line minus that of this one (units, 24 per pawn), unless one of
-    // them is a mate.
-    bool Nodes_FirstLineDrop(int &drop);
-    // Whether the root search failed low (DS:713A, alpha, set to 0) and
-    // has not shown a line since: Psion would still play the move that
-    // failed low.
-    bool Nodes_FailLowOpen();
-    // Whether the current iteration has failed low, whether or not the
-    // search again has shown a line since.
-    bool Nodes_FailLowSeen();
-    // The root moves the current iteration has searched (not counting the
-    // one it is searching), each once; the first counts as searched once
-    // its line has come. After a fail low the count starts again, for the
-    // search of all root moves again with alpha = -infinity.
-    int Nodes_RootMovesDone();
-    // Whether the current iteration, or its search again after a fail
-    // low, has shown a line: a root move came back inside the window.
-    bool Nodes_HaveLine();
     // Whether the move Psion would play has come back below the current
     // iteration's window: its first move (the previous best) was searched
     // without a line (and no root move failed high since), or the root

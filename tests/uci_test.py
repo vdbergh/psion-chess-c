@@ -15,9 +15,11 @@ uci_test.log.
 """
 import os
 import queue
+import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -272,10 +274,11 @@ class UciTest(unittest.TestCase):
             e.ready()
 
     def test_time_management_options(self):
-        """The TM options of --tm-options (docs/time-management.md) apply
-        with a clock, not with movetime. Without --tm-options there are
-        none. The searches use the adapter's time management (--alt-tm),
-        whose stops the options set."""
+        """The TM options of --tm-options (psion-uci's time-management.md):
+        those
+        of the time Psion's own time management is given with a clock
+        (the target and the limit, in the adapter's diagnostics). Without
+        --tm-options there are none."""
         e = self.engine
         e.send('uci')
         _, before = e.expect('uciok', 10)
@@ -284,82 +287,62 @@ class UciTest(unittest.TestCase):
         e.send('setoption name TM Max Share value 0')
         self.assertFalse(any(l.startswith('info string')
                              for l in e.silent(0.5)))
-        e = Engine(args=('--verbose', '--tm-options', '--alt-tm'))
+
+        def times(options, go='go wtime 120000 btime 120000'):
+            """The options listed, and the target and limit (ms) Psion
+            gets for the move after 1.a4 h5 with the options set."""
+            with tempfile.TemporaryFile() as err:
+                e = Engine(args=('--verbose', '--tm-options'), stderr=err)
+                try:
+                    e.send('uci')
+                    _, listed = e.expect('uciok', 10)
+                    for name, value in options:
+                        e.send('setoption name TM %s value %d' % (name, value))
+                    e.send('position startpos moves a2a4 h7h5')
+                    e.ready()
+                    e.send(go)
+                    bestmove(e, 15)
+                    e.send('quit')
+                    self.assertEqual(e.proc.wait(10), 0)
+                finally:
+                    e.close()
+                err.seek(0)
+                text = err.read().decode('utf-8', 'replace')
+            m = re.search(r"Psion's time management: target (\d+) ms, "
+                          r"limit (\d+) ms", text)
+            return listed, (int(m.group(1)), int(m.group(2))) if m else None
+
+        listed, (target, limit) = times(())
+        for line in ('option name TM Moves type spin default 30 min 1 max 200',
+                     'option name TM Moves Sudden Death type spin default 60 min 1 max 200',
+                     'option name TM Moves Slope type spin default 0 min 0 max 1000',
+                     'option name TM Moves Min type spin default 1 min 1 max 200',
+                     'option name TM Increment type spin default 75 min 0 max 100',
+                     'option name TM Scale type spin default 100 min 50 max 200',
+                     'option name TM Target type spin default 100 min 10 max 1000',
+                     'option name TM Max Share type spin default 75 min 1 max 100'):
+            self.assertIn(line, listed)
+        self.assertEqual(sum('TM ' in l for l in listed), 8)
+        self.assertGreater(target, 0)
+        self.assertGreater(limit, target)
+        # half the target
+        _, (t, _) = times((('Target', 50),))
+        self.assertAlmostEqual(t, target / 2, delta=10)
+        # twice the moves to go in sudden death: half the time
+        _, (t, _) = times((('Moves Sudden Death', 120),))
+        self.assertAlmostEqual(t, target / 2, delta=10)
+        # a small share of the clock left for the limit (1% of 10 s)
+        short = 'go wtime 10000 btime 10000'
+        _, (_, h0) = times((), short)
+        _, (_, h) = times((('Max Share', 1),), short)
+        self.assertLess(h, h0)
+        # movetime: no clock, no time management of Psion's own
+        _, own = times((('Target', 50),), 'go movetime 500')
+        self.assertIsNone(own)
+        e = Engine(args=('--tm-options',))
         try:
             e.send('uci')
-            _, before = e.expect('uciok', 10)
-            for line in ('option name TM Moves type spin default 30 min 1 max 200',
-                         'option name TM Moves Sudden Death type spin default 60 min 1 max 200',
-                         'option name TM Moves Slope type spin default 0 min 0 max 1000',
-                         'option name TM Moves Min type spin default 1 min 1 max 200',
-                         'option name TM Increment type spin default 75 min 0 max 100',
-                         'option name TM Scale type spin default 100 min 50 max 200',
-                         'option name TM Target type spin default 100 min 10 max 1000',
-                         'option name TM Soft Stop type spin default 40 min 1 max 100',
-                         'option name TM Drop type spin default 6 min 1 max 240',
-                         'option name TM Drop Extension type spin default 100 min 100 max 1000',
-                         'option name TM Max type spin default 200 min 100 max 1000',
-                         'option name TM Max Share type spin default 75 min 1 max 100',
-                         'option name TM Min Moves type spin default 4 min 0 max 100',
-                         'option name TM Min Moves Window type spin default 1 min 0 max 1',
-                         'option name TM Fail Low Max type spin default 1 min 0 max 1',
-                         'option name TM Fail Low Cap type spin default 400 min 0 max 1000',
-                         'option name TM Window Cap type spin default 400 min 0 max 1000'):
-                self.assertIn(line, before)
-            self.assertEqual(sum('TM ' in l for l in before), 17)
-            moves = ['a2a4', 'h7h5']
-
-            def search(go):
-                e.send('position startpos moves ' + ' '.join(moves))
-                e.ready()
-                start = time.time()
-                e.send(go)
-                move = bestmove(e, 15)
-                self.assertTrue(Board(moves).plausible(move), move)
-                return time.time() - start
-
-            # The time management before the tuning: S = H = T.
-            for name, value in (('Soft Stop', 100), ('Max', 100),
-                                ('Max Share', 100), ('Min Moves', 0),
-                                ('Min Moves Window', 0), ('Fail Low Max', 0),
-                                ('Fail Low Cap', 0), ('Window Cap', 0)):
-                e.send('setoption name TM %s value %d' % (name, value))
-            # 2000 ms for the move: no new iteration after 5% of it, so
-            # Psion moves when the next one starts (about 0.4 s)
-            e.send('setoption name TM Soft Stop value 5')
-            self.assertLess(search('go wtime 120000 btime 120000'), 1.7)
-            e.send('setoption name TM Soft Stop value 100')
-            # half the target: about 1 s
-            e.send('setoption name TM Target value 50')
-            used = search('go wtime 120000 btime 120000')
-            self.assertGreater(used, 0.8)
-            self.assertLess(used, 1.5)
-            # the same with twice the moves to go in sudden death
-            e.send('setoption name TM Target value 100')
-            e.send('setoption name TM Moves Sudden Death value 120')
-            used = search('go wtime 120000 btime 120000')
-            self.assertGreater(used, 0.8)
-            self.assertLess(used, 1.5)
-            # n falling by 10 per move: 30 - 10 * 2 = 10 at move 2, 1.2 s
-            # (0.4 s without the slope, 0.6 s if the move number were 1)
-            e.send('setoption name TM Moves Sudden Death value 30')
-            e.send('setoption name TM Moves Slope value 1000')
-            used = search('go wtime 12000 btime 12000')
-            self.assertGreater(used, 0.95)
-            self.assertLess(used, 1.6)
-            e.send('setoption name TM Moves Slope value 0')
-            e.send('setoption name TM Moves Sudden Death value 60')
-            # twice the time from a virtual clock that has run at half
-            # the speed since the first search (120 s): 60 s on the clock
-            # are (60 + 120) / 2 = 90 s on it, 2 * 90 / 60 = 3 s (1 s
-            # without the scale, 2 s for twice T)
-            e.send('setoption name TM Scale value 200')
-            used = search('go wtime 60000 btime 60000')
-            self.assertGreater(used, 2.5)
-            self.assertLess(used, 3.7)
-            e.send('setoption name TM Scale value 100')
-            # movetime is kept to
-            self.assertGreater(search('go movetime 1000'), 0.9)
+            e.expect('uciok', 10)
             e.send('setoption name TM Max Share value 0')
             line, _ = e.expect('info string', 5)
             self.assertIn('TM Max Share must be 1 to 100', line)

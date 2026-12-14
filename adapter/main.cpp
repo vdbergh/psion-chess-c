@@ -15,15 +15,9 @@ static void usage(FILE *f) {
     fprintf(f, "usage: psion [options]\n"
                "\n"
                "  -V, --verbose   write diagnostics to stderr\n"
-               "  --alt-tm        let the adapter decide when Psion moves, as "
-               "up to\n"
-               "                  version 3.5.2 of psion-uci\n"
-               "  --clock-factor K\n"
-               "                  run Psion's clock K times faster than the "
-               "wall clock\n"
-               "                  (default 300)\n"
-               "  --tm-options    offer the UCI options for tuning the time\n"
-               "                  management\n"
+               "  --tm-options    offer the UCI options for tuning the time "
+               "Psion is\n"
+               "                  given for a move\n"
                "  -v, --version   print the version and exit\n"
                "  -h, --help      print this help and exit\n");
 }
@@ -35,7 +29,6 @@ int main(int argc, char *argv[]) {
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stderr), _O_BINARY);
 #endif
-    bool alt_tm = false;
     double clock_factor = 0;
     for (int i = 1; i < argc; i++) {
         std::string arg(argv[i]);
@@ -49,9 +42,9 @@ int main(int argc, char *argv[]) {
             psion::SetVerbose(true);
         } else if (arg == "--tm-options") {
             psion::SetTimeOptions(true);
-        } else if (arg == "--alt-tm") {
-            alt_tm = true;
         } else if (arg == "--clock-factor") {
+            // Not in the help: Psion's clock K times faster than the wall
+            // clock (1 to 1000; default 300, about as it ran in 1985).
             char *end;
             double k = i + 1 < argc ? strtod(argv[++i], &end) : 0;
             if (!(k >= 1 && k <= 1000) || *end) {
@@ -68,7 +61,6 @@ int main(int argc, char *argv[]) {
     }
     // By default Psion's clock counts about as it did in 1985: a search
     // then took some 250 to 300 times longer than now.
-    psion::SetAuthenticTm(!alt_tm, clock_factor ? clock_factor
-                                                : (alt_tm ? 1 : 300));
+    psion::SetClockFactor(clock_factor ? clock_factor : 300);
     return psion::UciMain();
 }

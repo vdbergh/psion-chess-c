@@ -43,16 +43,10 @@ namespace psion {
     static unsigned int max_ply = 0, ply = 0;
     static unsigned char iteration = 0;
     static unsigned char completed_iteration = 0; // the one before it
-    // For time management: the score of the last line (units, from the
-    // bias), the iteration it came in, the drop of the current
-    // iteration's first line from the line before it, and whether a fail
-    // low has not been followed by a line yet.
-    static bool have_line = false, drop_known = false;
-    static int line_value = 0, drop = 0;
-    static unsigned char line_iteration = 0;
+    // Whether a line has come in this search, and whether a fail low has
+    // not been followed by a line yet.
+    static bool have_line = false;
     static bool fail_low_open = false;
-    // Whether the current iteration has failed low, resolved or not.
-    static bool fail_low_seen = false;
     // The root moves made in the current iteration, each once, and
     // whether its first line has come. A fail low starts them again: all
     // root moves are then searched again, the old best first.
@@ -74,9 +68,6 @@ namespace psion {
     // The root move searched last.
     static unsigned short root_move = 0;
 
-    static bool is_mate(int value) {
-        return abs(value) / 24 >= 256; // as in MemoryAnalysis()
-    }
 
     static const int PV_QUEUE = 16;
     static MemoryPv pv_queue[PV_QUEUE];
@@ -114,16 +105,7 @@ namespace psion {
         pv.iteration = iteration;
         pv.max_ply = (unsigned char)max_ply;
         pv.kind = PV_LINE;
-        int value = (int)pv.score - 0x8000;
-        if (pv.iteration != line_iteration) {
-            // The first line of an iteration: the previous iteration's
-            // best move, searched again.
-            drop_known = have_line && !is_mate(line_value) && !is_mate(value);
-            drop = line_value - value;
-            line_iteration = pv.iteration;
-        }
         have_line = true;
-        line_value = value;
         fail_low_open = false;
         fail_high_open = false;
         line_seen = true;
@@ -147,9 +129,7 @@ namespace psion {
     static void on_iteration(uint8_t it) {
         if (it != iteration) {
             completed_iteration = iteration;
-            drop_known = false;
             fail_low_open = false;
-            fail_low_seen = false;
             fail_high_open = false;
             root_move_count = 0;
             line_seen = false;
@@ -170,7 +150,6 @@ namespace psion {
                 }
             }
             fail_low_open = true;
-            fail_low_seen = true;
         } else {
             window_alpha = alpha;
             window_iteration = iteration;
@@ -249,10 +228,7 @@ namespace psion {
         iteration = 0;
         completed_iteration = 0;
         have_line = false;
-        drop_known = false;
-        line_iteration = 0;
         fail_low_open = false;
-        fail_low_seen = false;
         root_move_count = 0;
         line_seen = false;
         window_alpha = 0;
@@ -282,35 +258,11 @@ namespace psion {
         search_time_capped = false;
     }
 
-    bool Nodes_FirstLineDrop(int &d) {
-        d = drop;
-        return drop_known;
-    }
-
-    bool Nodes_FailLowOpen() {
-        return fail_low_open;
-    }
-
-    bool Nodes_FailLowSeen() {
-        return fail_low_seen;
-    }
-
-    int Nodes_RootMovesDone() {
-        // all but the one being searched; the first is done once its line
-        // has come, even if the next one has not been made yet
-        int done = root_move_count > 0 ? root_move_count - 1 : 0;
-        return line_seen && done < 1 ? 1 : done;
-    }
-
     bool Nodes_BelowWindow(unsigned short &alpha) {
         alpha = window_alpha;
         return window_alpha != 0 && window_iteration == iteration &&
                (fail_low_open ||
                 (root_move_count >= 2 && !line_seen && !fail_high_open));
-    }
-
-    bool Nodes_HaveLine() {
-        return line_seen;
     }
 
     unsigned char Nodes_Iteration() {

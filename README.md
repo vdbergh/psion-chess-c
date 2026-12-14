@@ -15,9 +15,10 @@ checked against.
 `./psion` is a UCI engine with psion-uci's behaviour, apart from
 psion-uci's options for the emulated PC (see [docs/uci.md](docs/uci.md)):
 
-- the same commands and options;
+- the same commands and options, but for psion-uci's old time
+  management (`--alt-tm`) and the options that tuned it;
 - the same `info` lines;
-- the same time management and pondering;
+- the same time management (Psion's own) and pondering;
 - the same handling of positions, including FENs through Psion's
   set-up mode.
 

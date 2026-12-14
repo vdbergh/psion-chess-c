@@ -71,17 +71,15 @@ namespace psion {
     static bool uci_mode = false;
     static bool verbose = false;
     static bool time_options = false;
-    // Psion's own time management with a clock (the default; not with
-    // --alt-tm), its clock running this many times faster than the wall
-    // clock (--clock-factor), less for long searches.
-    static bool authentic_tm = true;
+    // With a clock, Psion's own time management decides when it moves,
+    // its clock running this many times faster than the wall clock
+    // (--clock-factor), less for long searches.
     static double authentic_clock_factor = 300;
     static double clock_factor = 300; // the factor in use
 
     void SetVerbose(bool on) { verbose = on; }
     void SetTimeOptions(bool on) { time_options = on; }
-    void SetAuthenticTm(bool on, double factor) {
-        authentic_tm = on;
+    void SetClockFactor(double factor) {
         authentic_clock_factor = factor;
         clock_factor = factor;
     }
@@ -444,16 +442,7 @@ namespace psion {
         {"TM Increment", &TimeParams::increment, 0, 100},
         {"TM Scale", &TimeParams::scale, 50, 200},
         {"TM Target", &TimeParams::target, 10, 1000},
-        {"TM Soft Stop", &TimeParams::soft_stop, 1, 100},
-        {"TM Drop", &TimeParams::drop, 1, 240},
-        {"TM Drop Extension", &TimeParams::drop_extension, 100, 1000},
-        {"TM Max", &TimeParams::max, 100, 1000},
         {"TM Max Share", &TimeParams::max_share, 1, 100},
-        {"TM Min Moves", &TimeParams::min_moves, 0, 100},
-        {"TM Min Moves Window", &TimeParams::min_moves_window, 0, 1},
-        {"TM Fail Low Max", &TimeParams::fail_low_max, 0, 1},
-        {"TM Fail Low Cap", &TimeParams::fail_low_cap, 0, 1000},
-        {"TM Window Cap", &TimeParams::window_cap, 0, 1000},
     };
     static const int TIME_OPTION_COUNT =
         sizeof(TIME_OPTIONS) / sizeof(TIME_OPTIONS[0]);
@@ -488,12 +477,6 @@ namespace psion {
         bool clock_base_known;
         long long clock_base_ms;
         int clock_base_move;
-        unsigned char iteration;
-        bool iteration_started;
-        unsigned int iteration_ticks;
-        bool target_reached;
-        bool min_moves_wait;
-        unsigned char wait_iteration;
         bool own_tm;
         unsigned int own_tm_fallback;
         unsigned int search_start;   // when "go" was received
@@ -845,9 +828,6 @@ namespace psion {
             uci.infinite = false;
             uci.think_ms = uci.ponderhit_ms;
             uci.search_start = GetTicks();
-            uci.iteration_started = false;
-            uci.target_reached = false;
-            uci.min_moves_wait = false;
             if (uci.search == SEARCH_HOLDING) {
                 finish_search(uci.held_move);
             } else if (uci.search == SEARCH_RUNNING && uci.own_tm &&
@@ -1268,68 +1248,16 @@ namespace psion {
             }
             return false;
         }
+        if (uci.clock_search) {
+            return false; // go infinite with a clock: only "stop" ends it
+        }
+        // movetime
         if (Nodes_CompletedIteration() == 0 &&
             now - uci.thinking_start < MIN_THINK_MS) {
             return false;
         }
-        unsigned int setup = setup_time();
-        unsigned int elapsed = now - uci.search_start;
-        if (!uci.clock_search) {
-            return elapsed >= MoveNowTime(uci.think_ms, setup);
-        }
-        int drop;
-        bool drop_known = Nodes_FirstLineDrop(drop);
-        int e = ExtensionPercent(time_params, drop_known, drop);
-        if (elapsed >= MoveNowTime(ScaledThinkTime(uci.allocated_ms,
-                                                   uci.remaining_ms,
-                                                   move_overhead_ms,
-                                                   time_params, e),
-                                   setup)) {
-            int done = Nodes_RootMovesDone();
-            bool no_line = time_params.min_moves_window && !Nodes_HaveLine();
-            bool fail_low_max = time_params.fail_low_max && Nodes_FailLowSeen();
-            bool more = done < time_params.min_moves || no_line || fail_low_max;
-            if (!uci.target_reached) {
-                uci.target_reached = true;
-                uci.min_moves_wait =
-                    (done >= 1 || (no_line && Nodes_FailLowOpen()) ||
-                     fail_low_max) && more;
-                uci.wait_iteration = Nodes_Iteration();
-            }
-            unsigned int max_ms =
-                fail_low_max ? FailLowMaxTime(uci.allocated_ms,
-                                              uci.remaining_ms,
-                                              move_overhead_ms, time_params)
-                             : MaxThinkTime(uci.allocated_ms,
-                                            uci.remaining_ms,
-                                            move_overhead_ms, time_params);
-            if (no_line) {
-                max_ms = std::max(max_ms,
-                                  WindowMaxTime(uci.allocated_ms,
-                                                uci.remaining_ms,
-                                                move_overhead_ms,
-                                                time_params));
-            }
-            if (uci.min_moves_wait && more &&
-                Nodes_Iteration() == uci.wait_iteration &&
-                elapsed < MoveNowTime(max_ms, setup)) {
-                return false;
-            }
-            say("Time up after %u ms: target %d%%\n", elapsed, e);
-            return true;
-        }
-        if (uci.iteration_started &&
-            uci.iteration_ticks - uci.search_start >=
-                MoveNowTime(ScaledThinkTime(uci.allocated_ms,
-                                            uci.remaining_ms,
-                                            move_overhead_ms, time_params,
-                                            time_params.soft_stop),
-                            setup)) {
-            say("Time up after %u ms: iteration %02X started after %u ms\n",
-                elapsed, uci.iteration, uci.iteration_ticks - uci.search_start);
-            return true;
-        }
-        return false;
+        return now - uci.search_start >= MoveNowTime(uci.think_ms,
+                                                     setup_time());
     }
 
     static bool search_limit_reached() {
@@ -1368,14 +1296,6 @@ namespace psion {
             psion_io_clock_tick();
         }
         UciAnalysis();
-        unsigned char it = Nodes_Iteration();
-        if (it != uci.iteration) {
-            if (uci.iteration != 0) {
-                uci.iteration_started = true;
-                uci.iteration_ticks = now;
-            }
-            uci.iteration = it;
-        }
         if (!uci.movenow_sent && (time_up(now) || search_limit_reached())) {
             press_move_now(now);
         }
@@ -1440,10 +1360,9 @@ namespace psion {
     // Psion searches the target position and plays its move.
     static void run_search() {
         notice_sent = false;
-        uci.own_tm = authentic_tm && uci.clock_search &&
-                     (!uci.infinite || uci.ponder);
+        uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
         if (!uci.own_tm) {
-            clock_factor = authentic_tm ? authentic_clock_factor : clock_factor;
+            clock_factor = authentic_clock_factor;
         }
         Nodes_ClearSearchTimeCap();
         if (uci.own_tm) {
@@ -1472,10 +1391,6 @@ namespace psion {
         uci.movenow_sent = false;
         uci.movenow_key = false;
         uci.below_window = false;
-        uci.iteration = 0;
-        uci.iteration_started = false;
-        uci.target_reached = false;
-        uci.min_moves_wait = false;
         uci.last_info_sent = false;
         uci.clock_seconds = 0;
         add_waiting_time();

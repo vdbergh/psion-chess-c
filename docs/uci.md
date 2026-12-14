@@ -99,8 +99,15 @@ time. The port keeps the keys but replaces the rest:
   clock routine `0B7B`, as the timer interrupt would.
 - **The rest** is psion-uci's logic, which `adapter/uci.cpp` follows
   closely:
-  - the time management, Psion's own by default and psion-uci's with
-    `--alt-tm`;
+  - the time management: Psion's own with a clock. psion-uci's older
+    time management, in which the adapter
+    decided when Psion moved (`--alt-tm`), was retired on 2026-12-14,
+    with the options that only tuned it: of `--tm-options` there remain
+    those of the time Psion is given for a move (`TM Moves`, `TM Moves
+    Sudden Death`, `TM Moves Slope`, `TM Moves Min`, `TM Increment`,
+    `TM Scale`, `TM Target`, `TM Max Share`). MOVE-NOW still ends the
+    searches without a clock (`movetime`, `depth`, `nodes`, `mate`) and
+    a `stop`;
   - pondering;
   - the sync of the GUI's position by moves, takebacks or a new game;
   - book moves and game ends;
@@ -116,6 +123,8 @@ Differences from psion-uci that a GUI can see:
   sends a line, once per emulated millisecond. The port sends a line at
   the first poll after Psion copied it, so its counts are closer to the
   moment the line was found.
+- **No `--alt-tm`**, and of the `TM` options only those of the time
+  Psion is given for a move (see above).
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). The port adds the time the adapter waited to it, so
   its book choices are random too, though not the same as psion-uci's.
