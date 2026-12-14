@@ -189,8 +189,8 @@ void psion_time_for_move(uint16_t first)
      * capture. */
     int last_before_control = to_go == 1;
     if (!last_before_control) {
-        uint8_t m = get8(first);
-        int recapture = (m & 1) && !(get8((uint16_t)(first - 4)) & 1) && get8(V_LAST_MOVE) == m;
+        uint8_t m = ENTRY(first)->to;
+        int recapture = (m & 1) && !(ENTRY(first - 4)->to & 1) && get8(V_LAST_MOVE) == m;
         if (!recapture)
             return;
     }

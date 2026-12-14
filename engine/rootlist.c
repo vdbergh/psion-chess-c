@@ -64,24 +64,24 @@ static void copy_line(uint16_t at)
 int best_first(uint16_t entry)
 {
     if (STATE->step & 0x03) {
-        set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) & 0xFB);
-        uint16_t move = get16(entry), flags = get16((uint16_t)(entry + 2));
+        ENTRY(entry)->flags &= 0xFB;
+        uint16_t move = ENTRY(entry)->move, flags = ENTRY(entry)->info;
         uint16_t to = entry, from = (uint16_t)(entry + 4);
         uint16_t words = 0;
-        uint16_t w = get16(from);
+        uint16_t w = ENTRY(from)->move;
         if (w != 0) {
             /* The moves after it one place on, counting their lines'
              * words; it in front of them. */
             do {
                 words = (uint16_t)(words + 6);
-                set16(to, w);
-                set16((uint16_t)(to + 2), get16((uint16_t)(from + 2)));
+                ENTRY(to)->move = w;
+                ENTRY(to)->info = ENTRY(from)->info;
                 to = (uint16_t)(to + 4);
                 from = (uint16_t)(from + 4);
-                w = get16(from);
+                w = ENTRY(from)->move;
             } while (w != 0);
-            set16(to, move);
-            set16((uint16_t)(to + 2), flags);
+            ENTRY(to)->move = move;
+            ENTRY(to)->info = flags;
             if (words > 0xF6)
                 words = 0xF6;
             /* Their lines one place on too (backwards). */

@@ -153,7 +153,7 @@ static uint16_t en_passant_reply(uint16_t at, uint16_t checker, uint16_t dir, ui
         return 0;
     if (!((get8(at) ^ (uint8_t)dir) & 0x80))
         return 0;
-    if ((uint8_t)(checker + 2 * dir + 1) != get8((uint16_t)(entry + 1)))
+    if ((uint8_t)(checker + 2 * dir + 1) != ENTRY(entry)->from)
         return 0;
     if (pinned(at))
         return 0;
@@ -208,7 +208,7 @@ static uint16_t block(uint16_t at, uint16_t dir)
 static uint16_t interpose(uint16_t entry)
 {
     uint16_t king = get16(KING_AT);
-    uint16_t checker = (uint16_t)(0x5B00 | (0xEE & get8((uint16_t)(entry + 2))));
+    uint16_t checker = (uint16_t)(0x5B00 | (0xEE & ENTRY(entry)->target));
     int8_t step = (int8_t)data8((uint16_t)(0x055C + (uint16_t)(checker - king)));
     if (step == 0)
         return 0;               /* not on a line */
@@ -242,7 +242,7 @@ uint16_t check_reply(uint16_t entry)
     if (!(STATE->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | get8(0x675E));
     set16(KING_AT, king);
-    uint16_t cx = get16((uint16_t)(entry + 2));
+    uint16_t cx = ENTRY(entry)->info;
     if (cx & 0x01)
         return king_escape();   /* a double check */
     uint16_t checker = (uint16_t)((king & 0xFF00) | (cx & 0xEE));
@@ -260,7 +260,7 @@ uint16_t check_reply(uint16_t entry)
         return move;
     if ((move = interpose(entry)) != 0)
         return move;
-    return capture_checker((uint16_t)(0x5B00 | (0xEE & get8((uint16_t)(entry + 2)))));
+    return capture_checker((uint16_t)(0x5B00 | (0xEE & ENTRY(entry)->target)));
 }
 
 /* 206B with Lang's registers: SI the move's entry; DX the reply, ZF

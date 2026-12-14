@@ -53,7 +53,7 @@ static struct psion_regs g;          /* Lang's registers (during the
 static int state;                    /* PSION_GAME_... */
 
 /* Where the loop goes on (the labels of Lang's code it jumps to). */
-enum entry { E_START, E_NEW, E_23FA, E_2405, E_240B, E_241D, E_24A6,
+enum label { E_START, E_NEW, E_23FA, E_2405, E_240B, E_241D, E_24A6,
              E_244D, E_2591, E_2594, E_2597, E_25ED, E_2606, E_25D4 };
 
 static uint8_t al(void) { return (uint8_t)g.ax; }
@@ -125,7 +125,7 @@ static void stack_reset(void)
     psion_stack_reset();
 }
 
-static int loop(enum entry e);
+static int loop(enum label e);
 
 /* 0CF3, the wait at the end of a game, from its call (at 259E) to its
  * first keyboard poll: the king that lost (both at a stalemate or a
@@ -394,7 +394,7 @@ static enum input input(uint8_t key)
  * where the loop goes on: E_25D4 after its ret, or where it jumps. */
 
 /* 2706, '2': two-player mode (Psion makes no move of its own). */
-static enum entry two_player(void)
+static enum label two_player(void)
 {
     GAME->two_player = 0x80;
     set_al(0x81);
@@ -403,7 +403,7 @@ static enum entry two_player(void)
 }
 
 /* 273B, 'C': Psion moves for the side to move. */
-static enum entry compute(void)
+static enum label compute(void)
 {
     set_al(0);
     GAME->two_player = 0;
@@ -412,7 +412,7 @@ static enum entry compute(void)
 }
 
 /* 038C, the end of 036F and 0378. */
-static enum entry level_shown(void)
+static enum label level_shown(void)
 {
     set_al(0x81);
     g.cx = GAME->ply;
@@ -424,14 +424,14 @@ static enum entry level_shown(void)
 
 /* 036F, 'E': easy mode (no pondering) on or off. (Its je jumps on the
  * flags of the key table's comparison: always.) */
-static enum entry easy(void)
+static enum label easy(void)
 {
     GAME->easy = (uint8_t)(~GAME->easy);
     return level_shown();
 }
 
 /* 0378, 'L': the next level. */
-static enum entry next_level(void)
+static enum label next_level(void)
 {
     set_al(GAME->level);
     if (al() & 0x80) {
@@ -449,7 +449,7 @@ static enum entry next_level(void)
 }
 
 /* 270E, F3: set-up mode. */
-static enum entry setup_mode(void)
+static enum label setup_mode(void)
 {
     clear_line();
     unselect();
@@ -465,7 +465,7 @@ static enum entry setup_mode(void)
 }
 
 /* 265E: the board has been changed in set-up mode. */
-static enum entry setup_changed(void)
+static enum label setup_changed(void)
 {
     COUNTS->changed = 3;
     show_board();
@@ -476,7 +476,7 @@ static enum entry setup_changed(void)
 }
 
 /* 2654, 'E' in set-up mode: an empty board. */
-static enum entry setup_clear(void)
+static enum label setup_clear(void)
 {
     g.di = 0x5A00;
     g.ax = 0;
@@ -488,7 +488,7 @@ static enum entry setup_clear(void)
 }
 
 /* 266F, 'C' in set-up mode: the other colour. */
-static enum entry setup_colour(void)
+static enum label setup_colour(void)
 {
     COUNTS->style = (uint8_t)(~COUNTS->style);
     GAME->user = (uint8_t)(~GAME->user);
@@ -498,7 +498,7 @@ static enum entry setup_colour(void)
 }
 
 /* 2621: a piece's letter in set-up mode (AL), for the square in 5A80. */
-static enum entry setup_piece(void)
+static enum label setup_piece(void)
 {
     g.di = 0x06DD;
     for (;;) {
@@ -530,7 +530,7 @@ static enum entry setup_piece(void)
 }
 
 /* 26E0: ILLEGAL POSITION (set-up mode 1), and the input loop again. */
-static enum entry illegal_position(void)
+static enum label illegal_position(void)
 {
     set_al(1);
     COUNTS->changed = 1;
@@ -541,7 +541,7 @@ static enum entry illegal_position(void)
 
 /* 267A, F3 (or Esc) in set-up mode: back to the game, with the position
  * set up if it was changed. */
-static enum entry setup_done(void)
+static enum label setup_done(void)
 {
     g.ax = RW(0x7054);
     if (!ah() && !((al() ^ STATE->side) & 0x80)) {
@@ -588,7 +588,7 @@ static void replayed(void)
 
 /* 278D, 'T': take back a move: the game is played again from its start
  * (7216) up to the move before the last. */
-static enum entry take_back(void)
+static enum label take_back(void)
 {
     g.dx = (uint16_t)((g.dx & 0xFF00) | 1);
     g.di = (uint16_t)(GAME->history_end - 2);
@@ -678,7 +678,7 @@ static enum entry take_back(void)
 }
 
 /* 25D2: call bx, the handler of the key in AL. */
-static enum entry handler(uint16_t bx)
+static enum label handler(uint16_t bx)
 {
     push(0x25D4);
     switch (bx) {
@@ -734,7 +734,7 @@ static int input_done(void)
 
 /* The game loop, from the label e on, until Psion waits for a key or is
  * about to search. Returns the state (PSION_GAME_...). */
-static int loop(enum entry e)
+static int loop(enum label e)
 {
     switch (e) {
     case E_START: goto L23B5;

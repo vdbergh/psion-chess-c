@@ -565,7 +565,7 @@ done:
     e->threats = di;
     e->before = before;
     set8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
-    set8((uint16_t)(e->entry + 3), (uint8_t)(get8((uint16_t)(e->entry + 3)) | entry_flags >> 8));
+    ENTRY(e->entry)->flags |= (uint8_t)(entry_flags >> 8);
     e->bound_at = (uint16_t)(0x704C + PLY2);
     e->bound = BOUND(PLY2);
 }

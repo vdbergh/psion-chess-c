@@ -43,8 +43,8 @@ uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
         return v;
     set16(bound_at, v);
     uint16_t ply = PLY2;
-    uint16_t move = get16(entry);
-    if ((get8((uint16_t)(entry + 3)) & 0x03) == 0)
+    uint16_t move = ENTRY(entry)->move;
+    if ((ENTRY(entry)->flags & 0x03) == 0)
         KILLER(ply) = move;
     if ((uint8_t)((uint8_t)ply - 0x11) & 0x80) {
         view_word *line = LINE(ply);

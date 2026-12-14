@@ -37,7 +37,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static uint8_t move_flags(const struct ply_eval *p) { return get8((uint16_t)(p->entry + 3)); }
+static uint8_t move_flags(const struct ply_eval *p) { return ENTRY(p->entry)->flags; }
 
 static void mark(const struct ply_eval *p)
 {
@@ -187,7 +187,7 @@ static enum ply_decision quiescence(struct ply_eval *p)
         if (!above(p->threats, get16(p->bound_at)))
             return PLY_DONE;
         if (flags & 0x40)
-            return (get8(p->entry) & 0x01) ? PLY_DEEPER : PLY_DONE;
+            return (ENTRY(p->entry)->to & 0x01) ? PLY_DEEPER : PLY_DONE;
         return (flags & 0x20) ? PLY_DEEPER : PLY_DONE;
     }
     uint8_t threat = (uint8_t)(STATE->last_flags & 0xF8);

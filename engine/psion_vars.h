@@ -252,6 +252,29 @@ static inline void set_hist16(uint16_t a, uint16_t v)
     set_hist8((uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
 
+/* A move's entry (4 bytes), in a move list (the user's from 7C32 down,
+ * the search's from 9074 down, the list kept at 7C78) or elsewhere (the
+ * move made last at 5A6E, the game loop's at 5A80): the engine passes
+ * entries by their address, and reads them through this view. */
+struct __attribute__((may_alias)) entry {
+    union {
+        uint16_t move;      /* to-square low, from-square high (the low
+                               bytes of their board addresses, with the
+                               bits 11h of the special moves) */
+        struct { uint8_t to, from; };
+    };
+    union {
+        uint16_t info;      /* what was on the to-square (the generator);
+                               then the evaluation's results */
+        struct {
+            uint8_t target; /* its low byte: the piece taken */
+            uint8_t flags;  /* bit 7 check, 6 double check, 5 a move
+                               back, 2 searched deeper, 1..0 not quiet ... */
+        };
+    };
+};
+#define ENTRY(a) VIEW(struct entry, a)
+
 /* A word in a view (the segment is a byte array). */
 typedef uint16_t __attribute__((may_alias)) view_word;
 

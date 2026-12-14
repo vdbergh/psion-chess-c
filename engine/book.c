@@ -100,7 +100,7 @@ static void candidate(uint16_t entry, uint8_t played)
     uint16_t list = get16(LIST_END);
     for (;;) {
         list = (uint16_t)(list - 4);
-        uint16_t m = get16(list) & 0xEEEE;
+        uint16_t m = ENTRY(list)->move & 0xEEEE;
         if (!m) {
             psion_random_next();
             return;
@@ -110,7 +110,7 @@ static void candidate(uint16_t entry, uint8_t played)
     }
     /* The move's entry (4 bytes) to the end of the list, the others
      * moved down. */
-    uint16_t w0 = get16(list), w1 = get16((uint16_t)(list + 2));
+    uint16_t w0 = ENTRY(list)->move, w1 = ENTRY(list)->info;
     uint16_t to = list, from = (uint16_t)(list + 4);
     for (;;) {
         uint16_t w = get16(from);

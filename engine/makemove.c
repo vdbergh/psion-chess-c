@@ -243,7 +243,7 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (!(STATE->last_flags & 0x40))
-        set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
+        ENTRY(entry)->flags |= 0x20;
     uint16_t from_at = (uint16_t)(0x5B00 | (from & 0xEE));
     uint8_t piece = get8(from_at);
     if ((piece & 0x3A) == 0)
@@ -324,7 +324,7 @@ static uint16_t play(uint16_t entry, uint16_t move, struct left *l)
         /* A capture (or a special move): the captured piece off its
          * square (en passant: beside the to square), off its list
          * (5ABA, no handlers), its value and its attacks. */
-        set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
+        ENTRY(entry)->flags |= 0x20;
         uint16_t at = (uint16_t)(0x5B00 | (move & 0xEE));
         uint16_t captured = get16(at);
         if (captured == 0) {
@@ -375,7 +375,7 @@ move_piece: {
              * list (5A48, 5A4A). */
             add_balance((uint16_t)-value_at(e, f));
             psion_attacks_remove(f, entry_kind(e));
-            uint8_t promo = get8((uint16_t)(entry + 1)) & 0x11;
+            uint8_t promo = ENTRY(entry)->from & 0x11;
             uint16_t ne = (uint16_t)(e + 6 - 0x18);
             uint8_t newcode = 0x57;
             if (promo) {
@@ -425,7 +425,7 @@ move_piece: {
          * mark the entry (bit 5). */
         uint16_t ranks = move & 0xE0E0;
         if (ranks == 0x80A0 || ranks == 0x6040 || (uint8_t)ranks == 0x20 || (uint8_t)ranks == 0xC0)
-            set8((uint16_t)(entry + 3), get8((uint16_t)(entry + 3)) | 0x20);
+            ENTRY(entry)->flags |= 0x20;
         goto special;
     }
     case 2:

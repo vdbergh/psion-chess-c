@@ -29,8 +29,8 @@
 /* The killer, for a quiet move. */
 static void killer(uint16_t ply, uint16_t entry)
 {
-    if ((get8((uint16_t)(entry + 3)) & 0x03) == 0)
-        KILLER(ply) = get16(entry);
+    if ((ENTRY(entry)->flags & 0x03) == 0)
+        KILLER(ply) = ENTRY(entry)->move;
 }
 
 /* From the ply 11h on (the sign of ply - 11h, a byte): the killer
@@ -45,7 +45,7 @@ void store_line(uint16_t ply, uint16_t entry)
         return;
     /* The move, then the next ply's line (9 words on). */
     view_word *at = LINE(ply);
-    *at++ = get16(entry);
+    *at++ = ENTRY(entry)->move;
     if ((uint8_t)ply == 0x10)
         return;
     uint16_t w;
@@ -61,7 +61,7 @@ void store_move(uint16_t ply, uint16_t entry)
     killer(ply, entry);
     if (deep(ply))
         return;
-    LINE(ply)[0] = get16(entry);
+    LINE(ply)[0] = ENTRY(entry)->move;
 }
 
 /* 163A */

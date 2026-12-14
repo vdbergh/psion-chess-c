@@ -22,6 +22,9 @@ static const struct { uint16_t lo, hi; } views[] = {
     { 0x6100, 0x66FF },     /* the evaluation's tables (eval8() ...) */
     { 0x6800, 0x6DFF },
     { 0x7272, 0x7AFF },     /* the history (hist16() ...) */
+    { 0x7B00, 0x7C37 },     /* the move lists (ENTRY) */
+    { 0x7C78, 0x7E77 },
+    { 0x8878, 0x9077 },
 };
 
 int psion_viewed(uint16_t a)

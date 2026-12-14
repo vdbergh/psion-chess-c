@@ -75,11 +75,11 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
     for (;;) {
         /* 0DAA: the next move, made */
         at = (uint16_t)(at - 4);
-        uint16_t move = RW(at), tried;
+        uint16_t move = ENTRY(at)->move, tried;
         if (move == 0)
             break;
         if (make_move(at, move, &tried) == 0) {
-            WW(at, 1);                  /* 0DA7: illegal */
+            ENTRY(at)->move = 1;        /* 0DA7: illegal */
             continue;
         }
         struct ply_eval p;
@@ -88,7 +88,7 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
             psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
         unmake_move();
         if (d == PLY_DONE) {
-            WW(at, 1);                  /* 0DA2: done with it */
+            ENTRY(at)->move = 1;        /* 0DA2: done with it */
             continue;
         }
         if (d == PLY_CUTOFF) {
@@ -98,7 +98,7 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
         /* Deeper: into the sorted list by its score; when the list is
          * full, only if better than its last. */
         uint16_t score = p.score;
-        if ((RB(at) & 0x01) || (RB(at + 3) & 0x80))
+        if ((ENTRY(at)->to & 0x01) || (ENTRY(at)->flags & 0x80))
             score = (uint16_t)(score + 8);
         uint16_t to;
         if (end == SUB_LIST_END) {
@@ -262,7 +262,7 @@ static enum ply_decision ply_1799(struct ply_eval *p)
     p->score = (uint16_t)-p->score;
     if (p->score <= p->bound)
         return PLY_CUTOFF;              /* 1754 */
-    if ((get8((uint16_t)(p->entry + 3)) & 0xC0) == 0x80) {
+    if ((ENTRY(p->entry)->flags & 0xC0) == 0x80) {
         /* A check (not a capture): has the other side a reply? */
         STATE->side = (uint8_t)((uint8_t)~STATE->side);
         uint16_t reply = check_reply(p->entry);
@@ -284,10 +284,10 @@ static enum ply_decision ply_1799(struct ply_eval *p)
  * 175D: while it lasts 1799, else the quiescence (1824). */
 static enum ply_decision ply_budget(struct ply_eval *p, int add4)
 {
-    uint8_t flags = get8((uint16_t)(p->entry + 3));
+    uint8_t flags = ENTRY(p->entry)->flags;
     uint8_t budget = VARS->budget;
     if (flags & 0xA0)
-        budget = (uint8_t)(budget - (((flags & 0x80) || (get8(p->entry) & 0x01)) ? 2 : 1));
+        budget = (uint8_t)(budget - (((flags & 0x80) || (ENTRY(p->entry)->to & 0x01)) ? 2 : 1));
     if (add4)
         budget = (uint8_t)(budget + 4);
     if (!(budget & 0x80))
@@ -388,7 +388,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (to & 0x01)
         return 1;
-    if (get8((uint16_t)(entry + 3)) & 0x20)
+    if (ENTRY(entry)->flags & 0x20)
         return 1;
     uint8_t king = get8((STATE->side & 0x80) ? 0x675E : 0x67DE);
     uint16_t line = (uint16_t)(0x055D + king - to);
@@ -461,7 +461,7 @@ L_1264:
 L_1267: {
     /* The next move of the ply (its list down from at, to a 0), made
      * (1C5C; 0: illegal). */
-    uint16_t move = RW(at);
+    uint16_t move = ENTRY(at)->move;
     if (move == 0)
         goto L_1469;
     made = make_move(at, move, &tried);
@@ -510,7 +510,7 @@ L_12E3: {
     STATE->move_back = 0;
     /* 12F4: the frame: the budget, the place in the list, the parent's
      * move; the move (its word and its flags) into 5A6E, 5A70. */
-    uint16_t move = get16(at), flags = get16((uint16_t)(at + 2));
+    uint16_t move = ENTRY(at)->move, flags = ENTRY(at)->info;
     if (nframes >= MAX_FRAMES)
         psion_fault(0x12F4, "search: too many plies");
     frames[nframes].budget = get16(V_BUDGET);
@@ -552,7 +552,7 @@ L_1350: {
     uint16_t reply = check_reply(V_LAST_MOVE);
     if (!reply)
         goto L_1470;
-    WW(at, reply);
+    ENTRY(at)->move = reply;
     made = make_move(at, reply, &tried);
     goto L_13C5;
 }
@@ -569,7 +569,7 @@ L_136C: {
     uint16_t move = (uint16_t)(w.slot << 8 | (uint8_t)(sq + 1));
     if (move == tried)
         goto L_13EB;
-    WW(at, move);
+    ENTRY(at)->move = move;
     made = make_move(at, move, &tried);
     if (made != 0)
         goto L_13C5;
@@ -602,7 +602,7 @@ L_13AC: {
         goto L_13EB;
     if (!move_possible(killer))
         goto L_1399;
-    WW(at, killer);
+    ENTRY(at)->move = killer;
     made = make_move(at, killer, &tried);
     if (made == 0)
         goto L_138C;
@@ -665,7 +665,7 @@ L_142A: {
      * check (the score the ply, the distance), unless marked (its score
      * kept, 14A2); a draw if not, unless marked. */
     STATE->move_back = (uint8_t)(lo(ply));
-    uint8_t f = get8((uint16_t)(at + 3)) & 0x84;
+    uint8_t f = ENTRY(at)->flags & 0x84;
     if (f == 0x80) {
         score = ply;
         goto L_1444;
@@ -762,7 +762,7 @@ L_14FE: {
     /* Beyond the step's plies: the moves one by one, from the list down
      * (to a 0), made (1C5C), under threat only those that may matter. */
     at = (uint16_t)(at - 4);
-    uint16_t move = RW(at);
+    uint16_t move = ENTRY(at)->move;
     if (move == 0)
         goto L_1469;
     if ((STATE->last_flags & 0x04) && !matters_under_threat(move, at))
@@ -869,7 +869,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
             set16((uint16_t)(list - 0x200 + k), get16((uint16_t)(0x7C78 + k)));
         uint16_t first = (uint16_t)(list - 4), tried;
         struct ply_eval e;
-        make_move(first, RW(first), &tried);
+        make_move(first, ENTRY(first)->move, &tried);
         evaluate_move(stack, first, &e);
         unmake_move();
         score = e.score;
@@ -990,13 +990,13 @@ L_10EF:
      * the best (6, or 14 with 725E, the margin): the first move whose
      * score with the margin is below even and the random bits (714E)
      * clear, else the last; the best if its score is not below. */
-    if (RB(root) & 0x01)
+    if (ENTRY(root)->to & 0x01)
         goto L_10C7;
     {
         uint16_t at = root;
         for (;;) {
             psion_random_next();
-            uint16_t move = RW(at), tried;
+            uint16_t move = ENTRY(at)->move, tried;
             if (move == 0) {
                 at = (uint16_t)(at + 4);
                 break;

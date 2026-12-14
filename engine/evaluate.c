@@ -46,7 +46,7 @@ static void king_captured(struct eval *e, int black_king)
 {
     psion_notice("a king was captured in the search (Psion 2.13 allows a king "
                  "next to the other king); scored as lost for its side");
-    uint8_t to = (uint8_t)(get8(e->entry) & 0xEE);
+    uint8_t to = (uint8_t)(ENTRY(e->entry)->to & 0xEE);
     int mover_black = (get8((uint16_t)(0x5B00 + to)) & 0x80) != 0;
     e->score = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);
     e->before = e->score;
@@ -68,7 +68,7 @@ void evaluation(uint16_t entry, struct eval *e)
     set16(0x0702, 0);
     set16(0x0704, 0);
     set16(0x0706, 1);
-    set16(0x0708, (uint16_t)(get8(entry) & 0xEE));
+    set16(0x0708, (uint16_t)(ENTRY(entry)->to & 0xEE));
     /* The pieces. */
     uint16_t at = get16(0x5A48);
     uint16_t handler = get16(at);

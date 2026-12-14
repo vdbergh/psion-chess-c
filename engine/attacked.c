@@ -308,7 +308,7 @@ uint32_t psion_gives_check(struct psion_regs *r)
         return HAND_RET;
     }
     /* Check: flag it, note the attacker, and look for a second one. */
-    uint8_t f = (uint8_t)(get8((uint16_t)(entry + 3)) | 0x80);
+    uint8_t f = (uint8_t)(ENTRY(entry)->flags | 0x80);
     set8((uint16_t)(entry + 3), f);
     set8((uint16_t)(entry + 2), (uint8_t)r->dx);
     if (psion_attacked_more(r) != HAND_RET || r->zf)

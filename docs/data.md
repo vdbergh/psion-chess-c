@@ -492,7 +492,16 @@ The steps:
      still addressed by Lang's addresses: the 42 lines that reach them
      (found with the map's tracer, each touching nothing else).
    - the history (`7272`..`7AFF`): a byte view the same way (`HISTORY`,
-     `hist16()` ...), 20 lines. The views are in
+     `hist16()` ...), 20 lines.
+   - the move entries (`struct entry`, `ENTRY`): 4 bytes, the move (its
+     to- and from-square) and its info word (the piece taken, the
+     flags), read through a view at the entry's address, which the
+     engine still passes around: the lists (the user's from `7C32`
+     down, the search's from `9074` down, the one kept at `7C78`), the
+     move made last (`5A6E`) and the game loop's (`5A80`); 52 places.
+     (The game loop's `enum entry`, its labels, became `enum label`.)
+
+   The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
    offset; `engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` rewrites the accessors' calls on a structure's
@@ -502,6 +511,123 @@ The steps:
    structures (written into a dump at their old places, by the test,
    not by the engine). The memory shared by unrelated uses separates
    here.
+
+## The position: a design for review
+
+A draft (2026-12-14) to be reviewed before any code. The position is the last
+group of structures, and it is different from the others. Its parts
+hold addresses of each other (a slot holds its square's address, a
+square holds its slot's low address byte), and the code computes with
+those addresses in registers (a step is `bx + 2`, an attack count is
+`[bx + 5E03]`). A byte view at Lang's addresses would leave all of
+that as it is. So the position gets index-based types: the code
+computes with squares and slot numbers, and the types say where those
+live.
+
+### What it is now
+
+| Part | Where | Shape |
+|---|---|---|
+| the search board | `5ABA`..`5C45` (64 squares in `5B00`..`5BEF`) | 0x88 words, rows of `20h` bytes: the piece code (low byte), the slot's low address byte (high byte); `FFFF` off the board |
+| the piece lists | `6700`..`679F` | per side 16 slots (`6700` white, `6780` black), 4 words a slot at `+0`, `+20h`, `+40h`, `+60h`: evaluation handler, generation handler, the square's address, flags |
+| the lists' ends and heads | `5A44`..`5A4B` | addresses of slots' square words |
+| the attack counts | `5DDE`..`607F` | per side a 0x88 byte table: white at `5E00` + square, black at `5F80` + square. The even byte counts pawns (`40h` each) and knights (1 each); the odd byte the king's and the other steps (`C0h`/`40h`) |
+| the sliders' attacks | `5C80`..`5D7F` | per side at `5C80`/`5C90` + square (white the left half of a row, black the right): the first piece met (even byte), x-rays (odd byte) |
+| the balance | `5A42` | word, `8000h` biased |
+| the pawn masks | `5A50`..`5A61` | a byte of file bits per rank and side; the last file bit |
+| the kings' squares | `675E`, `67DE` | the top slots' square words, read by name |
+| other squares stored | `0704` (the largest threat), `5A4C` (the king, in 206B) | full board addresses |
+
+The attack tables' "bases" in the code (`5DDE`, `5E03`, `5E24`,
+`5F83`, ...) are these two tables with the offset of the attacked
+square folded in: a knight on `s` adds 1 at `5E24 + s - 48h`, which
+is `5E00` + its target `s - 24h`. Written as target
+squares, they are one table per side (this is the "open question"
+below, answered by `attacks.c`).
+
+### Proposed types
+
+**The square stays Lang's byte**: `typedef uint8_t square;`, row ×
+`20h` + file × 2 (a8 = `00`, h1 = `EE`). Moves, the history, the
+lists and all 0x88 tables already use it, and its bit 0 and bit 4 carry
+meaning (a capture in a move; black's pawn masks). Renumbering to
+0..63 or 0..127 would touch every table and every move word, and is
+not needed to leave the segment. It can come later, as its own step.
+
+The board's guard rows reach `46h` bytes before a8 and `46h` after
+the last row; so arrays indexed by square get a fixed offset, with the
+guards inside the array:
+
+```c
+#define GUARD 0x46                      /* bytes before a8 */
+struct cell { uint8_t piece; uint8_t slot; };   /* slot: Lang's byte */
+struct position {
+    struct cell board[(GUARD + 0x100 + 0x46) / 2];  /* 5ABA..5C45 */
+    struct slot { uint16_t eval, gen;    /* the handlers (enums later) */
+                  int16_t at;            /* the square + GUARD, 0 if captured */
+                  uint16_t flags; } slots[2][16];
+    uint8_t end[2], head[2];             /* slot numbers (5A44..5A4A) */
+    struct att { uint8_t near, steps; } attacks[2][...];   /* 5E00, 5F80 */
+    struct ray { uint8_t first, xray; } rays[...];         /* 5C80 */
+    uint16_t balance;                    /* 5A42 */
+    uint8_t pawn_files[16], last_file;   /* 5A50.., 5A61 */
+};
+#define CELL(sq)   (POS->board[((sq) + GUARD) / 2])
+```
+
+and helpers that say what the code means: `CELL(sq)`,
+`SLOT(side, n)`, `KING_SQ(side)`, `ATTACKS(side, sq)`,
+`RAYS(side, sq)`. A step is `sq + 2`, not `bx + 2`.
+
+A captured piece's square is now `5ABA`, the first guard word: reading
+the board there gives `FFFF`. In index form that is `at = 0`, the
+first cell, which is a guard: the same behaviour without a special
+case.
+
+The slot's byte on the board (`00`..`1E`, `80`..`9E`) stays as it is,
+and `SLOT_OF(byte)` gives the side (bit 7) and the number (bits 1..4).
+The lists' ends and heads become slot numbers.
+
+The handlers in the slots are code addresses. They stay numbers in this
+step (the code switches on them already), and become enums when the
+evaluation and the generator are plain C calls rather than threaded
+code.
+
+### How it would be done
+
+Two steps, as for the other structures:
+
+1. **Index-based views**, still at Lang's addresses: `struct position`
+   as above is a view on the segment (with `may_alias` and offset
+   checks, like the others), and the code moves from addresses in
+   registers to squares and slot numbers, file by file: movegen,
+   sliders, evaluate/evalend, attacks/attacked, escape, makemove,
+   board/setup, tables/kings/pawns. The memory is unchanged, so the
+   deterministic check (all dumps, makes and info lines identical)
+   covers each file. About 300 accesses, in 15 files.
+2. **Out of the segment**: the view becomes a C object, with the other
+   structures (the order of work's step 4).
+
+The places that need care (each is a register value with two
+meanings in Lang's code):
+- `(bx - d) & FF00h | fsq`: the slider generator keeps the high byte
+  of the address (movegen.c); with squares it is simply `fsq`.
+- the square word read as a byte at an odd address (the slot byte);
+- `0704` and `5A4C`: full addresses stored, to become squares;
+- the guard rows written by the attack updates near the edges (they
+  must stay inside the arrays: to be measured with the tracer);
+- `5A44`/`5A46` used as loop ends over the square words (`slot + 40h`);
+- the adapter's check of the board after a set-up (`5B00`), which
+  becomes a getter.
+
+### Questions for the review
+
+1. Keep Lang's square byte as the square type for now (recommended),
+   or renumber now?
+2. One `struct position` for all its parts (recommended: they are
+   always copied, set up and checked together), or separate structures?
+3. The handlers stay numbers until the evaluation and the generator
+   are plain calls: agreed?
 
 ## Open questions
 
