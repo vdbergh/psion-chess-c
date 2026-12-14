@@ -244,7 +244,7 @@ int psion_next_iteration(void)
     }
     set_iteration(next);
     VARS->budget = (uint8_t)(data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
-    STATE->last_score = (uint16_t)(var16(V_SCORE));
+    STATE->last_score = (uint16_t)(bound16(V_SCORE));
     return 1;
 }
 
@@ -254,11 +254,11 @@ int psion_next_iteration(void)
 void psion_iteration_window(void)
 {
     if (STATE->step & 0x03) {
-        uint16_t score = var16(V_SCORE);
+        uint16_t score = bound16(V_SCORE);
         set_window_high((uint16_t)-(uint16_t)(score + 0x14));
         uint16_t low = (uint16_t)(score - 0x14);
         set_window_low(low);
-        set_var16(V_SCORE, low);
+        set_bound16(V_SCORE, low);
     } else {
         set_window_high(0);
         set_window_low(0xF000);

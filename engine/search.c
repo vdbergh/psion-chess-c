@@ -379,7 +379,7 @@ static int root_time_up(void)
     uint16_t normal = STATE->time_normal;
     if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE->search_time)
         return 0;
-    uint16_t score = var16(V_SCORE);
+    uint16_t score = bound16(V_SCORE);
     if (score == VARS->window_low)
         return 0;
     return (uint16_t)(score + 0x0C) > STATE->last_score;
@@ -727,12 +727,12 @@ L_14A4: {
      * negated, above the second a new best for the ply, and its line
      * (15CE): at the root, a new best root move. */
     uint16_t bounds = (uint16_t)(0x704E + ply);
-    if (score <= var16(bounds - 4))
+    if (score <= bound16(bounds - 4))
         goto L_14CD;
     score = (uint16_t)-score;
-    if (score <= var16(bounds - 2))
+    if (score <= bound16(bounds - 2))
         goto L_14EF;
-    set_var16(bounds - 2, score);
+    set_bound16(bounds - 2, score);
     store_line(ply, at);
     if (lo(ply) != 2)
         goto L_14EF;
@@ -799,7 +799,7 @@ L_1520:
      * at bound_at + 2), and down. */
     ply = PLY2;
     bound = eval.bound;
-    set_var16(eval.bound_at + 2, bound);
+    set_bound16(eval.bound_at + 2, bound);
     goto L_12E3;
 L_mate:
     /* A mate (1799, 173B): the move unmade; at the root a new best
@@ -895,7 +895,7 @@ L_103B:
 L_1041:
     /* The root's score as the iteration's start; the clock and MOVE-NOW
      * cleared, no line (70A2); the book (4249, SI the list's end). */
-    set_var16(V_SCORE, score);
+    set_bound16(V_SCORE, score);
     STATE->last_score = (uint16_t)(score);
     STATE->time_up = 0;
     set_search_time(0);
@@ -936,7 +936,7 @@ L_1089:
              * new score. (The call of 0AFD at 1163 is a bare ret.) */
             best_first(failed);
             set_window_high(0);
-            set_var16(V_SCORE, VARS->window_low);
+            set_bound16(V_SCORE, VARS->window_low);
             goto L_1089;
         }
     }
@@ -946,7 +946,7 @@ L_1089:
          * steps (10E7), at MOVE-NOW, or with one move only; a score at
          * the window's lower bound (failing low): searched again with
          * the window from 0 (1125). */
-        score = var16(V_SCORE);
+        score = bound16(V_SCORE);
         STATE->last_score = (uint16_t)(score);
         if ((score >> 8) == 0xFF)
             goto L_10C7;
@@ -958,7 +958,7 @@ L_1089:
             goto L_10C7;
         if (VARS->window_low == score) {
             set_window_low(0);
-            set_var16(V_SCORE, 0);
+            set_bound16(V_SCORE, 0);
             goto L_1089;
         }
         if (ml16(root - 4) == 0)

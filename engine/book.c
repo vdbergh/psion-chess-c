@@ -50,7 +50,18 @@
  * above them in the move lists' memory. */
 static uint8_t path8(uint16_t a)
 {
-    return a < 0x7B00 ? hist8(a) : ml8(a);
+    return a < 0x7B00 ? hist8(a) : *book_path_at(a);
+}
+
+static uint16_t path16(uint16_t a)
+{
+    return (uint16_t)(*book_path_at(a) | *book_path_at((uint16_t)(a + 1)) << 8);
+}
+
+static void set_path16(uint16_t a, uint16_t v)
+{
+    *book_path_at(a) = (uint8_t)v;
+    *book_path_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
 static uint8_t origin(uint8_t square, uint16_t at)
@@ -80,7 +91,7 @@ static int same_path(void)
         uint16_t m = hist16(at);
         if (m == 0xFFFF)
             return 1;
-        if ((m & 0xEEEE) != ml16((uint16_t)(at + 0x1604)))
+        if ((m & 0xEEEE) != path16((uint16_t)(at + 0x1604)))
             break;
     }
     at = GAME->history_end;
@@ -148,7 +159,7 @@ int book_move(uint16_t list_end)
     if (GAME->ply > 0x18 || GAME->start_ply != 0)
         return get8(CHOICE) != 0;
     set16(LIST_END, list_end);
-    set_ml16(0x8878, 0xFFFF);
+    set_path16(0x8878, 0xFFFF);
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
     uint16_t at = BOOK;     /* DI */
@@ -202,7 +213,7 @@ entry:
         if (m & 0x0100)
             goto next;
         m &= 0xEEEE;
-        set_ml16((uint16_t)(PATH + 2 * depth), m);
+        set_path16((uint16_t)(PATH + 2 * depth), m);
         int found = 0;
         for (uint16_t k = 0; k < ply; k++)
             if ((hist16((uint16_t)(GAME_MOVES + 2 * k)) & 0xEEEE) == m) {

@@ -566,6 +566,25 @@ The steps:
    (`6E00`..`6FF7`), the game's board and start position (`5A00`,
    `7216`), the display's state and the texts.
 
+   **The shared memory separated** (2026-12-14), in the UCI program
+   (the compared builds keep Lang's sharing, which his code has):
+   - the bounds (`704A`..`7075`, `BOUND`, `bound16()`) have an object
+     of their own, apart from the set-up's counts at `7050`..`7059`
+     (`COUNTS`). Each reader of a count reads what its own use wrote
+     (the set-up before the table builders, set-up mode, the
+     takeback's replay), never a bound. A dump of the segment shows the
+     bounds there; Lang's shows whichever was written last, so the
+     deterministic check leaves `7050`..`7063` out of the comparison.
+   - the book's path (`8878`..`88B7`, `book_path_at()`) has an object of
+     its own: each call of the book writes its start mark and each
+     depth's move before reading them. Stored over the lists, the dumps
+     are as Lang's.
+   - the copy of the last iteration's line into the killers of plies 2
+     to 6 (`7002`) is written as that (`KILLER(4 + 2k)`), which it is
+     in Lang's code too.
+   Left shared: `5A4C` (two scratch words of their own routines, a
+   union in `POSV`).
+
 ## The position: a design for review
 
 A draft (2026-12-14) to be reviewed before any code. The position is the last

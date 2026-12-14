@@ -11,7 +11,8 @@
  *
  *   1166  keep the current line (70B4..) in the table at 6E02, at the
  *         place of the root move `entry`
- *   1192  copy a line (up to 5 moves, ending in 0) to 7002
+ *   1192  copy a line (up to 5 moves, ending in 0) into the killers
+ *         of plies 2 to 6 (7002..)
  *   11A6  put the root move `entry` first in the root list, with its
  *         line; in the iterations whose counter (5A67) has its low two
  *         bits clear, rotate the list instead (then it returns 1: ZF)
@@ -49,14 +50,16 @@ void keep_line(uint16_t entry)
     keep_line_at(entry);
 }
 
-/* 1192: the line at `at` (up to 5 moves, ending in 0) to 7002. */
+/* 1192: the line at `at` (up to 5 moves, ending in 0) as the killers of
+ * plies 2 to 6 (7002..): the next iteration tries them first (Lang's
+ * move ordering, psion-uci's docs/search-internals.md). */
 static void copy_line(uint16_t at)
 {
     for (int k = 0; k < 5; k++) {
         uint16_t w = get16((uint16_t)(at + 2 * k));
         if (w == 0)
             return;
-        set_var16((uint16_t)(0x7002 + 2 * k), w);
+        KILLER(4 + 2 * k) = w;     /* ply 2 + k */
     }
 }
 
@@ -126,7 +129,7 @@ void keep_lines(uint16_t entry)
     uint16_t h = GAME->history_end;
     if (hist8(h) & 0x10) {
         uint8_t side = STATE->side;
-        if ((side & 0x20) && (var8(0x704F) & 0x80)) {
+        if ((side & 0x20) && (bound8(0x704F) & 0x80)) {
             uint16_t b = (uint16_t)(POSV->balance + 2);
             POSV->balance = b;
             if (side & 0x80)

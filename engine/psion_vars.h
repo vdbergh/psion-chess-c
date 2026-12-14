@@ -74,7 +74,8 @@
 #endif
 extern uint8_t psion_o_posv[], psion_o_state[], psion_o_routines[],
     psion_o_board[], psion_o_tables[], psion_o_pieces[], psion_o_search[],
-    psion_o_game[], psion_o_history[], psion_o_lists[];
+    psion_o_game[], psion_o_history[], psion_o_lists[], psion_o_book_path[],
+    psion_o_bounds[];
 #define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
 #define BOARD_PLACE(a) PLACE(psion_o_board, 0x5ABA, a)   /* 5ABA..60FF */
 #define LISTS_PLACE(a) PLACE(psion_o_lists, 0x7B00, a)   /* 7B00..9077 */
@@ -509,7 +510,7 @@ struct __attribute__((may_alias)) ray { uint8_t first, xray; };
 #define PLY_ROUTINE(p2) (VIEW(view_word, 0x5A92)[(p2) / 2])  /* the ply's
                                        routine (a code address, 195B) */
 #define KILLER(p2)     (VIEW(view_word, 0x6FFE)[(p2) / 2])  /* its killer */
-#define BOUND(p2)      (VIEW(view_word, 0x704A)[(p2) / 2])  /* its bound
+#define BOUND(p2)      (((view_word *)(void *)PLACE(psion_o_bounds, 0x704A, 0x704A))[(p2) / 2])  /* its bound
                                        (the root's, 704C: minus the window's
                                        upper end) */
 #define LIST_BASE(p2)  (VIEW(view_word, 0x7076)[(p2) / 2])  /* the base of
@@ -551,6 +552,38 @@ static inline uint8_t *view_at(uint16_t a)
 static inline uint16_t view16(uint16_t a)
 {
     return (uint16_t)(*view_at(a) | *view_at((uint16_t)(a + 1)) << 8);
+}
+
+/* The book's path (8878..88B7: its start mark FFFFh at 8878, then a move
+ * per depth from 887A, the book stopping at ply 18h): in Lang's code the
+ * memory of the deepest move lists, used by the book before the search;
+ * in the UCI program an object of its own. */
+static inline uint8_t *book_path_at(uint16_t a)
+{
+    if (!IN(a, 0x8878, 0x88B7))
+        psion_fault(a, "not an address of the book's path");
+    return PLACE(psion_o_book_path, 0x8878, a);
+}
+
+/* The bounds by Lang's addresses (704A + the ply counter: 704C the
+ * root's, 704E its score), passed around as he does. In his code they
+ * share 7050..7063 with the set-up's counts (COUNTS); in the UCI program
+ * they have an object of their own. */
+static inline uint8_t *bound_at(uint16_t a)
+{
+    if (!IN(a, 0x704A, 0x7075))
+        psion_fault(a, "not an address of the bounds");
+    return PLACE(psion_o_bounds, 0x704A, a);
+}
+static inline uint8_t bound8(uint16_t a) { return *bound_at(a); }
+static inline uint16_t bound16(uint16_t a)
+{
+    return (uint16_t)(*bound_at(a) | *bound_at((uint16_t)(a + 1)) << 8);
+}
+static inline void set_bound16(uint16_t a, uint16_t v)
+{
+    *bound_at(a) = (uint8_t)v;
+    *bound_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
 #endif

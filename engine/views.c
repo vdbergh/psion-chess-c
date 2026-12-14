@@ -59,7 +59,13 @@ static const struct region {
     R(search, 0x6FFE, 0x7161),      /* killers .. lines, struct vars7136 */
     R(game, 0x7256, 0x7269),        /* struct game_vars */
     R(history, 0x7272, 0x7AFF),     /* the history */
-    R(lists, 0x7B00, 0x9077),       /* the move lists, the book's path */
+    R(lists, 0x7B00, 0x9077),       /* the move lists */
+    R(bounds, 0x704A, 0x7075),      /* the bounds (over the set-up's
+                                       counts in Lang's code: stored
+                                       after them) */
+    R(book_path, 0x8878, 0x88B7),   /* the book's path (over the lists'
+                                       memory in Lang's code: stored
+                                       after them) */
 #undef R
 };
 
@@ -74,6 +80,8 @@ OBJ(search, 0x164);
 OBJ(game, 0x14);
 OBJ(history, 0x88E);
 OBJ(lists, 0x1578);
+OBJ(book_path, 0x40);
+OBJ(bounds, 0x2C);
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
 

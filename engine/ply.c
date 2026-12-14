@@ -39,9 +39,9 @@
 uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
 {
     uint16_t v = (uint16_t)-score;
-    if (v <= var16(bound_at))
+    if (v <= bound16(bound_at))
         return v;
-    set_var16(bound_at, v);
+    set_bound16(bound_at, v);
     uint16_t ply = PLY2;
     uint16_t move = ENTRY(entry)->move;
     if ((ENTRY(entry)->flags & 0x03) == 0)
