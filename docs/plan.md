@@ -280,7 +280,18 @@ check, and are not in the source.
      registers; checked through the check of `3679` (it compares the
      bytes read as well: the C code reads memory as Lang's does where
      it differs, a word at a time on the board, both kings' squares).
-     `361C` keeps Lang's registers for the game loop.
+     `361C` keeps Lang's registers for the game loop. Then the killers and
+     lines (`lines.c`), the root list (`rootlist.c`), the per-ply
+     schedule (`195B`), the new bound (`17BC`), whether a move can be
+     played (`1A51`) and answers a check (`1C22`), the attack walk
+     (`attacked.c`, a `struct walk`), the replies to a check
+     (`escape.c`) and the evaluation (`evaluate.c`, `sliders.c`,
+     `evalend.c`: a `struct eval` with the work list Lang kept on the
+     stack) as C functions; the entries the search or the game loop
+     call with registers keep adapters, checked at each call on what
+     their callers read (a mask in `HANDWRITTEN`). The end of a search
+     is compared on the registers the game loop reads there (AX, SI,
+     SP, ZF, DF): the others are dead.
 
 ## Open questions
 
