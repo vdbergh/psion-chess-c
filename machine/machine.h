@@ -55,8 +55,21 @@ extern unsigned long long psion_board_zeros;
 #define PSION_ZERO(a, v) do { if (!(v) && (uint16_t)((a) - 0x5B00) < 0x100) \
     psion_board_zeros++; } while (0)
 
+/* The UCI program keeps the engine's structures out of this memory (in
+ * C objects, engine/views.c): an access to where they were is a fault.
+ * The builds compared with Lang's code (PSION_ACCESS) keep them here. */
+extern uint8_t psion_moved[65536];
+void psion_moved_fault(uint16_t a);
+#ifdef PSION_ACCESS
+#define PSION_MOVED(a) ((void)0)
+#else
+#define PSION_MOVED(a) do { if (psion_moved[(uint16_t)(a)]) \
+    psion_moved_fault((uint16_t)(a)); } while (0)
+#endif
+
 static inline uint8_t psion_rb(uint16_t a)
 {
+    PSION_MOVED(a);
     PSION_ACC(a, 0);
     PSION_SITE(a, 0, 1, 0);
     return psion_mem[a];
@@ -64,6 +77,8 @@ static inline uint8_t psion_rb(uint16_t a)
 
 static inline uint16_t psion_rw(uint16_t a)
 {
+    PSION_MOVED(a);
+    PSION_MOVED(a + 1);
     PSION_ACC(a, 0);
     PSION_ACC((uint16_t)(a + 1), 0);
     PSION_SITE(a, 0, 2, 0);
@@ -72,6 +87,7 @@ static inline uint16_t psion_rw(uint16_t a)
 
 static inline void psion_wb(uint16_t a, uint8_t v)
 {
+    PSION_MOVED(a);
     PSION_ACC(a, 1);
     PSION_SITE(a, 1, 1, v);
     psion_mem[a] = v;
@@ -80,6 +96,8 @@ static inline void psion_wb(uint16_t a, uint8_t v)
 
 static inline void psion_ww(uint16_t a, uint16_t v)
 {
+    PSION_MOVED(a);
+    PSION_MOVED(a + 1);
     PSION_ACC(a, 1);
     PSION_ACC((uint16_t)(a + 1), 1);
     PSION_SITE(a, 1, 2, v);

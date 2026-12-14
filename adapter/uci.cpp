@@ -1421,6 +1421,7 @@ namespace psion {
             char path[4096];
             snprintf(path, sizeof(path), "%s/%03d-before.bin", dumps, ++dump_n);
             if (FILE *f = fopen(path, "wb")) {
+                psion_views_store();
                 fwrite(psion_mem, 1, 65536, f);
                 fclose(f);
             }

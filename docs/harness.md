@@ -9,7 +9,10 @@ This note also describes how that was checked against psion-uci.
 `psion_load_memory()` (`adapter/psionmem.c`) builds the data segment
 as Psion's start-up leaves it. It once read Psion's files; now it takes
 the same data from `engine/data.c` and `adapter/psion_data.c` (see
-[uci.md](uci.md#psions-data)):
+[uci.md](uci.md#psions-data)). In the UCI program,
+`psion_views_load()` then takes the engine's structures out of it, into
+their own objects (see [data.md](data.md#order-of-work), step 4); the
+validation's builds keep them in the segment.
 
 - **The data segment** is the load image of `Chess2.ovl` from `9B80` on
   (`tools/extract.py` explains the offset).

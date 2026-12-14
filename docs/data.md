@@ -553,6 +553,19 @@ The steps:
      one before.
    The memory shared by unrelated uses separates after this.
 
+   *Done* (2026-12-14), for all the views' regions: `psion_place()`
+   (`engine/psion_vars.h`) maps Lang's address to the segment or to
+   the objects (`engine/views.c`: `psion_views_load()` after the
+   image is loaded, `psion_views_store()` before a dump), and the
+   machine's accessors fault on the old places (`psion_moved`). The
+   deterministic check gives identical output, makes and dumps; the
+   program is no slower. What is left in the segment: the constants
+   Lang's code reads from it (the tables from `engine/data.c` are read
+   from there already), the search's scratch (`0700`..`0709`,
+   `03E0`..`0407`, `06FC`..`06FF`), the root moves' table
+   (`6E00`..`6FF7`), the game's board and start position (`5A00`,
+   `7216`), the display's state and the texts.
+
 ## The position: a design for review
 
 A draft (2026-12-14) to be reviewed before any code. The position is the last

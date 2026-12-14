@@ -145,6 +145,13 @@ extern const uint8_t psion_engine_data[];
  * call) or returns itself (for a jump). */
 int psion_host_call(uint16_t addr, struct psion_regs *r);
 
+/* The engine's structures out of the segment (engine/views.c): filled
+ * from it after the start-up image is loaded, and written back to their
+ * old places in it (for a dump of the segment). In the builds compared
+ * with Lang's code they stay in the segment, and these do nothing. */
+void psion_views_load(void);
+void psion_views_store(void);
+
 /* The engine hit something the model does not handle (a division
  * fault, an unknown address). Does not return. */
 void psion_fault(uint16_t ip, const char *what);

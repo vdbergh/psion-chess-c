@@ -9,6 +9,8 @@
  */
 #include "psion_engine.h"
 #include "handwritten.h"
+#include "psion_vars.h"
+#include <string.h>
 
 static const struct { uint16_t lo, hi; } views[] = {
     { 0x7256, 0x7269 },     /* struct game_vars */
@@ -37,4 +39,71 @@ int psion_viewed(uint16_t a)
         if (a >= views[k].lo && a <= views[k].hi)
             return 1;
     return 0;
+}
+
+/* The structures' own memory (docs/data.md, "Order of work", step 4): in
+ * the UCI program, the regions below live in these objects, laid out as
+ * in Lang's segment (psion_place(), engine/psion_vars.h). The builds
+ * compared with his code (PSION_ACCESS) keep them in the segment. */
+static const struct region {
+    uint8_t *obj;
+    uint16_t lo, hi;
+} regions[] = {
+#define R(name, lo, hi) { psion_o_##name, lo, hi }
+    R(posv, 0x5A42, 0x5A61),        /* the position's variables */
+    R(state, 0x5A62, 0x5A85),       /* struct state */
+    R(routines, 0x5A92, 0x5AB9),    /* the per-ply routines */
+    R(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
+    R(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */
+    R(pieces, 0x6700, 0x67FF),      /* the piece lists */
+    R(search, 0x6FFE, 0x7161),      /* killers .. lines, struct vars7136 */
+    R(game, 0x7256, 0x7269),        /* struct game_vars */
+    R(history, 0x7272, 0x7AFF),     /* the history */
+    R(lists, 0x7B00, 0x9077),       /* the move lists, the book's path */
+#undef R
+};
+
+#define OBJ(name, size) uint8_t psion_o_##name[size] __attribute__((aligned(16)))
+OBJ(posv, 0x20);
+OBJ(state, 0x24);
+OBJ(routines, 0x28);
+OBJ(board, 0x646);
+OBJ(tables, 0xD00);
+OBJ(pieces, 0x100);
+OBJ(search, 0x164);
+OBJ(game, 0x14);
+OBJ(history, 0x88E);
+OBJ(lists, 0x1578);
+
+#define NREGIONS (sizeof regions / sizeof regions[0])
+
+/* After the start-up image is loaded: the structures from it, and their
+ * old places in the segment marked (an access there is a fault). */
+void psion_views_load(void)
+{
+#ifndef PSION_ACCESS
+    for (unsigned k = 0; k < NREGIONS; k++) {
+        const struct region *r = &regions[k];
+        unsigned n = (unsigned)(r->hi - r->lo + 1);
+        memcpy(r->obj, psion_mem + r->lo, n);
+        memset(psion_moved + r->lo, 1, n);
+    }
+#endif
+}
+
+/* The structures written back into the segment at their old places (the
+ * validation's dumps of it). */
+void psion_views_store(void)
+{
+#ifndef PSION_ACCESS
+    for (unsigned k = 0; k < NREGIONS; k++) {
+        const struct region *r = &regions[k];
+        memcpy(psion_mem + r->lo, r->obj, (unsigned)(r->hi - r->lo + 1));
+    }
+#endif
+}
+
+void psion_moved_fault(uint16_t a)
+{
+    psion_fault(a, "an access to a structure's old place in the segment");
 }

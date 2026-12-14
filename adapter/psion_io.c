@@ -45,6 +45,7 @@ int psion_io_start(const struct psion_io_events *events)
     if (events)
         ev = *events;
     psion_load_memory();
+    psion_views_load();
     host_poll_hook = poll_hook;
     host_trace_hook = trace_hook;
     host_stub_hook = message_hook;

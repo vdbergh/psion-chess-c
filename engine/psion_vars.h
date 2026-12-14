@@ -62,7 +62,38 @@
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
 #error "the typed views of the engine's data need a little-endian host"
 #endif
-#define VIEW(type, at) ((type *)(void *)(psion_mem + (at)))
+/* Where Lang's address `a` of a structure lives: in the segment for the
+ * builds compared with his code (PSION_ACCESS), in the structures' own
+ * objects for the UCI program (engine/views.c: one byte array per region,
+ * laid out as Lang's). Anything else is a fault. With a constant address
+ * the choice is made by the compiler. */
+#ifdef PSION_ACCESS
+#define PLACE(obj, base, a) (psion_mem + (uint16_t)(a))
+#else
+#define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
+#endif
+extern uint8_t psion_o_posv[], psion_o_state[], psion_o_routines[],
+    psion_o_board[], psion_o_tables[], psion_o_pieces[], psion_o_search[],
+    psion_o_game[], psion_o_history[], psion_o_lists[];
+#define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
+#define BOARD_PLACE(a) PLACE(psion_o_board, 0x5ABA, a)   /* 5ABA..60FF */
+#define LISTS_PLACE(a) PLACE(psion_o_lists, 0x7B00, a)   /* 7B00..9077 */
+static inline uint8_t *psion_place(uint16_t a)
+{
+    if (IN(a, 0x7B00, 0x9077)) return LISTS_PLACE(a);
+    if (IN(a, 0x5ABA, 0x60FF)) return BOARD_PLACE(a);
+    if (IN(a, 0x6700, 0x67FF)) return PLACE(psion_o_pieces, 0x6700, a);
+    if (IN(a, 0x6100, 0x6DFF)) return PLACE(psion_o_tables, 0x6100, a);
+    if (IN(a, 0x6FFE, 0x7161)) return PLACE(psion_o_search, 0x6FFE, a);
+    if (IN(a, 0x5A62, 0x5A85)) return PLACE(psion_o_state, 0x5A62, a);
+    if (IN(a, 0x5A92, 0x5AB9)) return PLACE(psion_o_routines, 0x5A92, a);
+    if (IN(a, 0x5A42, 0x5A61)) return PLACE(psion_o_posv, 0x5A42, a);
+    if (IN(a, 0x7256, 0x7269)) return PLACE(psion_o_game, 0x7256, a);
+    if (IN(a, 0x7272, 0x7AFF)) return PLACE(psion_o_history, 0x7272, a);
+    psion_fault(a, "not an address of the engine's structures");
+    return psion_mem + a;
+}
+#define VIEW(type, at) ((type *)(void *)psion_place((uint16_t)(at)))
 #define VIEW_CHECK(type, field, at, base) \
     _Static_assert(__builtin_offsetof(type, field) == (at) - (base), \
                    #type "." #field " at " #at)
@@ -295,7 +326,7 @@ struct __attribute__((may_alias)) cell {
     };
 };
 #define BOARD_AT 0x5B00
-#define CELL(s) (*VIEW(struct cell, (uint16_t)(BOARD_AT + (s))))
+#define CELL(s) (*(struct cell *)(void *)BOARD_PLACE(BOARD_AT + (s)))
 static inline void set_cell(int s, uint16_t v)
 {
     PSION_ZERO((uint16_t)(BOARD_AT + s), v);
@@ -314,7 +345,7 @@ static inline void set_piece(int s, uint8_t v)
 struct __attribute__((may_alias)) pieces {
     view_word eval[16], gen[16], at[16], flags[16];
 };
-#define PIECES(black) VIEW(struct pieces, (black) ? 0x6780 : 0x6700)
+#define PIECES(black) ((struct pieces *)(void *)PLACE(psion_o_pieces, 0x6700, (black) ? 0x6780 : 0x6700))
 #define SQUARE_OF(black, n) ((int)PIECES(black)->at[n] - BOARD_AT)
 /* A slot's byte on the board, and back. */
 #define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
@@ -327,7 +358,7 @@ static inline uint16_t at_word(uint16_t a)
 {
     if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
         return PIECES((a & 0x80) != 0)->at[(a >> 1) & 0x0F];
-    return psion_rw(a);
+    return (uint16_t)(*psion_place(a) | *psion_place((uint16_t)(a + 1)) << 8);
 }
 
 /* For the code that still passes Lang's addresses (and leaves them in
@@ -346,7 +377,7 @@ struct __attribute__((may_alias)) att {
         struct { uint8_t near, steps; };
     };
 };
-#define ATTACKS(black, s) (*VIEW(struct att, (uint16_t)(((black) ? 0x5F80 : 0x5E00) + (s))))
+#define ATTACKS(black, s) (*(struct att *)(void *)BOARD_PLACE(((black) ? 0x5F80 : 0x5E00) + (s)))
 
 /* The position's variables (5A42..5A61). */
 struct __attribute__((may_alias)) pos_vars {
@@ -393,7 +424,7 @@ static inline uint8_t *ml_at(uint16_t a)
 {
     if ((uint16_t)(a - 0x7B00) > 0x9077 - 0x7B00)
         psion_fault(a, "not an address of the move lists");
-    return psion_mem + a;
+    return LISTS_PLACE(a);
 }
 static inline uint8_t ml8(uint16_t a) { return *ml_at(a); }
 static inline uint16_t ml16(uint16_t a)
@@ -421,7 +452,7 @@ static inline uint8_t *var_at(uint16_t a)
           || (uint16_t)(a - 0x7136) <= 0x7161 - 0x7136
           || (uint16_t)(a - 0x7256) <= 0x7269 - 0x7256))
         psion_fault(a, "not an address of the views");
-    return psion_mem + a;
+    return psion_place(a);
 }
 static inline uint8_t var8(uint16_t a) { return *var_at(a); }
 static inline uint16_t var16(uint16_t a)
@@ -446,7 +477,7 @@ static inline uint8_t *pos_at(uint16_t a)
     if (!((uint16_t)(a - 0x5ABA) <= 0x60FF - 0x5ABA
           || (uint16_t)(a - 0x6700) <= 0x67FF - 0x6700))
         psion_fault(a, "not an address of the position");
-    return psion_mem + a;
+    return psion_place(a);
 }
 static inline uint8_t pos8(uint16_t a) { return *pos_at(a); }
 static inline uint16_t pos16(uint16_t a)
@@ -470,7 +501,7 @@ static inline void set_pos16(uint16_t a, uint16_t v)
  * piece a slider meets on a line (the even byte), and the pieces behind
  * it (x-rays, the odd byte). */
 struct __attribute__((may_alias)) ray { uint8_t first, xray; };
-#define RAYS(black, s) (*VIEW(struct ray, (uint16_t)(((black) ? 0x5C90 : 0x5C80) + (s))))
+#define RAYS(black, s) (*(struct ray *)(void *)BOARD_PLACE(((black) ? 0x5C90 : 0x5C80) + (s)))
 
 /* The search's per-ply data: arrays indexed by the ply counter (7076, the
  * ply times 2: p2 below; the root is ply 1, p2 = 2), a word per ply. */
