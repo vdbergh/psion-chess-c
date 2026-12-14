@@ -40,7 +40,7 @@ void set_window_low(uint16_t v)
 
 void set_window_high(uint16_t minus_beta)
 {
-    set16(V_ALPHA_NEG, minus_beta);
+    set_var16(V_ALPHA_NEG, minus_beta);
     if (an && an->window_high)
         an->window_high(minus_beta);
 }

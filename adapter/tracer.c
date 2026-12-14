@@ -111,7 +111,9 @@ void psion_tracer_dump(void)
 {
     if (on <= 0)
         return;
-    FILE *f = fopen(path, "w");
+    /* $PSION_DATAMAP_APPEND: add to the file (several processes, e.g.
+     * the integration tests, into one trace). */
+    FILE *f = fopen(path, getenv("PSION_DATAMAP_APPEND") ? "a" : "w");
     if (!f) {
         perror(path);
         return;

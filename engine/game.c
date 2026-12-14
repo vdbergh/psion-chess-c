@@ -287,7 +287,7 @@ static enum input enter(void)
         g.di = 0x7C32;
         for (;;) {
             g.di = (uint16_t)(g.di - 4);
-            g.bx = (uint16_t)(0xEEEE & RW(g.di));
+            g.bx = (uint16_t)(0xEEEE & ml16(g.di));
             if (!g.bx)
                 return illegal();
             if (al() == (uint8_t)(g.bx >> 8))
@@ -303,7 +303,7 @@ static enum input enter(void)
     g.di = 0x7C32;
     for (;;) {
         g.di = (uint16_t)(g.di - 4);
-        g.bx = (uint16_t)(0xEEEE & RW(g.di));
+        g.bx = (uint16_t)(0xEEEE & ml16(g.di));
         if (!g.bx)
             return move_found();
         if (g.ax == g.bx) {
@@ -374,7 +374,7 @@ static enum input input(uint8_t key)
                     break;
                 }
                 call(0x0D74, 0x058B);
-                WB(0x5A80, al());
+                set_var8(0x5A80, al());
                 set_al(al() | 0x80);
                 flags8(al());
                 g.ax = pop();
@@ -455,7 +455,7 @@ static enum label setup_mode(void)
     unselect();
     GAME->shown = 2;
     g.ax = STATE->side;
-    WW(0x7054, g.ax);
+    set_var16(0x7054, g.ax);
     STATE->mode = 3;
     show_status();
     g.ax = 0;
@@ -518,7 +518,7 @@ static enum label setup_piece(void)
         }
     }
     /* 263C: the square, from the search board's offset to 0..63. */
-    int8_t s = (int8_t)RB(0x5A80);
+    int8_t s = (int8_t)var8(0x5A80);
     s = (int8_t)(s >> 1);
     set_ah((uint8_t)(7 & s));
     s = (int8_t)(s >> 1);
@@ -543,13 +543,13 @@ static enum label illegal_position(void)
  * set up if it was changed. */
 static enum label setup_done(void)
 {
-    g.ax = RW(0x7054);
+    g.ax = var16(0x7054);
     if (!ah() && !((al() ^ STATE->side) & 0x80)) {
         STATE->mode = 0;
         return E_2405;
     }
     STATE->mode = 0;
-    g.ax = RW(0x7054);
+    g.ax = var16(0x7054);
     GAME->user = (uint8_t)(al());
     STATE->side = (uint8_t)(al());
     g.ax = (al() & 0x80) ? 0x15 : 0x14;
@@ -558,16 +558,16 @@ static enum label setup_done(void)
         return illegal_position();
     g.si = 0x5A6E;
     g.ax = 0;
-    WW(g.si, 0);
-    WW(g.si + 2, 0);
+    set_var16(g.si, 0);
+    set_var16(g.si + 2, 0);
     call(0x1B1D, 0x26BE);
-    set_al(RB(g.si + 3));
+    set_al(var8(g.si + 3));
     if (al() & 0x80)
         return illegal_position();      /* the side not to move in check */
     g.ax = 0;
     set_hist16(0x7276, 0);
-    WW(g.si, 0);
-    WW(g.si + 2, 0);
+    set_var16(g.si, 0);
+    set_var16(g.si + 2, 0);
     STATE->side = (uint8_t)(~STATE->side);
     call(0x1B1D, 0x26D6);
     STATE->side = (uint8_t)(~STATE->side);
@@ -621,7 +621,7 @@ static enum label take_back(void)
     g.di = 0x5A6E;
     push(g.di);
     STATE->last_move = 0;
-    WW(0x5A70, 0);
+    set_var16(0x5A70, 0);
     g.di = 0x5A72;
     if (!setup_board())
         return illegal_position();
@@ -645,7 +645,7 @@ static enum label take_back(void)
             if (!COUNTS->style)
                 psion_fault(0x281B, "replay with the keyboard not supported");
             g.si = 0x5A80;
-            WW(g.si, g.ax);
+            set_var16(g.si, g.ax);
             g.dx = g.ax;
             g.ax = 0;
             STATE->entry_info = 0;
@@ -774,8 +774,8 @@ L23D1:
     GAME->shown = (uint8_t)(al());
     set_ply_word(2);
     LIST_BASE(2) = 0x9074;
-    WW(0x9074, 0);
-    WW(0x9076, 0);
+    set_ml16(0x9074, 0);
+    set_ml16(0x9076, 0);
     g.ax = 0;
     zero_flags();
     g.di = 0x9078;
@@ -792,13 +792,13 @@ L240B:
     clear_line();
 L240E:
     unselect();
-    WW(0x70A4, 0);
+    set_var16(0x70A4, 0);
     VARS->shown_line[0] = 0;
     g.ax = 0xFFFF;
     g.zf = 0;
     g.sf = 1;
     g.pf = 1;
-    WW(0x7E74, 0xFFFF);
+    set_ml16(0x7E74, 0xFFFF);
 L241D:
     stack_reset();
     call(0x41A1, 0x2426);
@@ -838,20 +838,20 @@ L244D:
     g.ax = 0;
     zero_flags();
     VARS->clock_on = 0;
-    WW(0x7C78, 0);
-    WW(0x7C7A, 0);
+    set_ml16(0x7C78, 0);
+    set_ml16(0x7C7A, 0);
     g.di = 0x7C7C;
     g.si = (uint16_t)(g.si - 0x1FC);
     for (g.cx = 0xFE; g.cx; g.cx--) {
-        WW(g.di, RW(g.si));
+        set_ml16(g.di, ml16(g.si));
         g.di = (uint16_t)(g.di + 2);
         g.si = (uint16_t)(g.si + 2);
     }
-    g.dx = RW(g.si);
+    g.dx = ml16(g.si);
     call(0x1C5C, 0x246A);
     call(0x28D2, 0x246D);
     set_hist16(g.di, g.ax);
-    g.dx = RW(g.si);
+    g.dx = ml16(g.si);
     record_move(g.si, g.dx);
     goto L241D;
 L247A:
@@ -903,11 +903,11 @@ L24AD:
     set_hist16(g.di, pop());
     if (g.zf)
         goto L248E;
-    g.dx = RW(0x70A4);
+    g.dx = var16(0x70A4);
     push(g.si);
     for (;;) {
         g.si = (uint16_t)(g.si - 4);
-        g.cx = RW(g.si);
+        g.cx = ml16(g.si);
         if (!g.cx)
             goto L2547;
         if (g.cx == g.dx)
@@ -921,11 +921,11 @@ L24AD:
 L2547:
     g.si = pop();
     book_move(g.si);
-    g.dx = RW(g.si - 4);
+    g.dx = ml16(g.si - 4);
     push(g.si);
 L254F:
     g.si = pop();
-    WW(0x7C34, g.dx);
+    set_ml16(0x7C34, g.dx);
     goto L2597;
 L26E0:
     illegal_position();
@@ -950,13 +950,13 @@ L25ED:
 L2606:
     /* A move typed (DI its entry). */
     g.si = g.di;
-    g.dx = RW(g.si);
+    g.dx = ml16(g.si);
     call(0x1C5C, 0x260D);
     move_typed();
     call(0x2974, 0x2614);
     call(0x28D2, 0x2617);
     set_hist16(g.di, g.ax);
-    g.dx = RW(g.si);
+    g.dx = ml16(g.si);
     record_move(g.si, g.dx);
     goto L240B;
 L25D4:
@@ -1038,9 +1038,9 @@ static int key(uint8_t k)
         set_al(RB(g.di + 4));
         g.di = g.dx;
         for (;;) {
-            g.bx = RW(g.di);
+            g.bx = ml16(g.di);
             set_bh((uint8_t)(((g.bx >> 8) & 0xEE) | al()));
-            if (g.bx == RW(g.di))
+            if (g.bx == ml16(g.di))
                 break;
             g.di = (uint16_t)(g.di - 4);
         }

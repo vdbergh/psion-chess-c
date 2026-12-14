@@ -386,6 +386,55 @@ static inline uint16_t pawn16(uint16_t a)
 }
 static inline void set_pawn8(uint16_t a, uint8_t v) { POSV->pawn_files[(uint16_t)(a - 0x5A50)] = v; }
 
+/* The move lists by Lang's addresses (7B00..9077: the user's moves and
+ * the hint, the kept list at 7C78, the search's lists, the book's path
+ * at 8878), for the code that fills and walks them by address. */
+static inline uint8_t *ml_at(uint16_t a)
+{
+    if ((uint16_t)(a - 0x7B00) > 0x9077 - 0x7B00)
+        psion_fault(a, "not an address of the move lists");
+    return psion_mem + a;
+}
+static inline uint8_t ml8(uint16_t a) { return *ml_at(a); }
+static inline uint16_t ml16(uint16_t a)
+{
+    return (uint16_t)(ml8(a) | ml8((uint16_t)(a + 1)) << 8);
+}
+static inline void set_ml8(uint16_t a, uint8_t v) { *ml_at(a) = v; }
+static inline void set_ml16(uint16_t a, uint16_t v)
+{
+    *ml_at(a) = (uint8_t)v;
+    *ml_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+}
+
+/* The scalar views by Lang's addresses, for the accesses of another size
+ * than a field's (a byte of a word, two bytes as a word) and the per-ply
+ * arrays' addresses still passed around: STATE and PLY_ROUTINE
+ * (5A62..5A85, 5A92..5AB9), KILLER .. LINE and VARS (6FFE..7027,
+ * 704A..7123, 7136..7161), GAME (7256..7269). */
+static inline uint8_t *var_at(uint16_t a)
+{
+    if (!((uint16_t)(a - 0x5A62) <= 0x5A85 - 0x5A62
+          || (uint16_t)(a - 0x5A92) <= 0x5AB9 - 0x5A92
+          || (uint16_t)(a - 0x6FFE) <= 0x7027 - 0x6FFE
+          || (uint16_t)(a - 0x704A) <= 0x7123 - 0x704A
+          || (uint16_t)(a - 0x7136) <= 0x7161 - 0x7136
+          || (uint16_t)(a - 0x7256) <= 0x7269 - 0x7256))
+        psion_fault(a, "not an address of the views");
+    return psion_mem + a;
+}
+static inline uint8_t var8(uint16_t a) { return *var_at(a); }
+static inline uint16_t var16(uint16_t a)
+{
+    return (uint16_t)(var8(a) | var8((uint16_t)(a + 1)) << 8);
+}
+static inline void set_var8(uint16_t a, uint8_t v) { *var_at(a) = v; }
+static inline void set_var16(uint16_t a, uint16_t v)
+{
+    *var_at(a) = (uint8_t)v;
+    *var_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+}
+
 /* The position by Lang's addresses, for the code that still computes
  * them (as eval8() for the evaluation's tables): the board and the attack
  * tables (5ABA..60FF: a captured piece's square is 5ABA, and the
@@ -459,5 +508,18 @@ static inline uint8_t get8(uint16_t a) { return psion_rb(a); }
 static inline uint16_t get16(uint16_t a) { return psion_rw(a); }
 static inline void set8(uint16_t a, uint8_t v) { psion_wb(a, v); }
 static inline void set16(uint16_t a, uint16_t v) { psion_ww(a, v); }
+
+/* Any view's byte by Lang's address, for code whose address can be in
+ * more than one (a move's entry: in a list or the game loop's at 5A80). */
+static inline uint8_t *view_at(uint16_t a)
+{
+    if ((uint16_t)(a - 0x7B00) <= 0x9077 - 0x7B00)
+        return ml_at(a);
+    return var_at(a);
+}
+static inline uint16_t view16(uint16_t a)
+{
+    return (uint16_t)(*view_at(a) | *view_at((uint16_t)(a + 1)) << 8);
+}
 
 #endif

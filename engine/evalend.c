@@ -558,13 +558,13 @@ more:
     if (STATE->last_flags & 0xB0)
         goto done;
 last_move:
-    if (get8(V_LAST_MOVE + 2) & 0x10)
+    if (var8(V_LAST_MOVE + 2) & 0x10)
         entry_flags &= 0xDFFF;
 done:
     e->score = bp;
     e->threats = di;
     e->before = before;
-    set8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
+    set_ml8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
     ENTRY(e->entry)->flags |= (uint8_t)(entry_flags >> 8);
     e->bound_at = (uint16_t)(0x704C + PLY2);
     e->bound = BOUND(PLY2);

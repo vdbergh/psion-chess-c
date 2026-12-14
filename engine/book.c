@@ -46,12 +46,19 @@
 /* 4373: the square followed back through the moves before `at` (words:
  * to-square low, from-square high) to the end mark FFFFh: a move from
  * the square gives its to-square. */
+/* A byte of the game's moves (the history) or of the book's path, 1604h
+ * above them in the move lists' memory. */
+static uint8_t path8(uint16_t a)
+{
+    return a < 0x7B00 ? hist8(a) : ml8(a);
+}
+
 static uint8_t origin(uint8_t square, uint16_t at)
 {
     uint8_t s = square & 0xEE;
     for (;;) {
         at--;
-        uint8_t from = get8(at);
+        uint8_t from = path8(at);
         if (from == 0xFF)
             return s;
         at--;
@@ -73,13 +80,13 @@ static int same_path(void)
         uint16_t m = hist16(at);
         if (m == 0xFFFF)
             return 1;
-        if ((m & 0xEEEE) != get16((uint16_t)(at + 0x1604)))
+        if ((m & 0xEEEE) != ml16((uint16_t)(at + 0x1604)))
             break;
     }
     at = GAME->history_end;
     for (;;) {
         at = (uint16_t)(at - 2);
-        uint8_t to = get8(at);
+        uint8_t to = path8(at);
         if (to == 0xFF)
             return 2;
         if (origin(to, at) != origin(to, (uint16_t)(at + 0x1604)))
@@ -113,23 +120,23 @@ static void candidate(uint16_t entry, uint8_t played)
     uint16_t w0 = ENTRY(list)->move, w1 = ENTRY(list)->info;
     uint16_t to = list, from = (uint16_t)(list + 4);
     for (;;) {
-        uint16_t w = get16(from);
+        uint16_t w = ml16(from);
         from = (uint16_t)(from + 2);
         if (!w)
             break;
-        set16(to, w);
-        set16((uint16_t)(to + 2), get16(from));
+        set_ml16(to, w);
+        set_ml16((uint16_t)(to + 2), ml16(from));
         to = (uint16_t)(to + 4);
         from = (uint16_t)(from + 2);
     }
-    set16(to, w0);
-    set16((uint16_t)(to + 2), w1);
+    set_ml16(to, w0);
+    set_ml16((uint16_t)(to + 2), w1);
     set8(CHOICE, 4);
     /* At random (714E), by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);
     if (d == 0 || d == 2)
         d = 5;
-    d &= get8(0x714E);
+    d &= var8(0x714E);
     if (d && !(d & 4) && (d & 3))
         set8(CHOICE, 0xFF);
     psion_random_next();
@@ -141,7 +148,7 @@ int book_move(uint16_t list_end)
     if (GAME->ply > 0x18 || GAME->start_ply != 0)
         return get8(CHOICE) != 0;
     set16(LIST_END, list_end);
-    set16(0x8878, 0xFFFF);
+    set_ml16(0x8878, 0xFFFF);
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
     uint16_t at = BOOK;     /* DI */
@@ -195,7 +202,7 @@ entry:
         if (m & 0x0100)
             goto next;
         m &= 0xEEEE;
-        set16((uint16_t)(PATH + 2 * depth), m);
+        set_ml16((uint16_t)(PATH + 2 * depth), m);
         int found = 0;
         for (uint16_t k = 0; k < ply; k++)
             if ((hist16((uint16_t)(GAME_MOVES + 2 * k)) & 0xEEEE) == m) {

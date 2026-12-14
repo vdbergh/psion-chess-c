@@ -86,7 +86,7 @@ static uint8_t count_material(uint16_t *kinds)
         }
     }
     COUNTS->balance = (uint8_t)(balance);
-    set16(0x7058, cx);
+    set_var16(0x7058, cx);
     COUNTS->minors = (uint16_t)(minors);
     VARS->phase = 1;
     COUNTS->style = (uint8_t)(balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
@@ -324,7 +324,7 @@ static void ending(uint8_t material)
     add8((uint16_t)((off ^ 0x22) + 0x6100), 2);
     add8((uint16_t)((off ^ 0x22) + 0x6110), (uint8_t)-2);
     /* The colour of the minor piece's square (7056, after it). */
-    uint8_t s = (uint8_t)(get8(0x7056) - 1);
+    uint8_t s = (uint8_t)(var8(0x7056) - 1);
     uint8_t colour = (uint8_t)((s >> 4) ^ s) & 0x02;
     uint16_t corner = colour ? 0x00E0 : 0x0000;
     setup_pawn_pairs(colour ? 0x0862 : 0x0867, (uint8_t)king);
@@ -342,7 +342,7 @@ static void pawn_files(void)
     each_pawn(0);
 }
 
-static void inc_word(uint16_t a) { set16(a, (uint16_t)(get16(a) + 1)); }
+static void inc_word(uint16_t a) { set_var16(a, (uint16_t)(var16(a) + 1)); }
 
 /* 3679 */
 uint32_t psion_setup(struct psion_regs *r)

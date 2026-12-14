@@ -68,7 +68,7 @@ void show_line(uint16_t score)
 void show_search_line(void)
 {
     if (STATE->own_search & 0x80)
-        show_line(get16(0x704E));
+        show_line(var16(0x704E));
 }
 
 static void clear_text_line(void)

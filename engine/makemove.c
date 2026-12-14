@@ -259,7 +259,7 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
             return play(entry, move, l);        /* it takes the checker */
         if (CELL_AT(to_at).piece != 0)
             return not_legal(l, to_at);
-        if (checker == get8(V_LAST_MOVE))
+        if (checker == var8(V_LAST_MOVE))
             return play(entry, move, l);        /* en passant of the checker */
         return not_legal(l, to_at);
     }
@@ -515,7 +515,7 @@ king: {
         walk_left(l, &w);
         if (attacked)
             return take_back(entry, l);
-        uint16_t v = get16(black ? 0x5A64 : 0x5A62);
+        uint16_t v = var16(black ? 0x5A64 : 0x5A62);
         if (!(move & 0x0100)) {
             add_balance((uint16_t)-v);
             goto legal;

@@ -123,7 +123,7 @@ int new_board(void)
 {
     GAME->ply = 0;
     for (unsigned k = 0; k < 10; k += 2)
-        set16((uint16_t)(0x5A6A + k), 0);
+        set_var16((uint16_t)(0x5A6A + k), 0);
     /* The back ranks from the table at 072E, the pawns between. */
     for (unsigned k = 0; k < 8; k++)
         set8((uint16_t)(GAME_BOARD + k), data8((uint16_t)(0x072E + k)));

@@ -136,7 +136,7 @@ uint32_t psion_next_ply(struct psion_regs *r)
     push(r, r->si);
     r->di = 0x5A6E;
     for (int i = 0; i < 2; i++) {
-        WW(r->di, RW(r->si));
+        set_var16(r->di, view16(r->si));
         r->si = (uint16_t)(r->si + 2 * step(r));
         r->di = (uint16_t)(r->di + 2 * step(r));
     }

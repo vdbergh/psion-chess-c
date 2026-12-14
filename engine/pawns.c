@@ -270,7 +270,7 @@ void setup_pawn_file(uint16_t sq, uint16_t table, uint8_t v)
         }
     }
     /* 3FC7 */
-    if (!get8((uint16_t)(sq + table)))
+    if (!eval8((uint16_t)(sq + table)))
         return;
     add8((uint16_t)(sq + table), v);
     uint8_t t = pos8((uint16_t)(sq + 2));

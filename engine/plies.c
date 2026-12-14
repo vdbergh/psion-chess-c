@@ -41,7 +41,7 @@ static uint8_t move_flags(const struct ply_eval *p) { return ENTRY(p->entry)->fl
 
 static void mark(const struct ply_eval *p)
 {
-    set8((uint16_t)(p->entry + 3), (uint8_t)(move_flags(p) | 0x04));
+    set_ml8((uint16_t)(p->entry + 3), (uint8_t)(move_flags(p) | 0x04));
 }
 
 /* ja: a above b, unsigned */
@@ -53,7 +53,7 @@ static int above(uint16_t a, uint16_t b) { return a > b; }
 static enum ply_decision within_bound(const struct ply_eval *p, uint16_t margin,
                                       uint16_t of, uint8_t mask)
 {
-    if (above((uint16_t)(margin + of), get16(p->bound_at)))
+    if (above((uint16_t)(margin + of), var16(p->bound_at)))
         return PLY_DEEPER;
     return (move_flags(p) & mask) ? PLY_DEEPER : PLY_DONE;
 }
@@ -145,12 +145,12 @@ static enum ply_decision after_move(struct ply_eval *p, uint16_t value)
     if (flags & 0x80)
         return PLY_DEEPER;
     uint16_t best = above(p->before, p->threats) ? p->before : p->threats;
-    if (!above(best, get16(p->bound_at)))
+    if (!above(best, var16(p->bound_at)))
         return PLY_DONE;
     if (flags & 0x70)
         return PLY_DEEPER;
     p->score = (uint16_t)-p->score;
-    return above(p->score, get16(p->bound_at)) ? PLY_DEEPER : PLY_DONE;
+    return above(p->score, var16(p->bound_at)) ? PLY_DEEPER : PLY_DONE;
 }
 
 /* 1870: the quiescence with the extensions: beyond the bound below,
@@ -180,11 +180,11 @@ static enum ply_decision quiescence(struct ply_eval *p)
         if (flags & 0x80)
             return PLY_DEEPER;
         p->score = (uint16_t)-p->score;
-        if (above(p->score, get16(p->bound_at)))
+        if (above(p->score, var16(p->bound_at)))
             return PLY_DEEPER;
         if (flags & 0x08)
             return PLY_DEEPER;
-        if (!above(p->threats, get16(p->bound_at)))
+        if (!above(p->threats, var16(p->bound_at)))
             return PLY_DONE;
         if (flags & 0x40)
             return (ENTRY(p->entry)->to & 0x01) ? PLY_DEEPER : PLY_DONE;

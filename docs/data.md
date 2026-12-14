@@ -521,11 +521,37 @@ The steps:
    offset; `engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` rewrites the accessors' calls on a structure's
    fields as accesses through its view.
-4. **Out of the segment**, structure by structure: each view's storage
-   becomes a C object. The segment comparison then compares the
-   structures (written into a dump at their old places, by the test,
-   not by the engine). The memory shared by unrelated uses separates
-   here.
+   Before a view's range can leave the segment, nothing may reach it
+   but its view: no accessor call (`get16()` ...) may reach it. The
+   tracer checks this over four sessions: the map's, the handcheck
+   positions, the integration tests and the deterministic check
+   (`$PSION_DATAMAP_APPEND` adds each process's sites to one trace).
+   Done (2026-12-14): the accesses of another size than a field's, the
+   move lists filled and walked by address and the book's path go
+   through address helpers per region (`ml8()` ... for `7B00`..`9077`,
+   `var8()` ... for the scalars, `view16()` for an entry in either),
+   which fault on an address outside their region.
+4. **Out of the segment**: each view's storage becomes a C object.
+   The plan:
+   - **Where depends on the build.** The builds compared with Lang's
+     code (`PSION_ACCESS`: the harness of `make validate` and
+     `handdiff`, the handcheck) keep the structures in the segment,
+     where the lifted code sees them. The UCI program has them in C
+     objects: one byte array per region (the position's variables,
+     the state, the per-ply routines, the board with the attack
+     tables, the evaluation's tables, the piece lists, the search's
+     variables `6FFE`..`7161`, the game, the history, the move lists),
+     laid out as Lang's, so that the views and the address helpers
+     only change their base.
+   - **Load and store.** The objects are filled from the start-up
+     image when it is loaded; for the validation's dumps they are
+     written back into the segment at their old places.
+   - **A net.** In the UCI program an accessor call that reaches a
+     region that has moved is a fault, not a stale read.
+   - The deterministic check (the UCI program's dumps, makes and
+     output) then compares the program with the objects against the
+     one before.
+   The memory shared by unrelated uses separates after this.
 
 ## The position: a design for review
 

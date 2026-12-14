@@ -56,7 +56,7 @@ struct gen {
 static void push(struct gen *g, uint16_t v)
 {
     g->list -= 2;
-    WW(g->list, v);
+    set_ml16(g->list, v);
 }
 
 static void add(struct gen *g, uint16_t info, uint16_t move)
@@ -77,7 +77,7 @@ static int wanted(struct gen *g, uint16_t move)
 static void call_on_list(struct gen *g, uint16_t ret)
 {
     push(g, ret);
-    (void)RW(g->list);
+    (void)ml16(g->list);
     g->list += 2;
 }
 
@@ -353,7 +353,7 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
     /* The ply's base, and SP pointed at it (the old SP, after a push of
      * where the next ply's base goes, kept at 6FE). */
     uint16_t slot = (uint16_t)(0x7076 + PLY2);
-    uint16_t base = RW(slot);
+    uint16_t base = var16(slot);
     slot = (uint16_t)(slot + 2);
     /* (Lang's SP has the return address on top; ours does not.) */
     uint16_t sp = (uint16_t)(stack - 4);
@@ -443,10 +443,10 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
     sp = RW(0x06FE);
     uint16_t di = RW(sp);
     sp = (uint16_t)(sp + 2);
-    WW(di, end);
+    set_var16(di, end);
     di = (uint16_t)(di + 2);
-    uint16_t si = RW(di - 4);
-    WW(si + 2, cx);
+    uint16_t si = var16(di - 4);
+    set_ml16(si + 2, cx);
 
     if ((uint16_t)(sp + 2) != stack)
         psion_fault(0x30B4, "move generator: the stack not back");

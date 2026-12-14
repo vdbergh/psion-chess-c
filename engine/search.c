@@ -41,6 +41,16 @@
 #define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
 #define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
 
+/* A word in the move lists or, for a short list, at the sorted list's
+ * end (03E0..: the end of the list is where the sorted moves ended). */
+static void put16(uint16_t a, uint16_t v)
+{
+    if (a >= 0x7B00)
+        set_ml16(a, v);
+    else
+        WW(a, v);
+}
+
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 static void flags16(struct psion_regs *r, uint16_t res, int cf)
@@ -130,9 +140,9 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
     int n = 0;
     while (n < SUB_MOVES && sorted != end) {
         uint16_t e = RW(sorted + 2);
-        WW(sorted, RW(e));
-        WW(sorted + 2, RW(e + 2));
-        WW(e, 1);
+        WW(sorted, ml16(e));
+        WW(sorted + 2, ml16(e + 2));
+        set_ml16(e, 1);
         sorted = (uint16_t)(sorted + 4);
         n++;
     }
@@ -145,35 +155,35 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
         to = (uint16_t)(list - 0x2C);
         for (int k = 0; k < SUB_MOVES; k++) {
             from = (uint16_t)(from - 4);
-            uint16_t m = RW(from);
+            uint16_t m = ml16(from);
             if (m == 1)
                 continue;
-            while (RW(to) != 1)
+            while (ml16(to) != 1)
                 to = (uint16_t)(to - 4);
-            WW(to, m);
-            WW(to + 2, RW(from + 2));
+            set_ml16(to, m);
+            set_ml16(to + 2, ml16(from + 2));
             to = (uint16_t)(to - 4);
         }
         /* 0E4B */
         from = (uint16_t)(to + 4);
         for (;;) {
             from = (uint16_t)(from - 4);
-            uint16_t m = RW(from);
+            uint16_t m = ml16(from);
             if (m == 1)
                 continue;
             if (m == 0)
                 break;
-            WW(to, m);
-            WW(to + 2, RW(from + 2));
+            set_ml16(to, m);
+            set_ml16(to + 2, ml16(from + 2));
             to = (uint16_t)(to - 4);
         }
     }
     /* 0E64: the end of the list, then the sorted moves on top of it. */
-    WW(to, 0);
-    WW(to + 2, 0);
+    put16(to, 0);
+    put16((uint16_t)(to + 2), 0);
     for (int k = 0; k < SUB_MOVES; k++) {
-        WW(list - 4 - 4 * k, RW(SUB_LIST + 4 * k));
-        WW(list - 2 - 4 * k, RW(SUB_LIST + 2 + 4 * k));
+        set_ml16(list - 4 - 4 * k, RW(SUB_LIST + 4 * k));
+        set_ml16(list - 2 - 4 * k, RW(SUB_LIST + 2 + 4 * k));
     }
     return SUB_DONE;
 }
@@ -244,8 +254,8 @@ static uint16_t pop_frame(uint16_t at)
         psion_fault(at, "search: no frame to back up to");
     const struct frame *f = &frames[--nframes];
     STATE->last_move = (uint16_t)(f->move[0]);
-    set16(V_LAST_MOVE + 2, f->move[1]);
-    set16(V_BUDGET, f->budget);
+    set_var16(V_LAST_MOVE + 2, f->move[1]);
+    set_var16(V_BUDGET, f->budget);
     unmake_move();
     return f->next;
 }
@@ -369,7 +379,7 @@ static int root_time_up(void)
     uint16_t normal = STATE->time_normal;
     if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE->search_time)
         return 0;
-    uint16_t score = get16(V_SCORE);
+    uint16_t score = var16(V_SCORE);
     if (score == VARS->window_low)
         return 0;
     return (uint16_t)(score + 0x0C) > STATE->last_score;
@@ -478,7 +488,7 @@ L_1276:
         goto L_12D9;
     /* At the root: the move not marked; whether the time is up (the
      * calls of 0AFD there are a bare ret). */
-    WB(at + 3, RB(at + 3) & 0xFB);
+    set_ml8(at + 3, ml8(at + 3) & 0xFB);
     if (!root_time_up())
         goto L_12D6;
     tried = unmake_move();
@@ -513,13 +523,13 @@ L_12E3: {
     uint16_t move = ENTRY(at)->move, flags = ENTRY(at)->info;
     if (nframes >= MAX_FRAMES)
         psion_fault(0x12F4, "search: too many plies");
-    frames[nframes].budget = get16(V_BUDGET);
+    frames[nframes].budget = var16(V_BUDGET);
     frames[nframes].next = at;
     frames[nframes].move[0] = STATE->last_move;
-    frames[nframes].move[1] = get16(V_LAST_MOVE + 2);
+    frames[nframes].move[1] = var16(V_LAST_MOVE + 2);
     nframes++;
     STATE->last_move = (uint16_t)(move);
-    set16(V_LAST_MOVE + 2, flags);
+    set_var16(V_LAST_MOVE + 2, flags);
     /* The depth budget: one less, two for some moves (A0h: for a check,
      * or a special move). */
     if (flags & 0xA000)
@@ -529,8 +539,8 @@ L_12E3: {
     set_ply((uint8_t)next);
     uint16_t list = (uint16_t)(LIST_BASE(next) - 4);
     LIST_BASE(next + 2) = (uint16_t)(list - 0x14);
-    set16((uint16_t)(list - 4), 0);
-    set16((uint16_t)(list + 4), 0);
+    set_ml16((uint16_t)(list - 4), 0);
+    set_ml16((uint16_t)(list + 4), 0);
     at = list;
     tried = 0;
     /* The first moves to try: */
@@ -539,16 +549,16 @@ L_12E3: {
     if (flags & 0x8000)
         goto L_1350;                    /* in check: the replies */
     if (flags & 0x10) {
-        WB(at + 3, TRY_RECAPTURE);
+        set_ml8(at + 3, TRY_RECAPTURE);
         goto L_136C;                    /* the recapture */
     }
-    WB(at + 3, TRY_KILLER);
+    set_ml8(at + 3, TRY_KILLER);
     goto L_13AC;
 }
 L_1350: {
     /* The parent's move gives check: a reply (206B, from 5A6E) first;
      * none: the ply is done (mate). */
-    WB(at + 3, TRY_MOVES);
+    set_ml8(at + 3, TRY_MOVES);
     uint16_t reply = check_reply(V_LAST_MOVE);
     if (!reply)
         goto L_1470;
@@ -557,12 +567,12 @@ L_1350: {
     goto L_13C5;
 }
 L_1368:
-    WB(at + 3, TRY_MOVES);
+    set_ml8(at + 3, TRY_MOVES);
 L_136C: {
     /* The recapture: of the piece the parent's move moved (its to
      * square, 5A70), if 1B46 finds it attacked (by the piece on `slot`),
      * unless it was the move tried before. */
-    uint16_t sq = (uint16_t)(0x5B00 | (get8(V_LAST_MOVE + 2) & 0xEE));
+    uint16_t sq = (uint16_t)(0x5B00 | (var8(V_LAST_MOVE + 2) & 0xEE));
     struct walk w = { 0 };
     if (!attacked_square(sq, &w))
         goto L_13EB;
@@ -576,12 +586,12 @@ L_136C: {
 }
 L_138C:
     /* The move tried (illegal, or searched): the next one. */
-    phase = RB(at + 3);
+    phase = ml8(at + 3);
     at = (uint16_t)(at - 4);
-    WW(at - 4, 0);
+    set_ml16(at - 4, 0);
     goto L_139C;
 L_1399:
-    phase = RB(at + 3);
+    phase = ml8(at + 3);
 L_139C:
     /* By the ply's phase (the list's fourth byte): */
     switch (phase & 0x03) {
@@ -593,7 +603,7 @@ L_139C:
         goto L_13EB;                    /* then the moves */
     }
 L_13A8:
-    WB(at + 3, TRY_MOVES);
+    set_ml8(at + 3, TRY_MOVES);
 L_13AC: {
     /* The ply's killer (6FFE + ply), unless it was the move tried
      * before, if it can be played (1A51). */
@@ -632,9 +642,9 @@ L_13EB: {
      * ply deeper by the sub-search at the plies of the step (5A66), or
      * one by one. */
     KEYBOARD(at);
-    uint16_t skip1 = 0, skip2 = RW(at + 4);
+    uint16_t skip1 = 0, skip2 = ml16(at + 4);
     if (skip2 != 0) {
-        skip1 = RW(at + 8);
+        skip1 = ml16(at + 8);
         if (!(skip2 & 0x01))
             xchg(&skip1, &skip2);
     }
@@ -655,8 +665,8 @@ L_1416:
      * 1469): on with the next. */
     if (phase == TRY_MOVES)
         goto L_13EB;
-    tried = RW(at + 4);
-    WW(at - 4, 0);
+    tried = ml16(at + 4);
+    set_ml16(at - 4, 0);
     if (phase == TRY_RECAPTURE)
         goto L_13A8;
     goto L_1368;
@@ -680,7 +690,7 @@ L_143B:
 L_1444:
     /* No line from the ply (70A2 + 9 * ply), at the plies below 10h. */
     if (lo(ply) < 0x10)
-        WW(0x70A2 + 9 * ply, 0);
+        set_var16(0x70A2 + 9 * ply, 0);
     goto L_14A4;
 L_145C:
     /* Back at the root: the iteration is done. */
@@ -693,7 +703,7 @@ L_1466:
 L_1469:
     /* The ply's list is used up: the next phase, if its first moves were
      * being tried (1416). */
-    phase = get8((uint16_t)(at + 7)) & 0x03;
+    phase = ml8((uint16_t)(at + 7)) & 0x03;
     if (phase != 0)
         goto L_1416;
 L_1470:
@@ -717,12 +727,12 @@ L_14A4: {
      * negated, above the second a new best for the ply, and its line
      * (15CE): at the root, a new best root move. */
     uint16_t bounds = (uint16_t)(0x704E + ply);
-    if (score <= RW(bounds - 4))
+    if (score <= var16(bounds - 4))
         goto L_14CD;
     score = (uint16_t)-score;
-    if (score <= RW(bounds - 2))
+    if (score <= var16(bounds - 2))
         goto L_14EF;
-    WW(bounds - 2, score);
+    set_var16(bounds - 2, score);
     store_line(ply, at);
     if (lo(ply) != 2)
         goto L_14EF;
@@ -789,7 +799,7 @@ L_1520:
      * at bound_at + 2), and down. */
     ply = PLY2;
     bound = eval.bound;
-    WW(eval.bound_at + 2, bound);
+    set_var16(eval.bound_at + 2, bound);
     goto L_12E3;
 L_mate:
     /* A mate (1799, 173B): the move unmade; at the root a new best
@@ -815,7 +825,7 @@ L_1530:
     /* (Lang's DI, the routine's "score with the threats", is the table's
      * address here.) */
     eval.threats = (uint16_t)(0x5A92 + PLY2);
-    decision = ply_step(stack, (uint16_t)(get16(eval.threats) + 3), at, &eval);
+    decision = ply_step(stack, (uint16_t)(var16(eval.threats) + 3), at, &eval);
     goto L_1520;
 }
 
@@ -860,7 +870,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
     if (!setup_board())
         psion_fault(0x100C, "the position cannot be set up");
     CALL(0x30B0, 0x1012);
-    r->ax = (uint16_t)(get16(0x7E74) + 1);
+    r->ax = (uint16_t)(ml16(0x7E74) + 1);
     if (r->ax == 0)
         goto L_103B;
     {
@@ -885,13 +895,13 @@ L_103B:
 L_1041:
     /* The root's score as the iteration's start; the clock and MOVE-NOW
      * cleared, no line (70A2); the book (4249, SI the list's end). */
-    set16(V_SCORE, score);
+    set_var16(V_SCORE, score);
     STATE->last_score = (uint16_t)(score);
     STATE->time_up = 0;
     set_search_time(0);
     VARS->pondered = 0;
-    set16(0x70A2, 0);
-    set16(0x70A4, 0);
+    set_var16(0x70A2, 0);
+    set_var16(0x70A4, 0);
     r->ax = 0;
     r->di = 0x70A6;
     r->zf = !book_move(r->si);
@@ -902,7 +912,7 @@ L_1041:
     /* The root moves' table at 6E00 (for each move: its word, a 0, then
      * 8 bytes; 2Ah moves), from the list down. */
     for (unsigned k = 0; k < 0x2A; k++) {
-        set16((uint16_t)(0x6E00 + 12 * k), get16((uint16_t)(root - 4 * k)));
+        set16((uint16_t)(0x6E00 + 12 * k), ml16((uint16_t)(root - 4 * k)));
         set16((uint16_t)(0x6E02 + 12 * k), 0);
     }
     psion_time_for_move(root);
@@ -926,7 +936,7 @@ L_1089:
              * new score. (The call of 0AFD at 1163 is a bare ret.) */
             best_first(failed);
             set_window_high(0);
-            set16(V_SCORE, VARS->window_low);
+            set_var16(V_SCORE, VARS->window_low);
             goto L_1089;
         }
     }
@@ -936,7 +946,7 @@ L_1089:
          * steps (10E7), at MOVE-NOW, or with one move only; a score at
          * the window's lower bound (failing low): searched again with
          * the window from 0 (1125). */
-        score = get16(V_SCORE);
+        score = var16(V_SCORE);
         STATE->last_score = (uint16_t)(score);
         if ((score >> 8) == 0xFF)
             goto L_10C7;
@@ -948,10 +958,10 @@ L_1089:
             goto L_10C7;
         if (VARS->window_low == score) {
             set_window_low(0);
-            set16(V_SCORE, 0);
+            set_var16(V_SCORE, 0);
             goto L_1089;
         }
-        if (RW(root - 4) == 0)
+        if (ml16(root - 4) == 0)
             goto L_10C7;
         /* Level 0: a random move (10EF); else on but at step 1Bh, unless
          * at level 0Dh. */
