@@ -45,20 +45,35 @@ uint32_t psion_lifted_call_res(uint16_t entry, uint16_t ret, struct psion_regs *
 uint32_t psion_gen_moves(struct psion_regs *r);          /* 30B0 */
 uint32_t psion_gen_moves_except(struct psion_regs *r);   /* 30B4 */
 
-/* engine/sliders.c: the evaluation's handlers for the sliding pieces. */
-uint32_t psion_scan_bishop_white(struct psion_regs *r);  /* 2E2E */
-uint32_t psion_scan_queen_white(struct psion_regs *r);   /* 2E36 */
-uint32_t psion_scan_rook_white(struct psion_regs *r);    /* 2E3B */
-uint32_t psion_scan_bishop_black(struct psion_regs *r);  /* 2F6F */
-uint32_t psion_scan_queen_black(struct psion_regs *r);   /* 2F77 */
-uint32_t psion_scan_rook_black(struct psion_regs *r);    /* 2F7C */
+/* The evaluation (engine/evaluate.c, sliders.c, evalend.c): its state
+ * and its results, Lang's registers at the return of 2974. */
+#define EVAL_ITEMS 128
+struct eval {
+    uint16_t entry;             /* SI: the move's entry in the move list */
+    uint16_t score;             /* BP: the score so far; at the end the
+                                   score for the side that moved */
+    uint16_t items[EVAL_ITEMS]; /* the pins the sliders found (the first
+                                   piece's square, high byte, and the
+                                   step): Lang's stack, above a 0 */
+    int nitems;
+    uint16_t threats;           /* DI: the score with the threats */
+    uint16_t before;            /* CX: the score before the threats */
+    uint16_t bound_at;          /* BX: 704C + the ply */
+    uint16_t bound;             /* DX: the bound below the ply */
+};
 
-/* engine/evalend.c: the end of the evaluation (the black king's
- * handler). */
-uint32_t psion_eval_finish(struct psion_regs *r);        /* 2A3B */
+/* engine/sliders.c: the sliding pieces' handlers (2E2E.. white,
+ * 2F6F.. black), `after` just past the piece's slot in its list. */
+enum slider { BISHOP, ROOK, QUEEN };
+void scan_slider(struct eval *e, uint16_t after, int black, enum slider kind);
 
-/* engine/evaluate.c: the evaluation, its start and the loop over the
- * pieces' handlers. */
+/* engine/evalend.c: the end of the evaluation (2A3B, the black king's
+ * handler): the king's safety, the pins, the pawns, the exchanges. */
+void eval_finish(struct eval *e);
+
+/* engine/evaluate.c: the evaluation of the position after the move at
+ * `entry`. */
+void evaluation(uint16_t entry, struct eval *e);
 uint32_t psion_evaluate(struct psion_regs *r);           /* 2974 */
 
 /* engine/attacks.c: the updates of the attack tables for a piece that

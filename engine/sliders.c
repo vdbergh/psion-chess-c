@@ -24,17 +24,16 @@
  *   (x-rays);
  * - behind an enemy piece, looks for a second enemy piece that the
  *   first is pinned to or skewers. If it finds one, it gives a bonus of
- *   2 (in BP and in the word at 700) and pushes an item (the first
- *   piece's square and the step) on the stack for the end of the
- *   evaluation.
+ *   2 (in BP and in the word at 700) and adds an item (the first piece's
+ *   square and the step) to the work list for the end of the evaluation
+ *   (Lang pushed it on the stack).
  *
  * Along the rank, the rook and the queen count the empty squares in a
  * temporary BP: their real BP is kept at 700 (with the bonuses) and
  * comes back for the file.
  *
- * The memory and the registers when the handler jumps on are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * Only the evaluation (engine/evaluate.c) calls these; it is checked at
+ * each call of 2974.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -49,10 +48,11 @@
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 struct scan {
+    struct eval *e;
     int black;          /* which side's piece */
     uint16_t table;     /* its attack table: 180h (white), 190h (black) */
     uint16_t king;      /* the word holding the enemy king's square */
-    uint16_t ax, bx, cx, bp, sp;
+    uint16_t ax, bx, cx, bp;
     uint8_t dl, dh;
     uint16_t di;        /* the piece's square */
 };
@@ -149,8 +149,9 @@ item:
     /* An item for the end of the evaluation: the first piece's square
      * and the step. */
     s->ax = (uint16_t)(ah << 8 | (uint8_t)s->cx);
-    s->sp = (uint16_t)(s->sp - 2);
-    WW(s->sp, s->ax);
+    if (s->e->nitems >= EVAL_ITEMS)
+        psion_fault(0x2EC7, "evaluation: too many pins");
+    s->e->items[s->e->nitems++] = s->ax;
 bonus:
     s->bp = (uint16_t)(s->black ? s->bp - 2 : s->bp + 2);
     WW(0x0700, RW(0x0700) + (s->black ? -2 : 2));
@@ -171,57 +172,42 @@ xray_on:
 }
 
 /* The common part: the lines in turn, as the step in CX, the types to
- * x-ray through in DL and the attack weight in DH say. Returns what the
- * handler returns: HAND_JUMP | the next handler. */
-static uint32_t scan(struct psion_regs *r, int black, uint16_t dx, uint16_t cx,
-                     int save_bp)
+ * x-ray through in DL and the attack weight in DH say. */
+static void scan(struct eval *e, uint16_t after, int black, uint16_t dx, uint16_t cx,
+                 int save_bp, uint16_t handler)
 {
     struct scan s;
-    if (r->df)
-        psion_fault(black ? 0x2F6F : 0x2E2E, "slider scan with the direction flag set");
+    s.e = e;
     s.black = black;
     s.table = black ? 0x0190 : 0x0180;
     s.king = black ? 0x675E : 0x67DE;
-    s.ax = r->ax;
-    s.bx = r->bx;
-    s.bp = r->bp;
-    s.sp = r->sp;
+    s.ax = handler;             /* Lang's AX: the handler's address */
+    s.bx = 0;
+    s.bp = e->score;
     s.dl = (uint8_t)dx;
     s.dh = (uint8_t)(dx >> 8);
     s.cx = cx;
     if (save_bp) {
-        /* xchg bp,ax: BP becomes the handler's address (in AX), and the
-         * real BP is kept at 700. */
+        /* xchg bp,ax: along the rank, BP counts from the handler's
+         * address (the count is dropped); the real BP is kept at 700. */
         uint16_t t = s.bp;
         s.bp = s.ax;
         s.ax = t;
         WW(0x0700, s.ax);
     }
-    s.di = RW(r->si + 0x3E);
+    s.di = RW(after + 0x3E);    /* the piece's square */
 
-    uint8_t cf, zf, sf, pf;
     for (;;) {
         half_line(&s, s.cx);
         half_line(&s, (uint16_t)-s.cx);
-
-        /* sub cl,4 */
-        uint8_t cl = (uint8_t)s.cx;
-        uint8_t res = (uint8_t)(cl - 4);
-        cf = cl < 4;
-        zf = res == 0;
-        sf = res >> 7;
-        pf = EVEN(res);
-        s.cx = (uint16_t)((s.cx & 0xFF00) | res);
-        if (pf)
+        uint8_t cl = (uint8_t)(s.cx - 4);
+        s.cx = (uint16_t)((s.cx & 0xFF00) | cl);
+        if (EVEN(cl))
             continue;           /* the second diagonal (1Eh) */
-        if (!sf)
+        if (!(cl & 0x80))
             break;              /* done */
-        /* dec cx */
         s.cx = (uint16_t)(s.cx - 1);
-        zf = s.cx == 0;
-        sf = (uint8_t)(s.cx >> 15);
-        pf = EVEN(s.cx);
-        if (!pf) {
+        if (!EVEN(s.cx)) {
             /* After the rank: the file, with the real BP back. */
             s.cx = 0xFFE0;
             uint16_t t = RW(0x0700);
@@ -229,61 +215,26 @@ static uint32_t scan(struct psion_regs *r, int black, uint16_t dx, uint16_t cx,
             s.bp = t;
             continue;
         }
-        /* After the file: the queen goes on with the diagonals. cmp dh,10h */
-        res = (uint8_t)(s.dh - 0x10);
-        cf = s.dh < 0x10;
-        zf = res == 0;
-        sf = res >> 7;
-        pf = EVEN(res);
-        if (zf)
+        /* After the file: the queen goes on with the diagonals. */
+        if (s.dh == 0x10)
             break;              /* the rook: done */
         s.dl = 0x10;
         s.cx = 0x22;
     }
-
-    /* lodsw; jmp ax */
-    uint16_t next = RW(r->si);
-    r->si = (uint16_t)(r->si + 2);
-    r->ax = next;
-    r->bx = s.bx;
-    r->cx = s.cx;
-    r->dx = (uint16_t)(s.dh << 8 | s.dl);
-    r->di = s.di;
-    r->bp = s.bp;
-    r->sp = s.sp;
-    r->cf = cf;
-    r->zf = zf;
-    r->sf = sf;
-    r->pf = pf;
-    return HAND_JUMP | next;
+    e->score = s.bp;
 }
 
-uint32_t psion_scan_bishop_white(struct psion_regs *r)
+void scan_slider(struct eval *e, uint16_t after, int black, enum slider kind)
 {
-    return scan(r, 0, 0x0110, 0x22, 0);
-}
-
-uint32_t psion_scan_queen_white(struct psion_regs *r)
-{
-    return scan(r, 0, 0x0402, 0x02, 1);
-}
-
-uint32_t psion_scan_rook_white(struct psion_regs *r)
-{
-    return scan(r, 0, 0x1002, 0x02, 1);
-}
-
-uint32_t psion_scan_bishop_black(struct psion_regs *r)
-{
-    return scan(r, 1, 0x0110, 0x22, 0);
-}
-
-uint32_t psion_scan_queen_black(struct psion_regs *r)
-{
-    return scan(r, 1, 0x0402, 0x02, 1);
-}
-
-uint32_t psion_scan_rook_black(struct psion_regs *r)
-{
-    return scan(r, 1, 0x1002, 0x02, 1);
+    switch (kind) {
+    case BISHOP:
+        scan(e, after, black, 0x0110, 0x22, 0, black ? 0x2F6F : 0x2E2E);
+        break;
+    case QUEEN:
+        scan(e, after, black, 0x0402, 0x02, 1, black ? 0x2F77 : 0x2E36);
+        break;
+    case ROOK:
+        scan(e, after, black, 0x1002, 0x02, 1, black ? 0x2F7C : 0x2E3B);
+        break;
+    }
 }

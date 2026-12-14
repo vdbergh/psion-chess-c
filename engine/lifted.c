@@ -402,17 +402,11 @@ static uint32_t f_2B4D(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2B62(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2E20(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2E2E(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_2E2E_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2E36(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_2E36_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2E3B(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_2E3B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2F6F(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_2F6F_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2F77(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_2F77_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_2F7C(struct psion_regs *r, uint32_t at, uint16_t cont);
-static uint32_t f_2F7C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_30B0(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_30B0_lifted(struct psion_regs *r, uint32_t at, uint16_t cont);
 static uint32_t f_30B4(struct psion_regs *r, uint32_t at, uint16_t cont);
@@ -30292,9 +30286,9 @@ L_2E2D: /* ret */
 /* Routine 2E2E, not clean:
  * - indirect jmp: 2F53
  * - stack depth differs by path: 2EC1, 2F41 */
-static uint32_t f_2E2E_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_2E2E(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
-    LIFTED_HIT(0x2E2E, 1);
+    LIFTED_HIT(0x2E2E, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -30694,7 +30688,7 @@ L_2F50: /* js 0x2f55 */
 L_2F52: /* lodsw */
     { ax = RW(si); si += (df ? -2 : 2); }
 L_2F53: /* jmp ax */
-    { uint16_t t_ = ax; SAVE; if (cont == HAND_STOP) { return HAND_JUMP | t_; } if (t_ == cont) { return t_; } return enter(t_, r, cont); }
+    { uint16_t t_ = ax; SAVE; if (t_ == cont) { return t_; } return enter(t_, r, cont); }
 L_2F55: /* dec cx */
     { uint32_t r = (cx - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)(r); }
 L_2F56: /* jnp 0x2f65 */
@@ -30722,9 +30716,9 @@ L_2F6C: /* jmp 0x2e48 */
 /* Routine 2E36, not clean:
  * - indirect jmp: 2F53
  * - stack depth differs by path: 2EC1, 2F41 */
-static uint32_t f_2E36_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_2E36(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
-    LIFTED_HIT(0x2E36, 1);
+    LIFTED_HIT(0x2E36, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -30994,7 +30988,7 @@ L_2F50: /* js 0x2f55 */
 L_2F52: /* lodsw */
     { ax = RW(si); si += (df ? -2 : 2); }
 L_2F53: /* jmp ax */
-    { uint16_t t_ = ax; SAVE; if (cont == HAND_STOP) { return HAND_JUMP | t_; } if (t_ == cont) { return t_; } return enter(t_, r, cont); }
+    { uint16_t t_ = ax; SAVE; if (t_ == cont) { return t_; } return enter(t_, r, cont); }
 L_2F55: /* dec cx */
     { uint32_t r = (cx - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)(r); }
 L_2F56: /* jnp 0x2f65 */
@@ -31022,9 +31016,9 @@ L_2F6C: /* jmp 0x2e48 */
 /* Routine 2E3B, not clean:
  * - indirect jmp: 2F53
  * - stack depth differs by path: 2EC1, 2F41 */
-static uint32_t f_2E3B_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_2E3B(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
-    LIFTED_HIT(0x2E3B, 1);
+    LIFTED_HIT(0x2E3B, 0);
     REGS;
     LOAD;
     (void)at;
@@ -31285,7 +31279,7 @@ L_2F50: /* js 0x2f55 */
 L_2F52: /* lodsw */
     { ax = RW(si); si += (df ? -2 : 2); }
 L_2F53: /* jmp ax */
-    { uint16_t t_ = ax; SAVE; if (cont == HAND_STOP) { return HAND_JUMP | t_; } if (t_ == cont) { return t_; } return enter(t_, r, cont); }
+    { uint16_t t_ = ax; SAVE; if (t_ == cont) { return t_; } return enter(t_, r, cont); }
 L_2F55: /* dec cx */
     { uint32_t r = (cx - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)(r); }
 L_2F56: /* jnp 0x2f65 */
@@ -31313,9 +31307,9 @@ L_2F6C: /* jmp 0x2e48 */
 /* Routine 2F6F, not clean:
  * - indirect jmp: 3094
  * - stack depth differs by path: 3002, 3082 */
-static uint32_t f_2F6F_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_2F6F(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
-    LIFTED_HIT(0x2F6F, 1);
+    LIFTED_HIT(0x2F6F, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -31715,7 +31709,7 @@ L_3091: /* js 0x3096 */
 L_3093: /* lodsw */
     { ax = RW(si); si += (df ? -2 : 2); }
 L_3094: /* jmp ax */
-    { uint16_t t_ = ax; SAVE; if (cont == HAND_STOP) { return HAND_JUMP | t_; } if (t_ == cont) { return t_; } return enter(t_, r, cont); }
+    { uint16_t t_ = ax; SAVE; if (t_ == cont) { return t_; } return enter(t_, r, cont); }
 L_3096: /* dec cx */
     { uint32_t r = (cx - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)(r); }
 L_3097: /* jnp 0x30a6 */
@@ -31743,9 +31737,9 @@ L_30AD: /* jmp 0x2f89 */
 /* Routine 2F77, not clean:
  * - indirect jmp: 3094
  * - stack depth differs by path: 3002, 3082 */
-static uint32_t f_2F77_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_2F77(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
-    LIFTED_HIT(0x2F77, 1);
+    LIFTED_HIT(0x2F77, 0);
     REGS;
     LOAD;
     switch (at) {
@@ -32015,7 +32009,7 @@ L_3091: /* js 0x3096 */
 L_3093: /* lodsw */
     { ax = RW(si); si += (df ? -2 : 2); }
 L_3094: /* jmp ax */
-    { uint16_t t_ = ax; SAVE; if (cont == HAND_STOP) { return HAND_JUMP | t_; } if (t_ == cont) { return t_; } return enter(t_, r, cont); }
+    { uint16_t t_ = ax; SAVE; if (t_ == cont) { return t_; } return enter(t_, r, cont); }
 L_3096: /* dec cx */
     { uint32_t r = (cx - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)(r); }
 L_3097: /* jnp 0x30a6 */
@@ -32043,9 +32037,9 @@ L_30AD: /* jmp 0x2f89 */
 /* Routine 2F7C, not clean:
  * - indirect jmp: 3094
  * - stack depth differs by path: 3002, 3082 */
-static uint32_t f_2F7C_lifted(struct psion_regs *r, uint32_t at, uint16_t cont)
+static uint32_t f_2F7C(struct psion_regs *r, uint32_t at, uint16_t cont)
 {
-    LIFTED_HIT(0x2F7C, 1);
+    LIFTED_HIT(0x2F7C, 0);
     REGS;
     LOAD;
     (void)at;
@@ -32306,7 +32300,7 @@ L_3091: /* js 0x3096 */
 L_3093: /* lodsw */
     { ax = RW(si); si += (df ? -2 : 2); }
 L_3094: /* jmp ax */
-    { uint16_t t_ = ax; SAVE; if (cont == HAND_STOP) { return HAND_JUMP | t_; } if (t_ == cont) { return t_; } return enter(t_, r, cont); }
+    { uint16_t t_ = ax; SAVE; if (t_ == cont) { return t_; } return enter(t_, r, cont); }
 L_3096: /* dec cx */
     { uint32_t r = (cx - 1) & 0xFFFF; zf = (r) == 0; sf = (r) >> 15; pf = psion_parity[(uint8_t)(r)]; cx = (uint16_t)(r); }
 L_3097: /* jnp 0x30a6 */
@@ -42245,168 +42239,6 @@ static uint32_t f_2974(struct psion_regs *r, uint32_t at, uint16_t cont)
     (void)cont;
     return call_hand(psion_evaluate, r);
 #endif
-}
-
-/* Routine 2E2E, rewritten by hand: psion_scan_bishop_white(). */
-static uint32_t f_2E2E(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_2E2E_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_2E2E_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_2E2E_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    uint32_t res = hand_ ? psion_scan_bishop_white(r)
-        : check_handwritten(0x2E2E, f_2E2E_lifted, psion_scan_bishop_white, r, HAND_STOP, 0, 0x1FFF);
-#else
-    uint32_t res = psion_scan_bishop_white(r);
-#endif
-    if (res & HAND_JUMP) {
-        uint16_t t = (uint16_t)res;
-        if (t == cont)
-            return t;
-        return enter(t, r, cont);
-    }
-    return res;
-}
-
-/* Routine 2E36, rewritten by hand: psion_scan_queen_white(). */
-static uint32_t f_2E36(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_2E36_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_2E36_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_2E36_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    uint32_t res = hand_ ? psion_scan_queen_white(r)
-        : check_handwritten(0x2E36, f_2E36_lifted, psion_scan_queen_white, r, HAND_STOP, 0, 0x1FFF);
-#else
-    uint32_t res = psion_scan_queen_white(r);
-#endif
-    if (res & HAND_JUMP) {
-        uint16_t t = (uint16_t)res;
-        if (t == cont)
-            return t;
-        return enter(t, r, cont);
-    }
-    return res;
-}
-
-/* Routine 2E3B, rewritten by hand: psion_scan_rook_white(). */
-static uint32_t f_2E3B(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_2E3B_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_2E3B_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_2E3B_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    uint32_t res = hand_ ? psion_scan_rook_white(r)
-        : check_handwritten(0x2E3B, f_2E3B_lifted, psion_scan_rook_white, r, HAND_STOP, 0, 0x1FFF);
-#else
-    uint32_t res = psion_scan_rook_white(r);
-#endif
-    if (res & HAND_JUMP) {
-        uint16_t t = (uint16_t)res;
-        if (t == cont)
-            return t;
-        return enter(t, r, cont);
-    }
-    return res;
-}
-
-/* Routine 2F6F, rewritten by hand: psion_scan_bishop_black(). */
-static uint32_t f_2F6F(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_2F6F_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_2F6F_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_2F6F_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    uint32_t res = hand_ ? psion_scan_bishop_black(r)
-        : check_handwritten(0x2F6F, f_2F6F_lifted, psion_scan_bishop_black, r, HAND_STOP, 0, 0x1FFF);
-#else
-    uint32_t res = psion_scan_bishop_black(r);
-#endif
-    if (res & HAND_JUMP) {
-        uint16_t t = (uint16_t)res;
-        if (t == cont)
-            return t;
-        return enter(t, r, cont);
-    }
-    return res;
-}
-
-/* Routine 2F77, rewritten by hand: psion_scan_queen_black(). */
-static uint32_t f_2F77(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_2F77_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_2F77_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_2F77_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    uint32_t res = hand_ ? psion_scan_queen_black(r)
-        : check_handwritten(0x2F77, f_2F77_lifted, psion_scan_queen_black, r, HAND_STOP, 0, 0x1FFF);
-#else
-    uint32_t res = psion_scan_queen_black(r);
-#endif
-    if (res & HAND_JUMP) {
-        uint16_t t = (uint16_t)res;
-        if (t == cont)
-            return t;
-        return enter(t, r, cont);
-    }
-    return res;
-}
-
-/* Routine 2F7C, rewritten by hand: psion_scan_rook_black(). */
-static uint32_t f_2F7C(struct psion_regs *r, uint32_t at, uint16_t cont)
-{
-    if (at)
-        return f_2F7C_lifted(r, at, cont);
-#ifdef PSION_CHECK_HANDWRITTEN
-    if (reference_)
-        return f_2F7C_lifted(r, 0, cont);
-#elif defined(PSION_ACCESS)
-    if (psion_lifted_only)
-        return f_2F7C_lifted(r, 0, cont);
-#endif
-#ifdef PSION_CHECK_HANDWRITTEN
-    uint32_t res = hand_ ? psion_scan_rook_black(r)
-        : check_handwritten(0x2F7C, f_2F7C_lifted, psion_scan_rook_black, r, HAND_STOP, 0, 0x1FFF);
-#else
-    uint32_t res = psion_scan_rook_black(r);
-#endif
-    if (res & HAND_JUMP) {
-        uint16_t t = (uint16_t)res;
-        if (t == cont)
-            return t;
-        return enter(t, r, cont);
-    }
-    return res;
 }
 
 /* Routine 30B0, rewritten by hand: psion_gen_moves(). */

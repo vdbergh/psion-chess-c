@@ -72,12 +72,6 @@ def reg_mask(outs):
 HANDWRITTEN = {
     0x30B0: ("psion_gen_moves", "ret"),
     0x30B4: ("psion_gen_moves_except", "ret"),
-    0x2E2E: ("psion_scan_bishop_white", "jump"),
-    0x2E36: ("psion_scan_queen_white", "jump"),
-    0x2E3B: ("psion_scan_rook_white", "jump"),
-    0x2F6F: ("psion_scan_bishop_black", "jump"),
-    0x2F77: ("psion_scan_queen_black", "jump"),
-    0x2F7C: ("psion_scan_rook_black", "jump"),
     0x2974: ("psion_evaluate", "ret", "bx cx dx si di bp sp"),
     0x1B1D: ("psion_gives_check", "ret"),
     0x1B46: ("psion_attacked", "ret"),

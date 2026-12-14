@@ -44,12 +44,6 @@
  * board's border squares have even parity, pieces odd. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
 
 /* --- 2. The work list --------------------------------------------- */
 
@@ -150,19 +144,14 @@ static void unpin_pawn(uint16_t at, uint16_t table, uint16_t step,
  * is dropped and the other gets step 1. Each piece's row in the table at
  * 077E (by its type) gives its attack table, its steps, its handler and
  * the weight of an attack. */
-static void work_list(struct psion_regs *r)
+static void work_list(struct eval *e)
 {
-    uint16_t item = pop(r);
-    while (item != 0) {
-        uint16_t p = r->sp;
+    while (e->nitems > 0) {
+        uint16_t item = e->items[--e->nitems];
         int dup = 0;
-        for (;;) {
-            uint16_t w = get16(p);
-            p = (uint16_t)(p + 2);
-            if (w == 0)
-                break;
-            if ((w >> 8) == (item >> 8)) {
-                set8((uint16_t)(p - 2), 1);
+        for (int k = e->nitems - 1; k >= 0; k--) {
+            if ((e->items[k] >> 8) == (item >> 8)) {
+                e->items[k] = (uint16_t)((e->items[k] & 0xFF00) | 1);
                 dup = 1;
                 break;
             }
@@ -188,7 +177,6 @@ static void work_list(struct psion_regs *r)
                 psion_fault(handler, "evaluation: unknown item handler");
             }
         }
-        item = pop(r);
     }
 }
 
@@ -196,13 +184,15 @@ static void work_list(struct psion_regs *r)
 
 /* Whether a piece of the list at head (its head, 5A48 or 5A4A) attacks
  * the square at: 1B69. Returns 1 and the attacker's slot (low byte). */
-static int attacked_by(struct psion_regs *r, uint16_t head, uint16_t at, uint8_t *slot)
+static int attacked_by(uint16_t head, uint16_t at, uint8_t *slot)
 {
-    r->ax = head;
-    r->bx = at;
-    psion_lifted_call(0x1B69, 0x2CED, r);
-    *slot = (uint8_t)r->dx;
-    return !r->zf;
+    struct walk w;
+    w.cx = 0;
+    w.di = 0;
+    int found = attacked_by_list(head, at, &w);
+    if (found)
+        *slot = w.slot;
+    return found;
 }
 
 /* The king of the side that has just moved: the score (for the side to
@@ -210,7 +200,7 @@ static int attacked_by(struct psion_regs *r, uint16_t head, uint16_t at, uint8_t
  * attacked at all, and 8 more against it if by more than the sliders'
  * x-rays (the bits 15h of the count) or by more than one piece; else
  * 0708 notes the check and the checking piece's slot. */
-static uint16_t king_safety(struct psion_regs *r, uint16_t score)
+static uint16_t king_safety(uint16_t score)
 {
     uint8_t side = get8(V_SIDE);
     score = (uint16_t)((int16_t)score >> (side & 3));
@@ -221,7 +211,6 @@ static uint16_t king_safety(struct psion_regs *r, uint16_t score)
     uint8_t direct = get8((uint16_t)(king + (white_to_move ? 0x180 : 0x190)));
     uint8_t all = (uint8_t)(get8((uint16_t)(king + (white_to_move ? 0x300 : 0x480))) + direct);
     int sgn = white_to_move ? 1 : -1;
-    r->bx = king;
     if (all == 0)
         return score;
     score = (uint16_t)(score + 2 * sgn);
@@ -234,8 +223,8 @@ static uint16_t king_safety(struct psion_regs *r, uint16_t score)
         set16(0x0708, 0x9001);
         return score;
     }
-    uint8_t slot;
-    attacked_by(r, get16(white_to_move ? 0x5A48 : 0x5A4A), king, &slot);
+    uint8_t slot = 0;           /* a direct attack: there is an attacker */
+    attacked_by(get16(white_to_move ? 0x5A48 : 0x5A4A), king, &slot);
     set16(0x0708, (uint16_t)(0x8000 | slot));
     return score;
 }
@@ -252,7 +241,7 @@ static uint16_t king_safety(struct psion_regs *r, uint16_t score)
  * - empty, the side to move's own pawn: 72 if it can promote safely;
  * - occupied: 72 on conditions of the attack tables.
  * All against the side, or for it (sgn). */
-static uint16_t seventh_rank(struct psion_regs *r, uint16_t score, uint8_t mask,
+static uint16_t seventh_rank(uint16_t score, uint8_t mask,
                              int black, uint8_t side)
 {
     if (mask == 0)
@@ -294,8 +283,7 @@ static uint16_t seventh_rank(struct psion_regs *r, uint16_t score, uint8_t mask,
                         uint16_t pawn = get16(behind);
                         set16(behind, 0);
                         uint8_t slot_found;
-                        r->di = sq;
-                        int attacked = attacked_by(r, get16(black ? 0x5A4A : 0x5A48), sq, &slot_found);
+                        int attacked = attacked_by(get16(black ? 0x5A4A : 0x5A48), sq, &slot_found);
                         set16(behind, pawn);
                         if (!attacked)
                             score = (uint16_t)(score + sgn * 0x20);
@@ -329,7 +317,7 @@ static uint16_t seventh_rank(struct psion_regs *r, uint16_t score, uint8_t mask,
  * 5A52..: for each of the 5 groups, the sides' pawns), through the tables
  * at 6A00..6D00. The result is kept at 5A60 while the pawns do not change
  * (5A61 clear); the score gets it, and the material balance (5A42). */
-static uint16_t pawn_structure(struct psion_regs *r, uint16_t score)
+static uint16_t pawn_structure(uint16_t score)
 {
     uint8_t side = get8(V_SIDE);
     if (side & 0x80)
@@ -343,8 +331,8 @@ static uint16_t pawn_structure(struct psion_regs *r, uint16_t score)
              * (5A5D). */
             uint8_t black7 = get8(0x5A52), white7 = get8(0x5A5D);
             if (black7 | white7) {
-                score = seventh_rank(r, score, white7, 0, side);
-                score = seventh_rank(r, score, black7, 1, side);
+                score = seventh_rank(score, white7, 0, side);
+                score = seventh_rank(score, black7, 1, side);
             } else {
                 set8(0x5A61, 0);
             }
@@ -521,10 +509,11 @@ static uint16_t exchanges(uint16_t score, int black)
 /* 2C4A..2CDD: the score for the side to move (DI), from the score so far
  * (BP), less twice the largest threat to the side to move and once the
  * second, plus the opponent's threats' share; and the flags for the move
- * in its entry in the move list (the entry pushed by 2974). The outputs
- * the search reads: BP, DI, CX (the score before the threats), SI (the
- * entry), BX (704C + the ply) and DX (the bound below it). */
-static uint32_t score(struct psion_regs *r, uint16_t bp)
+ * in its entry in the move list. The results (struct eval), Lang's
+ * registers for the search: BP the score, DI the score with the
+ * threats, CX the score before them, BX 704C + the ply and DX the bound
+ * below it. */
+static void score(struct eval *e, uint16_t bp)
 {
     uint16_t mine = get16(0x0702), theirs = get16(0x0704);
     uint16_t flags = get16(0x0708);
@@ -572,28 +561,24 @@ last_move:
     if (get8(V_LAST_MOVE + 2) & 0x10)
         entry_flags &= 0xDFFF;
 done:
-    r->bp = bp;
-    r->di = di;
-    r->cx = before;
-    r->si = pop(r);
-    set8((uint16_t)(r->si + 2), (uint8_t)entry_flags);
-    set8((uint16_t)(r->si + 3), (uint8_t)(get8((uint16_t)(r->si + 3)) | entry_flags >> 8));
-    r->bx = (uint16_t)(0x704C + get16(0x7076));
-    r->dx = get16((uint16_t)(r->bx - 2));
-    return HAND_RET;
+    e->score = bp;
+    e->threats = di;
+    e->before = before;
+    set8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
+    set8((uint16_t)(e->entry + 3), (uint8_t)(get8((uint16_t)(e->entry + 3)) | entry_flags >> 8));
+    e->bound_at = (uint16_t)(0x704C + get16(0x7076));
+    e->bound = get16((uint16_t)(e->bound_at - 2));
 }
 
 /* 2A3B: the black king's handler, which finishes the evaluation. */
-uint32_t psion_eval_finish(struct psion_regs *r)
+void eval_finish(struct eval *e)
 {
-    if (r->df)
-        psion_fault(0x2A3B, "evaluation with the direction flag set");
-    uint16_t score_so_far = king_safety(r, r->bp);
-    work_list(r);
-    score_so_far = pawn_structure(r, score_so_far);
+    uint16_t score_so_far = king_safety(e->score);
+    work_list(e);
+    score_so_far = pawn_structure(score_so_far);
     score_so_far = exchanges(score_so_far, 0);
     /* 2B50: the other side. */
     set8(0x0708, (uint8_t)(get8(0x0708) ^ 0x10));
     score_so_far = exchanges((uint16_t)-score_so_far, 1);
-    return score(r, score_so_far);
+    score(e, score_so_far);
 }
