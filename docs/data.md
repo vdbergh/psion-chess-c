@@ -486,7 +486,11 @@ The steps:
    - the set-up's counts at `7050`..`7059` (`struct counts`, `COUNTS`),
      a second view of bytes that also hold the bounds (`BOUND`), as in
      Lang's code. Accesses of another size than the field's stay with
-     the accessors (9 places). The views are in
+     the accessors (9 places).
+   - the evaluation's tables (`6100`..`66FF`, `6800`..`6DFF`): a byte
+     view (`EVAL_TABLES`, with `eval8()`, `eval16()` and their setters),
+     still addressed by Lang's addresses: the 42 lines that reach them
+     (found with the map's tracer, each touching nothing else). The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
    offset; `engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` rewrites the accessors' calls on a structure's

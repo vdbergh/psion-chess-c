@@ -300,7 +300,7 @@ static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
 static uint16_t value_at(uint16_t e, uint8_t sq)
 {
     uint16_t table = data16((uint16_t)(e + 6));
-    return get16((uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
+    return eval16((uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
 }
 
 static uint16_t swap_bytes(uint16_t w) { return (uint16_t)(w << 8 | w >> 8); }
@@ -403,7 +403,7 @@ move_piece: {
             if (head < get16(end))
                 set16(end, head);
             set8(sq_at, newcode);
-            add_balance(get16((uint16_t)(data16(ne) + (uint8_t)sq_at)));
+            add_balance(eval16((uint16_t)(data16(ne) + (uint8_t)sq_at)));
             set16((uint16_t)(head + 0x60), data16((uint16_t)(ne - 2)));
             set16((uint16_t)(head + 0x20), data16((uint16_t)(ne - 4)));
             set16(head, data16((uint16_t)(ne - 6)));

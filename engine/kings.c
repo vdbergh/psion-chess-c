@@ -41,7 +41,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static void add8(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
+static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v)); }
 
 static int pawn_at(uint16_t sq) { return (get8(sq) & 0x28) == 0x28; }
 

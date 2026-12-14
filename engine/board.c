@@ -74,7 +74,7 @@ static int put_pieces(uint8_t kind, struct lists *l)
         uint16_t attacks = data16((uint16_t)(entry + 4));
         set16((uint16_t)(slot + 0x60), attacks);
         /* The piece's value on its square, from the kind's table. */
-        uint16_t value = get16((uint16_t)((where & 0xFF) + data16((uint16_t)(entry + 6))));
+        uint16_t value = eval16((uint16_t)((where & 0xFF) + data16((uint16_t)(entry + 6))));
         if (!value)
             return 0;
         l->material = (uint16_t)(l->material + value);

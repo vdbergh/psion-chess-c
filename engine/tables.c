@@ -41,7 +41,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static void add8(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
+static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v)); }
 
 /* 3648: eight rows of eight words v and eight of -v at *at, v first
  * moved by the style (by v/16, at most 10). Returns v as moved; dx the
@@ -61,9 +61,9 @@ static uint16_t value_rows(uint16_t *at, uint16_t v, uint16_t *dx)
     }
     for (int row = 0; row < 8; row++) {
         for (int k = 0; k < 8; k++, *at = (uint16_t)(*at + 2))
-            set16(*at, v);
+            set_eval16(*at, v);
         for (int k = 0; k < 8; k++, *at = (uint16_t)(*at + 2))
-            set16(*at, neg);
+            set_eval16(*at, neg);
     }
     *dx = neg;
     return v;
@@ -81,8 +81,8 @@ static uint16_t piece_values(uint16_t *dx)
     STATE->king_white = 0;
     STATE->king_black = 0;
     for (int k = 0; k < 16; k++) {
-        set16((uint16_t)(0x6200 + 2 * k), 0);
-        set16((uint16_t)(0x62E0 + 2 * k), 0);
+        set_eval16((uint16_t)(0x6200 + 2 * k), 0);
+        set_eval16((uint16_t)(0x62E0 + 2 * k), 0);
     }
     return si;
 }
@@ -124,8 +124,8 @@ void setup_piece_table(uint16_t rows, uint16_t ranks, uint16_t table, uint8_t ba
         uint8_t rank = (uint8_t)(data8((uint16_t)(ranks + k)) + dl);
         for (int j = 0; j < 8; j++) {
             uint8_t v = (uint8_t)(data8((uint16_t)(rows + j)) + rank);
-            set8((uint16_t)(table + 0x20 * k + 2 * j), v);
-            set8((uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + dh));
+            set_eval8((uint16_t)(table + 0x20 * k + 2 * j), v);
+            set_eval8((uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + dh));
         }
     }
 }
@@ -234,8 +234,8 @@ static void square_table(uint16_t rows)
     for (int k = 0; k < 8; k++) {
         uint16_t v = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(rows + k));
         for (int j = 0; j < 8; j++) {
-            set16((uint16_t)(0x6200 + 0x20 * k + 2 * j), v);
-            set16((uint16_t)(0x62F0 - 0x20 * k + 2 * j), (uint16_t)-v);
+            set_eval16((uint16_t)(0x6200 + 0x20 * k + 2 * j), v);
+            set_eval16((uint16_t)(0x62F0 - 0x20 * k + 2 * j), (uint16_t)-v);
         }
     }
 }

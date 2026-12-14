@@ -343,16 +343,16 @@ static uint16_t pawn_structure(uint16_t score)
             uint8_t acc_and = a, acc_or = a, isol = 0xFF, both = black7;
             lo_mask = black7;
             for (int i = 0; i < 5; i++) {
-                isol &= get8((uint16_t)(0x6D00 + a));
+                isol &= eval8((uint16_t)(0x6D00 + a));
                 a = get8(p);
                 lo_mask |= a;
-                acc_and &= get8((uint16_t)(0x6D00 + a));
+                acc_and &= eval8((uint16_t)(0x6D00 + a));
                 both |= (uint8_t)(get8(p++) & isol);
                 a = get8(p++);
                 acc_and |= a;
                 acc_or |= a;
             }
-            value = (uint8_t)(get8((uint16_t)(0x6C00 + both)) - get8((uint16_t)(0x6C00 + acc_and)));
+            value = (uint8_t)(eval8((uint16_t)(0x6C00 + both)) - eval8((uint16_t)(0x6C00 + acc_and)));
             hi_mask = acc_or;
         } else {
             /* 2AE7: no pawn can promote soon: the masks or'ed. */
@@ -364,7 +364,7 @@ static uint16_t pawn_structure(uint16_t score)
             value = 0;
         }
         /* 2AFA */
-        value = (uint8_t)(value + get8((uint16_t)(0x6B00 + lo_mask)) - get8((uint16_t)(0x6A00 + hi_mask)));
+        value = (uint8_t)(value + eval8((uint16_t)(0x6B00 + lo_mask)) - eval8((uint16_t)(0x6A00 + hi_mask)));
         set8(0x5A60, value);
     }
     score = (uint16_t)(score + (int16_t)(int8_t)value);
@@ -396,13 +396,13 @@ static int exchange(uint8_t value, uint16_t attackers, uint16_t defenders,
     }
     /* The least attacker takes. */
     { uint8_t t = att; att = piece; piece = t; }
-    gain = (uint8_t)(gain - get8((uint16_t)(0x6800 + piece)));
+    gain = (uint8_t)(gain - eval8((uint16_t)(0x6800 + piece)));
     if (gain & 0x80)
         goto next_attacker;
 lower_floor:
     floor = gain;
 next_attacker:
-    piece = get8((uint16_t)(0x6900 + piece));
+    piece = eval8((uint16_t)(0x6900 + piece));
     if (piece == 0) {
         piece = att2;
         if (piece == 0)
@@ -412,13 +412,13 @@ next_attacker:
     *score = (uint16_t)(*score - 1);
     /* The least defender takes back. */
     { uint8_t t = att; att = piece; piece = t; }
-    gain = (uint8_t)(gain + get8((uint16_t)(0x6800 + piece)));
+    gain = (uint8_t)(gain + eval8((uint16_t)(0x6800 + piece)));
     if ((uint8_t)(gain - best) & 0x80) {
         if ((uint8_t)(gain - floor) & 0x80)
             goto settled;
         best = gain;
     }
-    piece = get8((uint16_t)(0x6900 + piece));
+    piece = eval8((uint16_t)(0x6900 + piece));
     if (piece == 0) {
         piece = def2;
         if (piece == 0) {
@@ -430,7 +430,7 @@ next_attacker:
     }
     /* The next attacker takes again. */
     { uint8_t t = att; att = piece; piece = t; }
-    gain = (uint8_t)(gain - get8((uint16_t)(0x6800 + piece)));
+    gain = (uint8_t)(gain - eval8((uint16_t)(0x6800 + piece)));
     if ((uint8_t)(gain - floor) & 0x80)
         goto next_attacker;
     if ((uint8_t)(gain - best) & 0x80)

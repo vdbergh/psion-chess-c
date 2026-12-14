@@ -43,7 +43,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static void add8(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
+static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v)); }
 
 /* A piece other than a pawn, or the edge. */
 static int piece(uint8_t code) { return code != 0 && psion_parity[code]; }
@@ -103,9 +103,9 @@ void setup_pawn_neighbours(uint16_t sq, int black)
     if (!piece(get8((uint16_t)(sq - 2)))) {
         add8((uint16_t)(own + sq - 2), v);
         add8((uint16_t)(side + sq - 2), v);
-        if (get8((uint16_t)(side + sq + 0x1E)))
+        if (eval8((uint16_t)(side + sq + 0x1E)))
             add8((uint16_t)(side + sq + 0x1E), v);
-        if (get8((uint16_t)(side + sq - 0x22)))
+        if (eval8((uint16_t)(side + sq - 0x22)))
             add8((uint16_t)(side + sq - 0x22), v);
         if (piece(get8((uint16_t)(sq + 2))))
             return;
@@ -113,9 +113,9 @@ void setup_pawn_neighbours(uint16_t sq, int black)
     /* 3DE6 */
     add8((uint16_t)(own + sq + 2), v);
     add8((uint16_t)(side + sq + 2), v);
-    if (get8((uint16_t)(side + sq + 0x22)))
+    if (eval8((uint16_t)(side + sq + 0x22)))
         add8((uint16_t)(side + sq + 0x22), v);
-    if (get8((uint16_t)(side + sq - 0x1E)))
+    if (eval8((uint16_t)(side + sq - 0x1E)))
         add8((uint16_t)(side + sq - 0x1E), v);
 }
 
@@ -211,12 +211,12 @@ void setup_passed_pawn(uint16_t sq, int black)
         if (get8((uint16_t)(sq + 0x40)) != 0xFF) {
             if (get8((uint16_t)(sq + 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x702), 1);
-                if (get8((uint16_t)(sq + 0x6E2)))
+                if (eval8((uint16_t)(sq + 0x6E2)))
                     add8((uint16_t)(sq + 0x6E2), 2);
             }
             if (get8((uint16_t)(sq - 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x6FE), 1);
-                if (get8((uint16_t)(sq + 0x6DE)))
+                if (eval8((uint16_t)(sq + 0x6DE)))
                     add8((uint16_t)(sq + 0x6DE), 2);
             }
         }
@@ -225,12 +225,12 @@ void setup_passed_pawn(uint16_t sq, int black)
         if (get8((uint16_t)(sq - 0x40)) != 0xFF) {
             if (get8((uint16_t)(sq + 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x712), (uint8_t)-1);
-                if (get8((uint16_t)(sq + 0x732)))
+                if (eval8((uint16_t)(sq + 0x732)))
                     add8((uint16_t)(sq + 0x732), (uint8_t)-2);
             }
             if (get8((uint16_t)(sq - 2)) != 0xFF) {
                 add8((uint16_t)(sq + 0x70E), (uint8_t)-1);
-                if (get8((uint16_t)(sq + 0x72E)))
+                if (eval8((uint16_t)(sq + 0x72E)))
                     add8((uint16_t)(sq + 0x72E), (uint8_t)-2);
             }
         }
@@ -330,7 +330,7 @@ static void file_groups(uint16_t table, uint16_t values, uint16_t gaps)
         }
 #undef SHIFT
 done:
-        set8((uint16_t)(table + c), (sum & 0x80) ? 0 : sum);
+        set_eval8((uint16_t)(table + c), (sum & 0x80) ? 0 : sum);
     }
 }
 
@@ -359,7 +359,7 @@ void setup_file_tables_at(uint8_t first, uint16_t white, uint16_t black, uint16_
             if (!bits)
                 break;
         }
-        set8((uint16_t)(0x6C00 + c), sum);
+        set_eval8((uint16_t)(0x6C00 + c), sum);
     }
     file_groups(0x6B00, white, gaps);
     file_groups(0x6A00, black, gaps);

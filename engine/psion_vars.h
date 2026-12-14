@@ -203,6 +203,33 @@ VIEW_CHECK(struct counts, style, 0x7054, 0x7050);
 VIEW_CHECK(struct counts, kinds, 0x7059, 0x7050);
 #define COUNTS VIEW(struct counts, 0x7050)
 
+/* The evaluation's tables (DS:6100..6DFF): built before each search, or
+ * at the start of a game. 6100..66FF are 0x88 tables of words (a row of
+ * 20h bytes a rank: the pieces' at 6100, 6300, 6400, 6500, the squares'
+ * at 6200, the kings' at 6600); 6800..6DFF bytes by rank and file
+ * (6800, 6900), by a byte of eight files' bits (6A00..6CFF) and whether
+ * a byte is a square (6D00). The engine addresses them as Lang does, by
+ * his addresses (a table's base and a square's offset); these are their
+ * accesses, through a byte view, so that the tables can leave the
+ * segment by changing EVAL_TABLES alone. (6700..67FF, the piece lists,
+ * are the position's.) */
+#define EVAL_TABLES VIEW(uint8_t, 0x6100)
+static inline uint8_t *eval_at(uint16_t a)
+{
+    return EVAL_TABLES + (uint16_t)(a - 0x6100);
+}
+static inline uint8_t eval8(uint16_t a) { return *eval_at(a); }
+static inline uint16_t eval16(uint16_t a)
+{
+    return (uint16_t)(eval8(a) | eval8((uint16_t)(a + 1)) << 8);
+}
+static inline void set_eval8(uint16_t a, uint8_t v) { *eval_at(a) = v; }
+static inline void set_eval16(uint16_t a, uint16_t v)
+{
+    set_eval8(a, (uint8_t)v);
+    set_eval8((uint16_t)(a + 1), (uint8_t)(v >> 8));
+}
+
 /* A word in a view (the segment is a byte array). */
 typedef uint16_t __attribute__((may_alias)) view_word;
 

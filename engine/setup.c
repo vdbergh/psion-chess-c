@@ -36,7 +36,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static void add8(uint16_t a, uint8_t v) { set8(a, (uint8_t)(get8(a) + v)); }
+static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v)); }
 
 /* 3679..36FC: the material of the position. Returns the material (the
  * sum of the values by the table at 0846, a minor piece 3), and in
@@ -298,8 +298,8 @@ static void ending(uint8_t material)
             uint8_t quarter = (uint8_t)(v >> 2);
             uint8_t w = (bal & 0x80) ? quarter : v;     /* 6600 */
             uint8_t b = (bal & 0x80) ? v : quarter;     /* 6610 */
-            set8((uint16_t)(0x6600 + 0x20 * k + 2 * j), (uint8_t)(w + 0x64));
-            set8((uint16_t)(0x6610 + 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(b + 0x64));
+            set_eval8((uint16_t)(0x6600 + 0x20 * k + 2 * j), (uint8_t)(w + 0x64));
+            set_eval8((uint16_t)(0x6610 + 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(b + 0x64));
         }
     }
     /* 3CD8: the losing king's square: 4 more (or 4 less when negative)
@@ -308,10 +308,10 @@ static void ending(uint8_t material)
     if (king & 0x08)
         off = (uint8_t)(off + 6);
     uint16_t a = (uint16_t)(table + off);
-    uint16_t w = (uint16_t)(get16(a) + 4);
-    set16(a, w);
+    uint16_t w = (uint16_t)(eval16(a) + 4);
+    set_eval16(a, w);
     if (w & 0x8000)
-        set16(a, (uint16_t)(w - 8));
+        set_eval16(a, (uint16_t)(w - 8));
     /* 3CF6 */
     if (material != 6)
         return;

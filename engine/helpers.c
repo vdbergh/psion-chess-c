@@ -175,7 +175,7 @@ uint32_t psion_square_tables(struct psion_regs *r)
         set_hi(&r->ax, ah);
         al = (uint8_t)~(al | bl | ah);
         set_lo(&r->ax, al);
-        WB(r->di, al);
+        set_eval8(r->di, al);
         r->di = (uint16_t)(r->di + step(r));
         bl = (uint8_t)(bl + 1);
         set_lo(&r->bx, bl);
@@ -197,11 +197,11 @@ uint32_t psion_square_tables(struct psion_regs *r)
         }
         al = data8(r->si);
         r->si = (uint16_t)(r->si + step(r));
-        WB(r->bx + 0x100, (uint8_t)(bl - al));
+        set_eval8(r->bx + 0x100, (uint8_t)(bl - al));
         al = data8(r->si);
         r->si = (uint16_t)(r->si + step(r));
         set_lo(&r->ax, al);
-        WB(r->bx, al);
+        set_eval8(r->bx, al);
     }
 }
 
