@@ -126,7 +126,7 @@ uint32_t psion_clear_copy_square(struct psion_regs *r)
     call(r, 0x0D4C, psion_square_64);
     r->bx = 0x5A00;
     set_lo(&r->bx, add8(r, lo(r->bx), lo(r->ax)));
-    WB(r->bx, 0);
+    set_mem8(r->bx, 0);
     return HAND_RET;
 }
 
@@ -212,7 +212,7 @@ uint32_t psion_copy_board(struct psion_regs *r)
     r->si = 0x5B00;
     for (r->cx = 8; r->cx != 0; r->cx = (uint16_t)(r->cx - 1)) {
         for (int i = 0; i < 8; i++) {
-            WB(r->di, pos8(r->si));
+            set_mem8(r->di, pos8(r->si));
             r->si = (uint16_t)(r->si + step(r) + 1);
             r->di = (uint16_t)(r->di + step(r));
         }

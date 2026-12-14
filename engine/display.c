@@ -50,7 +50,7 @@ void show_board(void)
         VARS->clock_on = 0;
         VARS->clock_on = 0xFF;
     }
-    set8(0x0357, 0);
+    set_mem8(0x0357, 0);
 }
 
 void show_line(uint16_t score)
@@ -74,8 +74,8 @@ void show_search_line(void)
 static void clear_text_line(void)
 {
     for (unsigned k = 0; k < 0x40; k++)
-        set8((uint16_t)(0x039B + k), ' ');
-    set8(0x71A3, 0);
+        set_mem8((uint16_t)(0x039B + k), ' ');
+    set_mem8(0x71A3, 0);
 }
 
 void clear_text(void)
@@ -91,7 +91,7 @@ void clear_line(void)
 
 void show_message(uint8_t m)
 {
-    set8(0x71A3, 3);
+    set_mem8(0x71A3, 3);
     message(m);
 }
 

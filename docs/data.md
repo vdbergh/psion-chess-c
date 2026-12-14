@@ -559,12 +559,15 @@ The steps:
    image is loaded, `psion_views_store()` before a dump), and the
    machine's accessors fault on the old places (`psion_moved`). The
    deterministic check gives identical output, makes and dumps; the
-   program is no slower. What is left in the segment: the constants
-   Lang's code reads from it (the tables from `engine/data.c` are read
-   from there already), the search's scratch (`0700`..`0709`,
-   `03E0`..`0407`, `06FC`..`06FF`), the root moves' table
-   (`6E00`..`6FF7`), the game's board and start position (`5A00`,
-   `7216`), the display's state and the texts.
+   program is no slower. Then the rest of the engine's data
+   (2026-12-14): the game's board and start position, the root moves'
+   table, the search's scratch (`03DC`..`0407`, `06FC`..`0709`), the
+   book's choice (`2640`) and the display's state, reached through
+   `mem8()` and its kin (`psion_place()`). Left in the segment:
+   Psion's interface data, which its start-up patches into the image
+   (the piece letters, the key tables at `0682`, the texts at `4038`),
+   the constant tables the engine still reads with the accessors
+   (`0834`..`0875`), and the game loop's simulated stack (`9468`..).
 
    **The shared memory separated** (2026-12-14), in the UCI program
    (the compared builds keep Lang's sharing, which his code has):

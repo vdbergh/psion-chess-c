@@ -39,9 +39,9 @@ static uint16_t keep_line_at(uint16_t entry)
     uint16_t w = var16(0x70B4);
     if (w == 0)
         return (uint16_t)(at + 0x0C);
-    set16(at, w);
+    set_mem16(at, w);
     for (int k = 1; k < 5; k++)
-        set16((uint16_t)(at + 2 * k), var16((uint16_t)(0x70B4 + 2 * k)));
+        set_mem16((uint16_t)(at + 2 * k), var16((uint16_t)(0x70B4 + 2 * k)));
     return (uint16_t)(at + 0x0C);
 }
 
@@ -56,7 +56,7 @@ void keep_line(uint16_t entry)
 static void copy_line(uint16_t at)
 {
     for (int k = 0; k < 5; k++) {
-        uint16_t w = get16((uint16_t)(at + 2 * k));
+        uint16_t w = mem16((uint16_t)(at + 2 * k));
         if (w == 0)
             return;
         KILLER(4 + 2 * k) = w;     /* ply 2 + k */
@@ -90,12 +90,12 @@ int best_first(uint16_t entry)
             /* Their lines one place on too (backwards). */
             uint16_t src = (uint16_t)(0x6DFE + 2 * words);
             for (uint16_t k = 0; k < words; k++)
-                set16((uint16_t)(src + 0x0C - 2 * k), get16((uint16_t)(src - 2 * k)));
+                set_mem16((uint16_t)(src + 0x0C - 2 * k), mem16((uint16_t)(src - 2 * k)));
         }
         /* The best line first. */
         set_var16(0x70B4, 0);
         for (int k = 0; k < 6; k++)
-            set16((uint16_t)(0x6E00 + 2 * k), var16((uint16_t)(0x70A2 + 2 * k)));
+            set_mem16((uint16_t)(0x6E00 + 2 * k), var16((uint16_t)(0x70A2 + 2 * k)));
         return 0;
     }
     /* 11F8: find the end of the list, then move the entries one place

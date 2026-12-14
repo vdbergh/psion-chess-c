@@ -69,7 +69,7 @@ static void add(struct gen *g, uint16_t info, uint16_t move)
  * quiet move is checked only against the first (as in Lang's code). */
 static int wanted(struct gen *g, uint16_t move)
 {
-    return move != g->skip1 && move != RW(0x06FC);
+    return move != g->skip1 && move != mem16(0x06FC);
 }
 
 /* A call from code that runs on the move list's stack: the return
@@ -348,7 +348,7 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
 {
     struct gen g;
     g.skip1 = skip1;
-    WW(0x06FC, skip2);
+    set_mem16(0x06FC, skip2);
 
     /* The ply's base, and SP pointed at it (the old SP, after a push of
      * where the next ply's base goes, kept at 6FE). */
@@ -358,7 +358,7 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
     /* (Lang's SP has the return address on top; ours does not.) */
     uint16_t sp = (uint16_t)(stack - 4);
     WW(sp, slot);
-    WW(0x06FE, sp);
+    set_mem16(0x06FE, sp);
     g.list = base;
 
     /* The side to move (bit 7 of 5A72: black), and its piece list. */
@@ -440,7 +440,7 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
     push(&g, cx);
     push(&g, cx);
     uint16_t end = g.list;
-    sp = RW(0x06FE);
+    sp = mem16(0x06FE);
     uint16_t di = RW(sp);
     sp = (uint16_t)(sp + 2);
     set_var16(di, end);

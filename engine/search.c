@@ -48,7 +48,7 @@ static void put16(uint16_t a, uint16_t v)
     if (a >= 0x7B00)
         set_ml16(a, v);
     else
-        WW(a, v);
+        set_mem16(a, v);
 }
 
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
@@ -113,35 +113,35 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
         uint16_t to;
         if (end == SUB_LIST_END) {
             to = (uint16_t)(end - 4);
-            if (score <= RW(to))
+            if (score <= mem16(to))
                 continue;
         } else {
             to = end;
             end = (uint16_t)(end + 4);
         }
         /* 0DE7: the worse ones down */
-        while (score > RW(to - 4)) {
-            WW(to, RW(to - 4));
-            WW(to + 2, RW(to - 2));
+        while (score > mem16(to - 4)) {
+            set_mem16(to, mem16(to - 4));
+            set_mem16(to + 2, mem16(to - 2));
             to = (uint16_t)(to - 4);
         }
-        WW(to, score);
-        WW(to + 2, at);
+        set_mem16(to, score);
+        set_mem16(to + 2, at);
     }
     /* 0E07: the end of the move list */
     if (end == SUB_LIST) {
         *best = 0;                      /* 0E80: none went deeper */
         return SUB_DONE;
     }
-    *best = RW(SUB_LIST);
+    *best = mem16(SUB_LIST);
     /* 0E17: the sorted list's moves in place of their scores and
      * entries, each marked 1 in the move list. */
     uint16_t sorted = SUB_LIST;
     int n = 0;
     while (n < SUB_MOVES && sorted != end) {
-        uint16_t e = RW(sorted + 2);
-        WW(sorted, ml16(e));
-        WW(sorted + 2, ml16(e + 2));
+        uint16_t e = mem16(sorted + 2);
+        set_mem16(sorted, ml16(e));
+        set_mem16(sorted + 2, ml16(e + 2));
         set_ml16(e, 1);
         sorted = (uint16_t)(sorted + 4);
         n++;
@@ -182,8 +182,8 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
     put16(to, 0);
     put16((uint16_t)(to + 2), 0);
     for (int k = 0; k < SUB_MOVES; k++) {
-        set_ml16(list - 4 - 4 * k, RW(SUB_LIST + 4 * k));
-        set_ml16(list - 2 - 4 * k, RW(SUB_LIST + 2 + 4 * k));
+        set_ml16(list - 4 - 4 * k, mem16(SUB_LIST + 4 * k));
+        set_ml16(list - 2 - 4 * k, mem16(SUB_LIST + 2 + 4 * k));
     }
     return SUB_DONE;
 }
@@ -912,8 +912,8 @@ L_1041:
     /* The root moves' table at 6E00 (for each move: its word, a 0, then
      * 8 bytes; 2Ah moves), from the list down. */
     for (unsigned k = 0; k < 0x2A; k++) {
-        set16((uint16_t)(0x6E00 + 12 * k), ml16((uint16_t)(root - 4 * k)));
-        set16((uint16_t)(0x6E02 + 12 * k), 0);
+        set_mem16((uint16_t)(0x6E00 + 12 * k), ml16((uint16_t)(root - 4 * k)));
+        set_mem16((uint16_t)(0x6E02 + 12 * k), 0);
     }
     psion_time_for_move(root);
 L_107E:

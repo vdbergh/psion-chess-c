@@ -75,7 +75,9 @@
 extern uint8_t psion_o_posv[], psion_o_state[], psion_o_routines[],
     psion_o_board[], psion_o_tables[], psion_o_pieces[], psion_o_search[],
     psion_o_game[], psion_o_history[], psion_o_lists[], psion_o_book_path[],
-    psion_o_bounds[];
+    psion_o_bounds[], psion_o_display[], psion_o_text[], psion_o_sorted[],
+    psion_o_scratch[], psion_o_book_choice[], psion_o_game_board[],
+    psion_o_roots[], psion_o_line_in_use[], psion_o_start_position[];
 #define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
 #define BOARD_PLACE(a) PLACE(psion_o_board, 0x5ABA, a)   /* 5ABA..60FF */
 #define LISTS_PLACE(a) PLACE(psion_o_lists, 0x7B00, a)   /* 7B00..9077 */
@@ -91,6 +93,16 @@ static inline uint8_t *psion_place(uint16_t a)
     if (IN(a, 0x5A42, 0x5A61)) return PLACE(psion_o_posv, 0x5A42, a);
     if (IN(a, 0x7256, 0x7269)) return PLACE(psion_o_game, 0x7256, a);
     if (IN(a, 0x7272, 0x7AFF)) return PLACE(psion_o_history, 0x7272, a);
+    if (IN(a, 0x0700, 0x0709)) return PLACE(psion_o_scratch, 0x06FC, a);
+    if (IN(a, 0x03DC, 0x0407)) return PLACE(psion_o_sorted, 0x03DC, a);
+    if (IN(a, 0x06FC, 0x06FF)) return PLACE(psion_o_scratch, 0x06FC, a);
+    if (IN(a, 0x5A00, 0x5A41)) return PLACE(psion_o_game_board, 0x5A00, a);
+    if (IN(a, 0x6E00, 0x6FFB)) return PLACE(psion_o_roots, 0x6E00, a);
+    if (IN(a, 0x7216, 0x7255)) return PLACE(psion_o_start_position, 0x7216, a);
+    if (IN(a, 0x2640, 0x2643)) return PLACE(psion_o_book_choice, 0x2640, a);
+    if (IN(a, 0x0352, 0x0357)) return PLACE(psion_o_display, 0x0352, a);
+    if (IN(a, 0x039B, 0x03DA)) return PLACE(psion_o_text, 0x039B, a);
+    if (IN(a, 0x71A3, 0x71A3)) return PLACE(psion_o_line_in_use, 0x71A3, a);
     psion_fault(a, "not an address of the engine's structures");
     return psion_mem + a;
 }
@@ -584,6 +596,22 @@ static inline void set_bound16(uint16_t a, uint16_t v)
 {
     *bound_at(a) = (uint8_t)v;
     *bound_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+}
+
+/* Any of the engine's structures by Lang's address (psion_place()), for
+ * the code that still computes his addresses outside a view: the game's
+ * board and start position, the root moves' table, the search's scratch,
+ * the display's state. */
+static inline uint8_t mem8(uint16_t a) { return *psion_place(a); }
+static inline uint16_t mem16(uint16_t a)
+{
+    return (uint16_t)(*psion_place(a) | *psion_place((uint16_t)(a + 1)) << 8);
+}
+static inline void set_mem8(uint16_t a, uint8_t v) { *psion_place(a) = v; }
+static inline void set_mem16(uint16_t a, uint16_t v)
+{
+    *psion_place(a) = (uint8_t)v;
+    *psion_place((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
 #endif

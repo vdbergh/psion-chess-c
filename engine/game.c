@@ -161,7 +161,7 @@ static int game_over_wait(void)
  * flags are those of the last comparison. */
 static int key_at_once(void)
 {
-    if (RB(0x71A3)) {
+    if (mem8(0x71A3)) {
         push(g.ax);
         clear_text();
         g.ax = pop();
@@ -183,7 +183,7 @@ static int key_at_once(void)
             set_hist16(0x7276, g.ax);
         VARS->replay = (uint8_t)(al());
         g.ax++;
-        WB(0x0357, al());
+        set_mem8(0x0357, al());
         return 1;
     }
     if (k == RB(0x4039)) {
@@ -252,10 +252,10 @@ static enum input promotion_prompt(void)
     call(0x0D80, 0x0724);
     set_ah(0);
     g.di = (uint16_t)(g.di + g.ax);
-    set_al(RB(g.di));
-    set_ah(RB(g.bx));
+    set_al(mem8(g.di));
+    set_ah(mem8(g.bx));
     set_al((uint8_t)((al() & 0x80) | 0x08));
-    WB(g.bx, al());
+    set_mem8(g.bx, al());
     push(g.bx);
     push(g.ax);
     show_board();
@@ -277,7 +277,7 @@ static enum input enter(void)
     }
     if (STATE->mode)
         return none();
-    set_al(RB(0x0352));
+    set_al(mem8(0x0352));
     if (al() & 0xC0)
         return none();
     call(0x0D74, 0x05B0);
@@ -367,7 +367,7 @@ static enum input input(uint8_t key)
             }
             if (al() == (uint8_t)g.bx) {
                 push(g.ax);
-                set_al(RB(0x0352));
+                set_al(mem8(0x0352));
                 if (al() & 0xC0) {
                     g.ax = pop();
                     in = none();
@@ -481,7 +481,7 @@ static enum label setup_clear(void)
     g.di = 0x5A00;
     g.ax = 0;
     for (g.cx = 0x20; g.cx; g.cx--) {
-        WW(g.di, 0);
+        set_mem16(g.di, 0);
         g.di = (uint16_t)(g.di + 2);
     }
     return setup_changed();
@@ -525,7 +525,7 @@ static enum label setup_piece(void)
     set_al((uint8_t)((uint8_t)(s & 0x38) + ah()));
     g.bx = 0x5A00;
     set_bl((uint8_t)(g.bx + al()));
-    WB(g.bx, (uint8_t)g.dx);
+    set_mem8(g.bx, (uint8_t)g.dx);
     return setup_changed();
 }
 
@@ -610,7 +610,7 @@ static enum label take_back(void)
     g.di = 0x5A00;
     g.si = 0x7216;
     for (g.cx = 0x20; g.cx; g.cx--) {
-        WW(g.di, RW(g.si));
+        set_mem16(g.di, mem16(g.si));
         g.di = (uint16_t)(g.di + 2);
         g.si = (uint16_t)(g.si + 2);
     }
@@ -1025,7 +1025,7 @@ static int key(uint8_t k)
         g.dx = pop();
         g.dx = pop();
         g.bx = pop();
-        WB(g.bx, (uint8_t)(g.dx >> 8));
+        set_mem8(g.bx, (uint8_t)(g.dx >> 8));
         set_search_time(pop());
         g.dx = pop();
         g.di = 0x035F;
@@ -1100,7 +1100,7 @@ int psion_game_enter(int square)
 {
     if (state != PSION_GAME_INPUT)
         return state;
-    WB(0x0352, square);
+    set_mem8(0x0352, square);
     return key(KEY_ENTER);
 }
 
@@ -1108,7 +1108,7 @@ int psion_game_setup_put(int square, uint8_t piece)
 {
     if (state != PSION_GAME_SETUP)
         return state;
-    WB(0x0352, square);
+    set_mem8(0x0352, square);
     return key(piece);
 }
 
@@ -1192,7 +1192,7 @@ void search_keyboard(struct psion_regs *r)
     if (!k)
         return;
     /* 0861 */
-    if (RB(0x71A3))
+    if (mem8(0x71A3))
         clear_text();
     if (k == RB(0x403C) || k == RB(0x4039) || k == RB(0x403A) ||
         k == RB(0x4054) || k == RB(0x4055))

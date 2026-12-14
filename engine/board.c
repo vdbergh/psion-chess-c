@@ -37,7 +37,7 @@ struct lists {
 static int put_pieces(uint8_t kind, struct lists *l)
 {
     for (uint16_t at = GAME_BOARD; ; at++) {
-        uint8_t piece = get8(at);
+        uint8_t piece = mem8(at);
         if (!piece)
             continue;
         if ((piece & 0x38) != kind) {
@@ -126,14 +126,14 @@ int new_board(void)
         set_var16((uint16_t)(0x5A6A + k), 0);
     /* The back ranks from the table at 072E, the pawns between. */
     for (unsigned k = 0; k < 8; k++)
-        set8((uint16_t)(GAME_BOARD + k), data8((uint16_t)(0x072E + k)));
+        set_mem8((uint16_t)(GAME_BOARD + k), data8((uint16_t)(0x072E + k)));
     for (unsigned k = 0; k < 8; k++)
-        set8((uint16_t)(GAME_BOARD + 0x08 + k), 0xAC);
+        set_mem8((uint16_t)(GAME_BOARD + 0x08 + k), 0xAC);
     for (unsigned k = 0; k < 0x20; k++)
-        set8((uint16_t)(GAME_BOARD + 0x10 + k), 0);
+        set_mem8((uint16_t)(GAME_BOARD + 0x10 + k), 0);
     for (unsigned k = 0; k < 8; k++)
-        set8((uint16_t)(GAME_BOARD + 0x30 + k), 0x2C);
+        set_mem8((uint16_t)(GAME_BOARD + 0x30 + k), 0x2C);
     for (unsigned k = 0; k < 8; k++)
-        set8((uint16_t)(GAME_BOARD + 0x38 + k), data8((uint16_t)(0x0736 + k)));
+        set_mem8((uint16_t)(GAME_BOARD + 0x38 + k), data8((uint16_t)(0x0736 + k)));
     return setup_board();
 }

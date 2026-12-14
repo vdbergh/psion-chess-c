@@ -31,6 +31,15 @@ static const struct { uint16_t lo, hi; } views[] = {
     { 0x5ABA, 0x60FF },     /* the board (CELL), the attack tables
                                (ATTACKS, RAYS) and what is between */
     { 0x6700, 0x67FF },     /* the piece lists (PIECES) */
+    { 0x0352, 0x0357 },     /* the rest, through mem8() and the like */
+    { 0x039B, 0x03DA },
+    { 0x03DC, 0x0407 },
+    { 0x06FC, 0x0709 },
+    { 0x2640, 0x2643 },
+    { 0x5A00, 0x5A41 },
+    { 0x6E00, 0x6FFB },
+    { 0x71A3, 0x71A3 },
+    { 0x7216, 0x7255 },
 };
 
 int psion_viewed(uint16_t a)
@@ -63,7 +72,16 @@ static const struct region {
     R(bounds, 0x704A, 0x7075),      /* the bounds (over the set-up's
                                        counts in Lang's code: stored
                                        after them) */
-    R(book_path, 0x8878, 0x88B7),   /* the book's path (over the lists'
+    R(book_path, 0x8878, 0x88B7),
+    R(display, 0x0352, 0x0357),     /* the display's state */
+    R(text, 0x039B, 0x03DA),        /* the text line */
+    R(sorted, 0x03DC, 0x0407),      /* the sub-search's sorted list */
+    R(scratch, 0x06FC, 0x0709),     /* the generator's, the evaluation's */
+    R(book_choice, 0x2640, 0x2643), /* the book's choice, the list end */
+    R(game_board, 0x5A00, 0x5A41),  /* the game's board */
+    R(roots, 0x6E00, 0x6FFB),       /* the root moves' table */
+    R(line_in_use, 0x71A3, 0x71A3), /* the text line in use */
+    R(start_position, 0x7216, 0x7255), /* the game's start position */   /* the book's path (over the lists'
                                        memory in Lang's code: stored
                                        after them) */
 #undef R
@@ -82,6 +100,15 @@ OBJ(history, 0x88E);
 OBJ(lists, 0x1578);
 OBJ(book_path, 0x40);
 OBJ(bounds, 0x2C);
+OBJ(display, 0x06);
+OBJ(text, 0x40);
+OBJ(sorted, 0x2C);
+OBJ(scratch, 0x0E);
+OBJ(book_choice, 0x04);
+OBJ(game_board, 0x42);
+OBJ(roots, 0x1FC);
+OBJ(line_in_use, 0x01);
+OBJ(start_position, 0x40);
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
 

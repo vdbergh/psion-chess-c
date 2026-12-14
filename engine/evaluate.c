@@ -65,10 +65,10 @@ void evaluation(uint16_t entry, struct eval *e)
     e->entry = entry;
     e->score = 0;
     e->nitems = 0;
-    set16(0x0702, 0);
-    set16(0x0704, 0);
-    set16(0x0706, 1);
-    set16(0x0708, (uint16_t)(ENTRY(entry)->to & 0xEE));
+    set_mem16(0x0702, 0);
+    set_mem16(0x0704, 0);
+    set_mem16(0x0706, 1);
+    set_mem16(0x0708, (uint16_t)(ENTRY(entry)->to & 0xEE));
     /* The pieces: white's from its head (5A48: the address of the
      * slot's handler), then black's (5A4A). */
     int black = 0;

@@ -115,7 +115,7 @@ static void candidate(uint16_t entry, uint8_t played)
     if (book & 0x10)
         flags = (uint8_t)(flags + 2);
     uint16_t move = book & 0xEEEE;
-    uint16_t list = get16(LIST_END);
+    uint16_t list = mem16(LIST_END);
     for (;;) {
         list = (uint16_t)(list - 4);
         uint16_t m = ENTRY(list)->move & 0xEEEE;
@@ -142,23 +142,23 @@ static void candidate(uint16_t entry, uint8_t played)
     }
     set_ml16(to, w0);
     set_ml16((uint16_t)(to + 2), w1);
-    set8(CHOICE, 4);
+    set_mem8(CHOICE, 4);
     /* At random (714E), by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);
     if (d == 0 || d == 2)
         d = 5;
     d &= var8(0x714E);
     if (d && !(d & 4) && (d & 3))
-        set8(CHOICE, 0xFF);
+        set_mem8(CHOICE, 0xFF);
     psion_random_next();
 }
 
 int book_move(uint16_t list_end)
 {
-    set8(CHOICE, 0);
+    set_mem8(CHOICE, 0);
     if (GAME->ply > 0x18 || GAME->start_ply != 0)
-        return get8(CHOICE) != 0;
-    set16(LIST_END, list_end);
+        return mem8(CHOICE) != 0;
+    set_mem16(LIST_END, list_end);
     set_path16(0x8878, 0xFFFF);
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
@@ -169,9 +169,9 @@ next:
     /* 4272: the end of a list: back up. */
     for (;;) {
         uint16_t w = data16(at);
-        if (!(w & 0x1000) || (get8(CHOICE) & 0x80)) {
+        if (!(w & 0x1000) || (mem8(CHOICE) & 0x80)) {
             if (--depth < 0) {
-                return get8(CHOICE) != 0;
+                return mem8(CHOICE) != 0;
             }
             at = up[depth];
             continue;
