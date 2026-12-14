@@ -262,6 +262,6 @@ void psion_iteration_window(void)
     } else {
         set_window_high(0);
         set_window_low(0xF000);
-        set16(V_SCORE, 0xF000);
+        set_bound16(V_SCORE, 0xF000);
     }
 }

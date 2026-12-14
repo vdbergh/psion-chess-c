@@ -176,7 +176,7 @@ static int key_at_once(void)
             g.di = GAME->history_end;
             if (!(searching & 0x80))
                 g.di = (uint16_t)(g.di - 2);
-            WW(g.di, g.ax);
+            set_hist16(g.di, g.ax);
             g.di = (uint16_t)(g.di + 2);
         }
         if (g.ax != GAME->start_ply)
@@ -581,7 +581,7 @@ static void replayed(void)
 {
     uint8_t how = COUNTS->style;
     if (how == 0 || how == 2) {
-        g.dx = RW(g.si);
+        g.dx = hist16(g.si);
         record_move(g.si, g.dx);
     }
 }

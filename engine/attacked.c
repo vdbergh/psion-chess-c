@@ -313,6 +313,6 @@ uint32_t psion_gives_check(struct psion_regs *r)
     set_var8((uint16_t)(entry + 2), (uint8_t)r->dx);
     if (psion_attacked_more(r) != HAND_RET || r->zf)
         return HAND_RET;
-    set8((uint16_t)(entry + 2), 1);
+    ENTRY(entry)->target = 1;
     return HAND_RET;
 }

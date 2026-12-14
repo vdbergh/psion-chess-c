@@ -102,7 +102,7 @@ int best_first(uint16_t entry)
      * on from the end, backwards. */
     uint16_t at = (uint16_t)(entry + 4);
     for (;;) {
-        uint16_t w = get16(at);
+        uint16_t w = ml16(at);
         at = (uint16_t)(at + 2);
         if (w == 0)
             break;
@@ -111,12 +111,12 @@ int best_first(uint16_t entry)
     uint16_t to = (uint16_t)(at - 4), from = (uint16_t)(entry + 2);
     uint16_t w;
     do {
-        set16(to, get16(from));
+        set_ml16(to, ml16(from));
         to = (uint16_t)(to - 2);
         from = (uint16_t)(from - 2);
-        w = get16(from);
+        w = ml16(from);
         from = (uint16_t)(from - 2);
-        set16(to, w);
+        set_ml16(to, w);
         to = (uint16_t)(to - 2);
     } while (w != 0);
     return 1;

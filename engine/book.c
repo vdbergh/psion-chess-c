@@ -74,7 +74,7 @@ static uint8_t origin(uint8_t square, uint16_t at)
             return s;
         at--;
         if ((from & 0xEE) == s)
-            s = get8(at) & 0xEE;
+            s = path8(at) & 0xEE;
     }
 }
 

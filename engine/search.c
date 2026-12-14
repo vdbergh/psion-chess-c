@@ -876,7 +876,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
     {
         const uint16_t list = r->si;
         for (unsigned k = 0; k < 0x200; k += 2)
-            set16((uint16_t)(list - 0x200 + k), get16((uint16_t)(0x7C78 + k)));
+            set_ml16((uint16_t)(list - 0x200 + k), ml16((uint16_t)(0x7C78 + k)));
         uint16_t first = (uint16_t)(list - 4), tried;
         struct ply_eval e;
         make_move(first, ENTRY(first)->move, &tried);
@@ -990,7 +990,7 @@ L_10C7:
     return HAND_RET;
 L_10E7:
     r->di = GAME->history_end;
-    set16(r->di, 0);
+    set_hist16(r->di, 0);
     r->di = (uint16_t)(r->di + 2);
     r->ax = 0;
     flags16(r, 0, 0);
@@ -1018,13 +1018,13 @@ L_10EF:
             uint8_t bits = GAME->easy ? 3 : 1;
             if (!((uint16_t)(e.score + (GAME->easy ? 14 : 6)) & 0x8000))
                 goto L_1141;            /* the best (SI the root) */
-            if ((get8(0x714E) & bits) == 0)
+            if ((var8(0x714E) & bits) == 0)
                 break;
             at = (uint16_t)(at - 4);
         }
         /* 1134: the move chosen goes first. */
         best_first(at);
-        set16(0x70A4, 0);
+        set_var16(0x70A4, 0);
         VARS->shown_line[0] = 0;
         r->si = at;
     }

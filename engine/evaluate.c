@@ -51,7 +51,7 @@ static void king_captured(struct eval *e, int black_king)
     e->score = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);
     e->before = e->score;
     e->threats = e->score;
-    set8((uint16_t)(e->entry + 2), 0);
+    ENTRY(e->entry)->target = 0;
     e->bound_at = (uint16_t)(0x704C + PLY2);
     e->bound = BOUND(PLY2);
 }

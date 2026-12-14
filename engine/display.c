@@ -171,7 +171,7 @@ void record_move(uint16_t entry, uint16_t move)
     uint8_t m = STATE->own_search;
     if (m && !(m & 0x80)) {
         for (unsigned k = 0; k < 0x40; k += 2)
-            set16((uint16_t)(0x5A00 + k), get16((uint16_t)(0x7C38 + k)));
+            set_mem16((uint16_t)(0x5A00 + k), mem16((uint16_t)(0x7C38 + k)));
     } else {
         struct psion_regs t = {0};
         psion_copy_board_5A00(&t);

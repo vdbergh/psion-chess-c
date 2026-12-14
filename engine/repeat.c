@@ -275,7 +275,7 @@ uint32_t psion_origin_square(struct psion_regs *r)
     set_hi(&r->ax, ah);
     for (;;) {
         r->bx = dec16(r, r->bx);
-        uint8_t cl = RB(r->bx);
+        uint8_t cl = hist8(r->bx);
         set_lo(&r->cx, cl);
         cmp8(r, cl, 0xFF);
         if (r->zf)
@@ -286,7 +286,7 @@ uint32_t psion_origin_square(struct psion_regs *r)
         set_lo(&r->cx, cl);
         cmp8(r, cl, hi(r->ax));
         if (r->zf) {
-            ah = 0xEE & RB(r->bx);
+            ah = 0xEE & hist8(r->bx);
             flags8(r, ah, 0);
             set_hi(&r->ax, ah);
         }
