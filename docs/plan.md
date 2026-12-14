@@ -291,7 +291,19 @@ check, and are not in the source.
      call with registers keep adapters, checked at each call on what
      their callers read (a mask in `HANDWRITTEN`). The end of a search
      is compared on the registers the game loop reads there (AX, SI,
-     SP, ZF, DF): the others are dead.
+     SP, ZF, DF): the others are dead. The per-ply routines
+     are called as C (`ply_step()` in `engine/search.c`: the decision,
+     with the mate exits of `1799` as two more decisions); their
+     register adapters are gone.
+
+     Left (2026-12-14): the search loop and the sub-search still pass
+     their state to make, unmake, the move generator and the attack
+     test in Lang's registers (`engine/search.c`), and some of what
+     those leave is read (BX after make and unmake: the move tried
+     before, `13AC`); next, the loop's values as named C variables,
+     with those dependencies explicit. The routines the lifted game
+     loop calls (`engine/helpers.c`, the register versions in
+     `repeat.c`, `0E84`, `361C`) keep Lang's registers: the boundary.
 
 ## Open questions
 
