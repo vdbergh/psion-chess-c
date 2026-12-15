@@ -35,15 +35,9 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
-
 /* PF after an operation with this 8-bit result: set if even parity. The
  * board's border squares have even parity, pieces odd. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
-
 
 /* --- 2. The work list --------------------------------------------- */
 

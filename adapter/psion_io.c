@@ -14,30 +14,27 @@
 
 static struct psion_io_events ev;
 
-static int poll_hook(unsigned long poll, const struct psion_regs *r)
+static int poll_hook(unsigned long poll)
 {
-    (void)r;
     return ev.poll ? ev.poll(poll, ev.ctx) : 0;
 }
 
-static void trace_hook(uint16_t addr, const struct psion_regs *r)
+static void make_hook(uint16_t move)
 {
-    switch (addr) {
-    case 0x1C5C:
-        if (ev.make)
-            ev.make(r->dx, ev.ctx);
-        break;
-    case 0x0C26:
-        if (ev.move)
-            ev.move(r->dx, ev.ctx);
-        break;
-    }
+    if (ev.make)
+        ev.make(move, ev.ctx);
 }
 
-static void message_hook(uint16_t stub, const struct psion_regs *r)
+static void move_hook(uint16_t move)
 {
-    if (stub == 0x35C0 && ev.message)
-        ev.message((uint8_t)r->ax, ev.ctx);
+    if (ev.move)
+        ev.move(move, ev.ctx);
+}
+
+static void message_hook(uint8_t m)
+{
+    if (ev.message)
+        ev.message(m, ev.ctx);
 }
 
 int psion_io_start(const struct psion_io_events *events)
@@ -47,17 +44,15 @@ int psion_io_start(const struct psion_io_events *events)
     psion_load_memory();
     psion_views_load();
     host_poll_hook = poll_hook;
-    host_trace_hook = trace_hook;
-    host_stub_hook = message_hook;
+    host_make_hook = make_hook;
+    host_move_hook = move_hook;
+    host_message_hook = message_hook;
     return psion_game_start() == PSION_GAME_INPUT;
 }
 
 void psion_io_clock_tick(void)
 {
-    void (*save)(uint16_t, const struct psion_regs *) = host_trace_hook;
-    host_trace_hook = NULL;
     psion_game_clock_tick();
-    host_trace_hook = save;
 }
 
 /* The messages: length-prefixed texts in the block of Chess7.ovl at

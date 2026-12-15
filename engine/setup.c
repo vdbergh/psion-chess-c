@@ -260,11 +260,11 @@ static void kings_and_pawns(void)
         uint16_t list = (bk & 0x08) ? 0x083D : 0x0834;
         uint8_t v = (STATE->side & 0x40) ? 3 : 2;
         for (;;) {
-            uint8_t sq = get8(list++);
+            uint8_t sq = data8(list++);
             if (sq == 0)
                 break;
             add8((uint16_t)(0x6200 | sq), (uint8_t)-v);
-            sq = get8(list++);
+            sq = data8(list++);
             add8((uint16_t)((0x6200 | sq) + 0x10), v);
         }
     } else {
@@ -345,11 +345,10 @@ static void pawn_files(void)
     each_pawn(0);
 }
 
-
-/* 3679 */
-uint32_t psion_setup(struct psion_regs *r)
+/* 3679: the evaluation set up for the search: its tables by the
+ * material and the phase of the game. */
+void setup_evaluation(void)
 {
-    (void)r;
     uint16_t kinds;
     uint8_t material = count_material(&kinds);
     STATE->side = (uint8_t)(STATE->side & 0x80);
@@ -358,7 +357,7 @@ uint32_t psion_setup(struct psion_regs *r)
         setup_opening_tables();
         setup_square_tables(0x08D9);
         kings_and_pawns();
-        return HAND_RET;
+        return;
     }
     VARS->phase++;
     STATE->side = (uint8_t)(STATE->side | 0x40);
@@ -367,7 +366,7 @@ uint32_t psion_setup(struct psion_regs *r)
         setup_opening_tables();
         setup_square_tables(0x08E1);
         kings_and_pawns();
-        return HAND_RET;
+        return;
     }
     /* 372D */
     VARS->phase++;
@@ -380,7 +379,7 @@ uint32_t psion_setup(struct psion_regs *r)
         setup_square_tables_bits(0x08E9, 0x03, 0x01);
         pawn_files();
         setup_file_tables_at(5, 0x0939, 0x0939, 0x0950);        /* 4113 */
-        return HAND_RET;
+        return;
     }
     /* 3750 */
     VARS->phase++;
@@ -393,12 +392,11 @@ uint32_t psion_setup(struct psion_regs *r)
         setup_king_table_a();
         each_pawn(1);                   /* 3FE5: the passed pawns */
         setup_file_tables_at(6, 0x0941, 0x0941, 0x0948);        /* 4107 */
-        return HAND_RET;
+        return;
     }
     /* without pawns */
     VARS->phase = 0;
     STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
     setup_piece_values();
     ending(material);
-    return HAND_RET;
 }

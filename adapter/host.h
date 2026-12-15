@@ -8,25 +8,21 @@
 extern "C" {
 #endif
 
-struct psion_regs;
-
-/* Calls of each stub, indexed by address - 0x3500. */
-extern unsigned long host_calls[0x3620 - 0x3500];
-
-/* Keyboard polls (stub 35CD) so far. */
+/* Keyboard polls of the search (psion_host_poll()) so far. */
 extern unsigned long host_polls;
 
-/* Called at each keyboard poll (if set), with the registers at the
- * poll; returns the key to give the engine (as Psion's code maps it:
- * upper case, e.g. 'M' for MOVE-NOW), or 0 for none. */
-extern int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
+/* Called at each keyboard poll of the search (if set); returns the key
+ * to give the engine (as Psion's code maps it: upper case, e.g. 'M' for
+ * MOVE-NOW), or 0 for none. */
+extern int (*host_poll_hook)(unsigned long poll);
 
-/* Called at every stub (if set), before it is handled, with the
- * registers of the call (e.g. 35C0 shows message AL). */
-extern void (*host_stub_hook)(uint16_t stub, const struct psion_regs *r);
+/* Called at each move made (make) and each move recorded in the game
+ * (if set), with the move. */
+extern void (*host_make_hook)(uint16_t move);
+extern void (*host_move_hook)(uint16_t move);
 
-/* Called from psion_trace() (if set). */
-extern void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
+/* Called for each message Psion shows (if set), with its number. */
+extern void (*host_message_hook)(uint8_t m);
 
 /* Called from psion_notice() (if set). */
 extern void (*host_notice_hook)(const char *what);

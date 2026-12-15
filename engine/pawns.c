@@ -56,7 +56,7 @@ uint16_t setup_pawn_pattern(uint16_t list, uint16_t table, uint16_t sq, int blac
 {
     uint8_t v;
     do {
-        v = get8(list++);
+        v = data8(list++);
         if (black)
             v = (uint8_t)-v;
         uint16_t at = sq;
@@ -75,11 +75,11 @@ uint16_t setup_pawn_pattern(uint16_t list, uint16_t table, uint16_t sq, int blac
 /* 3D74 */
 void setup_pawn_pairs(uint16_t list, uint8_t king)
 {
-    uint16_t pair = get16(list);
+    uint16_t pair = data16(list);
     list = (uint16_t)(list + 2);
     for (;;) {
-        if (king == get8(list) || king == get8((uint16_t)(list + 1)) ||
-            king == get8((uint16_t)(list + 2)))
+        if (king == data8(list) || king == data8((uint16_t)(list + 1)) ||
+            king == data8((uint16_t)(list + 2)))
             break;
         king ^= 0xEE;
         pair ^= 0xEEEE;

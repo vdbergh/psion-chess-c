@@ -19,106 +19,16 @@
  *   0FD8  the window of the next iteration (704C, 704E, 713A): around
  *         the last score, or open
  *
- * 0E84 is called from the game loop too, and keeps the registers and
- * flags of Lang's code (the flags of mul and div are those of the
- * lifter: mul sets ZF (by AX) and CF (by DX), div none). The other three
- * are readable C, called from the driver only: they have the same
- * effects on memory as Lang's code, but not on the registers.
+ * Readable C with the effects on memory of Lang's code: 0E84 for the
+ * game loop (time_used()), the other three for the search's driver.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
-
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
-
-static uint8_t lo(uint16_t x) { return (uint8_t)x; }
-static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
-
-static void swap(uint16_t *a, uint16_t *b)
-{
-    uint16_t t = *a;
-    *a = *b;
-    *b = t;
-}
-
-/* The flags of results (CF as given). */
-static void flags8(struct psion_regs *r, uint8_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = res >> 7;
-    r->pf = EVEN(res);
-}
-
-static void flags16(struct psion_regs *r, uint16_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = (uint8_t)(res >> 15);
-    r->pf = EVEN(res);
-}
-
-/* mul with a word: DX:AX = AX * v */
-static void mul16(struct psion_regs *r, uint16_t v)
-{
-    uint32_t t = (uint32_t)r->ax * v;
-    r->ax = (uint16_t)t;
-    r->dx = (uint16_t)(t >> 16);
-    r->zf = r->ax == 0;
-    r->cf = r->dx != 0;
-}
-
-static uint16_t shr16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a >> 1), a & 1);
-    return (uint16_t)(a >> 1);
-}
-
-static uint16_t dec16(struct psion_regs *r, uint16_t a)
-{
-    flags16(r, (uint16_t)(a - 1), r->cf);
-    return (uint16_t)(a - 1);
-}
-
-/* 0E84 */
-uint32_t psion_time_used(struct psion_regs *r)
-{
-    uint8_t level = GAME->level;
-    set_lo(&r->ax, level);
-    flags8(r, level, 0);
-    if (!(level & 0x80)) {
-        r->ax = level;                          /* cbw */
-        r->bx = 0x0417;
-        set_lo(&r->ax, data8((uint16_t)(r->bx + lo(r->ax))));  /* xlat */
-        GAME->level_time = (uint8_t)(lo(r->ax));
-        GAME->time_default = 0x000F;
-        swap(&r->bx, &r->ax);
-        r->ax = shr16(r, GAME->ply);
-        r->ax = dec16(r, r->ax);
-        r->ax = dec16(r, r->ax);
-        if (!r->sf) {
-            mul16(r, r->bx);
-            GAME->time_used = (uint16_t)(r->ax);
-            return HAND_RET;
-        }
-    }
-    r->ax = 0;
-    flags16(r, 0, 0);
-    GAME->time_used = (uint16_t)(r->ax);
-    return HAND_RET;
-}
-
-/* --- Readable C (functional: the same memory effects as Lang's code;
- *     the registers and flags it leaves are not kept). --- */
-
 /* 0E84's effect: the time the level's schedule says has been used (7268):
  * the level's time per move times the moves played less two, or 0. */
-static void schedule_time_used(void)
+void time_used(void)
 {
     uint8_t level = GAME->level;
     uint16_t used = 0;
@@ -159,7 +69,7 @@ void psion_time_for_move(uint16_t first)
         if (!(left & 0x8000))
             break;
         /* Behind the schedule: count it again. */
-        schedule_time_used();
+        time_used();
         level = GAME->level;
         moves_played = GAME->ply >> 1;
     }

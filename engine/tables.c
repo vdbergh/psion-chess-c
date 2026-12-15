@@ -35,7 +35,7 @@
  *   3C62  the same from 08D1 and 0909
  *
  * Only the set-up (engine/setup.c) calls these, but 361C, which the game
- * loop calls with Lang's registers.
+ * loop calls (piece_values_plain()).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -93,20 +93,11 @@ void setup_piece_values(void)
     piece_values(&dx);
 }
 
-/* 361C */
-uint32_t psion_piece_values_plain(struct psion_regs *r)
+/* 361C for the game loop: the pieces' values, with the style 0. */
+void piece_values_plain(void)
 {
     COUNTS->style = 0;
-    r->si = piece_values(&r->dx);
-    r->ax = 0;
-    r->bx = 0;
-    r->cx = 0;
-    r->di = 0x6300;
-    r->cf = 0;
-    r->zf = 1;
-    r->sf = 0;
-    r->pf = 1;
-    return HAND_RET;
+    setup_piece_values();
 }
 
 /* 3958 (3942 with the castling rights): a table of 8 ranks at `table`

@@ -24,9 +24,8 @@
  * from square's low byte in the high byte, its to square's in the low
  * byte (+1 for a capture); 0 for none.
  *
- * Only the search calls 206B (with Lang's registers: the move's entry
- * in SI, the reply in DX and ZF clear if there is one; checked at each
- * call on those and memory).
+ * Only the search calls 206B (check_reply(): the move's entry, the
+ * reply or 0).
  */
 #include "psion_engine.h"
 #include "handwritten.h"

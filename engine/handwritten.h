@@ -1,7 +1,6 @@
 /* Routines of Lang's engine rewritten by hand (phases 6 to 8, see
- * docs/plan.md). Those that still take Lang's registers (struct
- * psion_regs: the game loop's calls, the search's boundary) take them in
- * *r as his routine at the same address, and leave them as it does.
+ * docs/plan.md), called across the engine's files. The numbers are the
+ * addresses of Lang's routines in Psion's code (segment 0259).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -11,25 +10,14 @@
 
 #include "psion_engine.h"
 
-/* What a routine that ends with a jump elsewhere returns: HAND_JUMP | the
- * address it jumps to. */
-#define HAND_JUMP 0x20000u
-
-/* A routine that still takes Lang's registers returns HAND_RET where his
- * code returns (ret); a non-local exit returns the address it goes to
- * instead, which its caller passes up. */
-#define HAND_RET 0x40000u
-
 /* engine/movegen.c */
 /* 30B4: the moves of the side to move but skip1 and skip2 into the ply's
- * list (7076/7078), Lang's SP at `stack` (a word below it is used);
- * returns the top of the list. */
-uint16_t gen_moves_except(uint16_t skip1, uint16_t skip2, uint16_t stack);
-uint32_t psion_gen_moves(struct psion_regs *r);          /* 30B0 */
-uint32_t psion_gen_moves_except(struct psion_regs *r);   /* 30B4 */
+ * list (from LIST_BASE(PLY2)); returns the top of the list. */
+uint16_t gen_moves_except(uint16_t skip1, uint16_t skip2);
 
 /* The evaluation (engine/evaluate.c, sliders.c, evalend.c): its state
- * and its results, Lang's registers at the return of 2974. */
+ * and its results (named after the registers Lang's code left them in
+ * at the return of 2974). */
 #define EVAL_ITEMS 128
 struct eval {
     uint16_t entry;             /* SI: the move's entry in the move list */
@@ -59,7 +47,6 @@ void eval_finish(struct eval *e);
 /* engine/evaluate.c: the evaluation of the position after the move at
  * `entry`. */
 void evaluation(uint16_t entry, struct eval *e);
-uint32_t psion_evaluate(struct psion_regs *r);           /* 2974 */
 
 /* engine/attacks.c: the updates of the attack tables for a piece that
  * appears on or leaves a square. */
@@ -83,9 +70,6 @@ int attacked_by_side(uint16_t target, int white, struct walk *w);     /* 1B4B */
 int attacked_square(uint16_t sq, struct walk *w);                     /* 1B46 */
 
 /* engine/attacked.c: whether a square is attacked. */
-uint32_t psion_gives_check(struct psion_regs *r);        /* 1B1D */
-uint32_t psion_attacked(struct psion_regs *r);           /* 1B46 */
-uint32_t psion_attacked_more(struct psion_regs *r);      /* 1B6F */
 
 /* engine/escape.c: whether a side in check has a reply. */
 uint16_t check_reply(uint16_t entry);                     /* 206B */
@@ -96,17 +80,8 @@ int best_first(uint16_t entry);                          /* 11A6 */
 void keep_lines(uint16_t entry);                         /* 1213 */
 
 /* engine/helpers.c: small helpers of the search. */
-uint32_t psion_square_64(struct psion_regs *r);          /* 0D80 */
-uint32_t psion_square_board(struct psion_regs *r);       /* 0D74 */
-uint32_t psion_clear_copy_square(struct psion_regs *r);  /* 0D49 */
-uint32_t psion_next_ply(struct psion_regs *r);           /* 28D2 */
-uint32_t psion_square_tables(struct psion_regs *r);      /* 28FC */
-uint32_t psion_copy_board(struct psion_regs *r);         /* 2956 */
-uint32_t psion_copy_board_5A00(struct psion_regs *r);    /* 2953 */
-uint32_t psion_search_start(struct psion_regs *r);       /* 2937 */
 
 /* engine/schedule.c: the time per move and the iterations' steps. */
-uint32_t psion_time_used(struct psion_regs *r);          /* 0E84 */
 /* Readable C, called from the hand-written driver only: */
 void psion_time_for_move(uint16_t first);                /* 0EB1 */
 int psion_next_iteration(void);                          /* 0F46 */
@@ -122,7 +97,6 @@ void ply_schedule(void);                                 /* 195B */
 int move_possible(uint16_t move);                         /* 1A51 */
 
 /* engine/tables.c: the set-up of the evaluation's tables. */
-uint32_t psion_piece_values_plain(struct psion_regs *r); /* 361C */
 void setup_piece_values(void);                           /* 3621 */
 void setup_opening_tables(void);                         /* 377D */
 void setup_square_tables(uint16_t rows);                 /* 3869, 386E */
@@ -152,10 +126,8 @@ void setup_file_tables_at(uint8_t first, uint16_t white, uint16_t black,
                           uint16_t gaps);                /* 411D */
 
 /* engine/repeat.c: random numbers, repetitions, a piece's origin. */
-uint32_t psion_repetition_twice(struct psion_regs *r);   /* 41A1 */
 int psion_repeats(void);                                 /* 41B5, readable */
 void psion_random_next(void);                            /* 4186, readable */
-uint32_t psion_repetition(struct psion_regs *r);         /* 41BC */
 
 /* Called by the game loop where it sets SP (the game loop starting
  * again with an empty stack: 2420, 26EB, 2818): the stacks that the
@@ -173,7 +145,6 @@ uint16_t make_move(uint16_t entry, uint16_t move, uint16_t *bx);
 /* 1FB8: unmake the last move made; returns what Lang's code leaves in
  * BX. */
 uint16_t unmake_move(void);
-uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
 
 /* engine/plies.c: the per-ply routines (the table at 5A92+ply). What
  * they read: the move's entry and the evaluation's results as 2974
@@ -192,9 +163,24 @@ struct ply_eval {
 enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF, PLY_MATE_ROOT, PLY_MATE };
 int ply_decide(uint16_t at, struct ply_eval *p, enum ply_decision *d);
 
+/* The game loop's calls (engine/helpers.c, attacked.c, repeat.c,
+ * schedule.c, tables.c): readable C, with the effects on memory of the
+ * register routines at the same addresses. */
+int square_index(uint8_t sq);                            /* 0D80 */
+uint8_t index_square(uint8_t i);                         /* 0D74 */
+void game_board_clear(uint8_t sq);                       /* 0D49 */
+uint16_t next_ply(uint16_t entry);                       /* 28D2 */
+void square_tables(void);                                /* 28FC */
+void copy_board(uint8_t *dst);                           /* 2956 */
+void search_start(void);                                 /* 2937 */
+void gives_check(uint16_t entry);                        /* 1B1D */
+int repeated_twice(void);                                /* 41A1 */
+void time_used(void);                                    /* 0E84 */
+void piece_values_plain(void);                           /* 361C */
+
 /* engine/search.c: the search. */
-uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
-uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
+int root_scores(uint16_t list, uint16_t *best); /* 0D8C, 0D92 */
+int search_driver(uint16_t *entry);      /* 0FFD */
 
 /* engine/board.c: the search board from the game's board (3407); a new
  * game's board, then the same (33D9). 0 if the position cannot be set up
@@ -234,11 +220,10 @@ void set_time_most(uint16_t v);         /* 5A7A: the same */
 void set_search_time(uint16_t v);       /* 5A7C: the adapter may cap it */
 void line_shown(void);                  /* after 7150..7161 are written */
 
-/* engine/game.c: the keyboard poll of the search (0632): MOVE-NOW. r:
- * the search's registers, for the adapter's poll. */
-void search_keyboard(struct psion_regs *r);
+/* engine/game.c: the keyboard poll of the search (0632): MOVE-NOW. */
+void search_keyboard(void);
 
 /* engine/setup.c: the set-up of the evaluation before a search. */
-uint32_t psion_setup(struct psion_regs *r);              /* 3679 */
+void setup_evaluation(void);                             /* 3679 */
 
 #endif

@@ -21,32 +21,16 @@
  * The code keeps Lang's control flow (the labels are his addresses) but
  * not his registers: the values he kept in them and on the machine stack
  * are named C values (see iteration_search), and the search's frames are
- * a C array (docs/stack.md). It calls make, unmake, the move generator
- * and the per-ply routines as C; the evaluation through its entry (with
- * Lang's registers: checked at each call). The board's set-up (3407), the
- * book (4249), the keyboard (0632) and the display (0AEF) are C too.
- * Lang's registers remain at the driver's entry and return (the game
- * loop's call at 244A), in the register versions it calls (3679, 30B0,
- * 0D92), and in 0D92's entry for the game loop.
+ * a C array (docs/stack.md). Everything it calls is C: make, unmake, the
+ * move generator, the evaluation, the per-ply routines, the set-up
+ * (3679), the board's set-up (3407), the book (4249), the keyboard (0632)
+ * and the display (0AEF). The driver (0FFD) returns whether it found a
+ * move and its entry to the game loop.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
-#define RW(a) psion_rw((uint16_t)(a))
-#define WB(a, v) psion_wb((uint16_t)(a), (uint8_t)(v))
-#define WW(a, v) psion_ww((uint16_t)(a), (uint16_t)(v))
-
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
-
-static void flags16(struct psion_regs *r, uint16_t res, int cf)
-{
-    r->cf = (uint8_t)cf;
-    r->zf = res == 0;
-    r->sf = (uint8_t)(res >> 15);
-    r->pf = EVEN(res);
-}
 /* The sub-search's list (03E0..0407): the moves sent deeper, a score
  * and the move's entry each, the best first, ten at most; the word at
  * 03DC above it (place -1) stops the sort. */
@@ -60,7 +44,7 @@ static uint16_t *sorted_word(int k)
 #define SORTED_SCORE(s) (*sorted_word(2 + 2 * (s)))
 #define SORTED_ENTRY(s) (*sorted_word(3 + 2 * (s)))
 
-static enum ply_decision ply_step(uint16_t stack, uint16_t at, uint16_t entry,
+static enum ply_decision ply_step(uint16_t at, uint16_t entry,
                                   struct ply_eval *p);
 
 /* 0D92: the moves of the ply, its list down from `list`, each made and
@@ -68,10 +52,10 @@ static enum ply_decision ply_step(uint16_t stack, uint16_t at, uint16_t entry,
  * (8 more for a special move or a check) into the list at 03E0, the best
  * ten put on top of the move list. The others are marked 1 (done).
  * Returns SUB_CUTOFF (*cut the move's entry: the caller's cutoff, 14CA),
- * else the best score sent deeper (0: none). Lang's SP at `stack`. */
+ * else the best score sent deeper (0: none). */
 enum { SUB_DONE, SUB_CUTOFF };
 
-static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cut)
+static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
 {
     int end = 0;                        /* the end of the sorted list */
     uint16_t at = list;
@@ -86,7 +70,7 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
             continue;
         }
         struct ply_eval p;
-        enum ply_decision d = ply_step(stack, PLY_ROUTINE(PLY2), at, &p);
+        enum ply_decision d = ply_step(PLY_ROUTINE(PLY2), at, &p);
         if (d == PLY_MATE_ROOT || d == PLY_MATE)
             psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
         unmake_move();
@@ -184,17 +168,14 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
     return SUB_DONE;
 }
 
-/* 0D92 with Lang's registers (the game loop's root list, 0D8C) */
-uint32_t psion_subsearch(struct psion_regs *r)
+/* 0D8C for the game loop: the root moves (the list down from `list`)
+ * scored by the sub-search (with 1633 the root's routine); *best the
+ * best score (0: no legal move). 0 for a cutoff (which Lang's code takes
+ * as one of the search's). */
+int root_scores(uint16_t list, uint16_t *best)
 {
-    uint16_t best, cut;
-    if (subsearch(r->si, r->sp, &best, &cut) == SUB_CUTOFF) {
-        r->si = cut;
-        return HAND_JUMP | 0x14CA;
-    }
-    r->bp = best;
-    flags16(r, best, 0);
-    return HAND_RET;
+    uint16_t cut;
+    return subsearch(list, best, &cut) != SUB_CUTOFF;
 }
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
@@ -207,23 +188,10 @@ static void xchg(uint16_t *a, uint16_t *b)
     *b = t;
 }
 
-/* A call of a routine that takes Lang's registers and may end elsewhere
- * (a non-local exit): then pass it up. */
-#define CALL(f) do { \
-        uint32_t res_ = f(r); \
-        if (res_ != HAND_RET) \
-            return res_; \
-    } while (0)
-
 /* The keyboard poll of the search (0632, engine/game.c), with Lang's
  * registers in r as they were there (SI the move's entry, SP), for the
  * adapter's poll. */
-#define KEYBOARD(at) do { \
-        r->si = (at); \
-        r->sp = stack; \
-        r->df = 0; \
-        search_keyboard(r); \
-    } while (0)
+#define KEYBOARD(at) search_keyboard()
 
 /* The frames of the search (docs/stack.md, pattern 4; Lang kept them on
  * the machine stack, four words above the undo block of each move): for
@@ -305,36 +273,30 @@ static enum ply_decision ply_budget(struct ply_eval *p, int add4)
     return d;
 }
 
-
-/* The evaluation after the move at `entry` (2974), its results into p.
- * Through its entry with Lang's registers (SI the entry, SP the
- * search's). */
-static void evaluate_move(uint16_t stack, uint16_t entry, struct ply_eval *p)
+/* The evaluation after the move at `entry` (2974), its results into p. */
+static void evaluate_move(uint16_t entry, struct ply_eval *p)
 {
-    struct psion_regs r = { 0 };
-    r.si = entry;
-    r.sp = stack;
-    if (psion_evaluate(&r) != HAND_RET)
-        psion_fault(0x2974, "the evaluation returned elsewhere");
+    struct eval e;
+    evaluation(entry, &e);
     p->entry = entry;
-    p->score = r.bp;
-    p->before = r.cx;
-    p->threats = r.di;
-    p->bound = r.dx;
-    p->bound_p2 = (uint16_t)(r.bx - BOUNDS_AT);
+    p->score = e.score;
+    p->before = e.before;
+    p->threats = e.threats;
+    p->bound = e.bound;
+    p->bound_p2 = e.bound_p2;
 }
 
 /* The ply's routine `at` (the word at 5A92 + ply, or 3 more: the
  * evaluation done, in p) after the move at `entry`: its decision, and
  * the score as it leaves it in p. */
-static enum ply_decision ply_step(uint16_t stack, uint16_t at, uint16_t entry,
+static enum ply_decision ply_step(uint16_t at, uint16_t entry,
                                   struct ply_eval *p)
 {
     switch (at) {
     case 0x1633: case 0x1821: case 0x186D: case 0x1895: case 0x18DA:
     case 0x18FC: case 0x1919: case 0x1934: case 0x175A: case 0x1778:
     case 0x1796:
-        evaluate_move(stack, entry, p);
+        evaluate_move(entry, p);
         at = (uint16_t)(at + 3);
         break;
     }
@@ -441,13 +403,13 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
  *          and the recapture as the move tried before (13AC, 136C)
  *   score  the score of the ply below (BP)
  *   bound  the bound of the ply below (DX at 12E3)
- * r is only for the keyboard poll (the adapter's), Lang's SP at
- * `stack`. Returns HAND_RET (the iteration done, or the time up),
- * HAND_JUMP | 1147 (a root move failed high: *failed its entry), or
- * where a non-local exit went. */
-static uint32_t iteration_search(struct psion_regs *r, uint16_t at, uint16_t *failed)
+ * Returns ITERATION_DONE (the iteration done, or
+ * the time up) or ITERATION_FAILED_HIGH (1147: a root move failed high,
+ * *failed its entry). */
+enum iteration { ITERATION_DONE, ITERATION_FAILED_HIGH };
+
+static enum iteration iteration_search(uint16_t at, uint16_t *failed)
 {
-    const uint16_t stack = r->sp;
     enum ply_decision decision = PLY_DONE;
     struct ply_eval eval = { 0, 0, 0, 0, 0, 0 };
     uint16_t ply = 0, made = 0, tried = 0, score = 0, bound = 0;
@@ -491,7 +453,7 @@ L_1276:
     if (!root_time_up())
         goto L_12D6;
     tried = unmake_move();
-    return HAND_RET;                    /* the time is up */
+    return ITERATION_DONE;              /* the time is up */
 L_12CC:
     /* A mate in fewer plies found already (12E3; ply the one below):
      * the move unmade, back up a ply. */
@@ -624,7 +586,7 @@ L_13C5:
         goto L_1511;
     {
         struct ply_eval p;
-        decision = ply_step(stack, PLY_ROUTINE(PLY2), at, &p);
+        decision = ply_step(PLY_ROUTINE(PLY2), at, &p);
     }
     if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
         goto L_mate;
@@ -648,11 +610,11 @@ L_13EB: {
         if (!(skip2 & 0x01))
             xchg(&skip1, &skip2);
     }
-    at = gen_moves_except(skip1, skip2, stack);
+    at = gen_moves_except(skip1, skip2);
     if (PLY2 > STATE->sorted_plies)
         goto L_14FE;
     uint16_t best, cut;
-    if (subsearch(at, stack, &best, &cut) == SUB_CUTOFF) {
+    if (subsearch(at, &best, &cut) == SUB_CUTOFF) {
         at = cut;
         goto L_14CA;
     }
@@ -696,10 +658,10 @@ L_145C:
     /* Back at the root: the iteration is done. */
     keep_line(at);
     set_ply(2);
-    return HAND_RET;
+    return ITERATION_DONE;
 L_1466:
     *failed = at;
-    return HAND_JUMP | 0x1147;          /* a root move failed high */
+    return ITERATION_FAILED_HIGH;       /* a root move failed high */
 L_1469:
     /* The ply's list is used up: the next phase, if its first moves were
      * being tried (1416). */
@@ -786,7 +748,7 @@ L_1511:
         goto L_14FE;
     if (made & 0x8000)
         goto L_1530;
-    decision = ply_step(stack, PLY_ROUTINE(PLY2), at, &eval);
+    decision = ply_step(PLY_ROUTINE(PLY2), at, &eval);
 L_1520:
     if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
         goto L_mate;
@@ -816,7 +778,7 @@ L_1530:
         goto L_14FB;
     if (psion_repeats())
         goto L_1247;
-    evaluate_move(stack, at, &eval);
+    evaluate_move(at, &eval);
     if (eval.score & 0x8000) {
         eval.score = 0x8000;
         eval.before = 0x8000;
@@ -824,7 +786,7 @@ L_1530:
     /* (Lang's DI, the routine's "score with the threats", is the table's
      * address here.) */
     eval.threats = (uint16_t)(ROUTINES_AT + PLY2);      /* Lang's DI */
-    decision = ply_step(stack, (uint16_t)(PLY_ROUTINE(PLY2) + 3), at, &eval);
+    decision = ply_step((uint16_t)(PLY_ROUTINE(PLY2) + 3), at, &eval);
     goto L_1520;
 }
 
@@ -833,54 +795,53 @@ L_1530:
  * set, also 3407 and the move list at 7C78 when there is one), the
  * book (4249), then the iterations (0EB1 the time, 0F46 the step, 195B
  * the per-ply table, 0FD8 the window, 1267 the search) until the step,
- * the clock or the result says stop. Returns AX = 1 (10DE), or AX = 0
- * (10E7, after an iteration of the even steps), or ZF set at once when
- * 0D8C finds no move. */
-uint32_t psion_search_driver(struct psion_regs *r)
+ * the clock or the result says stop. Returns 1 (10DE: AX = 1, ZF clear)
+ * with *entry the move's entry (SI), or 0 (ZF set): no legal move (0D8C),
+ * or after an iteration of the even steps (10E7). */
+int search_driver(uint16_t *entry)
 {
-    /* The game loop's registers (r) are for the routines it calls with
-     * them (3679, 30B0, 0D92, the keyboard poll) and for its own return
-     * (AX, SI and ZF; Lang's SP at `stack`). */
-    const uint16_t stack = r->sp;
+    uint16_t si;                        /* Lang's SI: the list's top, then
+                                           the move chosen */
     uint16_t root;                      /* the root's first move */
     uint16_t score;                     /* the root's score */
     nframes = 0;
-    CALL(psion_setup);
+    setup_evaluation();
     if (!(STATE->own_search & 0x80)) {
-        CALL(psion_gen_moves);
+        si = gen_moves_except(0, 0);
         goto L_103B;
     }
     /* With the adapter's search (5A6B bit 7): the moves generated; when
      * the table at 7C78 holds a move list (7E74 not FFFF), it is taken
      * (over the 200h bytes below the list's end) and its first move
      * evaluated. */
-    r->ax = 0;
     VARS->shown_line[0] = 0;
     if (!setup_board())
         psion_fault(0x100C, "the position cannot be set up");
-    CALL(psion_gen_moves);
-    r->ax = (uint16_t)(ml16(0x7E74) + 1);
-    if (r->ax == 0)
+    si = gen_moves_except(0, 0);
+    if (ml16(0x7E74) == 0xFFFF)
         goto L_103B;
     {
-        const uint16_t list = r->si;
+        const uint16_t list = si;
         for (unsigned k = 0; k < 0x200; k += 2)
             set_ml16((uint16_t)(list - 0x200 + k), ml16((uint16_t)(0x7C78 + k)));
         uint16_t first = (uint16_t)(list - 4), tried;
         struct ply_eval e;
         make_move(first, ENTRY(first)->move, &tried);
-        evaluate_move(stack, first, &e);
+        evaluate_move(first, &e);
         unmake_move();
         score = e.score;
         goto L_1041;
     }
-L_103B:
-    r->ax = 0x1633;                     /* 0D8C: 0D92 for the root */
-    PLY_ROUTINE(2) = r->ax;
-    CALL(psion_subsearch);
-    if (r->zf)
-        return HAND_RET;                /* no legal move */
-    score = r->bp;
+L_103B: {
+        /* 0D8C: 0D92 for the root */
+        PLY_ROUTINE(2) = 0x1633;
+        uint16_t best, cut;
+        if (subsearch(si, &best, &cut) == SUB_CUTOFF)
+            psion_fault(0x103E, "a cutoff at the root");
+        if (best == 0)
+            return 0;                   /* no legal move */
+        score = best;
+    }
 L_1041:
     /* The root's score as the iteration's start; the clock and MOVE-NOW
      * cleared, no line (70A2); the book (4249, SI the list's end). */
@@ -891,13 +852,13 @@ L_1041:
     VARS->pondered = 0;
     LINE(2)[0] = 0;
     LINE(2)[1] = 0;
-    r->ax = 0;
-    r->di = 0x70A6;
-    r->zf = !book_move(r->si);
-    root = (uint16_t)(r->si - 4);
-    r->si = root;
-    if (!r->zf)
-        goto L_1141;                    /* a book move */
+    {
+        int book = book_move(si);
+        root = (uint16_t)(si - 4);
+        si = root;
+        if (book)
+            goto L_1141;                /* a book move */
+    }
     /* The root moves' table at 6E00 (for each move: its word, a 0, then
      * 8 bytes; 2Ah moves), from the list down. */
     for (int k = 0; k < ROOT_ROWS; k++) {
@@ -915,11 +876,9 @@ L_107E:
 L_1089:
     {
         uint16_t failed;
-        uint32_t res = iteration_search(r, root, &failed);
-        if (res != HAND_RET && res != (HAND_JUMP | 0x1147))
-            return res;                 /* a non-local exit */
-        r->si = root;
-        if (res == (HAND_JUMP | 0x1147)) {
+        enum iteration res = iteration_search(root, &failed);
+        si = root;
+        if (res == ITERATION_FAILED_HIGH) {
             /* A root move failed high (from 1466): it goes first, and
              * the iteration is searched again with the window from the
              * new score. (The call of 0AFD at 1163 is a bare ret.) */
@@ -964,26 +923,19 @@ L_1089:
     }
 L_10C7:
     /* The end: the search's time into the clock account (7268, half of
-     * it after MOVE-NOW), AX = 1. */
+     * it after MOVE-NOW); the history's next word 0. */
     if (STATE->own_search & 0x80) {
         uint16_t t = STATE->search_time;
         if (GAME->two_player)
             t >>= 1;
         GAME->time_used = (uint16_t)((uint16_t)(GAME->time_used + t));
     }
-    r->di = GAME->history_end;
-    set_hist16(r->di, 0);
-    r->di = (uint16_t)(r->di + 2);
-    r->ax = 1;
-    flags16(r, 1, 0);
-    return HAND_RET;
+    set_hist16(GAME->history_end, 0);
+    *entry = si;
+    return 1;
 L_10E7:
-    r->di = GAME->history_end;
-    set_hist16(r->di, 0);
-    r->di = (uint16_t)(r->di + 2);
-    r->ax = 0;
-    flags16(r, 0, 0);
-    return HAND_RET;
+    set_hist16(GAME->history_end, 0);
+    return 0;
 L_10EF:
     /* Level 0: a random choice (4186) among the moves within reach of
      * the best (6, or 14 with 725E, the margin): the first move whose
@@ -1002,7 +954,7 @@ L_10EF:
             }
             struct ply_eval e;
             make_move(at, move, &tried);
-            evaluate_move(stack, at, &e);
+            evaluate_move(at, &e);
             unmake_move();
             uint8_t bits = GAME->easy ? 3 : 1;
             if (!((uint16_t)(e.score + (GAME->easy ? 14 : 6)) & 0x8000))
@@ -1015,11 +967,9 @@ L_10EF:
         best_first(at);
         LINE(2)[1] = 0;
         VARS->shown_line[0] = 0;
-        r->si = at;
+        si = at;
     }
 L_1141:
-    r->sp = stack;
-    r->df = 0;
-    search_keyboard(r);
+    search_keyboard();
     goto L_10C7;
 }

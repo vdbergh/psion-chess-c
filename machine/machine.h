@@ -1,12 +1,9 @@
 /* What is left of the model of the 8086 the lifted engine ran on (until
- * phase 8, docs/plan.md): Lang's registers, for the routines that still
- * take them, and the data segment, for the data not yet in structures of
- * their own.
+ * phase 8, docs/plan.md): the data segment, for the data not yet in
+ * structures of their own, and the parity of a byte (Lang's code uses
+ * the parity flag to tell piece codes apart).
  *
- * Written for this project; contains nothing from Psion Chess. The
- * engine uses only its data segment (SS = ES = DS), so memory is a
- * single 64 KB segment with 16-bit wrap-around. Only the flags the
- * engine reads are modelled: CF, ZF, SF, PF, and the direction flag.
+ * Written for this project; contains nothing from Psion Chess.
  */
 #ifndef PSION_MACHINE_H
 #define PSION_MACHINE_H
@@ -16,11 +13,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-struct psion_regs {
-    uint16_t ax, bx, cx, dx, si, di, bp, sp;
-    uint8_t cf, zf, sf, pf, df;
-};
 
 /* The engine's data segment (DS = SS = ES). */
 /* Aligned for the engine's typed views of its data (engine/psion_vars.h,

@@ -457,6 +457,44 @@ check, and are not in the source.
       tables and letters, the texts) as the adapter's data, the game
       loop's simulated stack gone, `psion_mem` gone.
 
+      *The game loop without Lang's registers: done* (2026-12-15,
+      before the rest of step 4, at the user's choice):
+      - the interface between the engine and the adapter is typed: the
+        search's keyboard poll returns the key (`psion_host_poll()`),
+        a message is its number (`psion_host_message()`), the moves
+        made and recorded are reported with the move
+        (`psion_trace_make()`, `psion_trace_move()`); the adapter read
+        nothing else of the registers it was given;
+      - the search's driver (`0FFD`) is plain C (`search_driver()`:
+        whether it found a move, and its entry), and with it the
+        set-up (`setup_evaluation()`) and the root list
+        (`root_scores()`);
+      - the routines the game loop called with Lang's registers are
+        plain C (`helpers.c`, `gives_check()`, `repeated_twice()`,
+        `time_used()`, `piece_values_plain()`, make, the evaluation,
+        the generator): for each call the loop's code was read for the
+        registers it uses afterwards; it uses none but SI (which make
+        keeps), the board helpers' AL, `28D2`'s DI (the history's new
+        end) and the repetition test's ZF;
+      - `engine/game.c` keeps Lang's labels but no registers and no
+        machine stack: a key comes back as its byte with Lang's zero
+        and sign flags (`struct key`: in set-up mode a piece's letter
+        comes back with the sign flag set, after the game-over wait
+        with it clear), and what his code kept on the stack at the
+        promotion prompt is kept in `prompt`;
+      - the register versions are gone (`struct psion_regs`,
+        `HAND_RET`, the `psion_...(struct psion_regs *)` entries), and
+        with them the move generator's word on the machine stack and
+        Lang's SP passed through the search; the constant lists at
+        `0834..0875` are read from Lang's data (`data8()`), which they
+        are.
+      Checked by `make equiv` (identical), `make integration` and
+      `make validate`. Left in the segment: Psion's interface data
+      (the key letters and tables, read by the game loop with
+      `psion_rb()`), and the regions still reached by address (the
+      move lists, the history, the evaluation's tables, the game's
+      board and start position).
+
    Each step is checked by `make equiv` (identical makes and lines),
    `make validate` and `make integration`, and the speed is measured
    before and after.

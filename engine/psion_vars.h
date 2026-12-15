@@ -523,7 +523,7 @@ extern struct search_vars psion_search;
 /* The move generator's and the evaluation's scratch (06FC..0709). */
 struct scratch {
     uint16_t skip;          /* 06FC: the generator's second move left out */
-    uint16_t gen_sp;        /* 06FE: the generator's SP */
+    uint16_t gen_sp;        /* 06FE: the generator's SP (not kept) */
     uint16_t slider;        /* 0700: the sliders' saved score (sliders.c) */
     uint8_t mine[2];        /* 0702: the two largest threats to the side
                                to move */

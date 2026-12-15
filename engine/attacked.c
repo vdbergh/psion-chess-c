@@ -17,16 +17,18 @@
  *
  * The walk (struct walk) gives whether a piece attacks the square, its
  * code and its square, and where the walk stopped, so that it can go on
- * to a second attacker (1B6F). The entries with Lang's registers:
- *   1B46  the square in AX; whose pieces from the colour on it
- *   1B4B  the square in BX, the colour in ZF
- *   1B69  the list from AX (its head; 40h on is the squares)
- *   1B6F  the squares from AX, after the piece in CL (a second one)
- *   1B1D  whether the move at SI gives check, and double check: flags
- *         written into its move-list entry
- * return ZF clear if a piece attacks, with DL its square's low byte, AX
- * where the walk stopped and SI kept; their registers at the return are
- * Lang's (checked at each call: their callers read them).
+ * to a second attacker (1B6F). The entries:
+ *   1B46  attacked_square(): whose pieces from the colour on it
+ *   1B4B  attacked_by_side(): the colour given
+ *   1B69  attacked_by_list(): the list from its head (40h on is the
+ *         squares)
+ *   1B6F  attacked_more(): on from where the walk stopped (a second one)
+ *   1B1D  gives_check(): whether the move at its entry gives check, and
+ *         double check: flags written into the entry
+ * The walk keeps what Lang's code leaves in the registers (struct walk:
+ * AX, CX, DI, the flags): where it stopped and CL are what the next walk
+ * (1B6F, 1B4B) starts from, and its zero flag is the answer; the rest
+ * is not read any more.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -235,68 +237,22 @@ int attacked_square(uint16_t sq, struct walk *w)
     return attacked_by_side(sq, cl != 0, w);
 }
 
-/* --- Lang's registers --------------------------------------------- */
-
-static struct walk walk_in(const struct psion_regs *r)
+/* 1B1D for the game loop: whether the move at `entry` gives check, into
+ * its entry. */
+void gives_check(uint16_t entry)
 {
-    struct walk w;
-    w.cx = r->cx;
-    w.di = r->di;
-    return w;
-}
-
-static uint32_t walk_out(struct psion_regs *r, const struct walk *w)
-{
-    r->ax = w->next;
-    r->cx = w->cx;
-    r->di = w->di;
-    if (w->has_slot)
-        r->dx = (uint16_t)((r->dx & 0xFF00) | w->slot);
-    r->cf = w->cf;
-    r->zf = w->zf;
-    r->sf = w->sf;
-    r->pf = w->pf;
-    return HAND_RET;
-}
-
-/* 1B6F */
-uint32_t psion_attacked_more(struct psion_regs *r)
-{
-    struct walk w = walk_in(r);
-    w.next = r->ax;
-    attacked_more(r->bx, &w);
-    return walk_out(r, &w);
-}
-
-/* 1B46 */
-uint32_t psion_attacked(struct psion_regs *r)
-{
-    struct walk w = walk_in(r);
-    r->bx = r->ax;
-    attacked_square(r->bx, &w);
-    return walk_out(r, &w);
-}
-
-/* 1B1D: does the move whose entry is at SI give check? The king of the
- * side not to move (5A72) is looked at: bit 7 of the entry's fourth
- * byte, the checking piece's square in its third (1 if none, or for a
- * double check). */
-uint32_t psion_gives_check(struct psion_regs *r)
-{
-    uint16_t entry = r->si;
-    r->ax = PIECES(1)->at[15];
+    uint16_t king = PIECES(1)->at[15];
     if (STATE->side & 0x80)
-        r->ax = (uint16_t)((r->ax & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
-    if (psion_attacked(r) != HAND_RET || r->zf) {
+        king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
+    struct walk w = { 0 };
+    attacked_square(king, &w);
+    if (w.zf) {
         ENTRY(entry)->target = 1;
-        return HAND_RET;
+        return;
     }
-    /* Check: flag it, note the attacker, and look for a second one. */
-    uint8_t f = (uint8_t)(ENTRY(entry)->flags | 0x80);
-    ENTRY(entry)->flags = f;
-    ENTRY(entry)->target = (uint8_t)r->dx;
-    if (psion_attacked_more(r) != HAND_RET || r->zf)
-        return HAND_RET;
+    ENTRY(entry)->flags |= 0x80;
+    ENTRY(entry)->target = w.slot;
+    if (!attacked_more(king, &w) || w.zf)
+        return;
     ENTRY(entry)->target = 1;
-    return HAND_RET;
 }

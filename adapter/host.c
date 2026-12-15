@@ -7,58 +7,35 @@
 #include "../engine/psion_engine.h"
 #include "host.h"
 
-unsigned long host_calls[0x3620 - 0x3500];
 unsigned long host_polls;
-int (*host_poll_hook)(unsigned long poll, const struct psion_regs *r);
-void (*host_trace_hook)(uint16_t addr, const struct psion_regs *r);
+int (*host_poll_hook)(unsigned long poll);
+void (*host_make_hook)(uint16_t move);
+void (*host_move_hook)(uint16_t move);
+void (*host_message_hook)(uint8_t m);
 void (*host_notice_hook)(const char *what);
-void (*host_stub_hook)(uint16_t stub, const struct psion_regs *r);
 
-static void set_flags_or(struct psion_regs *r, uint8_t al)
+uint8_t psion_host_poll(void)
 {
-    r->cf = 0;
-    r->zf = al == 0;
-    r->sf = al >> 7;
-    r->pf = psion_parity[al];
+    host_polls++;
+    return host_poll_hook ? (uint8_t)host_poll_hook(host_polls) : 0;
 }
 
-int psion_host_call(uint16_t addr, struct psion_regs *r)
+void psion_host_message(uint8_t m)
 {
-    if (addr < 0x3510 || addr > 0x361A)
-        return 0;
-    host_calls[addr - 0x3500]++;
-    if (host_stub_hook)
-        host_stub_hook(addr, r);
-    switch (addr) {
-    case 0x35CD: {
-        /* The keyboard poll. 02D4 returns AX = 0 without a key; with
-         * one, Psion's code (5B2C) maps it (letters to upper case), and
-         * the stub does cld and "or al,al" before it returns. */
-        int key = 0;
-        host_polls++;
-        if (host_poll_hook)
-            key = host_poll_hook(host_polls, r);
-        r->ax = (uint16_t)(uint8_t)key;
-        if (key)
-            r->df = 0;
-        set_flags_or(r, (uint8_t)key);
-        return 1;
-    }
-    case 0x35C9:
-        /* Wait for a key and read it: not used by the adapter. */
-        psion_fault(addr, "key read");
-        return 0;
-    default:
-        /* Display and other output: nothing. The stubs end with cld. */
-        r->df = 0;
-        return 1;
-    }
+    if (host_message_hook)
+        host_message_hook(m);
 }
 
-void psion_trace(uint16_t addr, const struct psion_regs *r)
+void psion_trace_make(uint16_t move)
 {
-    if (host_trace_hook)
-        host_trace_hook(addr, r);
+    if (host_make_hook)
+        host_make_hook(move);
+}
+
+void psion_trace_move(uint16_t move)
+{
+    if (host_move_hook)
+        host_move_hook(move);
 }
 
 void psion_notice(const char *what)

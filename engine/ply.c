@@ -26,8 +26,6 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-
-
 /* jbe and ja, after a cmp */
 /* 17BC: a score (minus `score`) better than the bound BOUND(bound_p2):
  * the new bound, and the move at `entry` as the ply's killer (if quiet:

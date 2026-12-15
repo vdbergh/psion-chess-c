@@ -106,18 +106,3 @@ void evaluation(uint16_t entry, struct eval *e)
     }
 }
 
-/* 2974 with Lang's registers: SI the move's entry; the results in BP,
- * DI, CX, SI, BX and DX. */
-uint32_t psion_evaluate(struct psion_regs *r)
-{
-    if (r->df)
-        psion_fault(0x2974, "evaluation with the direction flag set");
-    struct eval e;
-    evaluation(r->si, &e);
-    r->bp = e.score;
-    r->di = e.threats;
-    r->cx = e.before;
-    r->bx = (uint16_t)(BOUNDS_AT + e.bound_p2);
-    r->dx = e.bound;
-    return HAND_RET;
-}

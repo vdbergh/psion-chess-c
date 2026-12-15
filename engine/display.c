@@ -39,9 +39,7 @@
 /* A message (35C0, the number in AL). */
 static void message(uint8_t m)
 {
-    struct psion_regs t = {0};
-    t.ax = m;
-    psion_host_call(0x35C0, &t);
+    psion_host_message(m);
 }
 
 void show_board(void)
@@ -158,12 +156,7 @@ void move_typed(void)
 void record_move(uint16_t entry, uint16_t move)
 {
 #ifdef PSION_TRACE
-    {
-        struct psion_regs t = {0};
-        t.dx = move;
-        t.si = entry;
-        psion_trace(0x0C26, &t);
-    }
+    psion_trace_move(move);
 #endif
     (void)entry;
     (void)move;
@@ -172,8 +165,7 @@ void record_move(uint16_t entry, uint16_t move)
         for (int k = 0; k < 0x40; k++)
             GAME_BOARD(k) = ml8((uint16_t)(0x7C38 + k));
     } else {
-        struct psion_regs t = {0};
-        psion_copy_board_5A00(&t);
+        copy_board(psion_o_game_board);
     }
     show_board();
 }

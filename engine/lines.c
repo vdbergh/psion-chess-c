@@ -17,7 +17,7 @@
  *   15FF  the same, with the move alone as the line
  *   163A  1B1D (does the move at SI give check), then DX = the bound at
  *         704A+[7076] (the ply's), AX = [7076]+1; a per-ply routine of
- *         the even steps, with Lang's registers
+ *         the even steps (not used by the UCI program's levels)
  *
  * Only the search calls 15CE and 15FF (it reads none of the registers
  * they leave: they keep AX and SI).

@@ -115,12 +115,16 @@ extern const uint8_t psion_engine_data[];
 
 /* Implemented by the adapter. */
 
-/* The engine calls or jumps to an address outside its own code: one of
- * the stubs that call Psion's compiled code (3510..361A). The registers
- * are in *r and may be changed. Returns 0 if the address is unknown.
- * After the call the engine continues as after a near return (for a
- * call) or returns itself (for a jump). */
-int psion_host_call(uint16_t addr, struct psion_regs *r);
+/* Psion's own code, which the engine called through its stubs
+ * (3510..361A): of these only two matter here (the others draw). */
+
+/* The keyboard poll of the search (35CD): the key, as Psion's code maps
+ * it (letters in upper case: 'M' is MOVE-NOW), or 0 for none. */
+uint8_t psion_host_poll(void);
+
+/* A message on Psion's screen (35C0): its number (YOUR MOVE, THINKING,
+ * CHECKMATE ...: the texts of Chess7.ovl). */
+void psion_host_message(uint8_t m);
 
 /* The engine's structures out of the segment (engine/views.c): filled
  * from it after the start-up image is loaded. */
@@ -135,11 +139,11 @@ __attribute__((noreturn)) void psion_fault(uint16_t ip, const char *what);
  * engine/evaluate.c). For the adapter to report. */
 void psion_notice(const char *what);
 
-/* Only when the engine is compiled with -DPSION_TRACE: called at the
- * instructions chosen with tools/lift.py --trace (by default make, at
- * 1C5C, and the recording of a move in the game, at 0C26), with the
- * registers at that point. */
-void psion_trace(uint16_t addr, const struct psion_regs *r);
+/* Only when the engine is compiled with -DPSION_TRACE: each move made,
+ * in the search or the game (make, 1C5C), and each move recorded in the
+ * game (0C26). */
+void psion_trace_make(uint16_t move);
+void psion_trace_move(uint16_t move);
 
 #ifdef __cplusplus
 }
