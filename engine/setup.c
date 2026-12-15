@@ -87,7 +87,8 @@ static uint8_t count_material(uint16_t *kinds)
         }
     }
     COUNTS->balance = (uint8_t)(balance);
-    set_var16(0x7058, cx);
+    COUNTS->pawns = (uint8_t)cx;
+    COUNTS->kinds = (uint8_t)(cx >> 8);
     COUNTS->minors = (uint16_t)(minors);
     VARS->phase = 1;
     COUNTS->style = (uint8_t)(balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
@@ -326,7 +327,7 @@ static void ending(uint8_t material)
     add8((uint16_t)((off ^ 0x22) + 0x6100), 2);
     add8((uint16_t)((off ^ 0x22) + 0x6110), (uint8_t)-2);
     /* The colour of the minor piece's square (7056, after it). */
-    uint8_t s = (uint8_t)(var8(0x7056) - 1);
+    uint8_t s = (uint8_t)(COUNTS->last_minor - 1);
     uint8_t colour = (uint8_t)((s >> 4) ^ s) & 0x02;
     uint16_t corner = colour ? 0x00E0 : 0x0000;
     setup_pawn_pairs(colour ? 0x0862 : 0x0867, (uint8_t)king);
@@ -344,7 +345,6 @@ static void pawn_files(void)
     each_pawn(0);
 }
 
-static void inc_word(uint16_t a) { set_var16(a, (uint16_t)(var16(a) + 1)); }
 
 /* 3679 */
 uint32_t psion_setup(struct psion_regs *r)
@@ -360,7 +360,7 @@ uint32_t psion_setup(struct psion_regs *r)
         kings_and_pawns();
         return HAND_RET;
     }
-    inc_word(0x714A);
+    VARS->phase++;
     STATE->side = (uint8_t)(STATE->side | 0x40);
     if (material > 0x27 && (material > 0x2C || (kinds & 0x8000))) {
         /* the middle game */
@@ -370,7 +370,7 @@ uint32_t psion_setup(struct psion_regs *r)
         return HAND_RET;
     }
     /* 372D */
-    inc_word(0x714A);
+    VARS->phase++;
     STATE->side = (uint8_t)(STATE->side | 0x20);
     STATE->king_white = 0;
     STATE->king_black = 0;
@@ -383,7 +383,7 @@ uint32_t psion_setup(struct psion_regs *r)
         return HAND_RET;
     }
     /* 3750 */
-    inc_word(0x714A);
+    VARS->phase++;
     if (material <= 0x19)
         STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
     if (kinds & 0x2000) {

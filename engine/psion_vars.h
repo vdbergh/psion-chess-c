@@ -64,37 +64,32 @@
  * Lang's). Anything else is a fault. With a constant address the choice
  * is made by the compiler. */
 #define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
-extern uint8_t psion_o_posv[], psion_o_state[], psion_o_routines[],
-    psion_o_board[], psion_o_tables[], psion_o_pieces[], psion_o_search[],
-    psion_o_game[], psion_o_history[], psion_o_lists[], psion_o_book_path[],
-    psion_o_bounds[], psion_o_display[], psion_o_text[], psion_o_sorted[],
-    psion_o_scratch[], psion_o_book_choice[], psion_o_game_board[],
-    psion_o_roots[], psion_o_line_in_use[], psion_o_start_position[];
+extern uint8_t psion_o_board[], psion_o_tables[], psion_o_pieces[],
+    psion_o_history[], psion_o_lists[], psion_o_book_path[],
+    psion_o_game_board[],
+    psion_o_start_position[];
 #define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
 #define BOARD_PLACE(a) PLACE(psion_o_board, 0x5ABA, a)   /* 5ABA..60FF */
 #define LISTS_PLACE(a) PLACE(psion_o_lists, 0x7B00, a)   /* 7B00..9077 */
+struct state;
+struct pos_vars;
+struct game_vars;
+extern struct state psion_state;
+extern struct pos_vars psion_posv;
+extern struct game_vars psion_game;
 /* The regions of psion_place(), in its order (the first that holds an
  * address wins): the object, its base address, the region's range. */
 #define PSION_REGIONS(X) \
-    X(lists, 0x7B00, 0x7B00, 0x9077) \
-    X(board, 0x5ABA, 0x5ABA, 0x60FF) \
-    X(pieces, 0x6700, 0x6700, 0x67FF) \
-    X(tables, 0x6100, 0x6100, 0x6DFF) \
-    X(search, 0x6FFE, 0x6FFE, 0x7161) \
-    X(state, 0x5A62, 0x5A62, 0x5A85) \
-    X(routines, 0x5A92, 0x5A92, 0x5AB9) \
-    X(posv, 0x5A42, 0x5A42, 0x5A61) \
-    X(game, 0x7256, 0x7256, 0x7269) \
-    X(history, 0x7272, 0x7272, 0x7AFF) \
-    X(scratch, 0x06FC, 0x06FC, 0x0709) \
-    X(sorted, 0x03DC, 0x03DC, 0x0407) \
-    X(game_board, 0x5A00, 0x5A00, 0x5A41) \
-    X(roots, 0x6E00, 0x6E00, 0x6FFB) \
-    X(start_position, 0x7216, 0x7216, 0x7255) \
-    X(book_choice, 0x2640, 0x2640, 0x2643) \
-    X(display, 0x0352, 0x0352, 0x0357) \
-    X(text, 0x039B, 0x039B, 0x03DA) \
-    X(line_in_use, 0x71A3, 0x71A3, 0x71A3)
+    X(psion_o_lists, 0x7B00, 0x7B00, 0x9077) \
+    X(psion_o_board, 0x5ABA, 0x5ABA, 0x60FF) \
+    X(psion_o_pieces, 0x6700, 0x6700, 0x67FF) \
+    X(psion_o_tables, 0x6100, 0x6100, 0x6DFF) \
+    X((uint8_t *)&psion_state, 0x5A62, 0x5A62, 0x5A85) \
+    X((uint8_t *)&psion_posv, 0x5A42, 0x5A42, 0x5A61) \
+    X((uint8_t *)&psion_game, 0x7256, 0x7256, 0x7269) \
+    X(psion_o_history, 0x7272, 0x7272, 0x7AFF) \
+    X(psion_o_game_board, 0x5A00, 0x5A00, 0x5A41) \
+    X(psion_o_start_position, 0x7216, 0x7216, 0x7255)
 
 /* For an address not known when compiling: its region's number (1 on, in
  * the order above; 0 for none) and each region's object minus its base,
@@ -106,8 +101,8 @@ void psion_place_fault(uint16_t a);
 static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
 {
     if (__builtin_constant_p(a)) {
-#define X(name, base, lo, hi) \
-        if (IN(a, lo, hi)) return PLACE(psion_o_##name, base, a);
+#define X(obj, base, lo, hi) \
+        if (IN(a, lo, hi)) return PLACE(obj, base, a);
         PSION_REGIONS(X)
 #undef X
         psion_place_fault(a);
@@ -156,7 +151,9 @@ VIEW_CHECK(struct game_vars, ply, 0x7260, 0x7256);
 VIEW_CHECK(struct game_vars, two_player, 0x7262, 0x7256);
 VIEW_CHECK(struct game_vars, history_end, 0x7264, 0x7256);
 VIEW_CHECK(struct game_vars, time_used, 0x7268, 0x7256);
-#define GAME VIEW(struct game_vars, 0x7256)
+_Static_assert(sizeof(struct game_vars) == 0x14, "game_vars");
+extern struct game_vars psion_game;
+#define GAME (&psion_game)
 
 /* The state of the search and the game loop (DS:5A62..5A85). */
 struct __attribute__((may_alias)) state {
@@ -204,7 +201,9 @@ VIEW_CHECK(struct state, last_move, 0x5A6E, 0x5A62);
 VIEW_CHECK(struct state, side, 0x5A72, 0x5A62);
 VIEW_CHECK(struct state, search_time, 0x5A7C, 0x5A62);
 VIEW_CHECK(struct state, typed, 0x5A84, 0x5A62);
-#define STATE VIEW(struct state, 0x5A62)
+_Static_assert(sizeof(struct state) == 0x24, "state");
+extern struct state psion_state;
+#define STATE (&psion_state)
 
 /* The variables at DS:7136..7161: the root window's lower end, the
  * clock, the phase, the depth budget, the random number, and the line
@@ -237,7 +236,6 @@ VIEW_CHECK(struct vars7136, chosen, 0x7144, 0x7136);
 VIEW_CHECK(struct vars7136, phase, 0x714A, 0x7136);
 VIEW_CHECK(struct vars7136, random, 0x714E, 0x7136);
 VIEW_CHECK(struct vars7136, shown_line, 0x7152, 0x7136);
-#define VARS VIEW(struct vars7136, 0x7136)
 
 /* The set-up's counts before a search (3679, DS:7050..7059), and set-up
  * mode's colour (7054, 7055) between searches. During a search the same
@@ -257,7 +255,6 @@ struct __attribute__((may_alias)) counts {
 };
 VIEW_CHECK(struct counts, style, 0x7054, 0x7050);
 VIEW_CHECK(struct counts, kinds, 0x7059, 0x7050);
-#define COUNTS VIEW(struct counts, 0x7050)
 
 /* The evaluation's tables (DS:6100..6DFF): built before each search, or
  * at the start of a game. 6100..66FF are 0x88 tables of words (a row of
@@ -436,7 +433,9 @@ VIEW_CHECK(struct pos_vars, head, 0x5A48, 0x5A42);
 VIEW_CHECK(struct pos_vars, king_at, 0x5A4C, 0x5A42);
 VIEW_CHECK(struct pos_vars, pawn_files, 0x5A50, 0x5A42);
 VIEW_CHECK(struct pos_vars, pawn_word, 0x5A60, 0x5A42);
-#define POSV VIEW(struct pos_vars, 0x5A42)
+_Static_assert(sizeof(struct pos_vars) == 0x20, "pos_vars");
+extern struct pos_vars psion_posv;
+#define POSV (&psion_posv)
 /* The move lists by Lang's addresses (7B00..9077: the user's moves and
  * the hint, the kept list at 7C78, the search's lists, the book's path
  * at 8878), for the code that fills and walks them by address. */
@@ -458,35 +457,6 @@ static inline void set_ml16(uint16_t a, uint16_t v)
     *ml_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
-/* The scalar views by Lang's addresses, for the accesses of another size
- * than a field's (a byte of a word, two bytes as a word) and the per-ply
- * arrays' addresses still passed around: STATE and PLY_ROUTINE
- * (5A62..5A85, 5A92..5AB9), KILLER .. LINE and VARS (6FFE..7027,
- * 704A..7123, 7136..7161), GAME (7256..7269). */
-static inline uint8_t *var_at(uint16_t a)
-{
-    if (!((uint16_t)(a - 0x5A62) <= 0x5A85 - 0x5A62
-          || (uint16_t)(a - 0x5A92) <= 0x5AB9 - 0x5A92
-          || (uint16_t)(a - 0x6FFE) <= 0x7027 - 0x6FFE
-          || (uint16_t)(a - 0x704A) <= 0x7123 - 0x704A
-          || (uint16_t)(a - 0x7136) <= 0x7161 - 0x7136
-          || (uint16_t)(a - 0x7256) <= 0x7269 - 0x7256))
-        psion_fault(a, "not an address of the views");
-    if (IN(a, 0x6FFE, 0x7161))
-        return PLACE(psion_o_search, 0x6FFE, a);
-    return psion_place(a);
-}
-static inline uint8_t var8(uint16_t a) { return *var_at(a); }
-static inline uint16_t var16(uint16_t a)
-{
-    return (uint16_t)(var8(a) | var8((uint16_t)(a + 1)) << 8);
-}
-static inline void set_var8(uint16_t a, uint8_t v) { *var_at(a) = v; }
-static inline void set_var16(uint16_t a, uint16_t v)
-{
-    *var_at(a) = (uint8_t)v;
-    *var_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
-}
 
 /* The byte at square s's place in the position, for a walk that may go
  * past the board's guards (the board object reaches from -46h to 5FFh:
@@ -519,19 +489,118 @@ static inline void clear_attack_tables(void)
 struct __attribute__((may_alias)) ray { uint8_t first, xray; };
 #define RAYS(black, s) (*(struct ray *)(void *)BOARD_PLACE(((black) ? 0x5C90 : 0x5C80) + (s)))
 
-/* The search's per-ply data: arrays indexed by the ply counter (7076, the
- * ply times 2: p2 below; the root is ply 1, p2 = 2), a word per ply. */
-#define PLY2           (*VIEW(uint8_t, 0x7076))   /* the ply counter */
-#define PLY_ROUTINE(p2) (VIEW(view_word, 0x5A92)[(p2) / 2])  /* the ply's
-                                       routine (a code address, 195B) */
-#define KILLER(p2)     (VIEW(view_word, 0x6FFE)[(p2) / 2])  /* its killer */
-#define BOUND(p2)      (((view_word *)(void *)PLACE(psion_o_bounds, 0x704A, 0x704A))[(p2) / 2])  /* its bound
-                                       (the root's, 704C: minus the window's
-                                       upper end) */
-#define LIST_BASE(p2)  (VIEW(view_word, 0x7076)[(p2) / 2])  /* the base of
-                                       its move list (7078 the root's; the
+/* The search's variables (6FFE..7161), in Lang's layout: the per-ply
+ * arrays, indexed by the ply counter (7076, the ply times 2: p2 below;
+ * the root is ply 1, p2 = 2), a word per ply, the set-up's counts, the
+ * variables at 7136. The ply counter reaches about 40 (the per-ply
+ * routines, 195B), so the list bases of the plies beyond 12 are words
+ * of the lines (7090..): one array for both, as Lang's memory. */
+struct __attribute__((may_alias)) search_vars {
+    uint16_t killer[21];        /* 6FFE: KILLER */
+    uint16_t unused_7028[17];
+    uint16_t bounds_place[3];   /* 704A..704F: the bounds' (BOUND: an
+                                   object of their own) */
+    struct counts counts;       /* 7050..7059: COUNTS */
+    uint16_t unused_705a[14];
+    union {
+        uint8_t ply2;           /* 7076: the ply counter (PLY2; the game
+                                   loop writes it as a word) */
+        uint16_t w[96];         /* 7076..7135: the list bases (LIST_BASE),
+                                   from 7090 the lines (LINE) */
+    } plies;
+    struct vars7136 vars;       /* 7136..7161: VARS */
+};
+VIEW_CHECK(struct search_vars, counts, 0x7050, 0x6FFE);
+VIEW_CHECK(struct search_vars, plies, 0x7076, 0x6FFE);
+VIEW_CHECK(struct search_vars, vars, 0x7136, 0x6FFE);
+_Static_assert(sizeof(struct search_vars) == 0x7162 - 0x6FFE, "search_vars");
+extern struct search_vars psion_search;
+#define SEARCH (&psion_search)
+#define COUNTS (&SEARCH->counts)
+#define VARS (&SEARCH->vars)
+
+#define PLY2           (SEARCH->plies.ply2)       /* the ply counter */
+/* The move generator's and the evaluation's scratch (06FC..0709). */
+struct scratch {
+    uint16_t skip;          /* 06FC: the generator's second move left out */
+    uint16_t gen_sp;        /* 06FE: the generator's SP */
+    uint16_t slider;        /* 0700: the sliders' saved score (sliders.c) */
+    uint8_t mine[2];        /* 0702: the two largest threats to the side
+                               to move */
+    uint8_t theirs[2];      /* 0704: the two largest to the other side */
+    uint8_t threat_sq;      /* 0706: the square of the largest */
+    uint8_t unused_0707;
+    uint8_t mark;           /* 0708: the moved piece's to-square, or the
+                               checking piece's slot; bit 4 the other
+                               side's turn in the exchanges */
+    uint8_t marks;          /* 0709: the evaluation's flags for the entry
+                               (80h check, 40h, 18h, 10h) */
+};
+_Static_assert(sizeof(struct scratch) == 0x0E, "scratch");
+extern struct scratch psion_scratch;
+#define SCRATCH (&psion_scratch)
+
+/* What the engine keeps of Psion's display: the cursor's square (0352:
+ * 0 = a8 .. 63 = h1), the flag that the board is to be shown again
+ * (0357), the text line (039B..03DA) and whether it is in use (71A3). */
+struct display_vars {
+    uint8_t cursor;         /* 0352 */
+    uint8_t unused_0353[4];
+    uint8_t redraw;         /* 0357 */
+};
+extern struct display_vars psion_display;
+#define DISPLAY (&psion_display)
+extern uint8_t psion_text[0x40];
+extern uint8_t psion_text_in_use;
+
+/* The book's choice (2640: 4 while it looks, FFh none, 0 ...) and the
+ * end of the list of legal moves it chooses from (2642). */
+struct book_vars {
+    uint8_t choice;         /* 2640 */
+    uint8_t unused_2641;
+    uint16_t list_end;      /* 2642 */
+};
+extern struct book_vars psion_book;
+#define BOOK_VARS (&psion_book)
+
+/* The game's board (5A00..5A41): a byte a square, 0 = a8 .. 63 = h1,
+ * then the end mark (FFh). The game loop still reaches it by Lang's
+ * addresses (mem8()). */
+#define GAME_BOARD(i) (psion_o_game_board[i])
+
+/* The sub-search's list (03DC..0407, engine/search.c). */
+extern uint16_t psion_sorted[0x16];
+
+/* The root moves' table (6E00..6FFB): a row of 6 words for each root
+ * move (2Ah rows), its move and the line found for it (5 words). */
+#define ROOT_ROWS 0x2A
+extern uint16_t psion_roots[0xFE];
+static inline uint16_t *root_word(int k)
+{
+    if (k < 0 || k >= 0xFE)
+        psion_fault((uint16_t)(0x6E00 + 2 * k), "past the root moves' table");
+    return &psion_roots[k];
+}
+#define ROOTS(k) (*root_word(k))
+
+/* The per-ply routines (5A92..5AB9: code addresses, set by 195B). */
+extern uint16_t psion_routines[20];
+#define PLY_ROUTINE(p2) (psion_routines[(p2) / 2])
+#define ROUTINES_AT 0x5A92              /* Lang's address of PLY_ROUTINE(0) */
+#define KILLER(p2)     (SEARCH->killer[(p2) / 2])  /* its killer */
+/* The bounds (704A + the ply counter: BOUND(p2 + 2) is the ply's own,
+ * 704C the root's: minus the window's upper end, 704E its score). In
+ * Lang's code they share 7050..7063 with the set-up's counts (COUNTS);
+ * here they have an object of their own. */
+extern uint16_t psion_bounds[22];
+#define BOUND(p2)      (psion_bounds[(p2) / 2])
+#define BOUNDS_AT 0x704A                /* Lang's address of BOUND(0) */
+#define SCORE          BOUND(4)         /* 704E: the root's score */
+#define LIST_BASE(p2)  (SEARCH->plies.w[(p2) / 2])  /* the base of its
+                                       move list (7078 the root's; the
                                        array's element 0 is the counter) */
-#define LINE(p2)       (VIEW(view_word, 0x7090) + 9 * ((p2) / 2))  /* its
+#define LIST_BASES_AT 0x7076            /* Lang's address of LIST_BASE(0) */
+#define LINE(p2)       (&SEARCH->plies.w[13 + 9 * ((p2) / 2)])  /* its
                                        line: 9 words, ending in 0 */
 
 /* Lang's constant data: the tables and the book (DS:0360..263F, from
@@ -554,18 +623,6 @@ static inline uint16_t get16(uint16_t a) { return psion_rw(a); }
 static inline void set8(uint16_t a, uint8_t v) { psion_wb(a, v); }
 static inline void set16(uint16_t a, uint16_t v) { psion_ww(a, v); }
 
-/* Any view's byte by Lang's address, for code whose address can be in
- * more than one (a move's entry: in a list or the game loop's at 5A80). */
-static inline uint8_t *view_at(uint16_t a)
-{
-    if ((uint16_t)(a - 0x7B00) <= 0x9077 - 0x7B00)
-        return ml_at(a);
-    return var_at(a);
-}
-static inline uint16_t view16(uint16_t a)
-{
-    return (uint16_t)(*view_at(a) | *view_at((uint16_t)(a + 1)) << 8);
-}
 
 /* The book's path (8878..88B7: its start mark FFFFh at 8878, then a move
  * per depth from 887A, the book stopping at ply 18h): in Lang's code the
@@ -578,26 +635,6 @@ static inline uint8_t *book_path_at(uint16_t a)
     return PLACE(psion_o_book_path, 0x8878, a);
 }
 
-/* The bounds by Lang's addresses (704A + the ply counter: 704C the
- * root's, 704E its score), passed around as he does. In his code they
- * share 7050..7063 with the set-up's counts (COUNTS); in the UCI program
- * they have an object of their own. */
-static inline uint8_t *bound_at(uint16_t a)
-{
-    if (!IN(a, 0x704A, 0x7075))
-        psion_fault(a, "not an address of the bounds");
-    return PLACE(psion_o_bounds, 0x704A, a);
-}
-static inline uint8_t bound8(uint16_t a) { return *bound_at(a); }
-static inline uint16_t bound16(uint16_t a)
-{
-    return (uint16_t)(*bound_at(a) | *bound_at((uint16_t)(a + 1)) << 8);
-}
-static inline void set_bound16(uint16_t a, uint16_t v)
-{
-    *bound_at(a) = (uint8_t)v;
-    *bound_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
-}
 
 /* Any of the engine's structures by Lang's address (psion_place()), for
  * the code that still computes his addresses outside a view: the game's

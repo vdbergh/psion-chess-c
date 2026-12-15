@@ -188,7 +188,7 @@ void psion_time_for_move(uint16_t first)
     int last_before_control = to_go == 1;
     if (!last_before_control) {
         uint8_t m = ENTRY(first)->to;
-        int recapture = (m & 1) && !(ENTRY(first - 4)->to & 1) && var8(V_LAST_MOVE) == m;
+        int recapture = (m & 1) && !(ENTRY(first - 4)->to & 1) && (uint8_t)STATE->last_move == m;
         if (!recapture)
             return;
     }
@@ -242,7 +242,7 @@ int psion_next_iteration(void)
     }
     set_iteration(next);
     VARS->budget = (uint8_t)(data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
-    STATE->last_score = (uint16_t)(bound16(V_SCORE));
+    STATE->last_score = (uint16_t)(SCORE);
     return 1;
 }
 
@@ -252,14 +252,14 @@ int psion_next_iteration(void)
 void psion_iteration_window(void)
 {
     if (STATE->step & 0x03) {
-        uint16_t score = bound16(V_SCORE);
+        uint16_t score = SCORE;
         set_window_high((uint16_t)-(uint16_t)(score + 0x14));
         uint16_t low = (uint16_t)(score - 0x14);
         set_window_low(low);
-        set_bound16(V_SCORE, low);
+        SCORE = low;
     } else {
         set_window_high(0);
         set_window_low(0xF000);
-        set_bound16(V_SCORE, 0xF000);
+        SCORE = 0xF000;
     }
 }

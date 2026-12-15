@@ -128,7 +128,7 @@ void psion_views_load(void);
 
 /* The engine hit something the model does not handle (a division
  * fault, an unknown address). Does not return. */
-void psion_fault(uint16_t ip, const char *what);
+__attribute__((noreturn)) void psion_fault(uint16_t ip, const char *what);
 
 /* The engine met a case that Lang's code does not handle, and went on in
  * a way of its own (e.g. a king captured in the search: see

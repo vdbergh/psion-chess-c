@@ -27,22 +27,23 @@
 #include "psion_vars.h"
 
 /* 1166: returns where it ended in the table (DI). */
-static uint16_t keep_line_at(uint16_t entry)
+static int keep_line_at(uint16_t entry)
 {
-    uint16_t at = 0x6E02;
     uint16_t d = (uint16_t)(LIST_BASE(2) - entry - 8);
     if (d & 0x8000)
-        return at;                      /* not a root move */
+        return 0;                       /* not a root move */
     if (d > 0xA4)
-        return at;                      /* beyond the table */
-    at = (uint16_t)(at + 3 * d);
-    uint16_t w = var16(0x70B4);
+        return 0;                       /* beyond the table */
+    if (d & 3)
+        psion_fault(entry, "not a root move's entry");
+    int row = d / 4;
+    uint16_t w = LINE(4)[0];
     if (w == 0)
-        return (uint16_t)(at + 0x0C);
-    set_mem16(at, w);
+        return row + 1;
+    ROOTS(6 * row + 1) = w;
     for (int k = 1; k < 5; k++)
-        set_mem16((uint16_t)(at + 2 * k), var16((uint16_t)(0x70B4 + 2 * k)));
-    return (uint16_t)(at + 0x0C);
+        ROOTS(6 * row + 1 + k) = LINE(4)[k];
+    return row + 1;
 }
 
 void keep_line(uint16_t entry)
@@ -50,13 +51,14 @@ void keep_line(uint16_t entry)
     keep_line_at(entry);
 }
 
-/* 1192: the line at `at` (up to 5 moves, ending in 0) as the killers of
- * plies 2 to 6 (7002..): the next iteration tries them first (Lang's
- * move ordering, psion-uci's docs/search-internals.md). */
-static void copy_line(uint16_t at)
+/* 1192: the line of the root move in the table's row (up to 5 moves,
+ * ending in 0) as the killers of plies 2 to 6 (7002..): the next
+ * iteration tries them first (Lang's move ordering, psion-uci's
+ * docs/search-internals.md). */
+static void copy_line(int row)
 {
     for (int k = 0; k < 5; k++) {
-        uint16_t w = mem16((uint16_t)(at + 2 * k));
+        uint16_t w = ROOTS(6 * row + 1 + k);
         if (w == 0)
             return;
         KILLER(4 + 2 * k) = w;     /* ply 2 + k */
@@ -88,14 +90,13 @@ int best_first(uint16_t entry)
             if (words > 0xF6)
                 words = 0xF6;
             /* Their lines one place on too (backwards). */
-            uint16_t src = (uint16_t)(0x6DFE + 2 * words);
-            for (uint16_t k = 0; k < words; k++)
-                set_mem16((uint16_t)(src + 0x0C - 2 * k), mem16((uint16_t)(src - 2 * k)));
+            for (int k = words - 1; k >= 0; k--)
+                ROOTS(k + 6) = ROOTS(k);
         }
         /* The best line first. */
-        set_var16(0x70B4, 0);
+        LINE(4)[0] = 0;
         for (int k = 0; k < 6; k++)
-            set_mem16((uint16_t)(0x6E00 + 2 * k), var16((uint16_t)(0x70A2 + 2 * k)));
+            ROOTS(k) = LINE(2)[k];
         return 0;
     }
     /* 11F8: find the end of the list, then move the entries one place
@@ -129,7 +130,7 @@ void keep_lines(uint16_t entry)
     uint16_t h = GAME->history_end;
     if (hist8(h) & 0x10) {
         uint8_t side = STATE->side;
-        if ((side & 0x20) && (bound8(0x704F) & 0x80)) {
+        if ((side & 0x20) && (SCORE & 0x8000)) {
             uint16_t b = (uint16_t)(POSV->balance + 2);
             POSV->balance = b;
             if (side & 0x80)

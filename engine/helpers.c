@@ -133,12 +133,14 @@ uint32_t psion_clear_copy_square(struct psion_regs *r)
 uint32_t psion_next_ply(struct psion_regs *r)
 {
     push(r, r->si);
-    r->di = 0x5A6E;
-    for (int i = 0; i < 2; i++) {
-        set_var16(r->di, view16(r->si));
-        r->si = (uint16_t)(r->si + 2 * step(r));
-        r->di = (uint16_t)(r->di + 2 * step(r));
-    }
+    /* The entry at SI into the move made last (5A6E; the direction flag
+     * is always clear here). */
+    uint16_t info = ENTRY(r->si)->info;
+    STATE->last_move = ENTRY(r->si)->move;
+    STATE->last_checker = (uint8_t)info;
+    STATE->last_flags = (uint8_t)(info >> 8);
+    r->si = (uint16_t)(r->si + 4);
+    r->di = 0x5A72;
     uint8_t side = (uint8_t)(STATE->side ^ 0x80);
     STATE->side = (uint8_t)(side);
     flags8(r, side, 0);

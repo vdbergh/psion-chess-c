@@ -157,7 +157,7 @@ item:
     s->e->items[s->e->nitems++] = s->ax;
 bonus:
     s->bp = (uint16_t)(s->black ? s->bp - 2 : s->bp + 2);
-    set_mem16(0x0700, mem16(0x0700) + (s->black ? -2 : 2));
+    SCRATCH->slider = (uint16_t)(SCRATCH->slider + (s->black ? -2 : 2));
     return;
 
 xray:
@@ -195,7 +195,7 @@ static void scan(struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
         uint16_t t = s.bp;
         s.bp = s.ax;
         s.ax = t;
-        set_mem16(0x0700, s.ax);
+        SCRATCH->slider = s.ax;
     }
     s.di = SQUARE_OF(black, n);
 
@@ -212,7 +212,7 @@ static void scan(struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
         if (!EVEN(s.cx)) {
             /* After the rank: the file, with the real BP back. */
             s.cx = 0xFFE0;
-            uint16_t t = mem16(0x0700);
+            uint16_t t = SCRATCH->slider;
             s.ax = s.bp;
             s.bp = t;
             continue;

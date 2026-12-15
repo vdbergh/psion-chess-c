@@ -17,28 +17,28 @@ static const struct region {
     uint16_t lo, hi;
 } regions[] = {
 #define R(name, lo, hi) { psion_o_##name, lo, hi }
-    R(posv, 0x5A42, 0x5A61),        /* the position's variables */
-    R(state, 0x5A62, 0x5A85),       /* struct state */
-    R(routines, 0x5A92, 0x5AB9),    /* the per-ply routines */
+    { (uint8_t *)&psion_posv, 0x5A42, 0x5A61 },     /* the position's variables */
+    { (uint8_t *)&psion_state, 0x5A62, 0x5A85 },    /* struct state */
+    { (uint8_t *)psion_routines, 0x5A92, 0x5AB9 },  /* the per-ply routines */
     R(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
     R(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */
     R(pieces, 0x6700, 0x67FF),      /* the piece lists */
-    R(search, 0x6FFE, 0x7161),      /* killers .. lines, struct vars7136 */
-    R(game, 0x7256, 0x7269),        /* struct game_vars */
+    { (uint8_t *)&psion_search, 0x6FFE, 0x7161 },   /* struct search_vars */
+    { (uint8_t *)&psion_game, 0x7256, 0x7269 },     /* struct game_vars */
     R(history, 0x7272, 0x7AFF),     /* the history */
     R(lists, 0x7B00, 0x9077),       /* the move lists */
-    R(bounds, 0x704A, 0x7075),      /* the bounds (over the set-up's
+    { (uint8_t *)psion_bounds, 0x704A, 0x7075 },    /* the bounds (over the set-up's
                                        counts in Lang's code: stored
                                        after them) */
     R(book_path, 0x8878, 0x88B7),
-    R(display, 0x0352, 0x0357),     /* the display's state */
-    R(text, 0x039B, 0x03DA),        /* the text line */
-    R(sorted, 0x03DC, 0x0407),      /* the sub-search's sorted list */
-    R(scratch, 0x06FC, 0x0709),     /* the generator's, the evaluation's */
-    R(book_choice, 0x2640, 0x2643), /* the book's choice, the list end */
+    { (uint8_t *)&psion_display, 0x0352, 0x0357 },  /* the display's state */
+    { psion_text, 0x039B, 0x03DA },                 /* the text line */
+    { (uint8_t *)psion_sorted, 0x03DC, 0x0407 },    /* the sub-search's sorted list */
+    { (uint8_t *)&psion_scratch, 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
+    { (uint8_t *)&psion_book, 0x2640, 0x2643 },     /* the book's choice, the list end */
     R(game_board, 0x5A00, 0x5A41),  /* the game's board */
-    R(roots, 0x6E00, 0x6FFB),       /* the root moves' table */
-    R(line_in_use, 0x71A3, 0x71A3), /* the text line in use */
+    { (uint8_t *)psion_roots, 0x6E00, 0x6FFB },     /* the root moves' table */
+    { &psion_text_in_use, 0x71A3, 0x71A3 },         /* the text line in use */
     R(start_position, 0x7216, 0x7255), /* the game's start position */   /* the book's path (over the lists'
                                        memory in Lang's code: stored
                                        after them) */
@@ -46,26 +46,26 @@ static const struct region {
 };
 
 #define OBJ(name, size) uint8_t psion_o_##name[size] __attribute__((aligned(16)))
-OBJ(posv, 0x20);
-OBJ(state, 0x24);
-OBJ(routines, 0x28);
+struct pos_vars psion_posv;
+struct state psion_state;
+uint16_t psion_routines[20];
 OBJ(board, 0x646);
 OBJ(tables, 0xD00);
 OBJ(pieces, 0x100);
-OBJ(search, 0x164);
-OBJ(game, 0x14);
+struct search_vars psion_search;
+struct game_vars psion_game;
 OBJ(history, 0x88E);
 OBJ(lists, 0x1578);
 OBJ(book_path, 0x40);
-OBJ(bounds, 0x2C);
-OBJ(display, 0x06);
-OBJ(text, 0x40);
-OBJ(sorted, 0x2C);
-OBJ(scratch, 0x0E);
-OBJ(book_choice, 0x04);
+uint16_t psion_bounds[22];
+struct display_vars psion_display;
+uint8_t psion_text[0x40];
+uint16_t psion_sorted[0x16];
+struct scratch psion_scratch;
+struct book_vars psion_book;
 OBJ(game_board, 0x42);
-OBJ(roots, 0x1FC);
-OBJ(line_in_use, 0x01);
+uint16_t psion_roots[0xFE];
+uint8_t psion_text_in_use;
 OBJ(start_position, 0x40);
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
@@ -92,7 +92,7 @@ intptr_t psion_region_delta[32];
 static void place_table(void)
 {
     static const struct { uint8_t *obj; uint16_t base, lo, hi; } order[] = {
-#define X(name, base, lo, hi) { psion_o_##name, base, lo, hi },
+#define X(obj, base, lo, hi) { obj, base, lo, hi },
         PSION_REGIONS(X)
 #undef X
     };

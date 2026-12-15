@@ -29,18 +29,18 @@
 
 
 /* jbe and ja, after a cmp */
-/* 17BC: a score (minus `score`) better than the bound at `bound_at`:
+/* 17BC: a score (minus `score`) better than the bound BOUND(bound_p2):
  * the new bound, and the move at `entry` as the ply's killer (if quiet:
  * neither of the bits 3 of its fourth byte) and, below the ply 11h, as
  * its line, the line of the next ply empty. Returns what Lang's code
  * leaves in BP (the search keeps it): minus the score, or the move, or
  * below the ply 11h the ply. */
-uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry)
+uint16_t new_bound(uint16_t score, uint16_t bound_p2, uint16_t entry)
 {
     uint16_t v = (uint16_t)-score;
-    if (v <= bound16(bound_at))
+    if (v <= BOUND(bound_p2))
         return v;
-    set_bound16(bound_at, v);
+    BOUND(bound_p2) = v;
     uint16_t ply = PLY2;
     uint16_t move = ENTRY(entry)->move;
     if ((ENTRY(entry)->flags & 0x03) == 0)

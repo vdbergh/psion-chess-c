@@ -41,7 +41,9 @@ struct eval {
     int nitems;
     uint16_t threats;           /* DI: the score with the threats */
     uint16_t before;            /* CX: the score before the threats */
-    uint16_t bound_at;          /* BX: 704C + the ply */
+    uint16_t bound_p2;          /* the ply's own bound: BOUND(bound_p2),
+                                   the ply counter + 2 (Lang's BX: its
+                                   address, 704C + the ply) */
     uint16_t bound;             /* DX: the bound below the ply */
 };
 
@@ -115,7 +117,7 @@ void store_line(uint16_t ply, uint16_t entry);           /* 15CE */
 void store_move(uint16_t ply, uint16_t entry);           /* 15FF */
 
 /* engine/ply.c: per-ply helpers of the search. */
-uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry); /* 17BC */
+uint16_t new_bound(uint16_t score, uint16_t bound_p2, uint16_t entry); /* 17BC */
 void ply_schedule(void);                                 /* 195B */
 int move_possible(uint16_t move);                         /* 1A51 */
 
@@ -184,7 +186,8 @@ struct ply_eval {
     uint16_t before;    /* CX: the score before the threats */
     uint16_t threats;   /* DI: the score with the threats */
     uint16_t bound;     /* DX: the bound below the ply */
-    uint16_t bound_at;  /* BX: the ply's own bound is the word there */
+    uint16_t bound_p2;  /* the ply's own bound: BOUND(bound_p2) (Lang's BX:
+                           its address) */
 };
 enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF, PLY_MATE_ROOT, PLY_MATE };
 int ply_decide(uint16_t at, struct ply_eval *p, enum ply_decision *d);

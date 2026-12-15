@@ -25,7 +25,6 @@
 #include "psion_vars.h"
 
 /* The game's board and the search board. */
-#define GAME_BOARD 0x5A00
 
 struct lists {
     uint16_t material;  /* BP: 8000h plus the pieces' values */
@@ -35,8 +34,8 @@ struct lists {
  * on the search board and in their lists. 0 if one cannot be. */
 static int put_pieces(uint8_t kind, struct lists *l)
 {
-    for (uint16_t at = GAME_BOARD; ; at++) {
-        uint8_t piece = mem8(at);
+    for (int i = 0; ; i++) {
+        uint8_t piece = GAME_BOARD(i);
         if (!piece)
             continue;
         if ((piece & 0x38) != kind) {
@@ -45,7 +44,6 @@ static int put_pieces(uint8_t kind, struct lists *l)
             continue;
         }
         /* The square: 0..63 to the 0x88 offset (rank * 20h + file * 2). */
-        uint8_t i = (uint8_t)(at - GAME_BOARD);
         int square = ((i << 2) & 0xE0) + ((i << 1) & 0x0E);
         uint16_t where = (uint16_t)(BOARD_AT + square);
         uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
@@ -122,18 +120,21 @@ int setup_board(void)
 int new_board(void)
 {
     GAME->ply = 0;
-    for (unsigned k = 0; k < 10; k += 2)
-        set_var16((uint16_t)(0x5A6A + k), 0);
+    /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
+    STATE->mode = STATE->own_search = STATE->step_go_on = STATE->time_up = 0;
+    STATE->last_move = 0;
+    STATE->last_checker = STATE->last_flags = 0;
+    STATE->side = STATE->reversible = 0;
     /* The back ranks from the table at 072E, the pawns between. */
-    for (unsigned k = 0; k < 8; k++)
-        set_mem8((uint16_t)(GAME_BOARD + k), data8((uint16_t)(0x072E + k)));
-    for (unsigned k = 0; k < 8; k++)
-        set_mem8((uint16_t)(GAME_BOARD + 0x08 + k), 0xAC);
-    for (unsigned k = 0; k < 0x20; k++)
-        set_mem8((uint16_t)(GAME_BOARD + 0x10 + k), 0);
-    for (unsigned k = 0; k < 8; k++)
-        set_mem8((uint16_t)(GAME_BOARD + 0x30 + k), 0x2C);
-    for (unsigned k = 0; k < 8; k++)
-        set_mem8((uint16_t)(GAME_BOARD + 0x38 + k), data8((uint16_t)(0x0736 + k)));
+    for (int k = 0; k < 8; k++)
+        GAME_BOARD(k) = data8((uint16_t)(0x072E + k));
+    for (int k = 0; k < 8; k++)
+        GAME_BOARD(0x08 + k) = 0xAC;
+    for (int k = 0; k < 0x20; k++)
+        GAME_BOARD(0x10 + k) = 0;
+    for (int k = 0; k < 8; k++)
+        GAME_BOARD(0x30 + k) = 0x2C;
+    for (int k = 0; k < 8; k++)
+        GAME_BOARD(0x38 + k) = data8((uint16_t)(0x0736 + k));
     return setup_board();
 }

@@ -226,17 +226,19 @@ static uint16_t king_safety(uint16_t score)
         return score;
     score = (uint16_t)(score + 2 * sgn);
     if (direct == 0) {
-        set_mem8(0x0709, 0x80);
+        SCRATCH->marks = 0x80;
         return score;
     }
     if (EVEN(direct & 0x15) || (uint8_t)(direct - all) != 0) {
         score = (uint16_t)(score + 8 * sgn);
-        set_mem16(0x0708, 0x9001);
+        SCRATCH->mark = 0x01;
+        SCRATCH->marks = 0x90;
         return score;
     }
     uint8_t slot = 0;           /* a direct attack: there is an attacker */
     attacked_by((white_to_move ? POSV->head[0] : POSV->head[1]), king, &slot);
-    set_mem16(0x0708, (uint16_t)(0x8000 | slot));
+    SCRATCH->mark = slot;
+    SCRATCH->marks = 0x80;
     return score;
 }
 
@@ -305,7 +307,7 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
                     score = (uint16_t)(score + sgn * 0x48);
                 }
             } else {
-                set_mem8(0x0709, (uint8_t)(mem8(0x0709) | 0x18));
+                SCRATCH->marks |= 0x18;
                 if (v == 0) {
                     if (ATTACKS(opp, sq).steps != 0) {
                         score = (uint16_t)(score + sgn * 0x48);
@@ -333,7 +335,7 @@ static uint16_t pawn_structure(uint16_t score)
 {
     uint8_t side = STATE->side;
     if (side & 0x80)
-        set_mem8(0x0708, (uint8_t)(mem8(0x0708) | 0x10));
+        SCRATCH->mark |= 0x10;
     uint16_t kept = POSV->pawn_word;
     uint8_t value = (uint8_t)kept;
     if ((kept >> 8) != 0) {
@@ -461,25 +463,28 @@ settled:
  * largest). A threat to the piece that gives check (0708) counts 2 more. */
 static void record_threat(uint8_t threat, uint8_t sq)
 {
-    uint8_t flags = mem8(0x0708);
+    uint8_t flags = SCRATCH->mark;
     if (!(flags & 0x10)) {
         if (flags == sq) {
             threat = (uint8_t)(threat + 2);
-            set_mem8(0x0709, (uint8_t)(mem8(0x0709) | 0x40));
+            SCRATCH->marks |= 0x40;
         }
-        uint8_t first = mem8(0x0702);
+        uint8_t first = SCRATCH->mine[0];
         if (threat >= first) {
-            set_mem16(0x0702, (uint16_t)(threat | first << 8));
-            set_mem8(0x0706, sq);
-        } else if (threat > mem8(0x0703)) {
-            set_mem8(0x0703, threat);
+            SCRATCH->mine[0] = threat;
+            SCRATCH->mine[1] = first;
+            SCRATCH->threat_sq = sq;
+        } else if (threat > SCRATCH->mine[1]) {
+            SCRATCH->mine[1] = threat;
         }
     } else {
-        uint8_t first = mem8(0x0704);
-        if (threat > first)
-            set_mem16(0x0704, (uint16_t)(threat | first << 8));
-        else if (threat > mem8(0x0705))
-            set_mem8(0x0705, threat);
+        uint8_t first = SCRATCH->theirs[0];
+        if (threat > first) {
+            SCRATCH->theirs[0] = threat;
+            SCRATCH->theirs[1] = first;
+        } else if (threat > SCRATCH->theirs[1]) {
+            SCRATCH->theirs[1] = threat;
+        }
     }
 }
 
@@ -536,15 +541,16 @@ static uint16_t exchanges(uint16_t score, int black)
  * below it. */
 static void score(struct eval *e, uint16_t bp)
 {
-    uint16_t mine = mem16(0x0702), theirs = mem16(0x0704);
-    uint16_t flags = mem16(0x0708);
+    uint16_t mine = (uint16_t)(SCRATCH->mine[0] | SCRATCH->mine[1] << 8);
+    uint16_t theirs = (uint16_t)(SCRATCH->theirs[0] | SCRATCH->theirs[1] << 8);
+    uint16_t flags = (uint16_t)(SCRATCH->mark | SCRATCH->marks << 8);
     if (flags & 0x10) {
         flags = (uint16_t)(flags & 0xFFEF);
         bp = (uint16_t)-bp;
     }
     uint16_t before = bp;
     uint16_t entry_flags = (flags & 0x8000) ? flags
-                         : (uint16_t)((flags & 0xFF00) | mem8(0x0706));
+                         : (uint16_t)((flags & 0xFF00) | SCRATCH->threat_sq);
     uint16_t di;
     uint8_t largest = (uint8_t)mine;
     if (largest == 0) {
@@ -579,7 +585,7 @@ more:
     if (STATE->last_flags & 0xB0)
         goto done;
 last_move:
-    if (var8(V_LAST_MOVE + 2) & 0x10)
+    if (STATE->last_checker & 0x10)
         entry_flags &= 0xDFFF;
 done:
     e->score = bp;
@@ -587,7 +593,7 @@ done:
     e->before = before;
     set_ml8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
     ENTRY(e->entry)->flags |= (uint8_t)(entry_flags >> 8);
-    e->bound_at = (uint16_t)(0x704C + PLY2);
+    e->bound_p2 = (uint16_t)(PLY2 + 2);
     e->bound = BOUND(PLY2);
 }
 
@@ -599,7 +605,7 @@ void eval_finish(struct eval *e)
     score_so_far = pawn_structure(score_so_far);
     score_so_far = exchanges(score_so_far, 0);
     /* 2B50: the other side. */
-    set_mem8(0x0708, (uint8_t)(mem8(0x0708) ^ 0x10));
+    SCRATCH->mark ^= 0x10;
     score_so_far = exchanges((uint16_t)-score_so_far, 1);
     score(e, score_so_far);
 }

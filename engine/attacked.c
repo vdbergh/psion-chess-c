@@ -288,13 +288,13 @@ uint32_t psion_gives_check(struct psion_regs *r)
     if (STATE->side & 0x80)
         r->ax = (uint16_t)((r->ax & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     if (psion_attacked(r) != HAND_RET || r->zf) {
-        set_var8((uint16_t)(entry + 2), 1);
+        ENTRY(entry)->target = 1;
         return HAND_RET;
     }
     /* Check: flag it, note the attacker, and look for a second one. */
     uint8_t f = (uint8_t)(ENTRY(entry)->flags | 0x80);
-    set_var8((uint16_t)(entry + 3), f);
-    set_var8((uint16_t)(entry + 2), (uint8_t)r->dx);
+    ENTRY(entry)->flags = f;
+    ENTRY(entry)->target = (uint8_t)r->dx;
     if (psion_attacked_more(r) != HAND_RET || r->zf)
         return HAND_RET;
     ENTRY(entry)->target = 1;

@@ -68,7 +68,7 @@ static void add(struct gen *g, uint16_t info, uint16_t move)
  * quiet move is checked only against the first (as in Lang's code). */
 static int wanted(struct gen *g, uint16_t move)
 {
-    return move != g->skip1 && move != mem16(0x06FC);
+    return move != g->skip1 && move != SCRATCH->skip;
 }
 
 /* A call from code that runs on the move list's stack: the return
@@ -347,17 +347,16 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
 {
     struct gen g;
     g.skip1 = skip1;
-    set_mem16(0x06FC, skip2);
+    SCRATCH->skip = skip2;
 
     /* The ply's base, and SP pointed at it (the old SP, after a push of
      * where the next ply's base goes, kept at 6FE). */
-    uint16_t slot = (uint16_t)(0x7076 + PLY2);
-    uint16_t base = var16(slot);
-    slot = (uint16_t)(slot + 2);
+    uint16_t base = LIST_BASE(PLY2);
+    uint16_t slot = (uint16_t)(LIST_BASES_AT + PLY2 + 2);    /* the next's */
     /* (Lang's SP has the return address on top; ours does not.) */
     uint16_t sp = (uint16_t)(stack - 4);
     WW(sp, slot);
-    set_mem16(0x06FE, sp);
+    SCRATCH->gen_sp = sp;
     g.list = base;
 
     /* The side to move (bit 7 of 5A72: black), and its piece list. */
@@ -439,12 +438,13 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2, uint16_t stack, struct 
     push(&g, cx);
     push(&g, cx);
     uint16_t end = g.list;
-    sp = mem16(0x06FE);
+    sp = SCRATCH->gen_sp;
     uint16_t di = RW(sp);
     sp = (uint16_t)(sp + 2);
-    set_var16(di, end);
+    int next = di - LIST_BASES_AT;      /* the next ply's base */
+    LIST_BASE(next) = end;
     di = (uint16_t)(di + 2);
-    uint16_t si = var16(di - 4);
+    uint16_t si = LIST_BASE(next - 2);
     set_ml16(si + 2, cx);
 
     if ((uint16_t)(sp + 2) != stack)

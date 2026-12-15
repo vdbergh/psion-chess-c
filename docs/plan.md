@@ -425,11 +425,30 @@ check, and are not in the source.
       registers for the game loop's calls. Where a walk in the
       evaluation could run past a list (it does not, in the session),
       the code now faults instead of reading on.
-   4. **The other structures by index**: the move entries by index in
-      their lists instead of by address, the per-ply arrays by ply
-      instead of by `PLY2`'s byte offset, the variables as fields of C
-      structures instead of byte arrays at Lang's offsets;
-      `psion_place()`, `mem8()` and the address helpers go.
+   4. **The other structures by index.** *In part* (2026-12-15):
+      - *done:* the search's variables (`6FFE..7161`: the killers, the
+        set-up's counts, the ply counter, the list bases and the lines,
+        `VARS`) as one C structure in Lang's layout (the list bases of
+        the plies beyond 12 are words of the lines, as in his memory),
+        the bounds and the per-ply routines as arrays, `bound_at` (Lang's
+        BX) as an index (`bound_p2`); the state, the game's and the
+        position's variables as C objects; the generator's and the
+        evaluation's scratch (`06FC..0709`), the display's state, the
+        text line, the book's choice, the root moves' table (by row)
+        and the sub-search's sorted list (by place) as C objects.
+        `var8()`, `view16()` and `bound16()` are gone; `psion_place()`
+        keeps only the regions still reached by address.
+      - *left, because the game loop reaches them through Lang's
+        registers:* the move entries and lists (their addresses in SI,
+        in the list bases, in the sorted list), the history (by
+        `GAME->history_end`, an address the loop computes with), the
+        game's board and start position (by BX, DI), and what the
+        position stores (a slot's square as its address: the attack
+        test's walk gives such values back in AX and DI). These go
+        with the game loop's registers (step 6), or after it.
+      - *kept on purpose:* the evaluation's tables by Lang's addresses
+        (`eval8()`): his data (the kinds' rows at `073E`) holds their
+        addresses as the tables' names.
    5. **Endian-free**: the word/byte unions (`struct cell`,
       `struct att`, `5A4C`) become separate fields, the `#error` for
       big-endian hosts goes, and a big-endian CI job (s390x under

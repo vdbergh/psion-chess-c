@@ -50,7 +50,7 @@ void show_board(void)
         VARS->clock_on = 0;
         VARS->clock_on = 0xFF;
     }
-    set_mem8(0x0357, 0);
+    DISPLAY->redraw = 0;
 }
 
 void show_line(uint16_t score)
@@ -68,14 +68,13 @@ void show_line(uint16_t score)
 void show_search_line(void)
 {
     if (STATE->own_search & 0x80)
-        show_line(bound16(0x704E));
+        show_line(SCORE);
 }
 
 static void clear_text_line(void)
 {
-    for (unsigned k = 0; k < 0x40; k++)
-        set_mem8((uint16_t)(0x039B + k), ' ');
-    set_mem8(0x71A3, 0);
+    memset(psion_text, ' ', sizeof psion_text);
+    psion_text_in_use = 0;
 }
 
 void clear_text(void)
@@ -91,7 +90,7 @@ void clear_line(void)
 
 void show_message(uint8_t m)
 {
-    set_mem8(0x71A3, 3);
+    psion_text_in_use = 3;
     message(m);
 }
 
@@ -170,8 +169,8 @@ void record_move(uint16_t entry, uint16_t move)
     (void)move;
     uint8_t m = STATE->own_search;
     if (m && !(m & 0x80)) {
-        for (unsigned k = 0; k < 0x40; k += 2)
-            set_mem16((uint16_t)(0x5A00 + k), mem16((uint16_t)(0x7C38 + k)));
+        for (int k = 0; k < 0x40; k++)
+            GAME_BOARD(k) = ml8((uint16_t)(0x7C38 + k));
     } else {
         struct psion_regs t = {0};
         psion_copy_board_5A00(&t);

@@ -52,7 +52,7 @@ static void king_captured(struct eval *e, int black_king)
     e->before = e->score;
     e->threats = e->score;
     ENTRY(e->entry)->target = 0;
-    e->bound_at = (uint16_t)(0x704C + PLY2);
+    e->bound_p2 = (uint16_t)(PLY2 + 2);
     e->bound = BOUND(PLY2);
 }
 
@@ -65,10 +65,12 @@ void evaluation(uint16_t entry, struct eval *e)
     e->entry = entry;
     e->score = 0;
     e->nitems = 0;
-    set_mem16(0x0702, 0);
-    set_mem16(0x0704, 0);
-    set_mem16(0x0706, 1);
-    set_mem16(0x0708, (uint16_t)(ENTRY(entry)->to & 0xEE));
+    SCRATCH->mine[0] = SCRATCH->mine[1] = 0;
+    SCRATCH->theirs[0] = SCRATCH->theirs[1] = 0;
+    SCRATCH->threat_sq = 1;
+    SCRATCH->unused_0707 = 0;
+    SCRATCH->mark = ENTRY(entry)->to & 0xEE;
+    SCRATCH->marks = 0;
     /* The pieces: white's from its head (5A48: the address of the
      * slot's handler), then black's (5A4A). */
     int black = 0;
@@ -115,7 +117,7 @@ uint32_t psion_evaluate(struct psion_regs *r)
     r->bp = e.score;
     r->di = e.threats;
     r->cx = e.before;
-    r->bx = e.bound_at;
+    r->bx = (uint16_t)(BOUNDS_AT + e.bound_p2);
     r->dx = e.bound;
     return HAND_RET;
 }

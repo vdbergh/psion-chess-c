@@ -38,8 +38,6 @@
 #include "psion_vars.h"
 
 #define BOOK 0x095C
-#define CHOICE 0x2640
-#define LIST_END 0x2642
 #define PATH 0x887A     /* the book's moves followed, by depth (also 8878) */
 #define GAME_MOVES 0x7276
 
@@ -115,7 +113,7 @@ static void candidate(uint16_t entry, uint8_t played)
     if (book & 0x10)
         flags = (uint8_t)(flags + 2);
     uint16_t move = book & 0xEEEE;
-    uint16_t list = mem16(LIST_END);
+    uint16_t list = BOOK_VARS->list_end;
     for (;;) {
         list = (uint16_t)(list - 4);
         uint16_t m = ENTRY(list)->move & 0xEEEE;
@@ -142,23 +140,23 @@ static void candidate(uint16_t entry, uint8_t played)
     }
     set_ml16(to, w0);
     set_ml16((uint16_t)(to + 2), w1);
-    set_mem8(CHOICE, 4);
+    BOOK_VARS->choice = 4;
     /* At random (714E), by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);
     if (d == 0 || d == 2)
         d = 5;
-    d &= var8(0x714E);
+    d &= (uint8_t)VARS->random;
     if (d && !(d & 4) && (d & 3))
-        set_mem8(CHOICE, 0xFF);
+        BOOK_VARS->choice = 0xFF;
     psion_random_next();
 }
 
 int book_move(uint16_t list_end)
 {
-    set_mem8(CHOICE, 0);
+    BOOK_VARS->choice = 0;
     if (GAME->ply > 0x18 || GAME->start_ply != 0)
-        return mem8(CHOICE) != 0;
-    set_mem16(LIST_END, list_end);
+        return BOOK_VARS->choice != 0;
+    BOOK_VARS->list_end = list_end;
     set_path16(0x8878, 0xFFFF);
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
@@ -169,9 +167,9 @@ next:
     /* 4272: the end of a list: back up. */
     for (;;) {
         uint16_t w = data16(at);
-        if (!(w & 0x1000) || (mem8(CHOICE) & 0x80)) {
+        if (!(w & 0x1000) || (BOOK_VARS->choice & 0x80)) {
             if (--depth < 0) {
-                return mem8(CHOICE) != 0;
+                return BOOK_VARS->choice != 0;
             }
             at = up[depth];
             continue;

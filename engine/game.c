@@ -186,7 +186,7 @@ static int game_over_wait(void)
  * flags are those of the last comparison. */
 static int key_at_once(void)
 {
-    if (mem8(0x71A3)) {
+    if (psion_text_in_use) {
         push(g.ax);
         clear_text();
         g.ax = pop();
@@ -208,7 +208,7 @@ static int key_at_once(void)
             set_hist16(0x7276, g.ax);
         VARS->replay = (uint8_t)(al());
         g.ax++;
-        set_mem8(0x0357, al());
+        DISPLAY->redraw = al();
         return 1;
     }
     if (k == RB(0x4039)) {
@@ -302,7 +302,7 @@ static enum input enter(void)
     }
     if (STATE->mode)
         return none();
-    set_al(mem8(0x0352));
+    set_al(DISPLAY->cursor);
     if (al() & 0xC0)
         return none();
     call(0x0D74, 0x05B0);
@@ -392,14 +392,14 @@ static enum input input(uint8_t key)
             }
             if (al() == (uint8_t)g.bx) {
                 push(g.ax);
-                set_al(mem8(0x0352));
+                set_al(DISPLAY->cursor);
                 if (al() & 0xC0) {
                     g.ax = pop();
                     in = none();
                     break;
                 }
                 call(0x0D74, 0x058B);
-                set_var8(0x5A80, al());
+                STATE->entry_move = (uint16_t)((STATE->entry_move & 0xFF00) | al());
                 set_al(al() | 0x80);
                 flags8(al());
                 g.ax = pop();
@@ -480,7 +480,8 @@ static enum label setup_mode(void)
     unselect();
     GAME->shown = 2;
     g.ax = STATE->side;
-    set_var16(0x7054, g.ax);
+    COUNTS->style = al();
+    COUNTS->changed = ah();
     STATE->mode = 3;
     show_status();
     g.ax = 0;
@@ -543,7 +544,7 @@ static enum label setup_piece(void)
         }
     }
     /* 263C: the square, from the search board's offset to 0..63. */
-    int8_t s = (int8_t)var8(0x5A80);
+    int8_t s = (int8_t)(uint8_t)STATE->entry_move;
     s = (int8_t)(s >> 1);
     set_ah((uint8_t)(7 & s));
     s = (int8_t)(s >> 1);
@@ -568,31 +569,31 @@ static enum label illegal_position(void)
  * set up if it was changed. */
 static enum label setup_done(void)
 {
-    g.ax = var16(0x7054);
+    g.ax = (uint16_t)(COUNTS->style | COUNTS->changed << 8);
     if (!ah() && !((al() ^ STATE->side) & 0x80)) {
         STATE->mode = 0;
         return E_2405;
     }
     STATE->mode = 0;
-    g.ax = var16(0x7054);
+    g.ax = (uint16_t)(COUNTS->style | COUNTS->changed << 8);
     GAME->user = (uint8_t)(al());
     STATE->side = (uint8_t)(al());
     g.ax = (al() & 0x80) ? 0x15 : 0x14;
     GAME->ply = (uint16_t)(g.ax);
     if (!setup_board())
         return illegal_position();
-    g.si = 0x5A6E;
+    g.si = 0x5A6E;                      /* the move made last, cleared */
     g.ax = 0;
-    set_var16(g.si, 0);
-    set_var16(g.si + 2, 0);
+    STATE->last_move = 0;
+    STATE->last_checker = STATE->last_flags = 0;
     call(0x1B1D, 0x26BE);
-    set_al(var8(g.si + 3));
+    set_al(STATE->last_flags);
     if (al() & 0x80)
         return illegal_position();      /* the side not to move in check */
     g.ax = 0;
     set_hist16(0x7276, 0);
-    set_var16(g.si, 0);
-    set_var16(g.si + 2, 0);
+    STATE->last_move = 0;
+    STATE->last_checker = STATE->last_flags = 0;
     STATE->side = (uint8_t)(~STATE->side);
     call(0x1B1D, 0x26D6);
     STATE->side = (uint8_t)(~STATE->side);
@@ -646,7 +647,7 @@ static enum label take_back(void)
     g.di = 0x5A6E;
     push(g.di);
     STATE->last_move = 0;
-    set_var16(0x5A70, 0);
+    STATE->last_checker = STATE->last_flags = 0;
     g.di = 0x5A72;
     if (!setup_board())
         return illegal_position();
@@ -669,8 +670,8 @@ static enum label take_back(void)
             stack_reset();
             if (!COUNTS->style)
                 psion_fault(0x281B, "replay with the keyboard not supported");
-            g.si = 0x5A80;
-            set_var16(g.si, g.ax);
+            g.si = 0x5A80;              /* the game loop's entry */
+            STATE->entry_move = g.ax;
             g.dx = g.ax;
             g.ax = 0;
             STATE->entry_info = 0;
@@ -817,7 +818,7 @@ L240B:
     clear_line();
 L240E:
     unselect();
-    set_var16(0x70A4, 0);
+    LINE(2)[1] = 0;
     VARS->shown_line[0] = 0;
     g.ax = 0xFFFF;
     g.zf = 0;
@@ -928,7 +929,7 @@ L24AD:
     set_hist16(g.di, pop());
     if (g.zf)
         goto L248E;
-    g.dx = var16(0x70A4);
+    g.dx = LINE(2)[1];
     push(g.si);
     for (;;) {
         g.si = (uint16_t)(g.si - 4);
@@ -1126,7 +1127,7 @@ int psion_game_enter(int square)
 {
     if (state != PSION_GAME_INPUT)
         return state;
-    set_mem8(0x0352, square);
+    DISPLAY->cursor = (uint8_t)square;
     return key(KEY_ENTER);
 }
 
@@ -1134,7 +1135,7 @@ int psion_game_setup_put(int square, uint8_t piece)
 {
     if (state != PSION_GAME_SETUP)
         return state;
-    set_mem8(0x0352, square);
+    DISPLAY->cursor = (uint8_t)square;
     return key(piece);
 }
 
@@ -1218,7 +1219,7 @@ void search_keyboard(struct psion_regs *r)
     if (!k)
         return;
     /* 0861 */
-    if (mem8(0x71A3))
+    if (psion_text_in_use)
         clear_text();
     if (k == RB(0x403C) || k == RB(0x4039) || k == RB(0x403A) ||
         k == RB(0x4054) || k == RB(0x4055))
