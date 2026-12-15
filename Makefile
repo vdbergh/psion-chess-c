@@ -1,19 +1,17 @@
 # Psion Chess engine in C.
 #
 #   make              build ./psion (the UCI engine)
-#   make harness      build build/psion-harness (for the validation; it
-#                     compiles the engine a second time, with the access
-#                     hook)
 #   make check        unit tests of the adapter's chess logic and files
 #   make integration  UCI tests against ./psion
 #   make ref          build the reference: psion-uci with
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
+#   make equiv        the equivalence check (tests/equiv.py)
 #   make datamap      the map of the engine's data (docs/data.md): the
 #                     program with the tracer of every access (in
 #                     build-datamap), a UCI session, the report
-#   make lift         regenerate engine/lifted.c, engine/data.c and
-#                     adapter/psion_data.c from Psion's files
+#   make data         regenerate engine/data.c and adapter/psion_data.c
+#                     from Psion's files
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
 #                     posix threads); "make check TARGET=windows" runs
 #                     the unit tests under Wine
@@ -54,20 +52,15 @@ IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
 IO_OBJS += $(BUILD)/adapter/psion_data.o $(TRACER_OBJS)
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
 	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
-HARNESS_OBJS = $(BUILD)/adapter/harness.o $(BUILD)/adapter/game.o \
-	$(BUILD)/adapter/host.o $(BUILD)/adapter/psionmem.o \
-	$(BUILD)/adapter/psion_data.o $(BUILD)/engine/data.o
 
 all: psion$(EXE)
-
-harness: $(BUILD)/psion-harness$(EXE)
 
 psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
-# The engine's code: the lifted routines, and those rewritten by hand.
-ENGINE_CODE = lifted game board book display analysis views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
+# The engine's code, rewritten by hand from Lang's.
+ENGINE_CODE = game board book display analysis views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
 	ar rcs $@ $^
@@ -75,38 +68,6 @@ $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/
 $(BUILD)/engine/%.o: engine/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -MMD -MP -c -o $@ $<
-
-# The harness (validation against psion-uci, see docs/harness.md) links
-# its own build of the engine, which reports every memory access.
-ACCESS_OBJS = $(ENGINE_CODE:%=$(BUILD)/access/%.o)
-$(BUILD)/psion-harness$(EXE): $(HARNESS_OBJS) $(MACHINE_OBJS) $(ACCESS_OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(HARNESS_OBJS) $(MACHINE_OBJS) $(ACCESS_OBJS)
-
-$(BUILD)/access/%.o: engine/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -DPSION_TRACE -DPSION_ACCESS -MMD -MP -c -o $@ $<
-
-# The UCI program with each routine rewritten by hand checked against its
-# lifted version at every call (tools/lift.py, HANDWRITTEN).
-CHECK_OBJS = $(ENGINE_CODE:%=$(BUILD)/check/%.o) $(BUILD)/engine/data.o
-$(BUILD)/psion-check$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(CHECK_OBJS)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
-		$(MACHINE_OBJS) $(CHECK_OBJS) $(LIBS)
-
-$(BUILD)/check/%.o: engine/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -DPSION_CHECK_HANDWRITTEN -DPSION_ACCESS -MMD -MP -c -o $@ $<
-
-handcheck: $(BUILD)/psion-check$(EXE)
-	tests/handcheck.sh "$(strip $(RUN) $(abspath $(BUILD)/psion-check$(EXE)))"
-
-# The searches recorded by make validate (RECORDINGS: its "replay"
-# directory, by default the latest), replayed with the hand-written
-# routines and with their lifted versions only, compared make by make
-# (seconds; the lifted logs are kept with the recordings).
-RECORDINGS ?= $(shell ls -dt $${TMPDIR:-/tmp}/psion-validate.*/replay 2>/dev/null | head -1)
-handdiff: harness
-	tests/handdiff.sh "$(RECORDINGS)"
 
 # The node counts of a few searches to a fixed depth, against
 # tests/nodes.expected (seconds).
@@ -129,11 +90,10 @@ else
 	tests/equiv.py $(RUN) $(abspath psion$(EXE))
 endif
 
-# The quick checks for a change to the hand-written engine: the build,
-# the check of each call, whole recorded searches, the node counts and
-# the equivalence check (under a minute). make validate and make
+# The quick checks for a change to the engine: the build, the node
+# counts and the equivalence check (seconds). make validate and make
 # integration are the full ones.
-quick: all handcheck handdiff nodes equiv
+quick: all nodes equiv
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -176,12 +136,11 @@ ref:
 	fi
 	$(MAKE) -C ref/psion-uci
 
-validate: all harness
+validate: all
 	tests/validate.sh
 
-lift:
+data:
 	python3 tools/extract.py
-	python3 tools/lift.py
 	python3 tools/gendata.py
 
 clean:
@@ -207,4 +166,4 @@ $(BUILD)/psion: $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
-.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff quick nodes datamap equiv
+.PHONY: all check integration ref validate data clean FORCE quick nodes datamap equiv

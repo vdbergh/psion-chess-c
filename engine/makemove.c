@@ -1,6 +1,6 @@
 /* Richard Lang's make and unmake of a move (Psion Chess 2.13, 0259:
  * 1BEE..1EA1 and 1FB8..2069), rewritten by hand from the lifted code
- * (engine/lifted.c).
+ * (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -29,11 +29,8 @@
  * The code is plain C over named values: make_move() and unmake_move()
  * for the search. What Lang's code leaves in the registers is kept
  * aside (struct left): the search reads BX, compared with the killer and
- * the recapture (13AC, 136C: the move tried before), and the adapters
- * for the game loop's lifted code (psion_make, psion_unmake) give it all
- * back. Checked over whole searches by tests/handdiff.sh, and each
- * replay's end state (not call by call: the undo records are no longer
- * where the lifted code puts them).
+ * the recapture (13AC, 136C: the move tried before), and the game loop's
+ * entry (psion_make) gives it all back.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -47,8 +44,8 @@
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 /* What make and unmake leave in Lang's registers besides make's result
- * (BP): their lifted callers read them (psion_make and psion_unmake copy
- * them out), and the search reads BX (13AC, 136C: the move tried
+ * (BP): the game loop's calls may read them (psion_make copies them
+ * out), and the search reads BX (13AC, 136C: the move tried
  * before). A register Lang's code does not write keeps its value. */
 struct left {
     uint16_t ax, bx, cx, dx, di;
@@ -550,8 +547,8 @@ static uint16_t make_any(uint16_t entry, uint16_t move, struct left *l)
 uint16_t make_move(uint16_t entry, uint16_t move, uint16_t *bx)
 {
 #ifdef PSION_TRACE
-    /* The host's hook at each make (the adapter's stop, the harness's
-     * log), as at Lang's 1C5C. */
+    /* The host's hook at each make (the adapter's stop, the record of
+     * the makes), as at Lang's 1C5C. */
     struct psion_regs t = { 0 };
     t.dx = move;
     t.si = entry;
@@ -571,7 +568,7 @@ uint16_t unmake_move(void)
     return l.bx;
 }
 
-/* --- Lang's registers, for the lifted callers ---------------------- */
+/* --- Lang's registers, for the game loop ---------------------------- */
 
 static struct left left_in(const struct psion_regs *r)
 {
@@ -592,7 +589,7 @@ static void left_out(struct psion_regs *r, const struct left *l)
     r->pf = l->pf;
 }
 
-/* 1C5C (the host's hook called by the caller, engine/lifted.c) */
+/* 1C5C (the host's hook called by the caller, engine/game.c) */
 uint32_t psion_make(struct psion_regs *r)
 {
     struct left l = left_in(r);
@@ -601,11 +598,3 @@ uint32_t psion_make(struct psion_regs *r)
     return HAND_RET;
 }
 
-/* 1FB8 */
-uint32_t psion_unmake(struct psion_regs *r)
-{
-    struct left l = left_in(r);
-    unmake_records(r->si, &l);
-    left_out(r, &l);
-    return HAND_RET;
-}

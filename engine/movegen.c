@@ -1,5 +1,5 @@
 /* Richard Lang's move generator (Psion Chess 2.13, 0259:30B0..33D8),
- * rewritten by hand from the lifted code (engine/lifted.c).
+ * rewritten by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -26,9 +26,8 @@
  *
  * The memory reads and writes, and the registers at the end, are those
  * of Lang's code, including what it leaves in BX and DH and the return
- * addresses its helpers' calls leave in the list. Built with
- * -DPSION_CHECK_HANDWRITTEN, every call runs both versions and compares
- * them (see tools/lift.py).
+ * addresses its helpers' calls leave in the list. (Checked call by call
+ * against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -336,7 +335,7 @@ static uint16_t king(struct gen *g, int black, int n)
     return cx;
 }
 
-/* What Lang's registers are left with (for the lifted callers). */
+/* What Lang's registers are left with (for the callers that read them). */
 struct gen_left {
     uint16_t ax, bx, cx, dx, di;
 };

@@ -1,6 +1,6 @@
 /* Richard Lang's time per move and the steps of the iterative deepening
  * (Psion Chess 2.13, 0259:0E84..0F45 and 0F46..0FFC), rewritten by hand
- * from the lifted code (engine/lifted.c).
+ * from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -19,13 +19,11 @@
  *   0FD8  the window of the next iteration (704C, 704E, 713A): around
  *         the last score, or open
  *
- * 0E84 is called from lifted code too (the game loop), and keeps the
- * registers and flags of Lang's code (the flags of mul and div are those
- * of the lifter: mul sets ZF (by AX) and CF (by DX), div none); it is
- * checked call by call (make handcheck). The other three are readable C,
- * called from the hand-written driver only: they have the same effects
- * on memory as Lang's code, but not on the registers (make handdiff,
- * make validate).
+ * 0E84 is called from the game loop too, and keeps the registers and
+ * flags of Lang's code (the flags of mul and div are those of the
+ * lifter: mul sets ZF (by AX) and CF (by DX), div none). The other three
+ * are readable C, called from the driver only: they have the same
+ * effects on memory as Lang's code, but not on the registers.
  */
 #include "psion_engine.h"
 #include "handwritten.h"

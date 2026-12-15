@@ -1,6 +1,6 @@
 /* Richard Lang's evaluation (Psion Chess 2.13, 0259:2974..2992), its
  * start and the loop over the pieces, rewritten by hand from the lifted
- * code (engine/lifted.c).
+ * code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

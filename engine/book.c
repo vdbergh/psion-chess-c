@@ -1,5 +1,5 @@
 /* Richard Lang's opening book (Psion Chess 2.13, 0259:4249..4372, with
- * 423F..4248), rewritten by hand from the lifted code (engine/lifted.c).
+ * 423F..4248), rewritten by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

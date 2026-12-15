@@ -1,6 +1,6 @@
 /* Richard Lang's set-up of the tables around the kings (Psion Chess
  * 2.13, 0259:3AC8..3C58 and 3C5A..3C6F), rewritten by hand from the
- * lifted code (engine/lifted.c).
+ * lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

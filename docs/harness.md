@@ -1,5 +1,9 @@
 # The harness
 
+> **History.** The harness, and the lifted code it ran, were retired in phase 8 (2026-12-15, see
+> [plan.md](plan.md)): the game loop is `engine/game.c`, and the checks are `make validate` and `make equiv`. This note describes how the port was made and
+> checked up to then; the files it names are in the git history.
+
 How the port plays games: Lang's own game loop runs in the lifted code,
 and the adapter (`adapter/game.c`) takes over at a few places in it.
 This note also describes how that was checked against psion-uci.

@@ -1,5 +1,9 @@
 # The lifter
 
+> **History.** The lifted code (`engine/lifted.c`) was retired in phase 8 (2026-12-15, see
+> [plan.md](plan.md)): no translated code is left in the repository, and `make lift` is gone (`make data` generates the engine's data). `tools/lift.py` is kept. This note describes how the port was made and
+> checked up to then; the files it names are in the git history.
+
 `tools/lift.py` translates the engine's code (see
 [code-map.md](code-map.md)) into C: `engine/lifted.c`, regenerated with
 `make lift`. This note describes the translation and how it was checked.

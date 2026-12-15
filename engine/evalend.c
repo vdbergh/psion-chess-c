@@ -1,6 +1,6 @@
 /* Richard Lang's evaluation, its last part (Psion Chess 2.13,
  * 0259:2993..2A3B..2CDD, 2CDE..2E2D), rewritten by hand from the lifted
- * code (engine/lifted.c).
+ * code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

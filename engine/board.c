@@ -1,6 +1,6 @@
 /* Richard Lang's set-up of the search board from the game's board
  * (Psion Chess 2.13, 0259:33D9..3510), rewritten by hand from the lifted
- * code (engine/lifted.c).
+ * code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

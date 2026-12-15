@@ -1,7 +1,7 @@
-/* Routines of Lang's engine rewritten by hand (phase 6b, see
- * docs/plan.md). Each replaces the lifted routine at the same address:
- * it takes the registers in *r as the lifted routine would, leaves them
- * and memory as it would, and returns the address its ret pops.
+/* Routines of Lang's engine rewritten by hand (phases 6 to 8, see
+ * docs/plan.md). Those that still take Lang's registers (struct
+ * psion_regs: the game loop's calls, the search's boundary) take them in
+ * *r as his routine at the same address, and leave them as it does.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -11,35 +11,14 @@
 
 #include "psion_engine.h"
 
-/* What a hand-written handler (one that ends with an indirect jump, see
- * tools/lift.py) returns: HAND_JUMP | the address it jumps to. */
+/* What a routine that ends with a jump elsewhere returns: HAND_JUMP | the
+ * address it jumps to. */
 #define HAND_JUMP 0x20000u
 
-/* A routine rewritten by hand returns HAND_RET where Lang's code returns
- * (ret): its return address is not on the machine stack (the wrapper
- * f_xxxx takes it off before the call, when the caller is lifted code,
- * and gives it back after; a hand-written caller calls the function
- * directly). */
+/* A routine that still takes Lang's registers returns HAND_RET where his
+ * code returns (ret); a non-local exit returns the address it goes to
+ * instead, which its caller passes up. */
 #define HAND_RET 0x40000u
-/* The cont with which the check calls a handler's lifted version, so that
- * it returns at its indirect jumps too (no code is at address 1). */
-#define HAND_STOP 0x0001u
-
-/* For hand-written code: call the routine at entry, as a near call
- * returning to ret would: a routine rewritten by hand directly, without a
- * return address on the machine stack (with its hook, and in the check
- * build its check); a lifted one with ret pushed. Returns HAND_RET, or
- * HAND_JUMP | target, or where a lifted routine returned instead of ret.
- * (engine/lifted.c) */
-uint32_t psion_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
-
-/* The same, checking that it returns. */
-void psion_lifted_call(uint16_t entry, uint16_t ret, struct psion_regs *r);
-
-/* The same, returning where the routine went: ret, or the address of a
- * return elsewhere (a non-local exit, after which the lifted code has
- * gone on), which the caller passes up as the lifted code would. */
-uint32_t psion_lifted_call_res(uint16_t entry, uint16_t ret, struct psion_regs *r);
 
 /* engine/movegen.c */
 /* 30B4: the moves of the side to move but skip1 and skip2 into the ply's
@@ -104,13 +83,10 @@ int attacked_square(uint16_t sq, struct walk *w);                     /* 1B46 */
 /* engine/attacked.c: whether a square is attacked. */
 uint32_t psion_gives_check(struct psion_regs *r);        /* 1B1D */
 uint32_t psion_attacked(struct psion_regs *r);           /* 1B46 */
-uint32_t psion_attacked_side(struct psion_regs *r);      /* 1B4B */
-uint32_t psion_attacked_list(struct psion_regs *r);      /* 1B69 */
 uint32_t psion_attacked_more(struct psion_regs *r);      /* 1B6F */
 
 /* engine/escape.c: whether a side in check has a reply. */
 uint16_t check_reply(uint16_t entry);                     /* 206B */
-uint32_t psion_check_reply(struct psion_regs *r);        /* 206B */
 
 /* engine/rootlist.c: the root moves and their lines. */
 void keep_line(uint16_t entry);                          /* 1166 */
@@ -137,13 +113,11 @@ void psion_iteration_window(void);                       /* 0FD8 */
 /* engine/lines.c: the killer moves and the lines of the search. */
 void store_line(uint16_t ply, uint16_t entry);           /* 15CE */
 void store_move(uint16_t ply, uint16_t entry);           /* 15FF */
-uint32_t psion_check_and_bound(struct psion_regs *r);    /* 163A */
 
 /* engine/ply.c: per-ply helpers of the search. */
 uint16_t new_bound(uint16_t score, uint16_t bound_at, uint16_t entry); /* 17BC */
 void ply_schedule(void);                                 /* 195B */
 int move_possible(uint16_t move);                         /* 1A51 */
-uint32_t psion_move_possible(struct psion_regs *r);      /* 1A51 */
 
 /* engine/tables.c: the set-up of the evaluation's tables. */
 uint32_t psion_piece_values_plain(struct psion_regs *r); /* 361C */
@@ -176,14 +150,12 @@ void setup_file_tables_at(uint8_t first, uint16_t white, uint16_t black,
                           uint16_t gaps);                /* 411D */
 
 /* engine/repeat.c: random numbers, repetitions, a piece's origin. */
-uint32_t psion_random(struct psion_regs *r);             /* 4186 */
 uint32_t psion_repetition_twice(struct psion_regs *r);   /* 41A1 */
 int psion_repeats(void);                                 /* 41B5, readable */
 void psion_random_next(void);                            /* 4186, readable */
 uint32_t psion_repetition(struct psion_regs *r);         /* 41BC */
-uint32_t psion_origin_square(struct psion_regs *r);      /* 4373 */
 
-/* Called by the lifted code where it sets SP (the game loop starting
+/* Called by the game loop where it sets SP (the game loop starting
  * again with an empty stack: 2420, 26EB, 2818): the stacks that the
  * hand-written engine keeps in C are emptied as well (engine/makemove.c). */
 void psion_stack_reset(void);
@@ -200,7 +172,6 @@ uint16_t make_move(uint16_t entry, uint16_t move, uint16_t *bx);
  * BX. */
 uint16_t unmake_move(void);
 uint32_t psion_make(struct psion_regs *r);               /* 1C5C */
-uint32_t psion_unmake(struct psion_regs *r);             /* 1FB8 */
 
 /* engine/plies.c: the per-ply routines (the table at 5A92+ply). What
  * they read: the move's entry and the evaluation's results as 2974
@@ -218,10 +189,8 @@ struct ply_eval {
 enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF, PLY_MATE_ROOT, PLY_MATE };
 int ply_decide(uint16_t at, struct ply_eval *p, enum ply_decision *d);
 
-/* engine/search.c: the search (not checked call by call; see
- * tests/handdiff.sh). */
+/* engine/search.c: the search. */
 uint32_t psion_subsearch(struct psion_regs *r);          /* 0D92 */
-uint32_t psion_iteration_search(struct psion_regs *r);   /* 1267 */
 uint32_t psion_search_driver(struct psion_regs *r);      /* 0FFD */
 
 /* engine/board.c: the search board from the game's board (3407); a new
@@ -249,10 +218,6 @@ void show_message_0C(void);             /* 0B01 */
 void unselect(void);                    /* 0BC3 */
 void move_typed(void);                  /* 0987 */
 void record_move(uint16_t entry, uint16_t move);  /* 0C26 */
-
-/* engine/views.c: whether the byte is in a typed view (the check of the
- * routines rewritten by hand compares its value, not its first access). */
-int psion_viewed(uint16_t a);
 
 /* engine/analysis.c: the writes the adapter's analysis follows (see
  * struct psion_analysis): each writes the variable and reports it. */

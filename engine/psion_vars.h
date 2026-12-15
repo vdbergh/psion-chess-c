@@ -53,25 +53,16 @@
  * out of the segment later changes only where the pointer points.
  *
  * A view's accesses do not go through the accessors (psion_rb() and the
- * like), so the hooks do not see them: the check of the routines
- * rewritten by hand compares a viewed byte's value but not how it was
- * first accessed (psion_viewed(), engine/views.c), the harness does not
- * compare it as an input of the search, and the map's tracer does not
- * see it. The views need a little-endian host, and may_alias types (the
+ * like), so the map's tracer does not see them. The views need a little-endian host, and may_alias types (the
  * segment is a byte array). */
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
 #error "the typed views of the engine's data need a little-endian host"
 #endif
-/* Where Lang's address `a` of a structure lives: in the segment for the
- * builds compared with his code (PSION_ACCESS), in the structures' own
- * objects for the UCI program (engine/views.c: one byte array per region,
- * laid out as Lang's). Anything else is a fault. With a constant address
- * the choice is made by the compiler. */
-#ifdef PSION_ACCESS
-#define PLACE(obj, base, a) (psion_mem + (uint16_t)(a))
-#else
+/* Where Lang's address `a` of a structure lives: in the structures' own
+ * objects (engine/views.c: one byte array per region, laid out as
+ * Lang's). Anything else is a fault. With a constant address the choice
+ * is made by the compiler. */
 #define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
-#endif
 extern uint8_t psion_o_posv[], psion_o_state[], psion_o_routines[],
     psion_o_board[], psion_o_tables[], psion_o_pieces[], psion_o_search[],
     psion_o_game[], psion_o_history[], psion_o_lists[], psion_o_book_path[],
@@ -113,9 +104,6 @@ void psion_place_fault(uint16_t a);
 
 static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
 {
-#ifdef PSION_ACCESS
-    return psion_mem + a;
-#else
     if (__builtin_constant_p(a)) {
 #define X(name, base, lo, hi) \
         if (IN(a, lo, hi)) return PLACE(psion_o_##name, base, a);
@@ -128,7 +116,6 @@ static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
     if (__builtin_expect(k == 0, 0))
         psion_place_fault(a);
     return (uint8_t *)(psion_region_delta[k] + a);
-#endif
 }
 #define VIEW(type, at) ((type *)(void *)psion_place((uint16_t)(at)))
 #define VIEW_CHECK(type, field, at, base) \
@@ -561,13 +548,11 @@ struct __attribute__((may_alias)) ray { uint8_t first, xray; };
 /* Lang's constant data: the tables and the book (DS:0360..263F, from
  * Chess2.ovl: engine/data.c), read from there rather than from the data
  * segment (where the start-up image still has them). Only for the parts
- * the engine never writes (docs/data.md). The read is still reported to
- * the access hook (-DPSION_ACCESS: the check of the routines rewritten by
- * hand and the harness compare what is read), not to the map's tracer. */
+ * the engine never writes (docs/data.md). The map's tracer does not see
+ * these reads. */
 #define LANG_DATA_OFFSET 0x0360
 static inline uint8_t data8(uint16_t a)
 {
-    PSION_ACC(a, 0);
     return psion_engine_data[(uint16_t)(a - LANG_DATA_OFFSET)];
 }
 static inline uint16_t data16(uint16_t a)

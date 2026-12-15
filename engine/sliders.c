@@ -1,6 +1,6 @@
 /* Richard Lang's evaluation of the sliding pieces (Psion Chess 2.13,
  * 0259:2E2E..2F6E for white, 2F6F..30AF for black), rewritten by hand
- * from the lifted code (engine/lifted.c).
+ * from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

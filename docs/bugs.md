@@ -9,9 +9,8 @@ The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
   no new evaluation terms);
 - it is minimal: a few lines in `engine/`, at the place of the bug;
-- it can be switched off at compile time, and the builds compared with
-  Lang's code (`PSION_ACCESS`: the harness, `make handcheck`) keep it off,
-  so the checks against the lifted code still hold;
+- it can be switched off at compile time, and with it off the program
+  is Psion 2.13's (`make equiv` and `make validate` hold);
 - it is listed here, in the release notes and in `--version` or the
   `id name` line;
 - a calibration match shows what it changes (searches that never meet the

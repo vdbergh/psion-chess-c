@@ -1,6 +1,6 @@
 /* Richard Lang's set-up of the tables for the pawns (Psion Chess 2.13,
  * 0259:3D55..3F76, 3F9D..3FE4, 40EA..4185), rewritten by hand from the
- * lifted code (engine/lifted.c).
+ * lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

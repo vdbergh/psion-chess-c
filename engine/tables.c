@@ -1,6 +1,6 @@
 /* Richard Lang's set-up of the evaluation's tables before a search (Psion
  * Chess 2.13, 0259:361C..3678 and 377D..398E), rewritten by hand from
- * the lifted code (engine/lifted.c).
+ * the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

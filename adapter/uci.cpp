@@ -1425,19 +1425,6 @@ namespace psion {
         if (makes_file) {
             fprintf(makes_file, "s %d\n", ++makes_search);
         }
-        // For validation: with $PSION_DUMPS=dir, the data segment at the
-        // call of the search, as dir/NNN-before.bin (as
-        // validation/reference.patch writes it, without the registers).
-        if (const char *dumps = getenv("PSION_DUMPS")) {
-            static int dump_n = 0;
-            char path[4096];
-            snprintf(path, sizeof(path), "%s/%03d-before.bin", dumps, ++dump_n);
-            if (FILE *f = fopen(path, "wb")) {
-                psion_views_store();
-                fwrite(psion_mem, 1, 65536, f);
-                fclose(f);
-            }
-        }
         int state = psion_game_search();
         if (makes_file) {
             fprintf(makes_file, "e\n");

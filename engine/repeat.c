@@ -1,7 +1,7 @@
 /* Richard Lang's random numbers, test for repetitions, and the origin of
  * a piece through a list of moves (Psion Chess 2.13, 0259:4186..41A0,
  * 41A1..4206 with 4207..423E, and 4373..438F), rewritten by hand from the
- * lifted code (engine/lifted.c).
+ * lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -24,8 +24,7 @@
  *         of moves (byte pairs, backwards from BX, ending in FFh): AH
  *
  * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * Lang's code. (Checked call by call against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -42,19 +41,6 @@ static uint8_t lo(uint16_t x) { return (uint8_t)x; }
 static uint8_t hi(uint16_t x) { return (uint8_t)(x >> 8); }
 static void set_lo(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0xFF00) | v); }
 static void set_hi(uint16_t *x, uint8_t v) { *x = (uint16_t)((*x & 0x00FF) | v << 8); }
-
-static void push(struct psion_regs *r, uint16_t v)
-{
-    r->sp = (uint16_t)(r->sp - 2);
-    WW(r->sp, v);
-}
-
-static uint16_t pop(struct psion_regs *r)
-{
-    uint16_t v = RW(r->sp);
-    r->sp = (uint16_t)(r->sp + 2);
-    return v;
-}
 
 static void flags8(struct psion_regs *r, uint8_t res, int cf)
 {
@@ -77,19 +63,6 @@ static void cmp8(struct psion_regs *r, uint8_t a, uint8_t b)
     flags8(r, (uint8_t)(a - b), a < b);
 }
 
-static uint16_t add16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    uint32_t s = (uint32_t)a + b;
-    flags16(r, (uint16_t)s, s > 0xFFFF);
-    return (uint16_t)s;
-}
-
-static uint16_t sub16(struct psion_regs *r, uint16_t a, uint16_t b)
-{
-    flags16(r, (uint16_t)(a - b), a < b);
-    return (uint16_t)(a - b);
-}
-
 static uint16_t inc16(struct psion_regs *r, uint16_t a)
 {
     flags16(r, (uint16_t)(a + 1), r->cf);
@@ -107,27 +80,6 @@ static void xchg(uint16_t *a, uint16_t *b)
     uint16_t t = *a;
     *a = *b;
     *b = t;
-}
-
-/* 4186 */
-uint32_t psion_random(struct psion_regs *r)
-{
-    r->ax = VARS->random;
-    push(r, r->bx);
-    r->bx = r->ax;
-    r->bx = add16(r, r->bx, 5);
-    set_lo(&r->cx, 7);
-    r->bx = (uint16_t)(r->bx >> 7 | r->bx << 9);                /* ror bx,7 */
-    r->cf = (uint8_t)(r->bx >> 15);
-    r->bx ^= r->ax;
-    flags16(r, r->bx, 0);
-    set_lo(&r->cx, 5);
-    r->ax = (uint16_t)(r->ax << 5 | r->ax >> 11);               /* rol ax,5 */
-    r->cf = (uint8_t)(r->ax & 1);
-    r->ax = sub16(r, r->ax, r->bx);
-    VARS->random = (uint16_t)(add16(r, VARS->random, r->ax));
-    r->bx = pop(r);
-    return HAND_RET;
 }
 
 /* 41C0: the test, with the moves before DI. */
@@ -264,35 +216,6 @@ uint32_t psion_repetition_twice(struct psion_regs *r)
     if (!r->zf)
         return HAND_RET;
     return repetition(r);
-}
-
-/* 4373 */
-uint32_t psion_origin_square(struct psion_regs *r)
-{
-    push(r, r->cx);
-    uint8_t ah = 0xEE & lo(r->ax);
-    flags8(r, ah, 0);
-    set_hi(&r->ax, ah);
-    for (;;) {
-        r->bx = dec16(r, r->bx);
-        uint8_t cl = hist8(r->bx);
-        set_lo(&r->cx, cl);
-        cmp8(r, cl, 0xFF);
-        if (r->zf)
-            break;
-        r->bx = dec16(r, r->bx);
-        cl &= 0xEE;
-        flags8(r, cl, 0);
-        set_lo(&r->cx, cl);
-        cmp8(r, cl, hi(r->ax));
-        if (r->zf) {
-            ah = 0xEE & hist8(r->bx);
-            flags8(r, ah, 0);
-            set_hi(&r->ax, ah);
-        }
-    }
-    r->cx = pop(r);
-    return HAND_RET;
 }
 
 /* --- Readable C, for the hand-written search (the same effects on

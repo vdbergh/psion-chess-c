@@ -1,4 +1,4 @@
-/* The model of the 8086 that the lifted engine runs on (see machine.h).
+/* What is left of the model of the 8086 (see machine.h).
  * Written for this project; contains nothing from Psion Chess. */
 #include "machine.h"
 

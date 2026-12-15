@@ -1,5 +1,5 @@
 /* Richard Lang's game loop (Psion Chess 2.13), rewritten by hand from the
- * lifted code (engine/lifted.c): what Psion does between its searches.
+ * lifted code (tools/lift.py): what Psion does between its searches.
  *
  *   23B5..2660  the loop: a new game, a move played, whose turn it is,
  *               the call of the search (244A) and Psion's move, the
@@ -104,11 +104,36 @@ static uint16_t pop(void)
     return v;
 }
 
-/* call entry, returning to ret: a routine rewritten by hand that takes
- * Lang's registers (psion_call() in engine/lifted.c dispatches it). */
+/* call entry (returning to ret in Lang's code): a routine of Lang's that
+ * still takes his registers. */
 static void call(uint16_t entry, uint16_t ret)
 {
-    psion_lifted_call(entry, ret, &g);
+    uint32_t res;
+    (void)ret;
+    switch (entry) {
+    case 0x0D49: res = psion_clear_copy_square(&g); break;
+    case 0x0D74: res = psion_square_board(&g); break;
+    case 0x0D80: res = psion_square_64(&g); break;
+    case 0x0E84: res = psion_time_used(&g); break;
+    case 0x1B1D: res = psion_gives_check(&g); break;
+    case 0x1C5C:
+#ifdef PSION_TRACE
+        psion_trace(0x1C5C, &g);
+#endif
+        res = psion_make(&g);
+        break;
+    case 0x28D2: res = psion_next_ply(&g); break;
+    case 0x28FC: res = psion_square_tables(&g); break;
+    case 0x2937: res = psion_search_start(&g); break;
+    case 0x2953: res = psion_copy_board_5A00(&g); break;
+    case 0x2974: res = psion_evaluate(&g); break;
+    case 0x30B0: res = psion_gen_moves(&g); break;
+    case 0x361C: res = psion_piece_values_plain(&g); break;
+    case 0x41A1: res = psion_repetition_twice(&g); break;
+    default: res = 0;
+    }
+    if (res != HAND_RET)
+        psion_fault(entry, "routine called from the game loop returned elsewhere");
 }
 
 /* A stub into Psion's compiled code (the adapter's host function). */
@@ -895,7 +920,7 @@ L24AD:
     /* 0D8C: the root moves scored (0D92, with 1633 for the root's ply). */
     g.ax = 0x1633;
     PLY_ROUTINE(2) = g.ax;
-    if (psion_lifted_call_res(0x0D92, 0x24D2, &g) != 0x24D2)
+    if (psion_subsearch(&g) != HAND_RET)
         psion_fault(0x24CF, "the root list returned elsewhere");
     set_search_time(0);
     VARS->clock_on = 1;
@@ -1117,8 +1142,8 @@ int psion_game_search(void)
 {
     if (state != PSION_GAME_SEARCH)
         return state;
-    uint32_t res = psion_lifted_call_res(0x0FFD, 0x244D, &g);
-    if (res != 0x244D) {
+    uint32_t res = psion_search_driver(&g);
+    if (res != HAND_RET) {
         char buf[64];
         snprintf(buf, sizeof buf, "the search returned to %05X", (unsigned)res);
         psion_fault(0x244A, buf);

@@ -1,6 +1,6 @@
 /* Small helpers of Richard Lang's search (Psion Chess 2.13, 0259:0D49..
  * 0D8B and 28D2..2973), rewritten by hand from the lifted
- * code (engine/lifted.c).
+ * code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -24,8 +24,7 @@
  *
  * The string instructions follow the direction flag, as in Lang's code.
  * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * Lang's code. (Checked call by call against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
 #include "handwritten.h"

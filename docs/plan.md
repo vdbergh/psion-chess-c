@@ -350,7 +350,7 @@ check, and are not in the source.
    program, and with the data in the form the code needs rather than in
    Lang's byte layout. Started 2026-12-15.
 
-   Until now each step was checked against Lang's code itself: the
+   Until then each step was checked against Lang's code itself: the
    hand-written routines against their lifted versions at every call
    (`make handcheck`), whole recorded searches with a hash of the
    memory per make (`make handdiff`), and the segment at each search
@@ -359,11 +359,11 @@ check, and are not in the source.
    keeps the code computing with his addresses (`pos8()`, the move
    entries by address, `struct left`, the register adapters). This
    phase gives them up for checks of what the program does:
-   - **`make validate`**, step 4: the makes of a UCI session against
-     psion-uci, make by make, and the `info` lines (steps 5 and 6).
-     These never looked inside the engine. Its steps 2 and 3, the
-     lifter's replays and the harness's self-play, go with the lifted
-     code.
+   - **`make validate`**: the makes of a UCI session against
+     psion-uci, make by make, the `info` lines and psion-uci's
+     integration tests. These never looked inside the engine. Its
+     former steps with the lifted code, the lifter's replays and the
+     harness's self-play, went with it.
    - **`make equiv`** (`tests/equiv.py`): a UCI session of 26 searches
      at depth 5 (about 2 million makes) without timing
      (`$PSION_DETERMINISTIC`: no time waited added to the book's random
@@ -376,13 +376,28 @@ check, and are not in the source.
    The steps:
    1. **The equivalence check.** *Done* (2026-12-15): `make equiv`, as
       above, in `make quick` and in CI.
-   2. **Retiring the checks against Lang's code**, as one step:
-      `handcheck`, `handdiff`, the `PSION_ACCESS` builds, the
-      register adapters and `HANDWRITTEN` table, `struct left`,
-      `psion_call()`, `lifted.c`, the harness and `machine/`. The
-      program loses no code it runs; the repository loses the means
-      to localize a difference to one routine. (The lifter and the
-      code map stay as tools.) Needs the user's decision.
+   2. **Retiring the checks against Lang's code.** *Done*
+      (2026-12-15). Gone: `engine/lifted.c` (and with it
+      `psion_call()`, its dispatch: the game loop and the search call
+      the routines directly), the harness (`adapter/harness.c`,
+      `adapter/game.c`), `make handcheck`, `make handdiff`, the
+      `PSION_ACCESS` and `PSION_CHECK_HANDWRITTEN` builds, the access
+      hook, `make validate`'s replays and self-play (and its harness
+      build), the segment dumps (`$PSION_DUMPS`), and the register
+      entries that only the lifted code called (`1267`, `163A`, `1A51`,
+      `1B4B`, `1B69`, `1FB8`, `206B`, `4186`, `4373`; found with the
+      linker's `--gc-sections`). `make lift` became `make data` (the
+      extraction and `tools/gendata.py`); the lifter and the code map
+      stay in `tools/` as the record of phases 1 and 2. The program runs
+      the same code as before: the same makes (`make equiv`,
+      `make validate`), the same speed.
+
+      Left for the next steps: the register entries the game loop and
+      the search still call (`struct psion_regs`, `struct left`: what
+      the game loop reads after them was guaranteed by the per-call
+      check, so they become plain C calls with the code around them),
+      and `machine/`, which now holds only the registers and the data
+      segment with its accessors.
    3. **The position by index** ([data.md](data.md), "The position: a
       design for review", step 1 finished): makemove, the set-up, the
       tables, the end of the evaluation and the per-ply routines compute

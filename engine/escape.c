@@ -1,7 +1,7 @@
 /* Richard Lang's test whether a side in check has a reply (Psion Chess
  * 2.13, 0259:206B..223C: the entries 206B, 20B2, 2117, 2162, 21BA,
  * 2211 and 223D), rewritten by hand from the lifted code
- * (engine/lifted.c).
+ * (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -282,13 +282,3 @@ uint16_t check_reply(uint16_t entry)
     return capture_checker(0xEE & ENTRY(entry)->target);
 }
 
-/* 206B with Lang's registers: SI the move's entry; DX the reply, ZF
- * clear if there is one. */
-uint32_t psion_check_reply(struct psion_regs *r)
-{
-    uint16_t move = check_reply(r->si);
-    if (move)
-        r->dx = move;
-    r->zf = move == 0;
-    return HAND_RET;
-}

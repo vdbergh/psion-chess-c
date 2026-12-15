@@ -1,6 +1,6 @@
 /* Richard Lang's updates of the attack tables (Psion Chess 2.13,
  * 0259:1EA4..1FB7: the entries 1F16 and 1F4A), rewritten by hand from
- * the lifted code (engine/lifted.c).
+ * the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

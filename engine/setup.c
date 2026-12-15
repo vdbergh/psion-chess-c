@@ -1,7 +1,7 @@
 /* Richard Lang's set-up of the evaluation before a search (Psion Chess
  * 2.13, 0259:3679..377C, 398F..3AC7, 3C59..3D54, 3F77..3F9C and
  * 3FE5..40E9, 4107..411C), rewritten by hand from the lifted code
- * (engine/lifted.c).
+ * (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

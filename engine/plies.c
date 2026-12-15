@@ -1,6 +1,6 @@
 /* Richard Lang's per-ply routines of the search (Psion Chess 2.13,
  * 0259:1633..1639 and 17F3..195A, with the test after a move, 17F6),
- * rewritten by hand from the lifted code (engine/lifted.c).
+ * rewritten by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

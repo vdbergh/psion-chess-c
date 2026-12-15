@@ -1,6 +1,6 @@
 /* Richard Lang's test whether a square is attacked (Psion Chess 2.13,
  * 0259:1B1D..1BED: the entries 1B1D, 1B46, 1B4B, 1B69 and 1B6F),
- * rewritten by hand from the lifted code (engine/lifted.c).
+ * rewritten by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -259,28 +259,12 @@ static uint32_t walk_out(struct psion_regs *r, const struct walk *w)
     return HAND_RET;
 }
 
-/* 1B69 */
-uint32_t psion_attacked_list(struct psion_regs *r)
-{
-    struct walk w = walk_in(r);
-    attacked_by_list(r->ax, r->bx, &w);
-    return walk_out(r, &w);
-}
-
 /* 1B6F */
 uint32_t psion_attacked_more(struct psion_regs *r)
 {
     struct walk w = walk_in(r);
     w.next = r->ax;
     attacked_more(r->bx, &w);
-    return walk_out(r, &w);
-}
-
-/* 1B4B */
-uint32_t psion_attacked_side(struct psion_regs *r)
-{
-    struct walk w = walk_in(r);
-    attacked_by_side(r->bx, !r->zf, &w);
     return walk_out(r, &w);
 }
 

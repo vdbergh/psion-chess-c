@@ -1,6 +1,6 @@
 /* Richard Lang's search (Psion Chess 2.13, 0259:0D92..0E83, 0FFD..1165,
  * 1244..15CD, 1731..17BB), rewritten by hand from the lifted code
- * (engine/lifted.c). See docs/stack.md, pattern 4.
+ * (tools/lift.py). See docs/stack.md, pattern 4.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -27,10 +27,7 @@
  * book (4249), the keyboard (0632) and the display (0AEF) are C too.
  * Lang's registers remain at the driver's entry and return (the game
  * loop's call at 244A), in the register versions it calls (3679, 30B0,
- * 0D92), and in the adapters of 0D92 and 1267 for the lifted code. The
- * search is not checked call by call (its calls reach the clock and the
- * keyboard): tests/handdiff.sh compares whole recorded searches, make by
- * make, with the lifted code.
+ * 0D92), and in 0D92's entry for the game loop.
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -188,7 +185,7 @@ static int subsearch(uint16_t list, uint16_t stack, uint16_t *best, uint16_t *cu
     return SUB_DONE;
 }
 
-/* 0D92 with Lang's registers (only the lifted 1267 calls it) */
+/* 0D92 with Lang's registers (the game loop's root list, 0D8C) */
 uint32_t psion_subsearch(struct psion_regs *r)
 {
     uint16_t best, cut;
@@ -211,11 +208,11 @@ static void xchg(uint16_t *a, uint16_t *b)
     *b = t;
 }
 
-/* A near call that may end elsewhere (a per-ply routine's non-local
- * exit, after which the lifted code has gone on): then pass it up. */
-#define CALL(entry, ret) do { \
-        uint32_t res_ = psion_lifted_call_res((uint16_t)(entry), (ret), r); \
-        if (res_ != (ret)) \
+/* A call of a routine that takes Lang's registers and may end elsewhere
+ * (a non-local exit): then pass it up. */
+#define CALL(f) do { \
+        uint32_t res_ = f(r); \
+        if (res_ != HAND_RET) \
             return res_; \
     } while (0)
 
@@ -310,13 +307,14 @@ static enum ply_decision ply_budget(struct ply_eval *p, int add4)
 
 /* The evaluation after the move at `entry` (2974), its results into p.
  * Through its entry with Lang's registers (SI the entry, SP the
- * search's): checked at each call against the lifted code. */
+ * search's). */
 static void evaluate_move(uint16_t stack, uint16_t entry, struct ply_eval *p)
 {
     struct psion_regs r = { 0 };
     r.si = entry;
     r.sp = stack;
-    psion_lifted_call(0x2974, 0x1636, &r);
+    if (psion_evaluate(&r) != HAND_RET)
+        psion_fault(0x2974, "the evaluation returned elsewhere");
     p->entry = entry;
     p->score = r.bp;
     p->before = r.cx;
@@ -445,7 +443,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
  * r is only for the keyboard poll (the adapter's), Lang's SP at
  * `stack`. Returns HAND_RET (the iteration done, or the time up),
  * HAND_JUMP | 1147 (a root move failed high: *failed its entry), or
- * where the lifted code went on. */
+ * where a non-local exit went. */
 static uint32_t iteration_search(struct psion_regs *r, uint16_t at, uint16_t *failed)
 {
     const uint16_t stack = r->sp;
@@ -829,16 +827,6 @@ L_1530:
     goto L_1520;
 }
 
-/* 1267 with Lang's registers (SI the end of the root's list) */
-uint32_t psion_iteration_search(struct psion_regs *r)
-{
-    uint16_t failed;
-    uint32_t res = iteration_search(r, r->si, &failed);
-    if (res == (HAND_JUMP | 0x1147))
-        r->si = failed;
-    return res;
-}
-
 /* 0FFD: the search of the game loop's move (called at 244A): the set-up
  * (3679), the root moves generated and scored (0D8C; with 5A6B bit 7
  * set, also 3407 and the move list at 7C78 when there is one), the
@@ -856,9 +844,9 @@ uint32_t psion_search_driver(struct psion_regs *r)
     uint16_t root;                      /* the root's first move */
     uint16_t score;                     /* the root's score */
     nframes = 0;
-    CALL(0x3679, 0x1000);
+    CALL(psion_setup);
     if (!(STATE->own_search & 0x80)) {
-        CALL(0x30B0, 0x103B);
+        CALL(psion_gen_moves);
         goto L_103B;
     }
     /* With the adapter's search (5A6B bit 7): the moves generated; when
@@ -869,7 +857,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
     VARS->shown_line[0] = 0;
     if (!setup_board())
         psion_fault(0x100C, "the position cannot be set up");
-    CALL(0x30B0, 0x1012);
+    CALL(psion_gen_moves);
     r->ax = (uint16_t)(ml16(0x7E74) + 1);
     if (r->ax == 0)
         goto L_103B;
@@ -888,7 +876,7 @@ uint32_t psion_search_driver(struct psion_regs *r)
 L_103B:
     r->ax = 0x1633;                     /* 0D8C: 0D92 for the root */
     PLY_ROUTINE(2) = r->ax;
-    CALL(0x0D92, 0x103E);
+    CALL(psion_subsearch);
     if (r->zf)
         return HAND_RET;                /* no legal move */
     score = r->bp;
@@ -928,7 +916,7 @@ L_1089:
         uint16_t failed;
         uint32_t res = iteration_search(r, root, &failed);
         if (res != HAND_RET && res != (HAND_JUMP | 0x1147))
-            return res;                 /* the lifted code went on */
+            return res;                 /* a non-local exit */
         r->si = root;
         if (res == (HAND_JUMP | 0x1147)) {
             /* A root move failed high (from 1466): it goes first, and

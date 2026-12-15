@@ -1,6 +1,6 @@
 /* Richard Lang's tables of the killer moves and of the lines found by the
  * search (Psion Chess 2.13, 0259:15CE..1632 and 163A..1649), rewritten
- * by hand from the lifted code (engine/lifted.c).
+ * by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -64,20 +64,3 @@ void store_move(uint16_t ply, uint16_t entry)
     LINE(ply)[0] = ENTRY(entry)->move;
 }
 
-/* 163A */
-uint32_t psion_check_and_bound(struct psion_regs *r)
-{
-    if (psion_gives_check(r) != HAND_RET)
-        psion_fault(0x163A, "1B1D returned elsewhere");
-    r->ax = PLY2;
-    uint32_t s = (uint32_t)0x704C + r->ax;
-    r->bx = (uint16_t)s;
-    r->dx = BOUND(r->ax);
-    r->ax = (uint16_t)(r->ax + 1);
-    /* the flags of inc ax (CF from the add before) */
-    r->cf = s > 0xFFFF;
-    r->zf = r->ax == 0;
-    r->sf = (uint8_t)(r->ax >> 15);
-    r->pf = psion_parity[(uint8_t)r->ax];
-    return HAND_RET;
-}

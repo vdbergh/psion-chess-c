@@ -1,5 +1,9 @@
 # How Lang's code uses the stack
 
+> **History.** The lifted code and the checks against it were retired in phase 8 (2026-12-15, see
+> [plan.md](plan.md)): the C code keeps the stack layout described here only where it still takes Lang's registers. This note describes how the port was made and
+> checked up to then; the files it names are in the git history.
+
 Phase 6b (see [plan.md](plan.md)) turns the lifted routines into
 readable C. That is straightforward for the routines that only call and
 return. The others use the 8086 stack directly, and each way they do so

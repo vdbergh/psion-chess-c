@@ -1,5 +1,5 @@
 /* What Lang's engine shows (Psion Chess 2.13, 0259:0416..0BC8 and
- * 0C26..0CCA), rewritten by hand from the lifted code (engine/lifted.c).
+ * 0C26..0CCA), rewritten by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

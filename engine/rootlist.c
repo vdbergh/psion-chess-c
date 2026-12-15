@@ -1,6 +1,6 @@
 /* Richard Lang's bookkeeping of the root moves and their lines (Psion
  * Chess 2.13, 0259:1166..1243: the entries 1166, 1192, 11A6 and 1213),
- * rewritten by hand from the lifted code (engine/lifted.c).
+ * rewritten by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

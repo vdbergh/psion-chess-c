@@ -33,11 +33,6 @@ jobs:
       - name: Unit tests
         run: make check
 
-      # Each routine rewritten by hand against its lifted version, at every
-      # call in a few searches (tests/handcheck.py).
-      - name: Hand-written routines
-        run: make -j"$(nproc)" handcheck
-
       # A UCI session without timing, every make and info line against
       # tests/equiv.expected (tests/equiv.py).
       - name: Equivalence
@@ -102,7 +97,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build
-        run: make -j"$(nproc)" all harness
+        run: make -j"$(nproc)" all
 
       - name: Build the reference
         run: make -j"$(nproc)" ref PSION_UCI=https://github.com/vdbergh/psion-chess.git
@@ -123,8 +118,7 @@ jobs:
       - name: Install Psion Chess
         run: echo y | PSION_ZIP_URL="file://$PWD/psion213.zip" ref/psion-uci/psion -d
 
-      # The recordings (in $TMPDIR) are kept if it fails: the self-play
-      # games depend on timing, so a failing one cannot be played again.
+      # The recordings (in $TMPDIR) are kept if it fails.
       - name: Validate
         run: |
           mkdir -p validate-tmp

@@ -1,6 +1,6 @@
 /* Per-ply helpers of Richard Lang's search (Psion Chess 2.13, 0259:17BC..
  * 17F2, 195B..19AC, and 19AE..1B1C), rewritten
- * by hand from the lifted code (engine/lifted.c).
+ * by hand from the lifted code (tools/lift.py).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -20,8 +20,7 @@
  *
  * The string instructions follow the direction flag, as in Lang's code.
  * The memory, the registers and the flags at the return are those of
- * Lang's code. Built with -DPSION_CHECK_HANDWRITTEN, every call runs
- * both versions and compares them (see tools/lift.py).
+ * Lang's code. (Checked call by call against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
 #include "handwritten.h"
@@ -246,15 +245,3 @@ int move_possible(uint16_t move)
     return by_table(from, (uint16_t)(0x5B00 | ((uint8_t)move & 0xEE)), piece, move);
 }
 
-/* 1A51 with Lang's registers: DX the move, kept if it can be played
- * (ZF clear), else 0 (ZF set). */
-uint32_t psion_move_possible(struct psion_regs *r)
-{
-    if (!move_possible(r->dx))
-        r->dx = 0;
-    r->cf = 0;
-    r->zf = r->dx == 0;
-    r->sf = (uint8_t)(r->dx >> 15);
-    r->pf = psion_parity[(uint8_t)r->dx];
-    return HAND_RET;
-}

@@ -173,12 +173,7 @@ made for, with `validation/reference.patch`. `make validate`
 
 1. **The unit tests** of the adapter's chess logic (`make check`,
    psion-uci's `test_chess.cpp`).
-2. **The lifter:** searches recorded in psion-uci are replayed from its
-   memory (`tests/replay.sh`, see [lifter.md](lifter.md)).
-3. **The game loop:** two self-play games recorded in psion-uci are
-   played with the harness's game layer, search for search
-   (`tests/selfplay.sh`, see [harness.md](harness.md)).
-4. **The program:** one UCI session is sent to both
+2. **The program:** one UCI session is sent to both
    (`tests/validate_uci.py`).
    - The session has 14 positions: from the start and from FENs, with
      a promotion, an underpromotion, mates and book moves. They come in
@@ -192,11 +187,23 @@ made for, with `validation/reference.patch`. `make validate`
      MOVE-NOW at the same make. Since the searches end at the same
      point, Psion's state after them (killers, move lists) is the same
      in both, so this checks the whole session, not just each search.
-5. **The `info` lines** of `go depth 6` in seven positions must be the
+3. **The `info` lines** of `go depth 6` in seven positions must be the
    same as psion-uci's (depth, score, PV; `tests/compare_depth.py`).
-6. **psion-uci's UCI integration tests** (`tests/uci_test.py`), less
+4. **psion-uci's UCI integration tests** (`tests/uci_test.py`), less
    those of the options the port does not have.
 
-Results (2026-12-12): all pass.
-- Step 4: 14 searches and 840,000 makes the same in both.
-- Step 6: all 44 integration tests, in 50 s.
+Results (2026-12-15): all pass.
+- Step 2: 14 searches and 840,000 makes the same in both.
+- Step 4: all 45 integration tests, in 46 s.
+
+Until phase 8 (2026-12-15) the validation also replayed searches
+recorded in psion-uci with the lifted code, and self-play games with
+the harness ([lifter.md](lifter.md), [harness.md](harness.md)).
+
+Between the validations, `make equiv` (`tests/equiv.py`) checks a change
+in seconds without psion-uci: a UCI session of 26 searches at depth 5,
+searched without timing (`$PSION_DETERMINISTIC`: no time waited added
+to the book's random number, no clock), every make and `info` line the
+same as in `tests/equiv.expected`. With `BASE=<revision>` it compares
+with that revision's program instead and names the first make that
+differs.
