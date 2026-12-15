@@ -1,18 +1,21 @@
 # Strength
 
-**On the CCRL Blitz scale, v4.0 with its defaults rates 1974 ± 19**
-(December 2026). That is about 190 Elo above psion-uci v3.6.3, measured
-the same way at 1782 ± 23 (psion-uci's
+**On the CCRL Blitz scale, v4.2.1 with its defaults rates 2043 ± 19**
+(December 2026). v4.0 rated 1974 ± 19 in the same match, and psion-uci
+v3.6.3 1782 ± 23, measured the same way (psion-uci's
 [docs/strength.md](https://github.com/vdbergh/psion-chess/blob/main/docs/strength.md)).
+The search is Psion's in all three; the differences come from speed.
 
-## The match
+## The matches
 
-A gauntlet against four engines from the CCRL Blitz list of 28 November
-2026:
+Two gauntlets, v4.0 and v4.2.1, against four engines from the CCRL Blitz
+list of 28 November 2026, with the same settings:
 
 - **Games:** 300 against each opponent, 1,200 in all.
 - **Openings:** `8moves_v3.pgn`, 150 openings per opponent, each played
-  with both colours.
+  with both colours. The same random seed (`-srand 20261201`), so both
+  matches played the same openings with the same colours against the
+  same opponents.
 - **Hardware:** five games at a time on a Ryzen 5 PRO 230 (12 threads).
 - **Software:** cutechess-cli 1.2.0. The opponents ran with Hash 128,
   where they have the option.
@@ -21,51 +24,78 @@ A gauntlet against four engines from the CCRL Blitz list of 28 November
   at a time) and 2,054 ms on CCRL's i7-4770K. This is the same time
   control as the v3.6.3 match.
 
-| Opponent | CCRL Blitz | Psion's score | Performance |
-|---|---|---|---|
-| micro-Max 4.8 | 1853 | 61.8% | 1937 |
-| Rustic Alpha 3.0.0 | 1792 | 72.7% | 1962 |
-| Stash 14.0 | 2057 | 36.7% | 1962 |
-| BBC 1.1 | 2018 | 51.7% | 2030 |
-| All four | | 55.7% | **1974** |
+| Opponent | CCRL Blitz | v4.2.1's score | Performance | v4.0's score | Performance |
+|---|---|---|---|---|---|
+| micro-Max 4.8 | 1853 | 72.3% | 2020 | 61.8% | 1937 |
+| Rustic Alpha 3.0.0 | 1792 | 78.2% | 2014 | 72.7% | 1962 |
+| Stash 14.0 | 2057 | 46.2% | 2030 | 36.7% | 1962 |
+| BBC 1.1 | 2018 | 60.5% | 2092 | 51.7% | 2030 |
+| All four | | 64.3% | **2043** | 55.7% | **1974** |
 
-## How the rating was computed
+## How the ratings were computed
 
 - **Main fit:** the rating is the maximum-likelihood fit with the four
   opponents as fixed anchors, as Ordo computes it.
 - **Error:** the error is a 95% interval from a bootstrap over the 600
-  opening pairs. It leaves out the anchors' own errors (± 16 to ± 20 on
-  the CCRL list).
-- **Check with loose anchors:** Ordo 1.2.6 gives 1975 ± 21. Here each
-  anchor is loose with its own CCRL error (`-y`), and the draw rate is
-  taken from the games (`-D`). Ordo treats the games as independent. The
-  anchors move by at most 10 Elo: BBC goes down to 2008 and micro-Max up
-  to 1861.
+  opening pairs (the two games of an opening against one opponent are
+  resampled together). It leaves out the anchors' own errors (± 16 to
+  ± 20 on the CCRL list).
+- **Check with loose anchors:** Ordo 1.2.6, with each anchor loose with
+  its own CCRL error (`-y`) and the draw rate taken from the games
+  (`-D`), gives 2043 ± 22 for v4.2.1 and 1975 ± 21 for v4.0. Ordo treats
+  the games as independent. The anchors move by at most 10 Elo; in both
+  matches BBC goes down (to 2009 and 2008).
 - **Agreement between opponents:** the four performances agree with one
-  rating within their errors.
+  rating within their errors (about ± 40 each at 300 games). BBC's is
+  the highest in both matches.
+
+## v4.2.1 against v4.0
+
+Since both matches played the same games (openings, colours,
+opponents), they can be compared game by game. v4.2.1 scored 771.5
+points, v4.0 668.5: **+62 ± 24 Elo** (95%; the error from the spread of
+the per-opening differences, converted at the score level of the two
+matches). v4.0's 1974 plus this gain gives 2036, consistent with the
+direct fit.
 
 ## Games not decided on the board
 
-The opponents lost 15 games other than on the board:
+**v4.2.1's match:** the opponents lost 10 games other than on the board:
 
-- BBC 1.1 lost 11 on time.
-- micro-Max lost 3 on time and 1 by a stalled connection.
+- BBC 1.1 lost 7 on time.
+- micro-Max lost 1 on time and 2 by a stalled connection.
 
-Psion had no time losses, stalls or illegal moves. BBC also sent PVs
-with illegal moves, which cutechess reports as warnings and which don't
-affect the games.
+Psion lost one: game 54, against Stash, where its repetition test
+declared a draw the rules do not (it ignores en passant rights; bug 1 in
+[bugs.md](bugs.md)) and it answered `bestmove 0000`, scored as an
+illegal move. All versions do this. Psion had no time losses or stalls.
 
-Without these 15 games, the rating is 1969 ± 19 (Ordo with loose
-anchors: 1970 ± 20). So the forfeits are worth about 5 Elo.
+Without these 11 games, the rating is 2040 ± 19 (Ordo with loose
+anchors: 2041 ± 21). So they are worth about 3 Elo.
 
-## Why v4.0 is stronger than v3.6.3
+**v4.0's match:** the opponents lost 15 games other than on the board:
+BBC 11 on time; micro-Max 3 on time and 1 by a stalled connection.
+Psion had no time losses, stalls or illegal moves. Without these 15
+games, the rating is 1969 ± 19 (Ordo with loose anchors: 1970 ± 20).
+
+In both matches BBC also sent PVs with illegal moves, which cutechess
+reports as warnings and which don't affect the games.
+
+## Why the ports are stronger
 
 The search is the same as psion-uci's, and `make validate` checks that
 it makes the same moves in the same searches. The time management is
 also the same: time is counted in Psion seconds, with the same clock
 factor.
 
-The difference is speed. The port searches about 6 to 10 times as many
+The difference is speed. v4.0 searches about 6 to 10 times as many
 nodes per second as Psion under psion-uci's emulation (see
 [uci.md](uci.md)), so in the same time it searches deeper. That is
-roughly three doublings of speed, and 190 Elo is in line with that.
+roughly three doublings of speed, and 190 Elo over v3.6.3 is in line
+with that.
+
+v4.2.1 searches about 1.7 times as many nodes per second as v4.0: its
+engine keeps Psion's data in C objects instead of the 64 KB segment of
+the emulated PC, so most accesses no longer go through the machine
+model ([data.md](data.md)). That is about three quarters of a doubling,
+and the measured +62 ± 24 Elo fits.

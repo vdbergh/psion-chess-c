@@ -1,0 +1,114 @@
+# Bugs in Psion 2.13 and proposed fixes
+
+Bugs found in Lang's engine, with the fixes proposed for them. None is
+applied yet: the engine plays as Psion 2.13 did, except for the crash
+handling of v4.1 (below), which does not change any search that does not
+crash.
+
+The rules for a fix, when one is made:
+- it fixes a clear bug, not Psion's strength or style (no deeper search,
+  no new evaluation terms);
+- it is minimal: a few lines in `engine/`, at the place of the bug;
+- it can be switched off at compile time, and the builds compared with
+  Lang's code (`PSION_ACCESS`: the harness, `make handcheck`) keep it off,
+  so the checks against the lifted code still hold;
+- it is listed here, in the release notes and in `--version` or the
+  `id name` line;
+- a calibration match shows what it changes (searches that never meet the
+  bug should be the same make by make).
+
+## 1. The repetition test ignores en passant and castling rights
+
+**Seen:** CCRL calibration gauntlet of v4.2.1, 2026-12-14, game 54
+(Stash 14.0 against Psion). After 43. e4 Kd6 ... the position Kd6/Kc4
+with Black to move came up for the second time by the rules, but for the
+third time for Psion: the first time Black could take en passant
+(f4xe3), so by the rules it was a different position. Psion declared a
+draw (`info string Game over (Psion shows DRAW)`) and answered
+`bestmove 0000`, which the GUI scored as an illegal move, a loss. The
+score was 0.00, so about half a point was lost. All versions do this
+(v4.0, v4.1, v4.2, v4.2.1 checked); psion-uci's `implementation.md`
+documents it for castling rights.
+
+**Effect:** a game ended early, scored as a loss by GUIs. Rare, but it
+costs whole games.
+
+**Proposed fix:** in the repetition test (around `41B5`, the check after
+a move in the game loop), count a position as repeated only when the en
+passant and castling rights are the same too. To be worked out from the
+code: where the test keeps its positions, and whether the search's own
+repetition test (`1E68`, the move back) needs the same.
+
+**Alternative without an engine change:** the UCI program plays on when
+Psion declares a draw that the rules do not (for example the first move
+of Psion's last line, or a search with the draw test bypassed). Less
+clean: the game then goes on with Psion's own record saying it is over.
+
+## 2. A king can move next to the other king (`1BD7`, `1E20`)
+
+**Seen:** the Lichess bot (v4.0) stopped on 2026-12-13 with
+`engine fault at 5BCE: unknown host address`: a king had been captured
+deep in a search and Lang's code ran off the end of its piece list
+(`docs/uci.md`, "A bug in Psion 2.13: a captured king"). v4.1 handles the
+consequence: such a position is scored as lost for the side without a
+king, and the move generator ends that side's list. Searches without a
+king capture are unchanged.
+
+**The cause:** make's test of a king move (`1E20`) asks whether a piece of
+the other side attacks the target square (the walk at `1B69`). In that
+walk the enemy king counts as an attacker only if the square is not
+defended by the moving side (`1BD7`: the attack table at `5E00`/`5F80`).
+That rule makes sense where the walk serves the exchanges (a king can
+only take on an undefended square), but in the legality test it lets a
+king step next to the other king onto a defended square. Kings do not
+give check in Psion, so the other side may then take the king.
+
+Which defenders count is still to be verified: make moves the king's own
+attacks to the target's neighbours before the test, so as the code reads
+the target must be defended by another piece of the moving side (for
+example a pawn). `docs/uci.md` says the moving king defends it.
+
+**How such a move gets to make:** not through the move generator, which
+leaves out king steps to squares in the opponent's attack table (`3320`),
+where the enemy king's squares are too; and not through the recapture
+(`136C`), which lets a king take only on a square the other side does
+not defend. Most likely the killer (`13AC`): a king move kept from a
+cutoff at the same ply in an earlier branch, where the enemy king stood
+elsewhere. The killer is checked by `1A51` (`move_possible`: the piece
+can make the move) and then by make, which has the hole.
+
+**How rare:** a count on 2026-12-14 (150 king-and-pawn positions from
+v4.0's calibration match, one second each, 575 million makes, about 355
+million king moves through make's test) found no king move next to the
+enemy king reaching that test. Replays of the bot's crashed session with
+v4.2.1 (three, with the log's timing) did not meet it either; the crash
+depended on the state Psion keeps between searches (killers) and on
+timing. Nor did 20 whole games of that match, searched position by
+position in one process as in a game (3,041 positions, half a second
+each, about 2.7 billion nodes). So the killer path is not confirmed:
+it is the only one found in the code, but the bug has been seen once,
+in the bot's game.
+
+**Proposed fix:** in make's king test (`engine/makemove.c`, after the walk
+at `1E20`), also take the move back when the target square is next to
+the other king:
+
+```c
+/* Fix: a king may not move next to the other king (1BD7 lets it when
+ * the square is defended). */
+uint8_t t = (uint8_t)(move & 0xEE);
+uint8_t k = (uint8_t)PIECES(!black)->at[15];    /* the other king */
+int df = ((t >> 1) & 7) - ((k >> 1) & 7), dr = (t >> 5) - (k >> 5);
+if (df >= -1 && df <= 1 && dr >= -1 && dr <= 1)
+    return take_back(entry, l);
+```
+
+(The squares are the low bytes of the word board at `5B00`: the file in
+bits 1..3, the rank in bits 5..7.) Generated moves and recaptures never
+reach the new test with such a target, so searches without the bug stay
+the same make by make; only such a killer is refused, as a generated
+move would be. With the fix, v4.1's handling of a captured king stays as
+a safety net.
+
+**Priority:** low; since v4.1 it costs at most a few nodes on rare
+occasions.

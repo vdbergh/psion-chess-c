@@ -135,8 +135,16 @@ Psion lets a king move next to the other king when the square is
 defended: in its attack test (`1BD7`) the enemy king does not count as
 an attacker of a square that is defended, and the moving king itself
 defends the squares around it. Kings do not give check in Psion, so the
-other side may then make any move, and the king can be taken. This
-happens only deep in the search, and rarely: it was found when the
+other side may then make any move, and the king can be taken. The
+move generator does not produce such moves: it leaves out every king
+step to a square in the opponent's attack table (`3320`), which holds
+the enemy king's squares too. Only a king move that make gets from
+elsewhere can reach the hole in its test, probably a killer or the
+move tried before in a sibling position (not traced). In a count on
+2026-12-14 (150 king-and-pawn positions from a calibration match, one
+second each, 575 million makes) not one king move next to the other
+king reached make's test. So this happens only deep in the search, and
+very rarely: it was found when the
 Lichess bot (v4.0) stopped with `engine fault at 5BCE: unknown host
 address` (2026-12-13), and it did not come up in the calibration match.
 
@@ -153,6 +161,9 @@ side's piece list into the next table and jumps to whatever is there
 
 Nothing else changes: searches that do not capture a king are the same,
 make by make (`make validate`, `make handdiff`).
+
+The cause, how such a move reaches make (most likely the killer) and a
+proposed fix are in [bugs.md](bugs.md).
 
 ## Validation
 

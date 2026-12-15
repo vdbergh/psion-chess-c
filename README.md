@@ -22,11 +22,12 @@ psion-uci's options for the emulated PC (see [docs/uci.md](docs/uci.md)):
 - the same handling of positions, including FENs through Psion's
   set-up mode.
 
-It searches about 6 to 10 times as fast as psion-uci, and makes the
-same moves in the same searches. `make validate` checks this against
-psion-uci, make by make. The speed is worth about 190 Elo: v4.0 rates
-1974 ± 19 on the CCRL Blitz scale, against 1782 for psion-uci v3.6.3
-(see [docs/strength.md](docs/strength.md)).
+It searches about 10 to 17 times as fast as psion-uci (v4.0 about 6 to
+10 times, v4.2.1 about 1.7 times as fast as v4.0), and makes the same
+moves in the same searches. `make validate` checks this against
+psion-uci, make by make. The speed is what makes it stronger: v4.2.1
+rates 2043 ± 19 on the CCRL Blitz scale, v4.0 1974 ± 19, and psion-uci
+v3.6.3 1782 (see [docs/strength.md](docs/strength.md)).
 
 The engine is Lang's code translated mechanically to C
 (`engine/lifted.c`), running on a small model of the 8086
@@ -71,7 +72,7 @@ are linked together at the end (see
 | `adapter/` | The UCI front end, the host functions for Psion's user interface (`host.c`, `psion_io.c`), the harness |
 | `tools/` | Extraction, the code map, the lifter, the data generator |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
-| `docs/` | [plan](docs/plan.md), [code map](docs/code-map.md), [lifter](docs/lifter.md), [harness](docs/harness.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [stack use](docs/stack.md), [data](docs/data.md) |
+| `docs/` | [plan](docs/plan.md), [code map](docs/code-map.md), [lifter](docs/lifter.md), [harness](docs/harness.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [stack use](docs/stack.md), [data](docs/data.md), [Psion's bugs](docs/bugs.md) |
 
 `adapter/chess.cpp` and `chess.h` are psion-uci's, unchanged, and
 `tests/unit/test_chess.cpp` is psion-uci's, less the tests of its file
