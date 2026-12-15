@@ -38,6 +38,11 @@ jobs:
       - name: Hand-written routines
         run: make -j"$(nproc)" handcheck
 
+      # A UCI session without timing, every make and info line against
+      # tests/equiv.expected (tests/equiv.py).
+      - name: Equivalence
+        run: tests/equiv.py ./psion
+
       # A tarball keeps the executable bit, which artifact zips lose.
       - name: Package
         run: |
@@ -209,6 +214,9 @@ jobs:
             ./$PACKAGE/psion.exe | tee start.txt
           grep -q "bestmove [a-h][1-8][a-h][1-8]" start.txt
 
+      - name: Equivalence
+        run: python -I source/tests/equiv.py "$PACKAGE/psion.exe"
+
       - name: Integration tests
         run: python -I source/tests/uci_test.py "$PACKAGE/psion.exe"
 
@@ -257,6 +265,9 @@ jobs:
            echo "position startpos moves g2g4"; echo "go movetime 3000"
            sleep 5; echo quit) | "$PACKAGE/psion" 2>&1 |
             grep -E "Searched|bestmove"
+
+      - name: Equivalence
+        run: tests/equiv.py "$PWD/$PACKAGE/psion"
 
       - name: Integration tests
         run: python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"

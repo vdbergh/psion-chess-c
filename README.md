@@ -41,11 +41,12 @@ the lifter.
     make                # ./psion
     make check          # unit tests
     make integration    # UCI tests against ./psion
+    make equiv          # the same searches as tests/equiv.expected, make by make
     make TARGET=windows # psion.exe, with MinGW-w64 (x86-64, posix threads)
 
 CI (`.github/workflows/ci.yml`) builds for Linux, Windows and macOS, runs
-the unit and integration tests with Psion's files, and runs
-`make validate`.
+the unit, equivalence and integration tests, and runs `make validate`
+with Psion's files.
 
 `./psion` needs none of Psion's files: it carries the engine's data
 (`engine/data.c`) and the bit of Psion's interface data it needs

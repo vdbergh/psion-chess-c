@@ -113,10 +113,27 @@ handdiff: harness
 nodes: all
 	tests/nodes.py $(RUN) $(abspath psion$(EXE))
 
+# The equivalence check (tests/equiv.py, seconds): a UCI session
+# searched without timing, every make and info line compared with
+# tests/equiv.expected. With BASE=<git revision>, compared make by make
+# with that revision's program instead, built in build-base/<revision>
+# (a revision that has $$PSION_DETERMINISTIC).
+equiv: all
+ifdef BASE
+	@rm -rf build-base/$(BASE) && mkdir -p build-base/$(BASE)
+	git archive $(BASE) | tar -x -C build-base/$(BASE)
+	$(MAKE) -s -C build-base/$(BASE) psion$(EXE)
+	tests/equiv.py --base "$(abspath build-base/$(BASE)/psion$(EXE))" \
+		$(RUN) $(abspath psion$(EXE))
+else
+	tests/equiv.py $(RUN) $(abspath psion$(EXE))
+endif
+
 # The quick checks for a change to the hand-written engine: the build,
-# the check of each call, whole recorded searches and the node counts
-# (under a minute). make validate and make integration are the full ones.
-quick: all handcheck handdiff nodes
+# the check of each call, whole recorded searches, the node counts and
+# the equivalence check (under a minute). make validate and make
+# integration are the full ones.
+quick: all handcheck handdiff nodes equiv
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -168,7 +185,7 @@ lift:
 	python3 tools/gendata.py
 
 clean:
-	rm -rf build build-windows build-datamap psion psion.exe
+	rm -rf build build-windows build-datamap build-base psion psion.exe
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
@@ -190,4 +207,4 @@ $(BUILD)/psion: $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
 		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
-.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff quick nodes datamap
+.PHONY: all harness check integration ref validate handcheck lift clean FORCE handdiff quick nodes datamap equiv

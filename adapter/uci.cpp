@@ -416,7 +416,19 @@ namespace psion {
     // the user takes. Here the engine waits for no time at all: the time
     // waited is added instead.
     static unsigned int idle_since = 0;
+
+    // For the equivalence check (tests/equiv.py): with
+    // $PSION_DETERMINISTIC set, no time waited is added and Psion's clock
+    // does not run, so that a session gives the same searches every time.
+    static bool deterministic() {
+        static const bool d = getenv("PSION_DETERMINISTIC") != NULL;
+        return d;
+    }
+
     static void add_waiting_time() {
+        if (deterministic()) {
+            return;
+        }
         unsigned int now = GetTicks();
         psion_game_add_random((uint16_t)((now - idle_since) * 97u));
     }
@@ -1291,7 +1303,7 @@ namespace psion {
         // Psion's clock: one call of its clock routine per Psion's second.
         unsigned long seconds = (unsigned long)((now - uci.thinking_start) *
                                                 clock_factor / PSION_SECOND_MS);
-        while (uci.clock_seconds < seconds) {
+        while (!deterministic() && uci.clock_seconds < seconds) {
             uci.clock_seconds++;
             psion_io_clock_tick();
         }

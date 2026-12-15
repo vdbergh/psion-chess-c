@@ -341,8 +341,69 @@ check, and are not in the source.
    - Then the data itself, structure by structure. First the analysis:
      [data.md](data.md) (a map of the segment from a trace of every
      access, the addresses stored as data, the shared memory, what the
-     adapter reads, a first proposal and an order of work). *Draft*
-     (2026-12-14).
+     adapter reads, a first proposal and an order of work). *Done*
+     (2026-12-14): every structure is reached through a typed view, and
+     in the UCI program the views point to C objects, laid out as
+     Lang's. See [data.md](data.md#order-of-work).
+8. **The machine model gone.** The aim of phase 6: an engine in plain
+   C, with no 64 KB segment, no lifted code and no machine model in the
+   program, and with the data in the form the code needs rather than in
+   Lang's byte layout. Started 2026-12-15.
+
+   Until now each step was checked against Lang's code itself: the
+   hand-written routines against their lifted versions at every call
+   (`make handcheck`), whole recorded searches with a hash of the
+   memory per make (`make handdiff`), and the segment at each search
+   start (the deterministic check). These checks need the data where
+   Lang had them, and Lang's registers at the boundaries, which is what
+   keeps the code computing with his addresses (`pos8()`, the move
+   entries by address, `struct left`, the register adapters). This
+   phase gives them up for checks of what the program does:
+   - **`make validate`**, step 4: the makes of a UCI session against
+     psion-uci, make by make, and the `info` lines (steps 5 and 6).
+     These never looked inside the engine. Its steps 2 and 3, the
+     lifter's replays and the harness's self-play, go with the lifted
+     code.
+   - **`make equiv`** (`tests/equiv.py`): a UCI session of 26 searches
+     at depth 5 (about 2 million makes) without timing
+     (`$PSION_DETERMINISTIC`: no time waited added to the book's random
+     number, no clock), every make and `info` line compared with
+     `tests/equiv.expected` in two seconds. With `BASE=<revision>` it
+     compares with that revision's program and names the first make
+     that differs. It runs in CI on Linux, macOS (ARM) and Windows.
+   - **`make nodes`**, and `make integration`.
+
+   The steps:
+   1. **The equivalence check.** *Done* (2026-12-15): `make equiv`, as
+      above, in `make quick` and in CI.
+   2. **Retiring the checks against Lang's code**, as one step:
+      `handcheck`, `handdiff`, the `PSION_ACCESS` builds, the
+      register adapters and `HANDWRITTEN` table, `struct left`,
+      `psion_call()`, `lifted.c`, the harness and `machine/`. The
+      program loses no code it runs; the repository loses the means
+      to localize a difference to one routine. (The lifter and the
+      code map stay as tools.) Needs the user's decision.
+   3. **The position by index** ([data.md](data.md), "The position: a
+      design for review", step 1 finished): makemove, the set-up, the
+      tables, the end of the evaluation and the per-ply routines compute
+      with squares and slot numbers instead of Lang's addresses
+      (`pos8()` and its kin go); `0704` and `5A4C` hold squares.
+   4. **The other structures by index**: the move entries by index in
+      their lists instead of by address, the per-ply arrays by ply
+      instead of by `PLY2`'s byte offset, the variables as fields of C
+      structures instead of byte arrays at Lang's offsets;
+      `psion_place()`, `mem8()` and the address helpers go.
+   5. **Endian-free**: the word/byte unions (`struct cell`,
+      `struct att`, `5A4C`) become separate fields, the `#error` for
+      big-endian hosts goes, and a big-endian CI job (s390x under
+      QEMU) shows it.
+   6. **The rest of the segment**: Psion's interface data (the key
+      tables and letters, the texts) as the adapter's data, the game
+      loop's simulated stack gone, `psion_mem` gone.
+
+   Each step is checked by `make equiv` (identical makes and lines),
+   `make validate` and `make integration`, and the speed is measured
+   before and after.
 
 ## Open questions
 
