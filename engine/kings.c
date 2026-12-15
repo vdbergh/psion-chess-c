@@ -43,7 +43,8 @@
 
 static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v)); }
 
-static int pawn_at(uint16_t sq) { return (pos8(sq) & 0x28) == 0x28; }
+/* A pawn (bits 28h) on the square. */
+static int pawn_at(int s) { return (CELL(s).piece & 0x28) == 0x28; }
 
 /* 3B2A: the list into the table at 6200. */
 static void list_into_table(uint16_t list, uint8_t side)
@@ -71,14 +72,14 @@ static uint8_t list_score(uint16_t list, uint8_t side)
         if (v == 0)
             break;
         uint8_t sq = (uint8_t)(data8(list++) ^ side);
-        if (pawn_at((uint16_t)(0x5B00 | sq))) {
+        if (pawn_at(sq)) {
             score = (uint8_t)(score + v - 1);
             list = (uint16_t)(list + 2);
             continue;
         }
         v = data8(list++);
         sq = (uint8_t)(data8(list++) ^ side);
-        if (pawn_at((uint16_t)(0x5B00 | sq)))
+        if (pawn_at(sq))
             score = (uint8_t)(score + v);
     }
     return (uint8_t)(score - 9);
@@ -87,68 +88,70 @@ static uint8_t list_score(uint16_t list, uint8_t side)
 uint8_t setup_king_score_a(uint8_t side) { return list_score(0x087F, side); } /* 3B4B */
 uint8_t setup_king_score_b(uint8_t side) { return list_score(0x088C, side); } /* 3B50 */
 
-/* 3BD5 (white: less), 3C3C (black: more): the file from the square by
- * the step: 2 at t1 and t2 from each square, 1 after a pawn, until a
- * piece (or a second pawn). */
-static void file_ahead(uint16_t sq, uint16_t step, uint16_t t1, uint16_t t2, int black)
+/* 3BD5 (white: less), 3C3C (black: more): the file from the square s
+ * by the step: 2 in the tables t1 and t2 (by square) at each square, 1
+ * after a pawn, until a piece (or a second pawn; the guards stop it). */
+static void file_ahead(int s, int step, uint16_t t1, uint16_t t2, int black)
 {
     uint8_t v = 2;
     for (;;) {
-        sq = (uint16_t)(sq + step);
-        uint8_t code = pos8(sq);
+        s += step;
+        uint8_t code = CELL(s).piece;
         if (code != 0 && psion_parity[code])
             return;
-        add8((uint16_t)(sq + t1), black ? v : (uint8_t)-v);
-        add8((uint16_t)(sq + t2), black ? v : (uint8_t)-v);
+        add8((uint16_t)(t1 + s), black ? v : (uint8_t)-v);
+        add8((uint16_t)(t2 + s), black ? v : (uint8_t)-v);
         if ((code & 0x28) == 0x28 && --v == 0)
             return;
     }
 }
 
-/* 3BA5, 3C0C: a shelter pawn's square. */
-static void shelter_pawn(uint16_t sq, int black)
+/* 3BA5, 3C0C: a shelter pawn's square s. The tables are by square
+ * (6100.., black's half at + 0, white's at + 10h). */
+static void shelter_pawn(int s, int black)
 {
     if (black) {
-        add8((uint16_t)(sq + 0xA00), 2);
-        add8((uint16_t)(sq + 0x800), 2);
-        add8((uint16_t)(sq + 0x600), 2);
-        add8((uint16_t)(sq + 0x900), 2);
-        add8((uint16_t)(sq + 0x620), 2);
-        add8((uint16_t)(sq + 0x640), 1);
-        file_ahead(sq, 0x0020, 0x0900, 0x0A00, 1);
-        file_ahead(sq, 0x0022, 0x0800, 0x0A00, 1);
-        file_ahead(sq, 0x001E, 0x0800, 0x0A00, 1);
+        add8((uint16_t)(0x6500 + s), 2);
+        add8((uint16_t)(0x6300 + s), 2);
+        add8((uint16_t)(0x6100 + s), 2);
+        add8((uint16_t)(0x6400 + s), 2);
+        add8((uint16_t)(0x6120 + s), 2);
+        add8((uint16_t)(0x6140 + s), 1);
+        file_ahead(s, 0x20, 0x6400, 0x6500, 1);
+        file_ahead(s, 0x22, 0x6300, 0x6500, 1);
+        file_ahead(s, 0x1E, 0x6300, 0x6500, 1);
     } else {
-        add8((uint16_t)(sq + 0xA10), (uint8_t)-2);
-        add8((uint16_t)(sq + 0x810), (uint8_t)-2);
-        add8((uint16_t)(sq + 0x610), (uint8_t)-2);
-        add8((uint16_t)(sq + 0x910), (uint8_t)-2);
-        add8((uint16_t)(sq + 0x5F0), (uint8_t)-2);
-        add8((uint16_t)(sq + 0x5D0), (uint8_t)-1);
-        file_ahead(sq, 0xFFE0, 0x0910, 0x0A10, 0);
-        file_ahead(sq, 0xFFDE, 0x0810, 0x0A10, 0);
-        file_ahead(sq, 0xFFE2, 0x0810, 0x0A10, 0);
+        add8((uint16_t)(0x6510 + s), (uint8_t)-2);
+        add8((uint16_t)(0x6310 + s), (uint8_t)-2);
+        add8((uint16_t)(0x6110 + s), (uint8_t)-2);
+        add8((uint16_t)(0x6410 + s), (uint8_t)-2);
+        add8((uint16_t)(0x60F0 + s), (uint8_t)-2);
+        add8((uint16_t)(0x60D0 + s), (uint8_t)-1);
+        file_ahead(s, -0x20, 0x6410, 0x6510, 0);
+        file_ahead(s, -0x22, 0x6310, 0x6510, 0);
+        file_ahead(s, -0x1E, 0x6310, 0x6510, 0);
     }
 }
 
-/* 3B8B, 3B94, 3BF2, 3BFB: the three pawns of the shelter from sq. */
-static void shelter(uint16_t first, uint16_t corner, int black)
+/* 3B8B, 3B94, 3BF2, 3BFB: the three pawns of the shelter from the square
+ * first. */
+static void shelter(int first, uint16_t corner, int black)
 {
     add8(corner, black ? 1 : (uint8_t)-1);
     for (int k = 0; k < 3; k++)
-        shelter_pawn((uint16_t)(first + 2 * k), black);
+        shelter_pawn(first + 2 * k, black);
 }
 
 /* 3AC8 */
-void setup_castled_white(uint16_t king)
+void setup_castled_white(int king)
 {
     if (!(king & 0x08)) {
-        shelter(0x5BC0, 0x6196, 0);
+        shelter(0xC0, 0x6196, 0);
         setup_king_list_a(0);
         return;
     }
-    shelter(0x5BCA, 0x6198, 0);
-    if (!pawn_at(0x5BCC)) {
+    shelter(0xCA, 0x6198, 0);
+    if (!pawn_at(0xCC)) {
         add8(0x62CE, 2);
         add8(0x62CA, 2);
         add8(0x63CC, 1);
@@ -159,15 +162,15 @@ void setup_castled_white(uint16_t king)
 }
 
 /* 3AF6 */
-void setup_castled_black(uint16_t king, uint8_t side)
+void setup_castled_black(int king, uint8_t side)
 {
     if (!(king & 0x08)) {
-        shelter(0x5B20, 0x6166, 1);
+        shelter(0x20, 0x6166, 1);
         setup_king_list_a(side);
         return;
     }
-    shelter(0x5B2A, 0x6168, 1);
-    if (!pawn_at(0x5B2C)) {
+    shelter(0x2A, 0x6168, 1);
+    if (!pawn_at(0x2C)) {
         add8(0x623E, (uint8_t)-2);
         add8(0x623A, (uint8_t)-2);
         add8(0x633C, (uint8_t)-1);

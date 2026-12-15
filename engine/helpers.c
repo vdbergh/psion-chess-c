@@ -207,19 +207,17 @@ uint32_t psion_square_tables(struct psion_regs *r)
 /* 2956 */
 uint32_t psion_copy_board(struct psion_regs *r)
 {
-    push(r, r->si);
-    r->si = 0x5B00;
+    int sq = 0;                         /* SI: the board's square, a8 on */
     for (r->cx = 8; r->cx != 0; r->cx = (uint16_t)(r->cx - 1)) {
         for (int i = 0; i < 8; i++) {
-            set_mem8(r->di, pos8(r->si));
-            r->si = (uint16_t)(r->si + step(r) + 1);
+            set_mem8(r->di, CELL(sq).piece);
+            sq += step(r) + 1;
             r->di = (uint16_t)(r->di + step(r));
         }
-        uint32_t s = (uint32_t)r->si + 0x10;
-        r->si = (uint16_t)s;
-        flags16(r, r->si, s > 0xFFFF);
+        sq += 0x10;
+        uint32_t si = (uint32_t)(BOARD_AT + sq);
+        flags16(r, (uint16_t)si, si > 0xFFFF);
     }
-    r->si = pop(r);
     return HAND_RET;
 }
 

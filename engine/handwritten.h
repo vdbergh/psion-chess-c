@@ -130,8 +130,8 @@ void setup_piece_table(uint16_t rows, uint16_t ranks, uint16_t table,
                        uint8_t base, uint8_t dh);        /* 3958 */
 
 /* engine/kings.c: the tables around the kings. */
-void setup_castled_white(uint16_t king);                 /* 3AC8 */
-void setup_castled_black(uint16_t king, uint8_t side);   /* 3AF6 */
+void setup_castled_white(int king);                 /* 3AC8 */
+void setup_castled_black(int king, uint8_t side);   /* 3AF6 */
 void setup_king_list_a(uint8_t side);                    /* 3B22 */
 void setup_king_list_b(uint8_t side);                    /* 3B27 */
 uint8_t setup_king_score_a(uint8_t side);                /* 3B4B */
@@ -142,9 +142,9 @@ void setup_king_table_b(void);                           /* 3C62 */
 /* engine/pawns.c: the tables for the pawns. */
 uint16_t setup_pawn_pattern(uint16_t list, uint16_t table, uint16_t sq, int black); /* 3D55 */
 void setup_pawn_pairs(uint16_t list, uint8_t king);      /* 3D74 */
-void setup_pawn_neighbours(uint16_t sq, int black);      /* 3DA7 */
-void setup_passed_pawn(uint16_t sq, int black);          /* 3E00 */
-void setup_pawn_file(uint16_t sq, uint16_t table, uint8_t v); /* 3F9D */
+void setup_pawn_neighbours(int sq, int black);      /* 3DA7 */
+void setup_passed_pawn(int sq, int black);          /* 3E00 */
+void setup_pawn_file(int sq, uint16_t table, uint8_t v); /* 3F9D */
 void setup_file_tables(void);                            /* 40EA */
 void setup_file_tables_at(uint8_t first, uint16_t white, uint16_t black,
                           uint16_t gaps);                /* 411D */

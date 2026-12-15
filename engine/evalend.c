@@ -48,12 +48,16 @@
 /* --- 2. The work list --------------------------------------------- */
 
 /* A pinned piece's attacks, except along its pin, come off its side's
- * attack table: the weight is subtracted at each square it attacks.
- * at is the piece's square (an address in the board at 5B00). */
+ * sliders' table (RAYS: Lang's table at 180h or 190h from the board, in
+ * the row of the table at 077E): the weight is subtracted, as a word, at
+ * each square it attacks. */
 
-static void unpin_hit(uint16_t sq, uint16_t table, uint16_t weight)
+static void unpin_hit(int sq, int black, uint16_t weight)
 {
-    set_pos16((uint16_t)(sq + table), (uint16_t)(pos16((uint16_t)(sq + table)) - weight));
+    struct ray *r = &RAYS(black, sq);
+    uint16_t w = (uint16_t)((r->first | r->xray << 8) - weight);
+    r->first = (uint8_t)w;
+    r->xray = (uint8_t)(w >> 8);
 }
 
 /* 2993: a pinned slider. Its steps: the first as a word, the others as
@@ -61,35 +65,37 @@ static void unpin_hit(uint16_t sq, uint16_t table, uint16_t weight)
  * empty. A step equal to the pin's (either sign) is skipped. Lang's code
  * walks with the step in AL and ORs the board's bytes into AH, so a first
  * step stored as a negative word stops after one square. */
-static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
+static void unpin_slider(int at, int black, uint16_t steps,
                          uint16_t weight, uint8_t pin)
 {
     if (pin & 0x80)
         pin = (uint8_t)-pin;
     uint16_t step = data16(steps);
     steps = (uint16_t)(steps + 2);
-    uint16_t sq = at;
+    int sq = at;
+    /* Back to the piece's square, in the board page of the square before
+     * (Lang's (sq - step) & FF00h | at's low byte). */
     for (;;) {
         if ((uint8_t)step != pin) {
             uint8_t hit;
             do {
-                sq = (uint16_t)(sq + step);
-                hit = (uint8_t)((step >> 8) | pos8(sq));
+                sq = square_add(sq, step);
+                hit = (uint8_t)((step >> 8) | board_byte(sq));
                 step = (uint16_t)((step & 0xFF) | hit << 8);
             } while (hit == 0);
             if (!EVEN(hit))
-                unpin_hit(sq, table, weight);
+                unpin_hit(sq, black, weight);
             step = (uint16_t)(int16_t)(int8_t)step;
-            sq = (uint16_t)(((sq - step) & 0xFF00) | (at & 0xFF));
+            sq = (((BOARD_AT + square_add(sq, (uint16_t)-step)) & 0xFF00) | (at & 0xFF)) - BOARD_AT;
             do {
-                sq = (uint16_t)(sq - step);
-                hit = (uint8_t)((step >> 8) | pos8(sq));
+                sq = square_add(sq, (uint16_t)-step);
+                hit = (uint8_t)((step >> 8) | board_byte(sq));
                 step = (uint16_t)((step & 0xFF) | hit << 8);
             } while (hit == 0);
             if (!EVEN(hit))
-                unpin_hit(sq, table, weight);
+                unpin_hit(sq, black, weight);
             step = (uint16_t)(int16_t)(int8_t)step;
-            sq = (uint16_t)(((sq + step) & 0xFF00) | (at & 0xFF));
+            sq = (((BOARD_AT + square_add(sq, step)) & 0xFF00) | (at & 0xFF)) - BOARD_AT;
         }
         uint8_t next = data8(steps);
         steps = (uint16_t)(steps + 1);
@@ -101,41 +107,41 @@ static void unpin_slider(uint16_t at, uint16_t table, uint16_t steps,
 
 /* 29C4: a pinned knight: the squares of its steps (bytes, from 42h before
  * it, ending in 0). */
-static void unpin_knight(uint16_t at, uint16_t table, uint16_t steps, uint16_t weight)
+static void unpin_knight(int at, int black, uint16_t steps, uint16_t weight)
 {
-    uint16_t sq = (uint16_t)(at - 0x42);
+    int sq = at - 0x42;
     for (;;) {
-        uint8_t hit = pos8(sq);
+        uint8_t hit = board_byte(sq);
         if (hit != 0 && !EVEN(hit))
-            unpin_hit(sq, table, weight);
+            unpin_hit(sq, black, weight);
         uint8_t step = data8(steps);
         steps = (uint16_t)(steps + 1);
         if (step == 0)
             return;
-        sq = (uint16_t)(sq + step);
+        sq += step;
     }
 }
 
 /* 29DF: a pinned pawn: its two captures (the steps s and s + 4; s is the
  * word in the piece's row itself), except one along the pin (either
  * sign). */
-static void unpin_pawn(uint16_t at, uint16_t table, uint16_t step,
+static void unpin_pawn(int at, int black, uint16_t step,
                        uint16_t weight, uint8_t pin)
 {
-    uint16_t sq = (uint16_t)(at + step);
+    int sq = square_add(at, step);
     uint8_t s = (uint8_t)step;
     if (s != pin && s != (uint8_t)-pin) {
-        uint8_t hit = pos8(sq);
+        uint8_t hit = board_byte(sq);
         if (hit != 0 && !EVEN(hit))
-            unpin_hit(sq, table, weight);
+            unpin_hit(sq, black, weight);
         s = (uint8_t)(s + 4);
         if (s == (uint8_t)-pin || s == pin)
             return;
     }
-    sq = (uint16_t)(sq + 4);
-    uint8_t hit = pos8(sq);
+    sq += 4;
+    uint8_t hit = board_byte(sq);
     if (hit != 0 && !EVEN(hit))
-        unpin_hit(sq, table, weight);
+        unpin_hit(sq, black, weight);
 }
 
 /* 2A27..2A39, 2A11: the pinned pieces the sliders found, pushed on the
@@ -157,21 +163,24 @@ static void work_list(struct eval *e)
             }
         }
         if (!dup) {
-            uint16_t at = (uint16_t)(0x5B00 | (item >> 8));
+            int at = item >> 8;
             uint8_t pin = (uint8_t)item;
-            uint16_t row = (uint16_t)((pos8(at) & 0xB8) + 0x077E);
+            uint16_t row = (uint16_t)((CELL(at).piece & 0xB8) + 0x077E);
             uint16_t table = data16(row), steps = data16((uint16_t)(row + 2));
             uint16_t handler = data16((uint16_t)(row + 4));
             uint16_t weight = data16((uint16_t)(row + 6));
+            if (table != 0x180 && table != 0x190)
+                psion_fault(table, "evaluation: not a sliders' table");
+            int black = table == 0x190;
             switch (handler) {
             case 0x2993:
-                unpin_slider(at, table, steps, weight, pin);
+                unpin_slider(at, black, steps, weight, pin);
                 break;
             case 0x29C4:
-                unpin_knight(at, table, steps, weight);
+                unpin_knight(at, black, steps, weight);
                 break;
             case 0x29DF:
-                unpin_pawn(at, table, steps, weight, pin);
+                unpin_pawn(at, black, steps, weight, pin);
                 break;
             default:
                 psion_fault(handler, "evaluation: unknown item handler");
@@ -183,13 +192,13 @@ static void work_list(struct eval *e)
 /* --- 1. King safety ----------------------------------------------- */
 
 /* Whether a piece of the list at head (its head, 5A48 or 5A4A) attacks
- * the square at: 1B69. Returns 1 and the attacker's slot (low byte). */
-static int attacked_by(uint16_t head, uint16_t at, uint8_t *slot)
+ * the square sq: 1B69. Returns 1 and the attacker's slot (low byte). */
+static int attacked_by(uint16_t head, int sq, uint8_t *slot)
 {
     struct walk w;
     w.cx = 0;
     w.di = 0;
-    int found = attacked_by_list(head, at, &w);
+    int found = attacked_by_list(head, (uint16_t)(BOARD_AT + sq), &w);
     if (found)
         *slot = w.slot;
     return found;
@@ -206,10 +215,12 @@ static uint16_t king_safety(uint16_t score)
     score = (uint16_t)((int16_t)score >> (side & 3));
     int white_to_move = !(side & 0x80);
     /* The other side's king, and the side to move's attacks on it: all
-     * of them (300h/480h) and the direct ones (180h/190h). */
-    uint16_t king = pos16(white_to_move ? 0x67DE : 0x675E);
-    uint8_t direct = pos8((uint16_t)(king + (white_to_move ? 0x180 : 0x190)));
-    uint8_t all = (uint8_t)(pos8((uint16_t)(king + (white_to_move ? 0x300 : 0x480))) + direct);
+     * of them (ATTACKS, the even byte) and the direct ones (RAYS, the
+     * first piece met). */
+    int king = SQUARE_OF(white_to_move, 15);
+    int mover = !white_to_move;
+    uint8_t direct = RAYS(mover, king).first;
+    uint8_t all = (uint8_t)(ATTACKS(mover, king).near + direct);
     int sgn = white_to_move ? 1 : -1;
     if (all == 0)
         return score;
@@ -246,27 +257,28 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
 {
     if (mask == 0)
         return score;
-    uint16_t sq = black ? 0x5B0E : 0x5BEE;
+    int sq = black ? 0x0E : 0xEE;
     int sgn = black ? 1 : -1;
-    uint16_t own = black ? 0x480 : 0x300, opp = black ? 0x300 : 0x480;
+    int own = black, opp = !black;      /* whose attack tables */
     int to_move = black ? !(side & 0x80) : (side & 0x80) != 0;
     for (;;) {
         while (!(mask & 0x80)) {
-            sq = (uint16_t)(sq - 2);
+            sq -= 2;
             mask = (uint8_t)(mask + mask);
         }
-        if (pos8(sq) == 0) {
+        if (CELL(sq).piece == 0) {
             /* Can one of the side's pieces stop it: the first slot of the
-             * side's list whose handler & 11h is 0, with a value, and
-             * below 10h? */
-            uint16_t slot = (black ? POSV->first[1] : POSV->first[0]);
+             * side's list on the board (its square word & 11h is 0: a
+             * captured piece's is 5ABA), with a value, and below 10h? */
+            const struct pieces *list = PIECES(black);
+            int n = SLOT_NUM(POSV->first[black]);
             uint8_t v;
-            for (;;) {
-                uint16_t handler = pos16(slot);
-                slot = (uint16_t)(slot + 2);
-                if (handler & 0x11)
+            for (;; n++) {
+                if (n > 15)
+                    psion_fault(POSV->first[black], "evaluation: past the piece list");
+                if (list->at[n] & 0x11)
                     continue;
-                v = pos8((uint16_t)(slot + 0x1E));
+                v = (uint8_t)list->flags[n];
                 if (v == 0)
                     break;
                 v = (uint8_t)(v - 0x10);
@@ -276,31 +288,31 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
             if (!to_move) {
                 if (v != 0) {
                     score = (uint16_t)(score + sgn * 6);
-                    if (pos16((uint16_t)(sq + own)) == 0) {
+                    if (ATTACKS(own, sq).word == 0) {
                         /* The square ahead safe, with the pawn off its
                          * square? */
-                        uint16_t behind = (uint16_t)(sq + (black ? 0x20 : -0x20));
-                        uint16_t pawn = pos16(behind);
-                        set_pos16(behind, 0);
+                        int behind = sq + (black ? 0x20 : -0x20);
+                        uint16_t pawn = CELL(behind).word;
+                        set_cell(behind, 0);
                         uint8_t slot_found;
-                        int attacked = attacked_by((black ? POSV->head[1] : POSV->head[0]), sq, &slot_found);
-                        set_pos16(behind, pawn);
+                        int attacked = attacked_by(POSV->head[black], sq, &slot_found);
+                        set_cell(behind, pawn);
                         if (!attacked)
                             score = (uint16_t)(score + sgn * 0x20);
                     }
-                } else if (pos8((uint16_t)(sq + own + 1)) == 0 ||
-                           pos8((uint16_t)(sq + opp + 1)) != 0) {
+                } else if (ATTACKS(own, sq).steps == 0 ||
+                           ATTACKS(opp, sq).steps != 0) {
                     score = (uint16_t)(score + sgn * 0x48);
                 }
             } else {
                 set_mem8(0x0709, (uint8_t)(mem8(0x0709) | 0x18));
                 if (v == 0) {
-                    if (pos8((uint16_t)(sq + opp + 1)) != 0) {
+                    if (ATTACKS(opp, sq).steps != 0) {
                         score = (uint16_t)(score + sgn * 0x48);
                     } else {
                         uint8_t a = black
-                            ? (uint8_t)(pos8((uint16_t)(sq + 0x49F)) | pos8((uint16_t)(sq + 0x481)) | pos8((uint16_t)(sq + 0x4A3)))
-                            : (uint8_t)(pos8((uint16_t)(sq + 0x2E3)) | pos8((uint16_t)(sq + 0x301)) | pos8((uint16_t)(sq + 0x2DF)));
+                            ? (uint8_t)(ATTACKS(1, sq + 0x1E).steps | ATTACKS(1, sq).steps | ATTACKS(1, sq + 0x22).steps)
+                            : (uint8_t)(ATTACKS(0, sq - 0x1E).steps | ATTACKS(0, sq).steps | ATTACKS(0, sq - 0x22).steps);
                         if (a == 0)
                             score = (uint16_t)(score + sgn * 0x48);
                     }
@@ -329,7 +341,8 @@ static uint16_t pawn_structure(uint16_t score)
         if (side & 0x40) {
             /* The pawns on the seventh rank: black's (5A52), white's
              * (5A5D). */
-            uint8_t black7 = pawn8(0x5A52), white7 = pawn8(0x5A5D);
+            const uint8_t *files = POSV->pawn_files;    /* 5A50.. */
+            uint8_t black7 = files[2], white7 = files[0x0D];
             if (black7 | white7) {
                 score = seventh_rank(score, white7, 0, side);
                 score = seventh_rank(score, black7, 1, side);
@@ -338,17 +351,17 @@ static uint16_t pawn_structure(uint16_t score)
             }
             /* 2AB3: the files' masks through the table at 6D00: for each
              * group, a pawn's file against its neighbours'. */
-            uint16_t p = 0x5A53;
-            uint8_t a = pawn8(p++);
+            int p = 3;
+            uint8_t a = files[p++];
             uint8_t acc_and = a, acc_or = a, isol = 0xFF, both = black7;
             lo_mask = black7;
             for (int i = 0; i < 5; i++) {
                 isol &= eval8((uint16_t)(0x6D00 + a));
-                a = pawn8(p);
+                a = files[p];
                 lo_mask |= a;
                 acc_and &= eval8((uint16_t)(0x6D00 + a));
-                both |= (uint8_t)(pawn8(p++) & isol);
-                a = pawn8(p++);
+                both |= (uint8_t)(files[p++] & isol);
+                a = files[p++];
                 acc_and |= a;
                 acc_or |= a;
             }
@@ -356,9 +369,10 @@ static uint16_t pawn_structure(uint16_t score)
             hi_mask = acc_or;
         } else {
             /* 2AE7: no pawn can promote soon: the masks or'ed. */
-            uint16_t m = pawn16(0x5A52);
-            for (int i = 0; i < 5; i++)
-                m |= pawn16((uint16_t)(0x5A54 + 2 * i));
+            const uint8_t *files = POSV->pawn_files;    /* 5A50.. */
+            uint16_t m = 0;
+            for (int k = 2; k < 0x0E; k += 2)
+                m |= (uint16_t)(files[k] | files[k + 1] << 8);
             lo_mask = (uint8_t)m;
             hi_mask = (uint8_t)(m >> 8);
             value = 0;
@@ -445,11 +459,10 @@ settled:
 /* 2BE4..2C48: keep the threat among the two largest of the side (702/703
  * for the side to move, 704/705 for the other; 706: the square of the
  * largest). A threat to the piece that gives check (0708) counts 2 more. */
-static void record_threat(uint8_t threat, uint16_t slot)
+static void record_threat(uint8_t threat, uint8_t sq)
 {
     uint8_t flags = mem8(0x0708);
     if (!(flags & 0x10)) {
-        uint8_t sq = pos8((uint16_t)(slot - 2));
         if (flags == sq) {
             threat = (uint8_t)(threat + 2);
             set_mem8(0x0709, (uint8_t)(mem8(0x0709) | 0x40));
@@ -470,37 +483,45 @@ static void record_threat(uint8_t threat, uint16_t slot)
     }
 }
 
+/* A square's word in the sliders' table (RAYS), and cleared. */
+static uint16_t take_rays(int black, int sq)
+{
+    struct ray *r = &RAYS(black, sq);
+    uint16_t w = (uint16_t)(r->first | r->xray << 8);
+    r->first = r->xray = 0;
+    return w;
+}
+
 /* 2B29..2B4A (white) and 2B6D..2B8C (black): the side's pieces, from its
- * list of squares (5A44, 5A46) to the first slot without a value (at
- * slot + 20h): for each attacked piece, what it can lose. Both sides'
- * attack tables are cleared on the way (180h/190h: the first wave,
- * 300h/480h: the second). */
+ * first slot (5A44, 5A46) to the first attacked one without a value (the
+ * low byte of its flags: the king's): for each attacked piece, what it
+ * can lose. Both sides' sliders' tables (RAYS: the first wave) are
+ * cleared on the way; the attack tables (ATTACKS) are the second wave.
+ * A captured piece's square is -46h (5ABA), whose RAYS are between the
+ * guards and the sliders' table. */
 static uint16_t exchanges(uint16_t score, int black)
 {
-    uint16_t mine = black ? 0x190 : 0x180, theirs = black ? 0x180 : 0x190;
-    uint16_t mine2 = black ? 0x480 : 0x300, theirs2 = black ? 0x300 : 0x480;
-    uint16_t slot = (black ? POSV->first[1] : POSV->first[0]);
-    for (;;) {
-        uint16_t sq = pos16(slot);
-        slot = (uint16_t)(slot + 2);
-        uint16_t att = pos16((uint16_t)(sq + theirs));
-        set_pos16((uint16_t)(sq + theirs), 0);
-        att = (uint16_t)(att + pos16((uint16_t)(sq + theirs2)));
+    const struct pieces *list = PIECES(black);
+    for (int n = SLOT_NUM(POSV->first[black]);; n++) {
+        if (n > 15)
+            psion_fault(POSV->first[black], "evaluation: past the piece list");
+        int sq = SQUARE_OF(black, n);
+        uint16_t att = take_rays(!black, sq);
+        att = (uint16_t)(att + ATTACKS(!black, sq).word);
         if (att != 0 && (att & 0xFF) == 0)
             att = (uint16_t)((att >> 8) & 0xC0);    /* only the second wave */
         if (att == 0) {
-            set_pos16((uint16_t)(sq + mine), 0);
+            take_rays(black, sq);
             continue;
         }
-        uint8_t value = pos8((uint16_t)(slot + 0x1E));
+        uint8_t value = (uint8_t)list->flags[n];
         if (value == 0)
             return score;
-        uint16_t def = pos16((uint16_t)(sq + mine));
-        set_pos16((uint16_t)(sq + mine), 0);
-        def = (uint16_t)(def + pos16((uint16_t)(sq + mine2)));
+        uint16_t def = take_rays(black, sq);
+        def = (uint16_t)(def + ATTACKS(black, sq).word);
         uint8_t threat = value;
         if (def == 0 || exchange(value, att, def, &score, &threat))
-            record_threat(threat, slot);
+            record_threat(threat, (uint8_t)sq);
     }
 }
 

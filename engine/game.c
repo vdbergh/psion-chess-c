@@ -162,12 +162,12 @@ static int game_over_wait(void)
     g.cx = 0x10;
     push(g.cx);
     uint8_t mode = STATE->mode;  /* ror al,1: CF the low bit */
-    set_al(pos8(0x675E));
+    set_al((uint8_t)SQUARE_OF(0, 15));      /* the kings' squares */
     if (mode & 1) {
         call(0x0D49, 0x0D04);
-        set_al(pos8(0x67DE));
+        set_al((uint8_t)SQUARE_OF(1, 15));
     } else if (STATE->side & 0x80) {
-        set_al(pos8(0x67DE));
+        set_al((uint8_t)SQUARE_OF(1, 15));
     }
     call(0x0D49, 0x0D13);
     show_board();
@@ -779,10 +779,10 @@ static int loop(enum label e)
     }
 L23B5:
     /* A game: the tables at 5ABA.., the evaluation's, level 3. */
-    for (g.cx = 0xC6, g.di = 0x5ABA; g.cx; g.cx--) {
-        set_pos16(g.di, 0xFFFF);
-        g.di = (uint16_t)(g.di + 2);
-    }
+    for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
+        set_cell(sq, 0xFFFF);           /* the board, all off */
+    g.cx = 0;
+    g.di = 0x5C46;
     g.ax = 0xFFFF;
     call(0x361C, 0x23C3);
     GAME->level = 3;
@@ -1167,7 +1167,7 @@ uint8_t psion_game_iteration(void) { return STATE->step; }
 
 uint8_t psion_game_square(int file, int rank)
 {
-    return pos8(0x5B00 + (7 - rank) * 0x20 + file * 2);
+    return CELL((7 - rank) * 0x20 + file * 2).piece;
 }
 
 void psion_game_add_random(uint16_t n)

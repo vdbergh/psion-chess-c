@@ -43,20 +43,20 @@ static void add8(uint16_t a, uint8_t v) { set_eval8(a, (uint8_t)(eval8(a) + v));
  * *kinds 7058's word. */
 static uint8_t count_material(uint16_t *kinds)
 {
-    uint16_t sq = 0x5B00;
+    int sq = 0;
     uint16_t minors = 0xFFFF;           /* white's low byte, black's high */
     uint8_t material = 0, balance = 0;
     uint16_t cx = 0;
     for (;;) {
-        uint8_t code = (uint8_t)pos16(sq);      /* lodsw, as Lang's */
-        sq = (uint16_t)(sq + 2);
+        uint8_t code = CELL(sq).piece;
+        sq += 2;
         if (code == 0)
             continue;
         if (psion_parity[code]) {
             /* 368D: the end of a rank (the bytes beside the board) */
-            sq = (uint16_t)(sq + 0x0E);
-            code = (uint8_t)pos16(sq);
-            sq = (uint16_t)(sq + 2);
+            sq += 0x0E;
+            code = CELL(sq).piece;
+            sq += 2;
             if (code == 0)
                 continue;
             if (psion_parity[code])
@@ -67,8 +67,9 @@ static uint8_t count_material(uint16_t *kinds)
         if (v == 0)
             continue;
         if (v & 0x80) {
-            /* a minor piece: counted, its place kept; 3 */
-            COUNTS->last_minor = (uint16_t)(sq);
+            /* a minor piece: counted, its place kept (the board
+             * address after it, as Lang's); 3 */
+            COUNTS->last_minor = (uint16_t)(BOARD_AT + sq);
             if (code & 0x80)
                 minors = (uint16_t)(minors + 0x0100);
             else
@@ -97,47 +98,47 @@ static uint8_t count_material(uint16_t *kinds)
 /* 4026..4084 (white), 408A..40E8 (black): for each file whose bit (in
  * `files`, a bit a file with a pawn of the side) and the next file's are
  * clear (the next's only, after a file with a pawn), the file walked
- * from the side's second rank: 2 more at +710h (2 less at +700h for
- * black) for each square, until two of the side's pawns beside it or on
+ * from the side's second rank: 2 more at 6210h (2 less at 6200h for
+ * black) + the square for each square, until two of the side's pawns beside it or on
  * it, or two squares short of the edge (FFh); a pawn of the side on it
  * adds 2 at the squares diagonally ahead of it too, unless the edge. */
 static void open_files(uint8_t files, int black)
 {
-    uint16_t sq = black ? 0x5BC0 : 0x5B20;
+    int sq = black ? 0xC0 : 0x20;
     uint8_t pawn = black ? 0x28 : 0xA8;
-    int16_t step = black ? -0x20 : 0x20;
+    int step = black ? -0x20 : 0x20;
     int test = 1;                       /* 4026/408A: the test of two bits */
     for (;;) {
         if (!(test && !(files & 0x03)) && !(files & 0x01)) {
-            uint16_t at = sq;
+            int at = sq;
             int left = 2;
             for (;;) {
-                if ((pos8((uint16_t)(at - 2)) & 0xB8) == pawn && --left == 0)
+                if ((CELL(at - 2).piece & 0xB8) == pawn && --left == 0)
                     break;
-                if ((pos8((uint16_t)(at + 2)) & 0xB8) == pawn && --left == 0)
+                if ((CELL(at + 2).piece & 0xB8) == pawn && --left == 0)
                     break;
-                if ((pos8(at) & 0xB8) == pawn) {
+                if ((CELL(at).piece & 0xB8) == pawn) {
                     if (black) {
-                        if (pos8((uint16_t)(at - 0x3E)) != 0xFF)
-                            add8((uint16_t)(at + 0x6E2), (uint8_t)-2);
-                        if (pos8((uint16_t)(at - 0x42)) != 0xFF)
-                            add8((uint16_t)(at + 0x6DE), (uint8_t)-2);
+                        if (CELL(at - 0x3E).piece != 0xFF)
+                            add8((uint16_t)(0x61E2 + at), (uint8_t)-2);
+                        if (CELL(at - 0x42).piece != 0xFF)
+                            add8((uint16_t)(0x61DE + at), (uint8_t)-2);
                     } else {
-                        if (pos8((uint16_t)(at + 0x3E)) != 0xFF)
-                            add8((uint16_t)(at + 0x72E), 2);
-                        if (pos8((uint16_t)(at + 0x42)) != 0xFF)
-                            add8((uint16_t)(at + 0x732), 2);
+                        if (CELL(at + 0x3E).piece != 0xFF)
+                            add8((uint16_t)(0x622E + at), 2);
+                        if (CELL(at + 0x42).piece != 0xFF)
+                            add8((uint16_t)(0x6232 + at), 2);
                     }
                     if (--left == 0)
                         break;
                 }
-                add8((uint16_t)(at + (black ? 0x700 : 0x710)), black ? (uint8_t)-2 : 2);
-                at = (uint16_t)(at + step);
-                if (pos8((uint16_t)(at + 2 * step)) == 0xFF)
+                add8((uint16_t)((black ? 0x6200 : 0x6210) + at), black ? (uint8_t)-2 : 2);
+                at += step;
+                if (CELL(at + 2 * step).piece == 0xFF)
                     break;
             }
         }
-        sq = (uint16_t)(sq + 2);
+        sq += 2;
         if (sq & 0x10)
             break;
         int out = files & 0x01;
@@ -151,18 +152,18 @@ static void open_files(uint8_t files, int black)
  * the pawn masks (5A52..5A5D: white's in the low bytes). */
 static void each_pawn(int passed)
 {
-    uint16_t sq = 0x5AFE;
+    int sq = -2;
     uint8_t code = 0;
     for (;;) {
         /* 3FF9: the next occupied square (a byte of even parity, not 0,
          * ends a rank: then the next rank) */
-        sq = (uint16_t)(sq + 2);
-        code = (uint8_t)(code | pos8(sq));
+        sq += 2;
+        code = (uint8_t)(code | CELL(sq).piece);
         if (code == 0)
             continue;
         if (psion_parity[code]) {
-            sq = (uint16_t)(sq + 0x10);
-            code = pos8(sq);
+            sq += 0x10;
+            code = CELL(sq).piece;
             if (code == 0)
                 continue;
             if (psion_parity[code])
@@ -177,8 +178,8 @@ static void each_pawn(int passed)
         code = 0;
     }
     uint16_t masks = 0;
-    for (uint16_t a = 0x5A52; a < 0x5A5E; a += 2)
-        masks |= pawn16(a);
+    for (int k = 2; k < 0x0E; k += 2)
+        masks |= (uint16_t)(POSV->pawn_files[k] | POSV->pawn_files[k + 1] << 8);
     open_files((uint8_t)masks, 0);
     open_files((uint8_t)(masks >> 8), 1);
 }
@@ -217,14 +218,14 @@ static void king_not_castled(int black)
  * corner (bit 1 of the corner's code), less for black's. */
 static void corners(void)
 {
-    static const struct { uint16_t sq; int16_t a, b, c; int black; } k[4] = {
-        { 0x5B00, 0x00, 0x20, 0x40, 0 },
-        { 0x5B0E, 0x0E, 0x2E, 0x4E, 0 },
-        { 0x5BE0, 0x10, -0x10, -0x30, 1 },
-        { 0x5BEE, 0x1E, -0x02, -0x22, 1 },
+    static const struct { int sq; int16_t a, b, c; int black; } k[4] = {
+        { 0x00, 0x00, 0x20, 0x40, 0 },
+        { 0x0E, 0x0E, 0x2E, 0x4E, 0 },
+        { 0xE0, 0x10, -0x10, -0x30, 1 },
+        { 0xEE, 0x1E, -0x02, -0x22, 1 },
     };
     for (int i = 0; i < 4; i++) {
-        if (!(pos8(k[i].sq) & 0x02))
+        if (!(CELL(k[i].sq).piece & 0x02))
             continue;
         int s = k[i].black ? -1 : 1;
         add8((uint16_t)(0x6270 + k[i].a), (uint8_t)(s * 2));
@@ -240,12 +241,12 @@ static void kings_and_pawns(void)
     STATE->king_white = 1;
     STATE->king_black = 0xFFFF;
     setup_piece_table(0x0901, 0x08F9, 0x6600, 0x64, 0);
-    uint16_t wk = pos16(0x675E), bk = pos16(0x67DE);
-    if (pos8(wk) & 0x04)
+    int wk = SQUARE_OF(0, 15), bk = SQUARE_OF(1, 15);
+    if (CELL(wk).piece & 0x04)
         setup_castled_white(wk);
     else
         king_not_castled(0);
-    if (pos8(bk) & 0x04)
+    if (CELL(bk).piece & 0x04)
         setup_castled_black(bk, 0xE0);
     else
         king_not_castled(1);
@@ -254,7 +255,7 @@ static void kings_and_pawns(void)
      * lists at 0834 or 083D: pairs of squares, 2 or 3 (5A72 bit 6) less
      * at the first in 6200, more at the second + 10h); else the rooks
      * in their corners. */
-    if ((pos8(bk) & 0x04) && (pos8(wk) & 0x04) && ((wk ^ bk) & 0x08)) {
+    if ((CELL(bk).piece & 0x04) && (CELL(wk).piece & 0x04) && ((wk ^ bk) & 0x08)) {
         uint16_t list = (bk & 0x08) ? 0x083D : 0x0834;
         uint8_t v = (STATE->side & 0x40) ? 3 : 2;
         for (;;) {
@@ -279,7 +280,8 @@ static void kings_and_pawns(void)
 static void ending(uint8_t material)
 {
     uint8_t bal = (uint8_t)(COUNTS->balance + 0x80);
-    uint16_t table, king = pos16(0x67DE);       /* read first, as Lang's */
+    uint16_t table;
+    int king = SQUARE_OF(1, 15);
     if (bal > 0x83) {
         table = 0x6600;
     } else if (bal > 0x7C) {
@@ -287,7 +289,7 @@ static void ending(uint8_t material)
         return;
     } else {
         table = 0x6610;
-        king = pos16(0x675E);
+        king = SQUARE_OF(0, 15);
     }
     for (int k = 0; k < 8; k++) {
         uint8_t rank = data8((uint16_t)(0x0911 + k));
@@ -337,8 +339,8 @@ static void ending(uint8_t material)
  * pawn. */
 static void pawn_files(void)
 {
-    setup_pawn_file((uint16_t)(pos16(0x675E) - 0x20), 0x0700, 0x03);
-    setup_pawn_file((uint16_t)(pos16(0x67DE) + 0x20), 0x0710, 0xFD);
+    setup_pawn_file(SQUARE_OF(0, 15) - 0x20, 0x6200, 0x03);
+    setup_pawn_file(SQUARE_OF(1, 15) + 0x20, 0x6210, 0xFD);
     each_pawn(0);
 }
 

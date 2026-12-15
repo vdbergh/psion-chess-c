@@ -98,9 +98,9 @@ void ply_schedule(void)
 
 /* 1B07, 1B16: at the square `to`: empty and the move's to square as it
  * is (no capture), or an enemy piece and a capture. */
-static int arrive(uint16_t to, uint8_t dl, uint8_t piece)
+static int arrive(int to, uint8_t dl, uint8_t piece)
 {
-    uint8_t there = pos8(to);
+    uint8_t there = CELL(to).piece;
     if (there == 0)
         return (uint8_t)to == dl;
     if ((uint8_t)to == dl)
@@ -109,7 +109,7 @@ static int arrive(uint16_t to, uint8_t dl, uint8_t piece)
 }
 
 /* 1A72: the piece from `from` to `to`, by the table. */
-static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
+static int by_table(int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     uint16_t t = (uint16_t)(0x055D + to - from);
@@ -119,11 +119,11 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         /* 1ACD: a slider: the squares between empty. */
         if (!(kinds & sliding))
             return 0;
-        int16_t step = (int8_t)data8((uint16_t)(t - 1));
-        for (uint16_t at = (uint16_t)(from + step);; at = (uint16_t)(at + step)) {
+        int step = (int8_t)data8((uint16_t)(t - 1));
+        for (int at = from + step;; at += step) {
             if (at == to)
                 return arrive(to, dl, piece);
-            if (pos8(at) != 0)
+            if (CELL(at).piece != 0)
                 return 0;
         }
     }
@@ -136,11 +136,8 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
                 return 0;
             return arrive(to, dl, piece);
         }
-        /* 1AF5: the king: to a square not attacked. */
-        uint16_t count = pos16((uint16_t)(to + 0x480));
-        if (piece & 0x80)
-            count = pos16((uint16_t)(to + 0x300));
-        if (count != 0)
+        /* 1AF5: the king: to a square the other side does not attack. */
+        if (ATTACKS(!(piece & 0x80), to).word != 0)
             return 0;
         return arrive(to, dl, piece);
     }
@@ -151,12 +148,12 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         /* a step straight on, to an empty square */
         if ((kinds & 0x22) != 0x22)
             return 0;
-        return pos8(to) == 0;
+        return CELL(to).piece == 0;
     }
     /* 1AA3: a capture, or en passant to an empty square */
     if ((kinds & 0x30) != 0x30)
         return 0;
-    uint8_t there = pos8(to);
+    uint8_t there = CELL(to).piece;
     if (there != 0)
         return ((there ^ piece) & 0x80) != 0;
     if (!((uint8_t)(0x40 + dh) & 0x80))
@@ -168,9 +165,9 @@ static int by_table(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
     return (uint8_t)last == beside;
 }
 
-/* 19AE: castling: the squares between empty and not attacked, the rook
- * in place and unmoved. */
-static int castling(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
+/* 19AE: castling: the squares between empty and not attacked by the
+ * other side, the rook in place and unmoved. */
+static int castling(int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     if (dh & 0x10)
@@ -179,44 +176,44 @@ static int castling(uint16_t from, uint16_t to, uint8_t piece, uint16_t move)
         return 0;
     if (STATE->last_flags & 0x80)
         return 0;               /* in check */
-    uint16_t attacks = (piece & 0x80) ? 0x300 : 0x480;
-    uint16_t rook;
+    int other = !(piece & 0x80);
+#define FREE(sq) ((CELL(sq).word | ATTACKS(other, sq).word) == 0)
+    int rook;
     if (dl < dh) {
         /* the queen's side */
-        if ((pos16((uint16_t)(from - 2)) | pos16((uint16_t)(attacks + from - 2))) != 0 ||
-            (uint16_t)(from - 4) != to)
+        if (!FREE(from - 2) || from - 4 != to)
             return 0;
-        if ((pos16((uint16_t)(from - 4)) | pos16((uint16_t)(attacks + from - 4))) != 0)
+        if (!FREE(from - 4))
             return 0;
-        if (pos16((uint16_t)(from - 6)) != 0)
+        if (CELL(from - 6).word != 0)
             return 0;
-        rook = (uint16_t)(from - 8);
+        rook = from - 8;
     } else {
-        if ((pos16((uint16_t)(from + 2)) | pos16((uint16_t)(attacks + from + 2))) != 0 ||
-            (uint16_t)(from + 4) != to)
+        if (!FREE(from + 2) || from + 4 != to)
             return 0;
-        if ((pos16((uint16_t)(from + 4)) | pos16((uint16_t)(attacks + from + 4))) != 0)
+        if (!FREE(from + 4))
             return 0;
-        rook = (uint16_t)(from + 6);
+        rook = from + 6;
     }
+#undef FREE
     /* 19FC: the rook, unmoved */
-    uint8_t code = pos8(rook);
+    uint8_t code = CELL(rook).piece;
     return code != 0 && (code & 0x35) == 0;
 }
 
 /* 1A0F: a special move: castling, or a pawn's double step. */
-static int special(uint16_t from, uint8_t piece, uint16_t move)
+static int special(int from, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
-    uint16_t to = (uint16_t)(0x5B00 | (dl & 0xEE));
+    int to = dl & 0xEE;
     if ((piece & 0x3E) == 0)
         return castling(from, to, piece, move);
     if ((piece & 0x28) != 0x28)
         return 0;
     if ((uint8_t)(0x40 + dh) & 0x80)
         return 0;
-    uint16_t two = (uint16_t)(from + ((piece & 0x80) ? 0x40 : 0xFFC0));
-    uint8_t code = pos8(two);
+    int two = from + ((piece & 0x80) ? 0x40 : -0x40);
+    uint8_t code = CELL(two).piece;
     if (!psion_parity[code])
         return 0;
     if (code != 0)
@@ -225,8 +222,8 @@ static int special(uint16_t from, uint8_t piece, uint16_t move)
         return 0;
     if (dh & 0x10)
         return 0;
-    uint16_t between = (uint16_t)(from + (uint16_t)((int16_t)(uint16_t)(two - from) >> 1));
-    if (pos8(between) != 0)
+    int between = from + (two - from) / 2;
+    if (CELL(between).piece != 0)
         return 0;
     return dl == (uint8_t)to;
 }
@@ -234,14 +231,13 @@ static int special(uint16_t from, uint8_t piece, uint16_t move)
 int move_possible(uint16_t move)
 {
     uint8_t dh = (uint8_t)(move >> 8);
-    uint16_t from = (uint16_t)(0x5B00 | (dh & 0xEE));
-    uint8_t piece = pos8(from);
+    int from = dh & 0xEE;
+    uint8_t piece = CELL(from).piece;
     if (piece == 0)
         return 0;
     if ((STATE->side ^ piece) & 0x80)
         return 0;
     if ((uint8_t)from != dh)
         return special(from, piece, move);
-    return by_table(from, (uint16_t)(0x5B00 | ((uint8_t)move & 0xEE)), piece, move);
+    return by_table(from, (uint8_t)move & 0xEE, piece, move);
 }
-

@@ -57,6 +57,12 @@ SESSION = [
     "position fen r3k2r/pp3ppp/1np1pn2/q2pP3/3P4/2NB1N2/PPP2PPP/R2QK2R w KQkq d6 0 10",
     "position fen r1b1k2r/ppppnppp/2n2q2/2b5/3NP3/2P1B3/PP3PPP/RN1QKB1R w KQkq - 0 7",
     "position fen 8/5pk1/6p1/3P4/1p3P2/1P4P1/5K2/8 b - - 0 40",
+    # the late middle game without queens (the pawns' files), castled on
+    # the queen's side, pawns on the seventh rank with either to move
+    "position fen r3k2r/ppp2ppp/2b5/8/8/2B5/PPP2PPP/R3K2R w KQkq - 0 1",
+    "position fen 2kr1bnr/pppqpppp/2n5/3p1b2/3P1B2/2N5/PPPQPPPP/2KR1BNR w - - 0 1",
+    "position fen 8/1P6/8/8/8/8/6p1/K6k w - - 0 1",
+    "position fen 8/1P6/8/8/8/8/6p1/K6k b - - 0 1",
 ]
 
 HERE = os.path.dirname(os.path.abspath(__file__))

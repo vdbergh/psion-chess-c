@@ -201,7 +201,7 @@ recorded in psion-uci with the lifted code, and self-play games with
 the harness ([lifter.md](lifter.md), [harness.md](harness.md)).
 
 Between the validations, `make equiv` (`tests/equiv.py`) checks a change
-in seconds without psion-uci: a UCI session of 26 searches at depth 5,
+in seconds without psion-uci: a UCI session of 30 searches at depth 5,
 searched without timing (`$PSION_DETERMINISTIC`: no time waited added
 to the book's random number, no clock), every make and `info` line the
 same as in `tests/equiv.expected`. With `BASE=<revision>` it compares

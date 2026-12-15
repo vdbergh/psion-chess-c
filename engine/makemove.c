@@ -77,7 +77,8 @@ static void walk_left(struct left *l, const struct walk *w)
 /* The undo stack (Lang kept it on the machine stack, below the
  * caller's SP: docs/stack.md, pattern 3). Each make adds a block: the
  * balance 5A42, then for each square it changes its old contents and
- * address, with a 0 word between records (the same words Lang pushed).
+ * the square, with a 0 word between records (the words Lang pushed, but
+ * squares for his board addresses).
  * Unmake takes the block off. The game loop leaves the moves of the game
  * made, and starts again with an empty stack (mov sp,947C): then the
  * blocks are dropped too (psion_stack_reset). */
@@ -123,14 +124,17 @@ static void end_block(void)
     nundo = blocks[--nblocks];
 }
 
-/* A piece's list entry (6740 + its number: the low byte of its square's
- * address in the board, a word) and, 40h, 20h below and 20h above it,
- * its evaluation handler, its move-generation handler and its kind (the
- * high byte: how it attacks, see engine/attacks.c; 0 for none). The
- * handlers and the kind of each piece code (& B8h) are in the table at
- * 073E, 6 bytes each. */
+/* A piece's slot, by its board word (the high byte: the slot's byte):
+ * its side's list and its number. A slot holds the piece's square (as
+ * Lang's board address), its evaluation handler, its move-generation
+ * handler and its flags, whose high byte is its kind (how it attacks,
+ * see engine/attacks.c; 0 for none). The handlers and the kind of each
+ * piece code (& B8h) are in the table at 073E, 6 bytes each.
+ * PIECE_LIST is the address of the slot's square word (6740 + the
+ * slot's byte), which Lang's code leaves in BX. */
+#define SLOT_LIST(code) PIECES(((code) >> 15) & 1)
+#define SLOT_N(code) (((code) >> 9) & 0x0F)
 #define PIECE_LIST(code) ((uint16_t)(0x6700 | (uint8_t)(0x40 + ((code) >> 8))))
-#define PIECE_KIND(list) ((uint8_t)(LIST_WORD((list) + 0x20) >> 8))
 
 static uint16_t piece_info(uint16_t code, int k)
 {
@@ -146,62 +150,67 @@ static void unmake_records(uint16_t si, struct left *l)
 {
     uint16_t bx, cx, dx, di;
     for (;;) {
-        uint16_t addr = upop();         /* the square's address */
+        int sq = (int16_t)upop();       /* the square */
         uint16_t old = upop();          /* its old contents */
-        set_cell_at(addr, old);
+        uint16_t addr = (uint16_t)(BOARD_AT + sq);
+        set_cell(sq, old);
+        struct pieces *p = SLOT_LIST(old);
+        int n = SLOT_N(old);
         uint16_t list = PIECE_LIST(old);
-        uint16_t was = LIST_WORD(list);     /* where the piece was */
-        LIST_WORD(list) = addr;
+        uint16_t was = p->at[n];        /* where the piece was */
+        p->at[n] = addr;
         bx = list;
         dx = addr;
         if ((was >> 8) != (addr >> 8)) {
             /* A captured piece comes back (it was off the board, at
              * 5ABA): its handlers and its attacks. */
-            LIST_WORD(list - 0x40) = piece_info(old, 0);
-            LIST_WORD(list - 0x20) = piece_info(old, 1);
+            p->eval[n] = piece_info(old, 0);
+            p->gen[n] = piece_info(old, 1);
             uint8_t kind = (uint8_t)(piece_info(old, 2) >> 8);
             if (kind)
-                bx = psion_attacks_add((uint8_t)addr, kind);
+                bx = psion_attacks_add((uint8_t)sq, kind);
             cx = old & 0xB8;
             di = si;
         } else {
             /* The piece that moved goes back, off the square it went to
              * (with what it became there). */
             uint8_t to = (uint8_t)was;
-            uint16_t became = CELL_AT(was).word;
-            set_cell_at(was, 0);
-            dx = (uint16_t)(to << 8 | (uint8_t)addr);
+            uint16_t became = CELL(to).word;
+            set_cell(to, 0);
+            dx = (uint16_t)(to << 8 | (uint8_t)sq);
             di = was;
             cx = old;
             if ((uint8_t)became != (uint8_t)old && (old & 0x04)) {
                 /* 201D: a promotion taken back: the new piece's attacks
                  * off, the pawn's handlers and kind again, and the end of
-                 * the side's piece list (5A48, 5A4A) moved on if it was
-                 * the new piece's place. */
-                uint8_t kind = PIECE_KIND(list);
+                 * the side's piece list (5A48, 5A4A: the address of a
+                 * slot's evaluation word) moved on if it was the new
+                 * piece's slot, past the pawns. */
+                uint8_t kind = (uint8_t)(p->flags[n] >> 8);
                 if (kind)
                     psion_attacks_remove(to, kind);
                 uint16_t pawn = piece_info(old, 2);
-                LIST_WORD(list - 0x40) = piece_info(old, 0);
-                LIST_WORD(list - 0x20) = piece_info(old, 1);
-                LIST_WORD(list + 0x20) = pawn;
+                p->eval[n] = piece_info(old, 0);
+                p->gen[n] = piece_info(old, 1);
+                p->flags[n] = pawn;
                 uint16_t at = (uint16_t)(list - 0x40);
                 view_word *end = POSV->head[0] == at ? &POSV->head[0]
                                : POSV->head[1] == at ? &POSV->head[1] : 0;
                 if (end) {
+                    int m = n;
                     do
-                        at = (uint16_t)(at + 2);
-                    while (LIST_WORD(at + 0x60) == pawn);
-                    *end = at;
+                        m++;
+                    while (m < 16 && p->flags[m] == pawn);
+                    *end = (uint16_t)(at + 2 * (m - n));
                 }
-                bx = psion_attacks_add((uint8_t)addr, (uint8_t)(pawn >> 8));
+                bx = psion_attacks_add((uint8_t)sq, (uint8_t)(pawn >> 8));
                 cx = old & 0xB8;
                 di = si;
             } else {
-                uint8_t kind = PIECE_KIND(list);
+                uint8_t kind = (uint8_t)(p->flags[n] >> 8);
                 if (kind) {
                     psion_attacks_remove(to, kind);
-                    bx = psion_attacks_add((uint8_t)addr, kind);
+                    bx = psion_attacks_add((uint8_t)sq, kind);
                     cx = (uint16_t)((old & 0xFF00) | kind);
                 }
             }
@@ -241,26 +250,28 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (!(STATE->last_flags & 0x40))
         ENTRY(entry)->flags |= 0x20;
-    uint16_t from_at = (uint16_t)(0x5B00 | (from & 0xEE));
-    uint8_t piece = CELL_AT(from_at).piece;
+    int from_sq = from & 0xEE;
+    uint8_t piece = CELL(from_sq).piece;
     if ((piece & 0x3A) == 0)
         return play(entry, move, l);            /* the king moves */
     uint8_t checker = STATE->last_checker;
     if (checker & 0x01)
-        return not_legal(l, from_at);   /* a double check */
+        return not_legal(l, (uint16_t)(BOARD_AT + from_sq));  /* a double check */
     checker &= 0xEE;
-    uint16_t to_at = (uint16_t)(0x5B00 | (to & 0xEE));
-    if ((uint8_t)to_at != to) {
+    int to_sq = to & 0xEE;
+    uint16_t to_at = (uint16_t)(BOARD_AT + to_sq);      /* for BX */
+    if ((uint8_t)to_sq != to) {
         /* a capture (or a special move) */
-        if (checker == (uint8_t)to_at)
+        if (checker == (uint8_t)to_sq)
             return play(entry, move, l);        /* it takes the checker */
-        if (CELL_AT(to_at).piece != 0)
+        if (CELL(to_sq).piece != 0)
             return not_legal(l, to_at);
         if (checker == var8(V_LAST_MOVE))
             return play(entry, move, l);        /* en passant of the checker */
         return not_legal(l, to_at);
     }
-    /* 1BEE: does the move block the checker's line to the king? */
+    /* 1BEE: does the move block the checker's line to the king? (The
+     * king's board address: the high byte black's, as Lang's.) */
     uint16_t king = PIECES(1)->at[15];
     if (!(piece & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
@@ -268,13 +279,12 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
     int8_t step = (int8_t)data8((uint16_t)(0x055C + d));
     if (step == 0)
         return not_legal(l, d);
-    if ((uint8_t)step != data8((uint16_t)(0x055C + (uint16_t)((0x5B00 | checker) - king))))
+    if ((uint8_t)step != data8((uint16_t)(0x055C + (uint16_t)((BOARD_AT + checker) - king))))
         return not_legal(l, d);
-    for (uint16_t at = (uint16_t)(king + (uint16_t)(int16_t)step);;
-         at = (uint16_t)(at + (uint16_t)(int16_t)step)) {
-        if (at == to_at)
+    for (int sq = (int)king - BOARD_AT + step;; sq += step) {
+        if (sq == to_sq)
             return play(entry, move, l);
-        if (CELL_AT(at).piece != 0)
+        if (CELL(sq).piece != 0)
             return not_legal(l, to_at);
     }
 }
@@ -322,24 +332,25 @@ static uint16_t play(uint16_t entry, uint16_t move, struct left *l)
          * square (en passant: beside the to square), off its list
          * (5ABA, no handlers), its value and its attacks. */
         ENTRY(entry)->flags |= 0x20;
-        uint16_t at = (uint16_t)(0x5B00 | (move & 0xEE));
-        uint16_t captured = CELL_AT(at).word;
+        int sq = move & 0xEE;
+        uint16_t captured = CELL(sq).word;
         if (captured == 0) {
-            at = (uint16_t)(0x5B00 | (uint8_t)(((move >> 8) & 0xE0) + (move & 0x0E)));
-            captured = CELL_AT(at).word;
-            set_cell_at(at, 0);
+            sq = (uint8_t)(((move >> 8) & 0xE0) + (move & 0x0E));
+            captured = CELL(sq).word;
+            set_cell(sq, 0);
         }
         upush(captured);
-        upush(at);
-        uint16_t list = PIECE_LIST(captured);
-        LIST_WORD(list) = 0x5ABA;
-        LIST_WORD(list - 0x40) = 0x2989;
-        LIST_WORD(list - 0x20) = 0x30DA;
+        upush((uint16_t)sq);
+        struct pieces *p = SLOT_LIST(captured);
+        int n = SLOT_N(captured);
+        p->at[n] = 0x5ABA;              /* off the board: the first guard */
+        p->eval[n] = 0x2989;
+        p->gen[n] = 0x30DA;
         uint16_t e = PIECE_ENTRY(captured);
-        add_balance((uint16_t)-value_at(e, (uint8_t)at));
+        add_balance((uint16_t)-value_at(e, (uint8_t)sq));
         upush(0);
         if (entry_kind(e))
-            psion_attacks_remove((uint8_t)at, entry_kind(e));
+            psion_attacks_remove((uint8_t)sq, entry_kind(e));
     }
     uint16_t e;
     uint8_t kind;
@@ -349,19 +360,20 @@ move_piece: {
         /* 1CCD: the piece from its square to the new one, its code
          * marked as moved (bit 2; bit 6 by parity). */
         uint8_t f = (uint8_t)(piece_move >> 8), t = (uint8_t)piece_move;
-        uint16_t from_at = (uint16_t)(0x5B00 | f), to_at = (uint16_t)(0x5B00 | t);
-        uint16_t piece = CELL_AT(from_at).word;
-        set_cell_at(from_at, left);
+        uint16_t piece = CELL(f).word;
+        set_cell(f, left);
         upush(piece);
-        upush(from_at);
+        upush(f);
+        struct pieces *p = SLOT_LIST(piece);
+        int n = SLOT_N(piece);
         uint16_t list = PIECE_LIST(piece);
-        LIST_WORD(list) = (uint16_t)((LIST_WORD(list) & 0xFF00) | t);
+        p->at[n] = (uint16_t)((p->at[n] & 0xFF00) | t);
         bp = list;
         uint8_t c = (uint8_t)(piece | 0x04);
         if (psion_parity[c])
             c ^= 0x40;
         uint16_t code = (uint16_t)((piece & 0xFF00) | c);
-        set_cell_at(to_at, code);
+        set_cell(t, code);
         e = PIECE_ENTRY(code);
         uint16_t v_to = value_at(e, t);
         if (v_to == 0) {
@@ -383,27 +395,27 @@ move_piece: {
                     ne = (uint16_t)(ne - 0x10);
                     if (promo == 0x11) {
                         ne = (uint16_t)(ne + 0x18);
-                        psion_attacks_add((uint8_t)LIST_WORD(list), data8((uint16_t)(ne - 1)));
+                        psion_attacks_add((uint8_t)p->at[n], data8((uint16_t)(ne - 1)));
                         newcode = 0x64;
                     }
                 }
             }
             /* 1D3F */
-            uint16_t sq_at = LIST_WORD(list);
-            uint16_t head = (uint16_t)(list - 0x40);
+            uint8_t sq = (uint8_t)p->at[n];
+            uint16_t head = (uint16_t)(list - 0x40);    /* its evaluation word */
             bp = head;
             view_word *end = &POSV->head[0];
-            if (sq_at & 0x80) {
+            if (sq & 0x80) {
                 newcode ^= 0x84;
                 end = &POSV->head[1];
             }
             if (head < *end)
                 *end = head;
-            set_piece(sq_at - BOARD_AT, newcode);
-            add_balance(eval16((uint16_t)(data16(ne) + (uint8_t)sq_at)));
-            LIST_WORD(head + 0x60) = data16((uint16_t)(ne - 2));
-            LIST_WORD(head + 0x20) = data16((uint16_t)(ne - 4));
-            LIST_WORD(head) = data16((uint16_t)(ne - 6));
+            set_piece(sq, newcode);
+            add_balance(eval16((uint16_t)(data16(ne) + sq)));
+            p->flags[n] = data16((uint16_t)(ne - 2));
+            p->gen[n] = data16((uint16_t)(ne - 4));
+            p->eval[n] = data16((uint16_t)(ne - 6));
             goto special;
         }
         /* 1D7A: an ordinary move: the balance by the piece's values, its
@@ -445,13 +457,13 @@ king_line: {
         l->bx = (uint16_t)(side << 8);
         l->cx = diffsq;
         if (step) {
-            uint16_t at = (uint16_t)(0x5B00 + king);
+            int sq = king;
             uint8_t c;
             do {
-                at = (uint16_t)(at + (uint16_t)(int16_t)step);
-                c = CELL_AT(at).piece;
+                sq += step;
+                c = CELL(sq).piece;
             } while (c == 0);
-            l->bx = at;
+            l->bx = (uint16_t)(BOARD_AT + sq);
             l->cx = (uint16_t)(side << 8 | c);
             if (!psion_parity[c]) {
                 l->cx = (uint16_t)((side ^ c) << 8 | c);
@@ -498,7 +510,8 @@ king: {
          * side's list), its value by its place (5A62, 5A64). Castling
          * (bit 0 of the from square): not out of or through check
          * (1B4B), and the rook's move as a second record. */
-        uint16_t to_at = (uint16_t)(0x5B00 | (move & 0xEE));
+        int to_sq = move & 0xEE;
+        uint16_t to_at = (uint16_t)(BOARD_AT + to_sq);  /* for BX, and 1B69 */
         int black = kind & 0x80;
         l->bx = to_at;
         bp = move;
@@ -519,7 +532,7 @@ king: {
         }
         /* (Lang's square for 1B4B, the one the king passes, in BX; the
          * colour on its square in CL.) */
-        uint8_t c = 0x80 & CELL_AT(to_at).piece;
+        uint8_t c = 0x80 & CELL(to_sq).piece;
         l->bx = (uint16_t)((move & 0x08) ? to_at - 2 : to_at + 2);
         l->cx = (uint16_t)((l->cx & 0xFF00) | c);
         w = (struct walk){ 0 };

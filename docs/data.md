@@ -719,6 +719,19 @@ identical segment, makes and output.
   code at each call) hold board and list addresses; those stay until
   the register checks go.
 
+### Step 3 of phase 8 (2026-12-15)
+
+The code beyond the views (make, the set-up, the evaluation's end, the
+per-ply test) computes with squares and slot numbers too, now that it
+is no longer checked against Lang's registers at each call (see
+[plan.md](plan.md), phase 8). Two findings:
+
+- the work list's table in the rows at `077E` is `180h` or `190h` from
+  the board: the sliders' tables (`RAYS`), not the attack counts;
+- the pinned slider's walk keeps Lang's 16-bit step, whose high byte
+  can carry over from the step before, so a step such as `00E0h` goes
+  `E0h` forward: it is kept (`square_add()`, `board_byte()`).
+
 ### Questions for the review
 
 1. Keep Lang's square byte as the square type for now (recommended),

@@ -61,9 +61,9 @@ static uint16_t pawn(int black, int s, uint8_t v)
     uint8_t r = (uint8_t)(square >> 1 | square << 7);   /* ror 1 */
     uint8_t bit = data8((uint16_t)(0x065C + (r & 0x07)));
     POSV->last_file = bit;
-    uint16_t mask = (uint16_t)(0x5A50 + ((r & 0x78) >> 3));
-    set_pawn8(mask, pawn8(mask) ^ bit);
-    return mask;
+    int mask = (r & 0x78) >> 3;         /* the rank's and side's mask */
+    POSV->pawn_files[mask] ^= bit;
+    return (uint16_t)(0x5A50 + mask);   /* its address: Lang's BX */
 }
 
 enum attacker { KNIGHT, STEPS, PAWN };

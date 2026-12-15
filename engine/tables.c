@@ -152,22 +152,22 @@ void setup_piece_tables(uint16_t rows, uint16_t ranks)
     setup_piece_table(0x08B9, 0x08C9, 0x6500, 0xDD, 0);
 }
 
-/* 384B, 385A: the pawn (bits 28h) at sq: v more at sq+830h, or less at
- * sq+7E0h. */
-static void pawn_bonus(uint16_t sq, uint8_t v)
+/* 384B, 385A: the pawn (bits 28h) on the square s: v more at 6330h + s,
+ * or less at 62E0h + s (the table at 6300, by square). */
+static void pawn_bonus(int s, uint8_t v)
 {
-    if ((pos8(sq) & 0x28) == 0x28)
-        add8((uint16_t)(sq + 0x830), v);
+    if ((CELL(s).piece & 0x28) == 0x28)
+        add8((uint16_t)(0x6330 + s), v);
 }
 
-static void pawn_malus(uint16_t sq, uint8_t v)
+static void pawn_malus(int s, uint8_t v)
 {
-    if ((pos8(sq) & 0x28) == 0x28)
-        add8((uint16_t)(sq + 0x7E0), (uint8_t)-v);
+    if ((CELL(s).piece & 0x28) == 0x28)
+        add8((uint16_t)(0x62E0 + s), (uint8_t)-v);
 }
 
-/* The bits all set at sq. */
-static int has(uint16_t sq, uint8_t bits) { return (pos8(sq) & bits) == bits; }
+/* The bits all set in the piece on the square s. */
+static int has(int s, uint8_t bits) { return (CELL(s).piece & bits) == bits; }
 
 /* 377D */
 void setup_opening_tables(void)
@@ -186,29 +186,29 @@ void setup_opening_tables(void)
         add8(0x638E, 1);
         add8(0x637E, (uint8_t)-1);
         early >>= 1;
-        if (has(0x5BE6, 0x13)) {
+        if (has(0xE6, 0x13)) {
             add8(0x61AA, 2);
             add8(0x65E6, (uint8_t)early);
         }
-        if (has(0x5B06, 0x13)) {
+        if (has(0x06, 0x13)) {
             add8(0x615A, (uint8_t)-2);
             add8(0x6516, (uint8_t)-(uint8_t)early);
         }
     }
     /* 37D5: the pieces on their squares. */
-    if (has(0x5BE4, 0x18)) {
+    if (has(0xE4, 0x18)) {
         add8(0x65C6, (uint8_t)-3);
         add8(0x61C6, (uint8_t)-3);
     }
-    if (has(0x5BEA, 0x18)) {
+    if (has(0xEA, 0x18)) {
         add8(0x65C8, (uint8_t)-3);
         add8(0x61C8, (uint8_t)-3);
     }
-    if (has(0x5B04, 0x18)) {
+    if (has(0x04, 0x18)) {
         add8(0x6536, 3);
         add8(0x6136, 3);
     }
-    if (has(0x5B0A, 0x18)) {
+    if (has(0x0A, 0x18)) {
         add8(0x6538, 3);
         add8(0x6138, 3);
     }
@@ -217,14 +217,14 @@ void setup_opening_tables(void)
     add8(0x6332, (uint8_t)-3);
     add8(0x633C, (uint8_t)-3);
     /* The pawns. */
-    pawn_malus(0x5BC6, 2);
-    pawn_malus(0x5BC8, 2);
-    pawn_bonus(0x5B26, 2);
+    pawn_malus(0xC6, 2);
+    pawn_malus(0xC8, 2);
+    pawn_bonus(0x26, 2);
     add8(0x64E0, 1);
     add8(0x64EE, 1);
     add8(0x6410, (uint8_t)-1);
     add8(0x641E, (uint8_t)-1);
-    pawn_bonus(0x5B28, 2);
+    pawn_bonus(0x28, 2);
 }
 
 /* 3896: the table at 6200 from `rows`: a signed byte a rank, as eight
@@ -283,12 +283,13 @@ static void rows_by_bits(uint16_t row, uint8_t bits, uint8_t dl)
 void setup_square_tables_bits(uint16_t rows, uint8_t dl, uint8_t dh)
 {
     square_table(rows);
-    uint8_t bits = pawn8(0x5A53);
+    const uint8_t *files = POSV->pawn_files;        /* 5A50.. */
+    uint8_t bits = files[3];
     rows_by_bits(0x6240, bits, dl);
-    bits |= pawn8(0x5A55);
+    bits |= files[5];
     rows_by_bits(0x6260, bits, dh);
-    bits = pawn8(0x5A5C);
+    bits = files[0x0C];
     rows_by_bits(0x62B0, bits, (uint8_t)-dl);
-    bits |= pawn8(0x5A5A);
+    bits |= files[0x0A];
     rows_by_bits(0x6290, bits, (uint8_t)-dh);
 }

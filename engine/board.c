@@ -26,7 +26,6 @@
 
 /* The game's board and the search board. */
 #define GAME_BOARD 0x5A00
-#define SEARCH_BOARD 0x5B00
 
 struct lists {
     uint16_t material;  /* BP: 8000h plus the pieces' values */
@@ -47,10 +46,10 @@ static int put_pieces(uint8_t kind, struct lists *l)
         }
         /* The square: 0..63 to the 0x88 offset (rank * 20h + file * 2). */
         uint8_t i = (uint8_t)(at - GAME_BOARD);
-        uint16_t square = (uint16_t)((((i << 2) & 0xE0) + ((i << 1) & 0x0E)));
-        uint16_t where = (uint16_t)(SEARCH_BOARD + square);
+        int square = ((i << 2) & 0xE0) + ((i << 1) & 0x0E);
+        uint16_t where = (uint16_t)(BOARD_AT + square);
         uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
-        set_pos8(where, code);
+        set_piece(square, code);
         /* Its slot in the list of its colour: 2 bytes lower each. */
         uint16_t slot;
         if (code & 0x80) {
@@ -64,15 +63,17 @@ static int put_pieces(uint8_t kind, struct lists *l)
             if (slot == 0x66FE)
                 return 0;
         }
-        set_pos8((uint16_t)(where + 1), (uint8_t)slot);
-        /* The list's four tables: the square, and from the kind's entry
+        set_slot(square, (uint8_t)slot);
+        /* The slot's four words: the square, and from the kind's entry
          * in the table at 073E (8 bytes each), three words. */
+        struct pieces *list = PIECES(code & 0x80);
+        int n = SLOT_NUM(slot);
         uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
-        set_pos16((uint16_t)(slot + 0x40), where);
-        set_pos16(slot, data16(entry));
-        set_pos16((uint16_t)(slot + 0x20), data16((uint16_t)(entry + 2)));
+        list->at[n] = where;
+        list->eval[n] = data16(entry);
+        list->gen[n] = data16((uint16_t)(entry + 2));
         uint16_t attacks = data16((uint16_t)(entry + 4));
-        set_pos16((uint16_t)(slot + 0x60), attacks);
+        list->flags[n] = attacks;
         /* The piece's value on its square, from the kind's table. */
         uint16_t value = eval16((uint16_t)((where & 0xFF) + data16((uint16_t)(entry + 6))));
         if (!value)
@@ -89,13 +90,12 @@ int setup_board(void)
     /* The search board's squares, the attack tables, the pawns' masks
      * (word by word, as Lang's rep stosw: the analysis counts the writes
      * of 0 to the search board, see adapter/nodes.cpp). */
-    for (unsigned row = 0; row < 8; row++)
-        for (unsigned k = 0; k < 16; k += 2)
-            set_pos16((uint16_t)(SEARCH_BOARD + row * 0x20 + k), 0);
-    for (unsigned k = 0; k < 0x400; k += 2)
-        set_pos16((uint16_t)(0x5C80 + k), 0);
-    for (unsigned k = 0; k < 0x0E; k++)
-        set_pawn8((uint16_t)(0x5A52 + k), 0);
+    for (int row = 0; row < 8; row++)
+        for (int file = 0; file < 8; file++)
+            set_cell(row * 0x20 + file * 2, 0);
+    clear_attack_tables();
+    for (int k = 2; k < 0x10; k++)
+        POSV->pawn_files[k] = 0;
     POSV->pawn_word = 0;                /* 5A60, 5A61 with them */
     struct lists l = { 0x8000 };
     POSV->first[0] = 0x6720;

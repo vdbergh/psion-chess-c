@@ -36,10 +36,12 @@
  * (engine/attacked.c) still takes Lang's board addresses. */
 #define ADDR(s) ((uint16_t)(BOARD_AT + (s)))
 
-/* The king's square, kept at 5A4C meanwhile (as its board address). */
+/* The king's square, kept at 5A4C meanwhile (Lang kept its board
+ * address: the low byte, which the repetition test shares, is the
+ * same). */
 static int king_sq(void)
 {
-    return (int)POSV->king_at - BOARD_AT;
+    return (int16_t)POSV->king_at;
 }
 
 /* The step from one square towards another (the table at 055C, by
@@ -260,7 +262,7 @@ uint16_t check_reply(uint16_t entry)
     uint16_t king = PIECES(1)->at[15];
     if (!(STATE->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
-    POSV->king_at = king;
+    POSV->king_at = (uint16_t)((int)king - BOARD_AT);
     uint16_t cx = ENTRY(entry)->info;
     if (cx & 0x01)
         return king_escape();   /* a double check */

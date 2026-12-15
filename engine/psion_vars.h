@@ -10,6 +10,7 @@
 #define PSION_VARS_H
 
 #include "psion_engine.h"
+#include <string.h>
 
 /* The game */
 #define V_GAME_PLY        0x7260  /* word: plies played in the game */
@@ -336,8 +337,11 @@ typedef uint16_t __attribute__((may_alias)) view_word;
 /* The position (docs/data.md, "The position"). A square is Lang's byte:
  * row × 20h + file × 2 (a8 = 00, h1 = EEh). The code computes with a
  * square as an int offset from a8 (the guards are at -46h..-1 and
- * 100h..145h), and these say where its data is. Still at Lang's places
- * in the segment, so the views can be checked against his code. */
+ * 100h..145h), and these say where its data is: one object laid out as
+ * Lang's memory from 5ABA to 60FF (the board, the sliders' and the
+ * attack tables), and the piece lists. What the position stores is
+ * still Lang's: a slot's square as its board address (SQUARE_OF), the
+ * lists' first slots and heads as addresses of their words. */
 
 /* The search board (5ABA..5C45): a word per square, the piece's code and
  * its slot's byte (the low byte of the slot's address: 00..1E white,
@@ -350,6 +354,7 @@ struct __attribute__((may_alias)) cell {
     };
 };
 #define BOARD_AT 0x5B00
+#define GUARD 0x46      /* the guard rows: squares -46h..-1, 100h..145h */
 #define CELL(s) (*(struct cell *)(void *)BOARD_PLACE(BOARD_AT + (s)))
 static inline void set_cell(int s, uint16_t v)
 {
@@ -360,6 +365,11 @@ static inline void set_piece(int s, uint8_t v)
 {
     PSION_ZERO((uint16_t)(BOARD_AT + s), v);
     CELL(s).piece = v;
+}
+static inline void set_slot(int s, uint8_t v)
+{
+    PSION_ZERO((uint16_t)(BOARD_AT + s + 1), v);
+    CELL(s).slot = v;
 }
 
 /* The piece lists (6700 white, 6780 black): 16 slots a side, the king's
@@ -385,13 +395,6 @@ static inline uint16_t at_word(uint16_t a)
     return (uint16_t)(*psion_place(a) | *psion_place((uint16_t)(a + 1)) << 8);
 }
 
-/* For the code that still passes Lang's addresses (and leaves them in
- * his registers, checked): a word of the piece lists by its address
- * (6700..67FF), and a square's cell by its board address. */
-#define LIST_WORD(a) (((view_word *)(void *)PIECES(((a) & 0x80) != 0))[((a) & 0x7F) >> 1])
-#define CELL_AT(a) CELL((int)(uint16_t)(a) - BOARD_AT)
-#define set_cell_at(a, v) set_cell((int)(uint16_t)(a) - BOARD_AT, v)
-
 /* The attack counts (5E00 white, 5F80 black, + the attacked square): the
  * even byte counts pawns (40h each) and knights (1 each), the odd byte
  * the king's and the other steps. */
@@ -413,7 +416,8 @@ struct __attribute__((may_alias)) pos_vars {
     uint16_t head[2];       /* 5A48, 5A4A: the first slot without the
                                pawns (the address of its handler) */
     union {
-        uint16_t king_at;   /* 5A4C: the king's board address (escape.c) */
+        uint16_t king_at;   /* 5A4C: the king's square (escape.c; Lang's
+                               board address, the same low byte) */
         uint8_t parity;     /* the repetition test's parity (repeat.c) */
     };
     uint16_t unused;        /* 5A4E */
@@ -433,14 +437,6 @@ VIEW_CHECK(struct pos_vars, king_at, 0x5A4C, 0x5A42);
 VIEW_CHECK(struct pos_vars, pawn_files, 0x5A50, 0x5A42);
 VIEW_CHECK(struct pos_vars, pawn_word, 0x5A60, 0x5A42);
 #define POSV VIEW(struct pos_vars, 0x5A42)
-/* The pawns' masks by Lang's addresses (5A50..5A5F). */
-static inline uint8_t pawn8(uint16_t a) { return POSV->pawn_files[(uint16_t)(a - 0x5A50)]; }
-static inline uint16_t pawn16(uint16_t a)
-{
-    return (uint16_t)(pawn8(a) | pawn8((uint16_t)(a + 1)) << 8);
-}
-static inline void set_pawn8(uint16_t a, uint8_t v) { POSV->pawn_files[(uint16_t)(a - 0x5A50)] = v; }
-
 /* The move lists by Lang's addresses (7B00..9077: the user's moves and
  * the hint, the kept list at 7C78, the search's lists, the book's path
  * at 8878), for the code that fills and walks them by address. */
@@ -492,35 +488,28 @@ static inline void set_var16(uint16_t a, uint16_t v)
     *var_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
-/* The position by Lang's addresses, for the code that still computes
- * them (as eval8() for the evaluation's tables): the board and the attack
- * tables (5ABA..60FF: a captured piece's square is 5ABA, and the
- * exchanges reach its "attacks" at 5C3A and 5C4A, between the two) and
- * the piece lists (6700..67FF).
- * Anything else is a fault. The board's writes of 0 are counted. */
-static inline uint8_t *pos_at(uint16_t a)
+/* The byte at square s's place in the position, for a walk that may go
+ * past the board's guards (the board object reaches from -46h to 5FFh:
+ * the guards, then the sliders' and the attack tables); a fault beyond. */
+static inline uint8_t board_byte(int s)
 {
-    if (IN(a, 0x5ABA, 0x60FF))
-        return BOARD_PLACE(a);
-    if (!IN(a, 0x6700, 0x67FF))
-        psion_fault(a, "not an address of the position");
-    return PLACE(psion_o_pieces, 0x6700, a);
+    if (s < -GUARD || s > 0x5FF)
+        psion_fault((uint16_t)(BOARD_AT + s), "a square off the position");
+    return *BOARD_PLACE(BOARD_AT + s);
 }
-static inline uint8_t pos8(uint16_t a) { return *pos_at(a); }
-static inline uint16_t pos16(uint16_t a)
+
+/* A square plus a step, as Lang's 16-bit addition of the board
+ * addresses (a step may be a word with a high byte of its own). */
+static inline int square_add(int s, uint16_t step)
 {
-    return (uint16_t)(pos8(a) | pos8((uint16_t)(a + 1)) << 8);
+    return (int)(uint16_t)(BOARD_AT + s + step) - BOARD_AT;
 }
-static inline void set_pos8(uint16_t a, uint8_t v)
+
+/* The sliders' and the attack tables (5C80..607F, with the gap and
+ * guards between them), cleared. */
+static inline void clear_attack_tables(void)
 {
-    PSION_ZERO(a, v);
-    *pos_at(a) = v;
-}
-static inline void set_pos16(uint16_t a, uint16_t v)
-{
-    PSION_ZERO(a, v);
-    *pos_at(a) = (uint8_t)v;
-    *pos_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+    memset(BOARD_PLACE(0x5C80), 0, 0x400);
 }
 
 /* The sliders' attacks, written by the evaluation (5C80 white, 5C90

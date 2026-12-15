@@ -364,7 +364,7 @@ check, and are not in the source.
      integration tests. These never looked inside the engine. Its
      former steps with the lifted code, the lifter's replays and the
      harness's self-play, went with it.
-   - **`make equiv`** (`tests/equiv.py`): a UCI session of 26 searches
+   - **`make equiv`** (`tests/equiv.py`): a UCI session of 30 searches
      at depth 5 (about 2 million makes) without timing
      (`$PSION_DETERMINISTIC`: no time waited added to the book's random
      number, no clock), every make and `info` line compared with
@@ -398,11 +398,33 @@ check, and are not in the source.
       check, so they become plain C calls with the code around them),
       and `machine/`, which now holds only the registers and the data
       segment with its accessors.
-   3. **The position by index** ([data.md](data.md), "The position: a
-      design for review", step 1 finished): makemove, the set-up, the
-      tables, the end of the evaluation and the per-ply routines compute
-      with squares and slot numbers instead of Lang's addresses
-      (`pos8()` and its kin go); `0704` and `5A4C` hold squares.
+   3. **The position by index.** *Done* (2026-12-15). Make and unmake,
+      the set-up and its tables (`setup.c`, `pawns.c`, `kings.c`,
+      `tables.c`, `board.c`), the end of the evaluation (`evalend.c`),
+      the test whether a move can be played (`ply.c`), the move back
+      (`search.c`) and the game loop's board compute with squares and
+      slot numbers: the board by `CELL(sq)`, the tables by `ATTACKS`
+      and `RAYS`, the slots by `PIECES(side)->at[n]` and the like, the
+      pawns' masks by index, the evaluation's tables at their base plus
+      the square. `pos8()`, `pos16()`, `CELL_AT()`, `LIST_WORD()`,
+      `pawn8()` and their kin are gone; the undo stack keeps squares;
+      `5A4C` holds the king's square (`0704`..`0707` held threats and
+      a square's byte already). Checked by `make equiv`, whose session
+      got four positions for the code it did not reach (the late middle
+      game's files, the queen's side shelters, pawns on the seventh
+      rank), with their expected results from the program before; with
+      them every changed line but a branch of `setup_pawn_file()` and
+      the new faults runs in it (gcov). The same speed.
+
+      Left as Lang's, for the next step: what the position stores (a
+      slot's square as its board address, the lists' first slots and
+      heads as addresses of their words, `7056`), the values Lang's
+      registers carry out of make, the attack test and the board copy
+      (BX, DX, DI, SI: the search compares BX with the killer), and the
+      attack test's walk itself (`attacked.c`), which keeps his
+      registers for the game loop's calls. Where a walk in the
+      evaluation could run past a list (it does not, in the session),
+      the code now faults instead of reading on.
    4. **The other structures by index**: the move entries by index in
       their lists instead of by address, the per-ply arrays by ply
       instead of by `PLY2`'s byte offset, the variables as fields of C
