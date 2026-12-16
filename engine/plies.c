@@ -104,7 +104,7 @@ static enum ply_decision margin_8(struct ply_eval *p)
 {
     if (above((uint16_t)(8 - p->score), p->bound))
         return margin_96(p);
-    uint8_t threat = STATE->last_flags;
+    uint8_t threat = STATE->last.flags;
     if ((threat & 0xB8) == 0)
         return PLY_CUTOFF;
     if (threat & 0x80)
@@ -119,7 +119,7 @@ static enum ply_decision margin_8(struct ply_eval *p)
  * the score before the threats marks the move; then 18FF. */
 static enum ply_decision margin_5(struct ply_eval *p)
 {
-    uint8_t threat = STATE->last_flags;
+    uint8_t threat = STATE->last.flags;
     uint16_t m = (threat & 0xA8) ? 5 : 3;
     if (!above((uint16_t)(m - p->score), p->bound)) {
         if (!(threat & 0x80))
@@ -160,7 +160,7 @@ static enum ply_decision quiescence_checks(struct ply_eval *p)
     p->score = (uint16_t)-p->score;
     if (above(p->score, p->bound))
         return after_move(p, 0x0C);
-    uint8_t threat = STATE->last_flags;
+    uint8_t threat = STATE->last.flags;
     if ((threat & 0x88) == 0)
         return by_threats(p, threat, 0);
     if (!(threat & 0x40) || (move_flags(p) & 0x40)) {
@@ -190,7 +190,7 @@ static enum ply_decision quiescence(struct ply_eval *p)
             return (ENTRY(p->entry)->to & 0x01) ? PLY_DEEPER : PLY_DONE;
         return (flags & 0x20) ? PLY_DEEPER : PLY_DONE;
     }
-    uint8_t threat = (uint8_t)(STATE->last_flags & 0xF8);
+    uint8_t threat = (uint8_t)(STATE->last.flags & 0xF8);
     if (threat == 0)
         return PLY_CUTOFF;
     if (threat & 0x80) {

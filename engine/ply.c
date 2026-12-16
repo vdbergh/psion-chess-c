@@ -40,11 +40,11 @@ uint16_t new_bound(uint16_t score, uint16_t bound_p2, uint16_t entry)
         return v;
     BOUND(bound_p2) = v;
     uint16_t ply = PLY2;
-    uint16_t move = ENTRY(entry)->move;
+    uint16_t move = entry_move(entry);
     if ((ENTRY(entry)->flags & 0x03) == 0)
         KILLER(ply) = move;
     if ((uint8_t)((uint8_t)ply - 0x11) & 0x80) {
-        view_word *line = LINE(ply);
+        uint16_t *line = LINE(ply);
         line[0] = move;
         line[1] = 0;
         line[9] = 0;                    /* the next ply's line */
@@ -135,7 +135,7 @@ static int by_table(int from, int to, uint8_t piece, uint16_t move)
             return arrive(to, dl, piece);
         }
         /* 1AF5: the king: to a square the other side does not attack. */
-        if (ATTACKS(!(piece & 0x80), to).word != 0)
+        if (att_word(!(piece & 0x80), to) != 0)
             return 0;
         return arrive(to, dl, piece);
     }
@@ -157,7 +157,7 @@ static int by_table(int from, int to, uint8_t piece, uint16_t move)
     if (!((uint8_t)(0x40 + dh) & 0x80))
         return 0;
     uint8_t beside = (uint8_t)((to & 0x0E) + (dh & 0xE0));
-    uint16_t last = STATE->last_move;
+    uint16_t last = emove(&STATE->last);
     if (!((last >> 8) & 0x01))
         return 0;               /* the last move not a double step */
     return (uint8_t)last == beside;
@@ -172,10 +172,10 @@ static int castling(int from, int to, uint8_t piece, uint16_t move)
         return 0;
     if ((uint8_t)to != dl)
         return 0;
-    if (STATE->last_flags & 0x80)
+    if (STATE->last.flags & 0x80)
         return 0;               /* in check */
     int other = !(piece & 0x80);
-#define FREE(sq) ((CELL(sq).word | ATTACKS(other, sq).word) == 0)
+#define FREE(sq) ((cell_word(sq) | att_word(other, sq)) == 0)
     int rook;
     if (dl < dh) {
         /* the queen's side */
@@ -183,7 +183,7 @@ static int castling(int from, int to, uint8_t piece, uint16_t move)
             return 0;
         if (!FREE(from - 4))
             return 0;
-        if (CELL(from - 6).word != 0)
+        if (cell_word(from - 6) != 0)
             return 0;
         rook = from - 8;
     } else {

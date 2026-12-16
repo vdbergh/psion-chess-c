@@ -94,7 +94,7 @@ int setup_board(void)
     clear_attack_tables();
     for (int k = 2; k < 0x10; k++)
         POSV->pawn_files[k] = 0;
-    POSV->pawn_word = 0;                /* 5A60, 5A61 with them */
+    POSV->pawn_score = POSV->last_file = 0;     /* 5A60, 5A61 with them */
     struct lists l = { 0x8000 };
     POSV->first[0] = 0x6720;
     POSV->first[1] = 0x67A0;
@@ -122,8 +122,8 @@ int new_board(void)
     GAME->ply = 0;
     /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
     STATE->mode = STATE->own_search = STATE->step_go_on = STATE->time_up = 0;
-    STATE->last_move = 0;
-    STATE->last_checker = STATE->last_flags = 0;
+    set_emove(&STATE->last, 0);
+    STATE->last.target = STATE->last.flags = 0;
     STATE->side = STATE->reversible = 0;
     /* The back ranks from the table at 072E, the pawns between. */
     for (int k = 0; k < 8; k++)

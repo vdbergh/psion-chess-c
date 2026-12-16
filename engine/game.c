@@ -259,7 +259,7 @@ static enum input input(uint8_t key, struct key *r)
             uint8_t cursor = DISPLAY->cursor;
             if (cursor & 0xC0)
                 return none(r);
-            STATE->entry_move = (uint16_t)((STATE->entry_move & 0xFF00) | index_square(cursor));
+            STATE->entry.to = index_square(cursor);
             r->al = key;
             r->zf = 0;
             r->sf = 1;
@@ -376,7 +376,7 @@ static enum label setup_piece(uint8_t key)
         }
     }
     /* 263C: the square, from the search board's offset to 0..63. */
-    GAME_BOARD(square_index((uint8_t)STATE->entry_move)) = piece;
+    GAME_BOARD(square_index(STATE->entry.to)) = piece;
     return setup_changed();
 }
 
@@ -399,8 +399,8 @@ static enum label illegal_position(void)
 /* The move made last (5A6E) cleared. */
 static void no_last_move(void)
 {
-    STATE->last_move = 0;
-    STATE->last_checker = STATE->last_flags = 0;
+    set_emove(&STATE->last, 0);
+    STATE->last.target = STATE->last.flags = 0;
 }
 
 /* 267A, F3 (or Esc) in set-up mode: back to the game, with the position
@@ -420,7 +420,7 @@ static enum label setup_done(void)
         return illegal_position();
     no_last_move();
     gives_check(0x5A6E);
-    if (STATE->last_flags & 0x80)
+    if (STATE->last.flags & 0x80)
         return illegal_position();      /* the side not to move in check */
     set_hist16(0x7276, 0);
     no_last_move();
@@ -476,8 +476,8 @@ static enum label take_back(void)
             stack_reset();
             if (!COUNTS->style)
                 psion_fault(0x281B, "replay with the keyboard not supported");
-            STATE->entry_move = move;
-            STATE->entry_info = 0;
+            set_emove(&STATE->entry, move);
+            set_einfo(&STATE->entry, 0);
             uint16_t tried;
             make_move(0x5A80, move, &tried);
             gives_check(0x5A80);
@@ -653,7 +653,7 @@ L248E:
     /* The user has no legal move: mate (80) or stalemate (81). */
     al = 0x80;
 L2490:
-    if (!(STATE->last_flags & 0x80))
+    if (!(STATE->last.flags & 0x80))
         al++;
 L2498:
     /* The game is over. */

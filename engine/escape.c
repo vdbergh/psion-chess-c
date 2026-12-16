@@ -97,7 +97,7 @@ static int pinned(int sq)
 static uint16_t king_escape(void)
 {
     int king = king_sq();
-    uint16_t piece = CELL(king).word;
+    uint16_t piece = cell_word(king);
     set_cell(king, 0);          /* the king off its square */
     uint8_t cl = (uint8_t)piece;
     int black = (cl & 0x80) != 0;
@@ -110,7 +110,7 @@ static uint16_t king_escape(void)
         if (free) {
             /* Attacked? The other side's attack table, then its pieces
              * (1B69). */
-            if (ATTACKS(!black, to).word == 0) {
+            if (att_word(!black, to) == 0) {
                 struct walk w = fresh(cl);
                 if (!attacked_by_list((black ? POSV->head[0] : POSV->head[1]), ADDR(to), &w)) {
                     /* 2103: the king can go there. */
@@ -141,7 +141,7 @@ static uint16_t capture_checker(int sq)
             /* 2137: only the king attacks it: if it is not defended. */
             uint8_t king = w.slot;
             int black = (CELL(sq).piece & 0x80) != 0;
-            if (ATTACKS(black, sq).word == 0) {
+            if (att_word(black, sq) == 0) {
                 struct walk d = fresh((uint8_t)w.cx);
                 d.cx = w.cx;
                 d.di = w.di;
@@ -262,7 +262,7 @@ uint16_t check_reply(uint16_t entry)
     if (!(STATE->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     POSV->king_at = (uint16_t)((int)king - BOARD_AT);
-    uint16_t cx = ENTRY(entry)->info;
+    uint16_t cx = entry_info(entry);
     if (cx & 0x01)
         return king_escape();   /* a double check */
     int checker = cx & 0xEE;

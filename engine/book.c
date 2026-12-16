@@ -116,7 +116,7 @@ static void candidate(uint16_t entry, uint8_t played)
     uint16_t list = BOOK_VARS->list_end;
     for (;;) {
         list = (uint16_t)(list - 4);
-        uint16_t m = ENTRY(list)->move & 0xEEEE;
+        uint16_t m = entry_move(list) & 0xEEEE;
         if (!m) {
             psion_random_next();
             return;
@@ -126,7 +126,7 @@ static void candidate(uint16_t entry, uint8_t played)
     }
     /* The move's entry (4 bytes) to the end of the list, the others
      * moved down. */
-    uint16_t w0 = ENTRY(list)->move, w1 = ENTRY(list)->info;
+    uint16_t w0 = entry_move(list), w1 = entry_info(list);
     uint16_t to = list, from = (uint16_t)(list + 4);
     for (;;) {
         uint16_t w = ml16(from);

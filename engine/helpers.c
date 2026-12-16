@@ -52,10 +52,10 @@ void game_board_clear(uint8_t sq)
  * history's new end (7264). */
 uint16_t next_ply(uint16_t entry)
 {
-    uint16_t info = ENTRY(entry)->info;
-    STATE->last_move = ENTRY(entry)->move;
-    STATE->last_checker = (uint8_t)info;
-    STATE->last_flags = (uint8_t)(info >> 8);
+    uint16_t info = entry_info(entry);
+    set_emove(&STATE->last, entry_move(entry));
+    STATE->last.target = (uint8_t)info;
+    STATE->last.flags = (uint8_t)(info >> 8);
     STATE->side = (uint8_t)(STATE->side ^ 0x80);
     GAME->ply = (uint16_t)(GAME->ply + 1);
     STATE->reversible = (uint8_t)(STATE->reversible + 1);

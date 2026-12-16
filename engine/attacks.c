@@ -125,7 +125,7 @@ uint16_t psion_attacks_remove(uint8_t square, uint8_t kind)
         return base(black, k, s);
     case STEPS:                         /* 1EEC, 1EDA: also the sliders'
                                            attacks on the square, cleared */
-        *(view_word *)&RAYS(black, s) = 0;
+        RAYS(black, s).first = RAYS(black, s).xray = 0;
         ATTACKS(!black, s).steps += 0x40;
         neighbours(black, s, 0x40);
         return base(black, k, s);

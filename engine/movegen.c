@@ -275,10 +275,10 @@ static uint16_t king(struct gen *g, int black, int n)
     uint16_t cx = 0;
 
     /* Castling: the king has not moved (bit 2) and is not in check. */
-    if (!(CELL(s).piece & 0x04) && !(STATE->last_flags & 0x80)) {
+    if (!(CELL(s).piece & 0x04) && !(STATE->last.flags & 0x80)) {
         uint8_t al = CELL(s + 2).piece | CELL(s + 4).piece;
         if (al == 0 && (al = CELL(s + 6).piece) != 0 && !(al & 0x04)
-                && (cx = ATTACKS(opp, s + 2).word | ATTACKS(opp, s + 4).word) == 0) {
+                && (cx = att_word(opp, s + 2) | att_word(opp, s + 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0x104);
             if (ax != g->skip1)
                 add(g, cx, ax);
@@ -286,7 +286,7 @@ static uint16_t king(struct gen *g, int black, int n)
         }
         al = CELL(s - 2).piece | CELL(s - 4).piece | CELL(s - 6).piece;
         if (al == 0 && (al = CELL(s - 8).piece) != 0 && !(al & 0x04)
-                && (cx = ATTACKS(opp, s - 2).word | ATTACKS(opp, s - 4).word) == 0) {
+                && (cx = att_word(opp, s - 2) | att_word(opp, s - 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0xFC);
             if (ax != g->skip1)
                 add(g, cx, ax);
@@ -303,7 +303,7 @@ static uint16_t king(struct gen *g, int black, int n)
         s += cx;
         cx = CELL(s).piece;
         if (cx == 0) {
-            cx = ATTACKS(opp, s).word;
+            cx = att_word(opp, s);
             if (cx == 0) {
                 ax = (uint16_t)((ax & 0xFF00) | (uint8_t)s);
                 if (ax != g->skip1)
@@ -314,7 +314,7 @@ static uint16_t king(struct gen *g, int black, int n)
         } else if (!BORDER(cx)) {
             cx = (uint8_t)(cx ^ g->side);
             if (!(cx & 0x80)) {
-                cx = ATTACKS(opp, s).word;
+                cx = att_word(opp, s);
                 if (cx == 0) {
                     ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 1);
                     if (wanted(g, ax))

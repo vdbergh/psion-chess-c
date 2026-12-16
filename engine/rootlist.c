@@ -70,23 +70,23 @@ int best_first(uint16_t entry)
 {
     if (STATE->step & 0x03) {
         ENTRY(entry)->flags &= 0xFB;
-        uint16_t move = ENTRY(entry)->move, flags = ENTRY(entry)->info;
+        uint16_t move = entry_move(entry), flags = entry_info(entry);
         uint16_t to = entry, from = (uint16_t)(entry + 4);
         uint16_t words = 0;
-        uint16_t w = ENTRY(from)->move;
+        uint16_t w = entry_move(from);
         if (w != 0) {
             /* The moves after it one place on, counting their lines'
              * words; it in front of them. */
             do {
                 words = (uint16_t)(words + 6);
-                ENTRY(to)->move = w;
-                ENTRY(to)->info = ENTRY(from)->info;
+                set_entry_move(to, w);
+                set_entry_info(to, entry_info(from));
                 to = (uint16_t)(to + 4);
                 from = (uint16_t)(from + 4);
-                w = ENTRY(from)->move;
+                w = entry_move(from);
             } while (w != 0);
-            ENTRY(to)->move = move;
-            ENTRY(to)->info = flags;
+            set_entry_move(to, move);
+            set_entry_info(to, flags);
             if (words > 0xF6)
                 words = 0xF6;
             /* Their lines one place on too (backwards). */

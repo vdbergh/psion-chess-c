@@ -22,7 +22,7 @@ static const struct region {
     { (uint8_t *)psion_routines, 0x5A92, 0x5AB9 },  /* the per-ply routines */
     R(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
     R(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */
-    R(pieces, 0x6700, 0x67FF),      /* the piece lists */
+    { (uint8_t *)psion_pieces, 0x6700, 0x67FF },    /* the piece lists */
     { (uint8_t *)&psion_search, 0x6FFE, 0x7161 },   /* struct search_vars */
     { (uint8_t *)&psion_game, 0x7256, 0x7269 },     /* struct game_vars */
     R(history, 0x7272, 0x7AFF),     /* the history */
@@ -51,7 +51,7 @@ struct state psion_state;
 uint16_t psion_routines[20];
 OBJ(board, 0x646);
 OBJ(tables, 0xD00);
-OBJ(pieces, 0x100);
+struct pieces psion_pieces[2];
 struct search_vars psion_search;
 struct game_vars psion_game;
 OBJ(history, 0x88E);
@@ -73,7 +73,10 @@ OBJ(start_position, 0x40);
 static void place_table(void);
 
 /* After the start-up image is loaded: the structures from it, and their
- * old places in the segment marked (an access there is a fault). */
+ * old places in the segment marked (an access there is a fault). The
+ * image's bytes are copied as they are: the regions of word fields are
+ * all 0 in it (or, the sub-search's stop word, FFFFh), so that the byte
+ * order does not matter; the others are bytes. */
 void psion_views_load(void)
 {
     place_table();

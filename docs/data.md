@@ -418,7 +418,8 @@ The code then reads and writes names and types, while the memory, and
 with it the segment comparison and `handdiff`, stays the same: nothing
 is written back. Moving a structure out of the segment is a later and
 smaller step: its view points to a C object instead. Conditions:
-- **little-endian hosts:** x86 and ARM, and the Windows build;
+- **little-endian hosts:** x86 and ARM, and the Windows build (until
+  phase 8, step 5: since then any byte order, see plan.md);
 - **alignment and aliasing:** `psion_mem` 2-byte aligned, and the word
   views through a `may_alias` type, since reading a byte array through
   `uint16_t *` breaks C's aliasing rule otherwise;

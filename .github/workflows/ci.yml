@@ -275,6 +275,31 @@ jobs:
   # For version tags (v4.0, ...), once every other job has passed: publish
   # the packages as a GitHub Release. They need none of Psion's files. The
   # notes are docs/releases/<tag>.md if there is one, else GitHub's.
+  # A big-endian host: built with the s390x cross compiler, the
+  # equivalence check run under QEMU (the same makes as on the others).
+  big-endian:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A slow mirror can stall apt for good: give up and retry instead.
+      - name: Install the s390x cross compiler and QEMU
+        timeout-minutes: 10
+        run: |
+          apt="sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30"
+          $apt update && $apt install -y g++-s390x-linux-gnu qemu-user
+
+      - name: Build
+        run: |
+          make -j"$(nproc)" CC=s390x-linux-gnu-gcc CXX=s390x-linux-gnu-g++ LDFLAGS=-static
+          file psion
+
+      - name: Equivalence
+        run: tests/equiv.py qemu-s390x ./psion
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, integration, validate, build-windows, test-windows, macos]

@@ -141,7 +141,7 @@ static void unmake_records(struct left *l)
             /* The piece that moved goes back, off the square it went to
              * (with what it became there). */
             uint8_t to = (uint8_t)was;
-            uint16_t became = CELL(to).word;
+            uint16_t became = cell_word(to);
             set_cell(to, 0);
             if ((uint8_t)became != (uint8_t)old && (old & 0x04)) {
                 /* 201D: a promotion taken back: the new piece's attacks
@@ -157,7 +157,7 @@ static void unmake_records(struct left *l)
                 p->gen[n] = piece_info(old, 1);
                 p->flags[n] = pawn;
                 uint16_t at = (uint16_t)(list - 0x40);
-                view_word *end = POSV->head[0] == at ? &POSV->head[0]
+                uint16_t *end = POSV->head[0] == at ? &POSV->head[0]
                                : POSV->head[1] == at ? &POSV->head[1] : 0;
                 if (end) {
                     int m = n;
@@ -202,13 +202,13 @@ static uint16_t play(uint16_t entry, uint16_t move, struct left *l);
 static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
-    if (!(STATE->last_flags & 0x40))
+    if (!(STATE->last.flags & 0x40))
         ENTRY(entry)->flags |= 0x20;
     int from_sq = from & 0xEE;
     uint8_t piece = CELL(from_sq).piece;
     if ((piece & 0x3A) == 0)
         return play(entry, move, l);            /* the king moves */
-    uint8_t checker = STATE->last_checker;
+    uint8_t checker = STATE->last.target;
     if (checker & 0x01)
         return not_legal(l, (uint16_t)(BOARD_AT + from_sq));  /* a double check */
     checker &= 0xEE;
@@ -220,7 +220,7 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
             return play(entry, move, l);        /* it takes the checker */
         if (CELL(to_sq).piece != 0)
             return not_legal(l, to_at);
-        if (checker == (uint8_t)STATE->last_move)
+        if (checker == (uint8_t)emove(&STATE->last))
             return play(entry, move, l);        /* en passant of the checker */
         return not_legal(l, to_at);
     }
@@ -287,10 +287,10 @@ static uint16_t play(uint16_t entry, uint16_t move, struct left *l)
          * (5ABA, no handlers), its value and its attacks. */
         ENTRY(entry)->flags |= 0x20;
         int sq = move & 0xEE;
-        uint16_t captured = CELL(sq).word;
+        uint16_t captured = cell_word(sq);
         if (captured == 0) {
             sq = (uint8_t)(((move >> 8) & 0xE0) + (move & 0x0E));
-            captured = CELL(sq).word;
+            captured = cell_word(sq);
             set_cell(sq, 0);
         }
         upush(captured);
@@ -313,7 +313,7 @@ move_piece: {
         /* 1CCD: the piece from its square to the new one, its code
          * marked as moved (bit 2; bit 6 by parity). */
         uint8_t f = (uint8_t)(piece_move >> 8), t = (uint8_t)piece_move;
-        uint16_t piece = CELL(f).word;
+        uint16_t piece = cell_word(f);
         set_cell(f, left);
         upush(piece);
         upush(f);
@@ -355,7 +355,7 @@ move_piece: {
             /* 1D3F */
             uint8_t sq = (uint8_t)p->at[n];
             uint16_t head = (uint16_t)(list - 0x40);    /* its evaluation word */
-            view_word *end = &POSV->head[0];
+            uint16_t *end = &POSV->head[0];
             if (sq & 0x80) {
                 newcode ^= 0x84;
                 end = &POSV->head[1];
@@ -477,7 +477,7 @@ king: {
 /* 1C5C */
 static uint16_t make_any(uint16_t entry, uint16_t move, struct left *l)
 {
-    if (STATE->last_flags & 0x80)
+    if (STATE->last.flags & 0x80)
         return answer_check(entry, move, l);  /* in check */
     return play(entry, move, l);
 }

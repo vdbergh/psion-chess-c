@@ -48,23 +48,22 @@
 #define V_PLY             0x7076  /* byte (a word for the game loop): the
                                      ply times 2 */
 
-/* Typed views of the data (docs/data.md, "Order of work"): a structure
- * still kept at its place in the data segment, read and written through a
- * typed pointer. The engine's code uses the names; moving the structure
- * out of the segment later changes only where the pointer points.
+/* The engine's data in C objects (docs/data.md): structures with named
+ * fields, and byte arrays for the regions still reached by Lang's
+ * addresses (the move lists, the history, the evaluation's tables, the
+ * board). The map's tracer sees only the accesses through the accessors
+ * (psion_rb() and the like).
  *
- * A view's accesses do not go through the accessors (psion_rb() and the
- * like), so the map's tracer does not see them. The views need a little-endian host, and may_alias types (the
- * segment is a byte array). */
-#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
-#error "the typed views of the engine's data need a little-endian host"
-#endif
+ * Any byte order (phase 8, step 5): a word Lang's code also reads as
+ * two bytes is kept as its two bytes, low first (struct entry, struct
+ * cell, struct att, and ml16(), hist16(), eval16() over the byte
+ * arrays); a word kept as a uint16_t is only read as that word. */
 /* Where Lang's address `a` of a structure lives: in the structures' own
  * objects (engine/views.c: one byte array per region, laid out as
  * Lang's). Anything else is a fault. With a constant address the choice
  * is made by the compiler. */
 #define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
-extern uint8_t psion_o_board[], psion_o_tables[], psion_o_pieces[],
+extern uint8_t psion_o_board[], psion_o_tables[],
     psion_o_history[], psion_o_lists[], psion_o_book_path[],
     psion_o_game_board[],
     psion_o_start_position[];
@@ -74,6 +73,11 @@ extern uint8_t psion_o_board[], psion_o_tables[], psion_o_pieces[],
 struct state;
 struct pos_vars;
 struct game_vars;
+/* The piece lists (see PIECES below). */
+struct pieces {
+    uint16_t eval[16], gen[16], at[16], flags[16];
+};
+extern struct pieces psion_pieces[2];
 extern struct state psion_state;
 extern struct pos_vars psion_posv;
 extern struct game_vars psion_game;
@@ -82,7 +86,7 @@ extern struct game_vars psion_game;
 #define PSION_REGIONS(X) \
     X(psion_o_lists, 0x7B00, 0x7B00, 0x9077) \
     X(psion_o_board, 0x5ABA, 0x5ABA, 0x60FF) \
-    X(psion_o_pieces, 0x6700, 0x6700, 0x67FF) \
+    X((uint8_t *)psion_pieces, 0x6700, 0x6700, 0x67FF) \
     X(psion_o_tables, 0x6100, 0x6100, 0x6DFF) \
     X((uint8_t *)&psion_state, 0x5A62, 0x5A62, 0x5A85) \
     X((uint8_t *)&psion_posv, 0x5A42, 0x5A42, 0x5A61) \
@@ -117,6 +121,33 @@ static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
 #define VIEW_CHECK(type, field, at, base) \
     _Static_assert(__builtin_offsetof(type, field) == (at) - (base), \
                    #type "." #field " at " #at)
+
+/* A move's entry (4 bytes), in a move list (the user's from 7C32 down,
+ * the search's from 9074 down, the list kept at 7C78) or elsewhere (the
+ * move made last at 5A6E, the game loop's at 5A80): the engine passes
+ * entries by their address, and reads them through this view. */
+struct entry {
+    uint8_t to, from;       /* the move: the to- and from-square (the low
+                               bytes of their board addresses, with the
+                               bits 11h of the special moves); as a word
+                               (entry_move()) to-square low */
+    uint8_t target;         /* what was on the to-square (the generator);
+                               then the evaluation's results */
+    uint8_t flags;          /* bit 7 check, 6 double check, 5 a move
+                               back, 2 searched deeper, 1..0 not quiet ...
+                               (with target, the info word) */
+};
+/* The move and the info word, as Lang's code reads and writes them (low
+ * byte first, on any host). */
+static inline uint16_t emove(const struct entry *e) { return (uint16_t)(e->to | e->from << 8); }
+static inline uint16_t einfo(const struct entry *e) { return (uint16_t)(e->target | e->flags << 8); }
+static inline void set_emove(struct entry *e, uint16_t v) { e->to = (uint8_t)v; e->from = (uint8_t)(v >> 8); }
+static inline void set_einfo(struct entry *e, uint16_t v) { e->target = (uint8_t)v; e->flags = (uint8_t)(v >> 8); }
+#define ENTRY(a) VIEW(struct entry, a)
+#define entry_move(a) emove(ENTRY(a))
+#define entry_info(a) einfo(ENTRY(a))
+#define set_entry_move(a, v) set_emove(ENTRY(a), (v))
+#define set_entry_info(a, v) set_einfo(ENTRY(a), (v))
 
 /* The game (DS:7256..7269). */
 struct __attribute__((may_alias)) game_vars {
@@ -173,12 +204,11 @@ struct __attribute__((may_alias)) state {
     uint8_t step_go_on;     /* 5A6C: the step chosen to go on past half
                                the time */
     uint8_t time_up;        /* 5A6D: time up, or MOVE-NOW */
-    uint16_t last_move;     /* 5A6E: the move made last (its entry: the
-                               move, then the two bytes below) */
-    uint8_t last_checker;   /* 5A70: the checking piece's square (bit 0: a
-                               double check) */
-    uint8_t last_flags;     /* 5A71: the check and the threats (bit 7 in
-                               check, bit 6 a double check, ...) */
+    struct entry last;      /* 5A6E: the move made last (its entry): the
+                               move, the checking piece's square in
+                               target (5A70; bit 0 a double check), the
+                               check and the threats in flags (5A71: bit
+                               7 in check, bit 6 a double check, ...) */
     uint8_t side;           /* 5A72: bit 7 the side to move (black), the
                                game's phase in the low bits */
     uint8_t reversible;     /* 5A73: the plies since the last
@@ -190,14 +220,13 @@ struct __attribute__((may_alias)) state {
     uint16_t search_time;   /* 5A7C: the time of the search so far */
     uint8_t unused_5a7e;    /* 5A7E: 46h before Psion's search */
     uint8_t unused_5a7f;
-    uint16_t entry_move;    /* 5A80: a move entry for the game loop (the
+    struct entry entry;     /* 5A80: a move entry for the game loop (the
                                takeback's moves; set-up's square) */
-    uint16_t entry_info;    /* 5A82 */
     uint16_t typed;         /* 5A84: a move typed while Psion ponders */
 };
 VIEW_CHECK(struct state, step, 0x5A67, 0x5A62);
 VIEW_CHECK(struct state, mode, 0x5A6A, 0x5A62);
-VIEW_CHECK(struct state, last_move, 0x5A6E, 0x5A62);
+VIEW_CHECK(struct state, last, 0x5A6E, 0x5A62);
 VIEW_CHECK(struct state, side, 0x5A72, 0x5A62);
 VIEW_CHECK(struct state, search_time, 0x5A7C, 0x5A62);
 VIEW_CHECK(struct state, typed, 0x5A84, 0x5A62);
@@ -305,31 +334,8 @@ static inline void set_hist16(uint16_t a, uint16_t v)
     set_hist8((uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
 
-/* A move's entry (4 bytes), in a move list (the user's from 7C32 down,
- * the search's from 9074 down, the list kept at 7C78) or elsewhere (the
- * move made last at 5A6E, the game loop's at 5A80): the engine passes
- * entries by their address, and reads them through this view. */
-struct __attribute__((may_alias)) entry {
-    union {
-        uint16_t move;      /* to-square low, from-square high (the low
-                               bytes of their board addresses, with the
-                               bits 11h of the special moves) */
-        struct { uint8_t to, from; };
-    };
-    union {
-        uint16_t info;      /* what was on the to-square (the generator);
-                               then the evaluation's results */
-        struct {
-            uint8_t target; /* its low byte: the piece taken */
-            uint8_t flags;  /* bit 7 check, 6 double check, 5 a move
-                               back, 2 searched deeper, 1..0 not quiet ... */
-        };
-    };
-};
-#define ENTRY(a) VIEW(struct entry, a)
 
 /* A word in a view (the segment is a byte array). */
-typedef uint16_t __attribute__((may_alias)) view_word;
 
 /* The position (docs/data.md, "The position"). A square is Lang's byte:
  * row × 20h + file × 2 (a8 = 00, h1 = EEh). The code computes with a
@@ -344,19 +350,21 @@ typedef uint16_t __attribute__((may_alias)) view_word;
  * its slot's byte (the low byte of the slot's address: 00..1E white,
  * 80..9E black); FFFF off the board. Its writes of 0 are the node count
  * (machine.h, PSION_ZERO). */
-struct __attribute__((may_alias)) cell {
-    union {
-        uint16_t word;
-        struct { uint8_t piece, slot; };
-    };
+struct cell {
+    uint8_t piece, slot;    /* as a word (cell_word()), the piece low */
 };
 #define BOARD_AT 0x5B00
 #define GUARD 0x46      /* the guard rows: squares -46h..-1, 100h..145h */
 #define CELL(s) (*(struct cell *)(void *)BOARD_PLACE(BOARD_AT + (s)))
+static inline uint16_t cell_word(int s)
+{
+    return (uint16_t)(CELL(s).piece | CELL(s).slot << 8);
+}
 static inline void set_cell(int s, uint16_t v)
 {
     PSION_ZERO((uint16_t)(BOARD_AT + s), v);
-    CELL(s).word = v;
+    CELL(s).piece = (uint8_t)v;
+    CELL(s).slot = (uint8_t)(v >> 8);
 }
 static inline void set_piece(int s, uint8_t v)
 {
@@ -373,10 +381,7 @@ static inline void set_slot(int s, uint8_t v)
  * the last. A slot's four words are 20h bytes apart: the evaluation's
  * handler, the move generator's, the square's board address (5ABA, the
  * first guard, for a captured piece) and the flags. */
-struct __attribute__((may_alias)) pieces {
-    view_word eval[16], gen[16], at[16], flags[16];
-};
-#define PIECES(black) ((struct pieces *)(void *)PLACE(psion_o_pieces, 0x6700, (black) ? 0x6780 : 0x6700))
+#define PIECES(black) (&psion_pieces[(black) ? 1 : 0])
 #define SQUARE_OF(black, n) ((int)PIECES(black)->at[n] - BOARD_AT)
 /* A slot's byte on the board, and back. */
 #define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
@@ -387,21 +392,22 @@ struct __attribute__((may_alias)) pieces {
  * king has been captured (engine/evaluate.c), and reads on as Lang's. */
 static inline uint16_t at_word(uint16_t a)
 {
-    if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
-        return PIECES((a & 0x80) != 0)->at[(a >> 1) & 0x0F];
+    if (IN(a, 0x6700, 0x67FE) && !(a & 1))
+        return ((const uint16_t *)psion_pieces)[(a - 0x6700) / 2];
     return (uint16_t)(*psion_place(a) | *psion_place((uint16_t)(a + 1)) << 8);
 }
 
 /* The attack counts (5E00 white, 5F80 black, + the attacked square): the
  * even byte counts pawns (40h each) and knights (1 each), the odd byte
  * the king's and the other steps. */
-struct __attribute__((may_alias)) att {
-    union {
-        uint16_t word;
-        struct { uint8_t near, steps; };
-    };
+struct att {
+    uint8_t near, steps;    /* as a word (att_word()), near low */
 };
 #define ATTACKS(black, s) (*(struct att *)(void *)BOARD_PLACE(((black) ? 0x5F80 : 0x5E00) + (s)))
+static inline uint16_t att_word(int black, int s)
+{
+    return (uint16_t)(ATTACKS(black, s).near | ATTACKS(black, s).steps << 8);
+}
 
 /* The position's variables (5A42..5A61). */
 struct __attribute__((may_alias)) pos_vars {
@@ -412,27 +418,22 @@ struct __attribute__((may_alias)) pos_vars {
                                next slot's - 40h) */
     uint16_t head[2];       /* 5A48, 5A4A: the first slot without the
                                pawns (the address of its handler) */
-    union {
-        uint16_t king_at;   /* 5A4C: the king's square (escape.c; Lang's
+    uint16_t king_at;       /* 5A4C: the king's square (escape.c; Lang's
                                board address, the same low byte) */
-        uint8_t parity;     /* the repetition test's parity (repeat.c) */
-    };
-    uint16_t unused;        /* 5A4E */
+    uint8_t parity;         /* the repetition test's parity (repeat.c;
+                               in Lang's code the low byte of 5A4C: each
+                               use writes it before it reads it) */
+    uint8_t unused;
     uint8_t pawn_files[16]; /* 5A50: a byte of file bits per rank and
                                side (the pawns' masks) */
-    union {
-        uint16_t pawn_word;
-        struct {
-            uint8_t pawn_score; /* 5A60: the pawn structure's score */
-            uint8_t last_file;  /* 5A61: the last file bit */
-        };
-    };
+    uint8_t pawn_score;     /* 5A60: the pawn structure's score */
+    uint8_t last_file;      /* 5A61: the last file bit */
 };
 VIEW_CHECK(struct pos_vars, first, 0x5A44, 0x5A42);
 VIEW_CHECK(struct pos_vars, head, 0x5A48, 0x5A42);
 VIEW_CHECK(struct pos_vars, king_at, 0x5A4C, 0x5A42);
 VIEW_CHECK(struct pos_vars, pawn_files, 0x5A50, 0x5A42);
-VIEW_CHECK(struct pos_vars, pawn_word, 0x5A60, 0x5A42);
+VIEW_CHECK(struct pos_vars, pawn_score, 0x5A60, 0x5A42);
 _Static_assert(sizeof(struct pos_vars) == 0x20, "pos_vars");
 extern struct pos_vars psion_posv;
 #define POSV (&psion_posv)
@@ -502,11 +503,12 @@ struct __attribute__((may_alias)) search_vars {
                                    object of their own) */
     struct counts counts;       /* 7050..7059: COUNTS */
     uint16_t unused_705a[14];
-    union {
-        uint8_t ply2;           /* 7076: the ply counter (PLY2; the game
-                                   loop writes it as a word) */
-        uint16_t w[96];         /* 7076..7135: the list bases (LIST_BASE),
-                                   from 7090 the lines (LINE) */
+    struct {
+        uint16_t w[96];         /* 7076..7135: the ply counter (PLY2: the
+                                   low byte of the first word; the game
+                                   loop writes the word), the list bases
+                                   (LIST_BASE), from 7090 the lines
+                                   (LINE) */
     } plies;
     struct vars7136 vars;       /* 7136..7161: VARS */
 };
@@ -519,7 +521,11 @@ extern struct search_vars psion_search;
 #define COUNTS (&SEARCH->counts)
 #define VARS (&SEARCH->vars)
 
-#define PLY2           (SEARCH->plies.ply2)       /* the ply counter */
+#define PLY2           ((uint8_t)SEARCH->plies.w[0])   /* the ply counter */
+static inline void set_ply2(uint8_t p2)
+{
+    SEARCH->plies.w[0] = (uint16_t)((SEARCH->plies.w[0] & 0xFF00) | p2);
+}
 /* The move generator's and the evaluation's scratch (06FC..0709). */
 struct scratch {
     uint16_t skip;          /* 06FC: the generator's second move left out */

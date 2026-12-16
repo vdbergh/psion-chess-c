@@ -98,7 +98,7 @@ void psion_time_for_move(uint16_t first)
     int last_before_control = to_go == 1;
     if (!last_before_control) {
         uint8_t m = ENTRY(first)->to;
-        int recapture = (m & 1) && !(ENTRY(first - 4)->to & 1) && (uint8_t)STATE->last_move == m;
+        int recapture = (m & 1) && !(ENTRY(first - 4)->to & 1) && (uint8_t)emove(&STATE->last) == m;
         if (!recapture)
             return;
     }

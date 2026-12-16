@@ -284,11 +284,11 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
             if (!to_move) {
                 if (v != 0) {
                     score = (uint16_t)(score + sgn * 6);
-                    if (ATTACKS(own, sq).word == 0) {
+                    if (att_word(own, sq) == 0) {
                         /* The square ahead safe, with the pawn off its
                          * square? */
                         int behind = sq + (black ? 0x20 : -0x20);
-                        uint16_t pawn = CELL(behind).word;
+                        uint16_t pawn = cell_word(behind);
                         set_cell(behind, 0);
                         uint8_t slot_found;
                         int attacked = attacked_by(POSV->head[black], sq, &slot_found);
@@ -330,7 +330,7 @@ static uint16_t pawn_structure(uint16_t score)
     uint8_t side = STATE->side;
     if (side & 0x80)
         SCRATCH->mark |= 0x10;
-    uint16_t kept = POSV->pawn_word;
+    uint16_t kept = (uint16_t)(POSV->pawn_score | POSV->last_file << 8);
     uint8_t value = (uint8_t)kept;
     if ((kept >> 8) != 0) {
         uint8_t lo_mask, hi_mask;
@@ -506,7 +506,7 @@ static uint16_t exchanges(uint16_t score, int black)
             psion_fault(POSV->first[black], "evaluation: past the piece list");
         int sq = SQUARE_OF(black, n);
         uint16_t att = take_rays(!black, sq);
-        att = (uint16_t)(att + ATTACKS(!black, sq).word);
+        att = (uint16_t)(att + att_word(!black, sq));
         if (att != 0 && (att & 0xFF) == 0)
             att = (uint16_t)((att >> 8) & 0xC0);    /* only the second wave */
         if (att == 0) {
@@ -517,7 +517,7 @@ static uint16_t exchanges(uint16_t score, int black)
         if (value == 0)
             return score;
         uint16_t def = take_rays(black, sq);
-        def = (uint16_t)(def + ATTACKS(black, sq).word);
+        def = (uint16_t)(def + att_word(black, sq));
         uint8_t threat = value;
         if (def == 0 || exchange(value, att, def, &score, &threat))
             record_threat(threat, (uint8_t)sq);
@@ -576,10 +576,10 @@ more:
     bp = (uint16_t)(bp + 3);
     if (!((uint8_t)((theirs >> 8) - 0x10) & 0x80))
         bp = (uint16_t)(bp + 2);
-    if (STATE->last_flags & 0xB0)
+    if (STATE->last.flags & 0xB0)
         goto done;
 last_move:
-    if (STATE->last_checker & 0x10)
+    if (STATE->last.target & 0x10)
         entry_flags &= 0xDFFF;
 done:
     e->score = bp;

@@ -438,21 +438,40 @@ check, and are not in the source.
         and the sub-search's sorted list (by place) as C objects.
         `var8()`, `view16()` and `bound16()` are gone; `psion_place()`
         keeps only the regions still reached by address.
-      - *left, because the game loop reaches them through Lang's
-        registers:* the move entries and lists (their addresses in SI,
-        in the list bases, in the sorted list), the history (by
-        `GAME->history_end`, an address the loop computes with), the
-        game's board and start position (by BX, DI), and what the
-        position stores (a slot's square as its address: the attack
-        test's walk gives such values back in AX and DI). These go
-        with the game loop's registers (step 6), or after it.
+      - *kept by Lang's addresses, by decision (2026-12-15), after the
+        game loop lost its registers:* the move lists and the history.
+        They are C objects of their own; only their numbering is
+        Lang's, and it is not regular: the user's list at `7C32` is two
+        bytes off the 4-byte rhythm of the search's lists from `9074`,
+        so that no one array of entries holds them all; the book's
+        path runs through the history and then a region of its own,
+        chosen by the address, and reads single bytes of the moves; the
+        repetition test's parity is the parity of a history address.
+        Converting the numbering would change no behaviour and add
+        risk. The same holds for what the position stores (a slot's
+        square as its board address: the attack test's walk reads past
+        a list's end as Lang's).
       - *kept on purpose:* the evaluation's tables by Lang's addresses
         (`eval8()`): his data (the kinds' rows at `073E`) holds their
         addresses as the tables' names.
    5. **Endian-free**: the word/byte unions (`struct cell`,
       `struct att`, `5A4C`) become separate fields, the `#error` for
       big-endian hosts goes, and a big-endian CI job (s390x under
-      QEMU) shows it.
+      QEMU) shows it. *Done* (2026-12-16): a word that Lang's code also
+      reads as two bytes is kept as its two bytes, low first, with
+      accessors for the word: the move entry (`emove()`, `einfo()`,
+      also the state's two entries at `5A6E` and `5A80`), the board's
+      cells (`cell_word()`), the attack counts (`att_word()`), the ply
+      counter (the low byte of `LIST_BASE(0)`: `set_ply2()`), the
+      pawn structure's score and last file. `5A4C` is two fields, the
+      king's square and the repetition test's parity (each use writes
+      it before it reads it). The piece lists are a C object of words,
+      and the walk past a list's end reads them by index. The byte
+      arrays were already read and written a byte at a time (`ml16()`,
+      `hist16()`, `eval16()`), and the image the objects start from is
+      0 in every region of words (or `FFFF`). The `#error` is gone;
+      the CI job `big-endian` builds with `s390x-linux-gnu-gcc` and runs
+      `make equiv` under `qemu-s390x`.
    6. **The rest of the segment**: Psion's interface data (the key
       tables and letters, the texts) as the adapter's data, the game
       loop's simulated stack gone, `psion_mem` gone.

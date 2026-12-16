@@ -62,11 +62,11 @@ static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
     for (;;) {
         /* 0DAA: the next move, made */
         at = (uint16_t)(at - 4);
-        uint16_t move = ENTRY(at)->move, tried;
+        uint16_t move = entry_move(at), tried;
         if (move == 0)
             break;
         if (make_move(at, move, &tried) == 0) {
-            ENTRY(at)->move = 1;        /* 0DA7: illegal */
+            set_entry_move(at, 1);        /* 0DA7: illegal */
             continue;
         }
         struct ply_eval p;
@@ -75,7 +75,7 @@ static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
             psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
         unmake_move();
         if (d == PLY_DONE) {
-            ENTRY(at)->move = 1;        /* 0DA2: done with it */
+            set_entry_move(at, 1);        /* 0DA2: done with it */
             continue;
         }
         if (d == PLY_CUTOFF) {
@@ -217,9 +217,9 @@ static uint16_t pop_frame(uint16_t at)
     if (nframes <= 0)
         psion_fault(at, "search: no frame to back up to");
     const struct frame *f = &frames[--nframes];
-    STATE->last_move = (uint16_t)(f->move[0]);
-    STATE->last_checker = (uint8_t)f->move[1];
-    STATE->last_flags = (uint8_t)(f->move[1] >> 8);
+    set_emove(&STATE->last, (uint16_t)(f->move[0]));
+    STATE->last.target = (uint8_t)f->move[1];
+    STATE->last.flags = (uint8_t)(f->move[1] >> 8);
     VARS->budget = (uint8_t)f->budget;
     VARS->unused_714d = (uint8_t)(f->budget >> 8);
     unmake_move();
@@ -432,7 +432,7 @@ L_1264:
 L_1267: {
     /* The next move of the ply (its list down from at, to a 0), made
      * (1C5C; 0: illegal). */
-    uint16_t move = ENTRY(at)->move;
+    uint16_t move = entry_move(at);
     if (move == 0)
         goto L_1469;
     made = make_move(at, move, &tried);
@@ -481,17 +481,17 @@ L_12E3: {
     STATE->move_back = 0;
     /* 12F4: the frame: the budget, the place in the list, the parent's
      * move; the move (its word and its flags) into 5A6E, 5A70. */
-    uint16_t move = ENTRY(at)->move, flags = ENTRY(at)->info;
+    uint16_t move = entry_move(at), flags = entry_info(at);
     if (nframes >= MAX_FRAMES)
         psion_fault(0x12F4, "search: too many plies");
     frames[nframes].budget = (uint16_t)(VARS->budget | VARS->unused_714d << 8);
     frames[nframes].next = at;
-    frames[nframes].move[0] = STATE->last_move;
-    frames[nframes].move[1] = (uint16_t)(STATE->last_checker | STATE->last_flags << 8);
+    frames[nframes].move[0] = emove(&STATE->last);
+    frames[nframes].move[1] = (uint16_t)(STATE->last.target | STATE->last.flags << 8);
     nframes++;
-    STATE->last_move = (uint16_t)(move);
-    STATE->last_checker = (uint8_t)flags;
-    STATE->last_flags = (uint8_t)(flags >> 8);
+    set_emove(&STATE->last, (uint16_t)(move));
+    STATE->last.target = (uint8_t)flags;
+    STATE->last.flags = (uint8_t)(flags >> 8);
     /* The depth budget: one less, two for some moves (A0h: for a check,
      * or a special move). */
     if (flags & 0xA000)
@@ -524,7 +524,7 @@ L_1350: {
     uint16_t reply = check_reply(V_LAST_MOVE);
     if (!reply)
         goto L_1470;
-    ENTRY(at)->move = reply;
+    set_entry_move(at, reply);
     made = make_move(at, reply, &tried);
     goto L_13C5;
 }
@@ -534,14 +534,14 @@ L_136C: {
     /* The recapture: of the piece the parent's move moved (its to
      * square, 5A70), if 1B46 finds it attacked (by the piece on `slot`),
      * unless it was the move tried before. */
-    uint16_t sq = (uint16_t)(0x5B00 | (STATE->last_checker & 0xEE));
+    uint16_t sq = (uint16_t)(0x5B00 | (STATE->last.target & 0xEE));
     struct walk w = { 0 };
     if (!attacked_square(sq, &w))
         goto L_13EB;
     uint16_t move = (uint16_t)(w.slot << 8 | (uint8_t)(sq + 1));
     if (move == tried)
         goto L_13EB;
-    ENTRY(at)->move = move;
+    set_entry_move(at, move);
     made = make_move(at, move, &tried);
     if (made != 0)
         goto L_13C5;
@@ -574,7 +574,7 @@ L_13AC: {
         goto L_13EB;
     if (!move_possible(killer))
         goto L_1399;
-    ENTRY(at)->move = killer;
+    set_entry_move(at, killer);
     made = make_move(at, killer, &tried);
     if (made == 0)
         goto L_138C;
@@ -733,10 +733,10 @@ L_14FE: {
     /* Beyond the step's plies: the moves one by one, from the list down
      * (to a 0), made (1C5C), under threat only those that may matter. */
     at = (uint16_t)(at - 4);
-    uint16_t move = ENTRY(at)->move;
+    uint16_t move = entry_move(at);
     if (move == 0)
         goto L_1469;
-    if ((STATE->last_flags & 0x04) && !matters_under_threat(move, at))
+    if ((STATE->last.flags & 0x04) && !matters_under_threat(move, at))
         goto L_14FE;
     made = make_move(at, move, &tried);
 }
@@ -826,7 +826,7 @@ int search_driver(uint16_t *entry)
             set_ml16((uint16_t)(list - 0x200 + k), ml16((uint16_t)(0x7C78 + k)));
         uint16_t first = (uint16_t)(list - 4), tried;
         struct ply_eval e;
-        make_move(first, ENTRY(first)->move, &tried);
+        make_move(first, entry_move(first), &tried);
         evaluate_move(first, &e);
         unmake_move();
         score = e.score;
@@ -947,7 +947,7 @@ L_10EF:
         uint16_t at = root;
         for (;;) {
             psion_random_next();
-            uint16_t move = ENTRY(at)->move, tried;
+            uint16_t move = entry_move(at), tried;
             if (move == 0) {
                 at = (uint16_t)(at + 4);
                 break;
