@@ -54,6 +54,8 @@ OBJ(tables, 0xD00);
 struct pieces psion_pieces[2];
 struct search_vars psion_search;
 struct game_vars psion_game;
+uint8_t psion_user_lists[0x178];         /* 0 in the image: not loaded */
+uint16_t psion_kept[KEPT_WORDS];           /* the same */
 uint16_t psion_history[HISTORY_WORDS];
 OBJ(lists, 0x1578);
 uint16_t psion_book_path[BOOK_PATH_WORDS];

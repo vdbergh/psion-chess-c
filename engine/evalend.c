@@ -586,7 +586,7 @@ done:
     e->score = bp;
     e->threats = di;
     e->before = before;
-    set_ml8((uint16_t)(e->entry + 2), (uint8_t)entry_flags);
+    ENTRY(e->entry)->target = (uint8_t)entry_flags;
     ENTRY(e->entry)->flags |= (uint8_t)(entry_flags >> 8);
     e->bound_p2 = (uint16_t)(PLY2 + 2);
     e->bound = BOUND(PLY2);

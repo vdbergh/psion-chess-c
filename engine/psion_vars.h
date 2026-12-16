@@ -63,7 +63,7 @@
  * is made by the compiler. */
 #define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
 extern uint8_t psion_o_board[], psion_o_tables[],
-    psion_o_lists[],
+    psion_o_lists[], psion_user_lists[],
     psion_o_game_board[],
     psion_o_start_position[];
 #define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
@@ -84,6 +84,7 @@ extern struct game_vars psion_game;
  * address wins): the object, its base address, the region's range. */
 #define PSION_REGIONS(X) \
     X(psion_o_lists, 0x7B00, 0x7B00, 0x9077) \
+    X(psion_user_lists, 0x9100, 0x9100, 0x9277) \
     X(psion_o_board, 0x5ABA, 0x5ABA, 0x60FF) \
     X((uint8_t *)psion_pieces, 0x6700, 0x6700, 0x67FF) \
     X(psion_o_tables, 0x6100, 0x6100, 0x6DFF) \
@@ -442,15 +443,41 @@ VIEW_CHECK(struct pos_vars, pawn_score, 0x5A60, 0x5A42);
 _Static_assert(sizeof(struct pos_vars) == 0x20, "pos_vars");
 extern struct pos_vars psion_posv;
 #define POSV (&psion_posv)
-/* The move lists by Lang's addresses (7B00..9077: the user's moves and
- * the hint, the kept list at 7C78, the search's lists, the book's path
- * at 8878), for the code that fills and walks them by address. */
+/* The move lists, reached by handles (a move's entry by the handle of its
+ * first byte, as Lang's code by its address):
+ * - the search's lists, from 9074 down, one ply's below the other's (the
+ *   next ply's list starts where the ply's ends; each writes above its
+ *   start): the whole of Lang's buffer, 7B00..9077, at his addresses, so
+ *   that they fault where his would run into the history (bug 3,
+ *   docs/bugs.md);
+ * - the user's list (Lang's 7B00..7C77: the list from 7C32 down, the hint
+ *   at 7C34, the board kept at 7C38), in a buffer of its own, by handles
+ *   1600h above his addresses (USER_LISTS);
+ * - the list kept between searches (Lang's 7C78..7E77), an array of its
+ *   own (KEPT).
+ * In Lang's buffer a deep search's lists run over the kept list and the
+ * user's list. That is harmless, and so is keeping them apart: the kept
+ * list is read only at a search's start, and written after Psion's move
+ * (or its mark reset, 240E) before any later read; the user's list is
+ * made and used at the user's turn. */
+#define USER_LISTS 0x1600
+#define USER_LIST_TOP (0x7C32 + USER_LISTS)     /* the user's list's start */
+#define USER_HINT (0x7C34 + USER_LISTS)         /* the hint */
+#define USER_BOARD (0x7C38 + USER_LISTS)        /* the board kept (64 bytes) */
+extern uint8_t psion_user_lists[0x178];
 static inline uint8_t *ml_at(uint16_t a)
 {
-    if ((uint16_t)(a - 0x7B00) > 0x9077 - 0x7B00)
-        psion_fault(a, "not an address of the move lists");
-    return LISTS_PLACE(a);
+    if ((uint16_t)(a - 0x7B00) <= 0x9077 - 0x7B00)
+        return LISTS_PLACE(a);
+    if ((uint16_t)(a - (0x7B00 + USER_LISTS)) < sizeof psion_user_lists)
+        return psion_user_lists + (a - (0x7B00 + USER_LISTS));
+    psion_fault(a, "not an address of the move lists");
 }
+/* The list kept between searches: words, its mark (FFFFh: none) at
+ * KEPT_MARK (Lang's 7E74). */
+#define KEPT_WORDS 0x100
+#define KEPT_MARK 0xFE
+extern uint16_t psion_kept[KEPT_WORDS];
 static inline uint8_t ml8(uint16_t a) { return *ml_at(a); }
 static inline uint16_t ml16(uint16_t a)
 {

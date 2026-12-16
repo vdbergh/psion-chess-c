@@ -163,7 +163,7 @@ void record_move(uint16_t entry, uint16_t move)
     uint8_t m = STATE->own_search;
     if (m && !(m & 0x80)) {
         for (int k = 0; k < 0x40; k++)
-            GAME_BOARD(k) = ml8((uint16_t)(0x7C38 + k));
+            GAME_BOARD(k) = ml8((uint16_t)(USER_BOARD + k));
     } else {
         copy_board(psion_o_game_board);
     }

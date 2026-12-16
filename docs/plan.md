@@ -498,6 +498,23 @@ check, and are not in the source.
           that rely on buffers being next to each other (the copy of a
           list's top to `7C7C`, the driver's copy back, the sorted
           moves on top of a list). Optional: it is readability only.
+          *Done, in a revised form* (2026-12-16). The survey found that
+          the search's lists rely on their layout (a ply's list starts
+          where its parent's ends, and the search writes just above its
+          start, into the parent's list), and that in a deep search they
+          run over the kept list and the user's list, which is harmless
+          (neither is read before it is written again) but unbounded
+          further down (bug 3, docs/bugs.md). So the search's lists keep
+          the whole of Lang's buffer at his addresses (the same capacity,
+          the same fault); the kept list is an array of its own
+          (`psion_kept`, its mark at `KEPT_MARK`); the user's list (with
+          the hint and the board kept) a buffer of its own, reached by
+          handles 1600h above Lang's addresses (`USER_LIST_TOP`,
+          `USER_HINT`, `USER_BOARD`). An entry is reached through its
+          handle and the entry accessors (`entry_move()`, `entry_info()`,
+          `ENTRY()->flags`), the words copied a word at a time through
+          `ml16()`. `LIST_BASE` stays a 16-bit handle (it shares words
+          with the lines), and so entries stay handles, not pointers.
         - **D. The evaluation's tables**: kept by Lang's addresses (see
           above).
         Each checked by `make equiv` per sub-step, gcov on the changed

@@ -41,7 +41,7 @@ static uint8_t move_flags(const struct ply_eval *p) { return ENTRY(p->entry)->fl
 
 static void mark(const struct ply_eval *p)
 {
-    set_ml8((uint16_t)(p->entry + 3), (uint8_t)(move_flags(p) | 0x04));
+    ENTRY(p->entry)->flags = (uint8_t)(move_flags(p) | 0x04);
 }
 
 /* ja: a above b, unsigned */

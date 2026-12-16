@@ -115,9 +115,9 @@ static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
     int n = 0;
     while (n < SUB_MOVES && n != end) {
         uint16_t e = SORTED_ENTRY(n);
-        SORTED_SCORE(n) = ml16(e);
-        SORTED_ENTRY(n) = ml16(e + 2);
-        set_ml16(e, 1);
+        SORTED_SCORE(n) = entry_move(e);
+        SORTED_ENTRY(n) = entry_info(e);
+        set_entry_move(e, 1);
         n++;
     }
     /* The end of the list: in the sorted list after its moves, or (ten
@@ -134,36 +134,36 @@ static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
         to = (uint16_t)(list - 0x2C);
         for (int k = 0; k < SUB_MOVES; k++) {
             from = (uint16_t)(from - 4);
-            uint16_t m = ml16(from);
+            uint16_t m = entry_move(from);
             if (m == 1)
                 continue;
-            while (ml16(to) != 1)
+            while (entry_move(to) != 1)
                 to = (uint16_t)(to - 4);
-            set_ml16(to, m);
-            set_ml16(to + 2, ml16(from + 2));
+            set_entry_move(to, m);
+            set_entry_info(to, entry_info(from));
             to = (uint16_t)(to - 4);
         }
         /* 0E4B */
         from = (uint16_t)(to + 4);
         for (;;) {
             from = (uint16_t)(from - 4);
-            uint16_t m = ml16(from);
+            uint16_t m = entry_move(from);
             if (m == 1)
                 continue;
             if (m == 0)
                 break;
-            set_ml16(to, m);
-            set_ml16(to + 2, ml16(from + 2));
+            set_entry_move(to, m);
+            set_entry_info(to, entry_info(from));
             to = (uint16_t)(to - 4);
         }
         /* 0E64: the end of the list */
-        set_ml16(to, 0);
-        set_ml16(to + 2, 0);
+        set_entry_move(to, 0);
+        set_entry_info(to, 0);
     }
     /* Then the sorted moves on top of it. */
     for (int k = 0; k < SUB_MOVES; k++) {
-        set_ml16(list - 4 - 4 * k, SORTED_SCORE(k));
-        set_ml16(list - 2 - 4 * k, SORTED_ENTRY(k));
+        set_entry_move(list - 4 - 4 * k, SORTED_SCORE(k));
+        set_entry_info(list - 4 - 4 * k, SORTED_ENTRY(k));
     }
     return SUB_DONE;
 }
@@ -449,7 +449,7 @@ L_1276:
         goto L_12D9;
     /* At the root: the move not marked; whether the time is up (the
      * calls of 0AFD there are a bare ret). */
-    set_ml8(at + 3, ml8(at + 3) & 0xFB);
+    ENTRY(at)->flags = ENTRY(at)->flags & 0xFB;
     if (!root_time_up())
         goto L_12D6;
     tried = unmake_move();
@@ -501,8 +501,8 @@ L_12E3: {
     set_ply((uint8_t)next);
     uint16_t list = (uint16_t)(LIST_BASE(next) - 4);
     LIST_BASE(next + 2) = (uint16_t)(list - 0x14);
-    set_ml16((uint16_t)(list - 4), 0);
-    set_ml16((uint16_t)(list + 4), 0);
+    set_entry_move(list - 4, 0);
+    set_entry_move(list + 4, 0);
     at = list;
     tried = 0;
     /* The first moves to try: */
@@ -511,16 +511,16 @@ L_12E3: {
     if (flags & 0x8000)
         goto L_1350;                    /* in check: the replies */
     if (flags & 0x10) {
-        set_ml8(at + 3, TRY_RECAPTURE);
+        ENTRY(at)->flags = TRY_RECAPTURE;
         goto L_136C;                    /* the recapture */
     }
-    set_ml8(at + 3, TRY_KILLER);
+    ENTRY(at)->flags = TRY_KILLER;
     goto L_13AC;
 }
 L_1350: {
     /* The parent's move gives check: a reply (206B, from 5A6E) first;
      * none: the ply is done (mate). */
-    set_ml8(at + 3, TRY_MOVES);
+    ENTRY(at)->flags = TRY_MOVES;
     uint16_t reply = check_reply(V_LAST_MOVE);
     if (!reply)
         goto L_1470;
@@ -529,7 +529,7 @@ L_1350: {
     goto L_13C5;
 }
 L_1368:
-    set_ml8(at + 3, TRY_MOVES);
+    ENTRY(at)->flags = TRY_MOVES;
 L_136C: {
     /* The recapture: of the piece the parent's move moved (its to
      * square, 5A70), if 1B46 finds it attacked (by the piece on `slot`),
@@ -548,12 +548,12 @@ L_136C: {
 }
 L_138C:
     /* The move tried (illegal, or searched): the next one. */
-    phase = ml8(at + 3);
+    phase = ENTRY(at)->flags;
     at = (uint16_t)(at - 4);
-    set_ml16(at - 4, 0);
+    set_entry_move(at - 4, 0);
     goto L_139C;
 L_1399:
-    phase = ml8(at + 3);
+    phase = ENTRY(at)->flags;
 L_139C:
     /* By the ply's phase (the list's fourth byte): */
     switch (phase & 0x03) {
@@ -565,7 +565,7 @@ L_139C:
         goto L_13EB;                    /* then the moves */
     }
 L_13A8:
-    set_ml8(at + 3, TRY_MOVES);
+    ENTRY(at)->flags = TRY_MOVES;
 L_13AC: {
     /* The ply's killer (6FFE + ply), unless it was the move tried
      * before, if it can be played (1A51). */
@@ -604,9 +604,9 @@ L_13EB: {
      * ply deeper by the sub-search at the plies of the step (5A66), or
      * one by one. */
     KEYBOARD(at);
-    uint16_t skip1 = 0, skip2 = ml16(at + 4);
+    uint16_t skip1 = 0, skip2 = entry_move(at + 4);
     if (skip2 != 0) {
-        skip1 = ml16(at + 8);
+        skip1 = entry_move(at + 8);
         if (!(skip2 & 0x01))
             xchg(&skip1, &skip2);
     }
@@ -627,8 +627,8 @@ L_1416:
      * 1469): on with the next. */
     if (phase == TRY_MOVES)
         goto L_13EB;
-    tried = ml16(at + 4);
-    set_ml16(at - 4, 0);
+    tried = entry_move(at + 4);
+    set_entry_move(at - 4, 0);
     if (phase == TRY_RECAPTURE)
         goto L_13A8;
     goto L_1368;
@@ -665,7 +665,7 @@ L_1466:
 L_1469:
     /* The ply's list is used up: the next phase, if its first moves were
      * being tried (1416). */
-    phase = ml8((uint16_t)(at + 7)) & 0x03;
+    phase = ENTRY(at + 4)->flags & 0x03;
     if (phase != 0)
         goto L_1416;
 L_1470:
@@ -818,12 +818,12 @@ int search_driver(uint16_t *entry)
     if (!setup_board())
         psion_fault(0x100C, "the position cannot be set up");
     si = gen_moves_except(0, 0);
-    if (ml16(0x7E74) == 0xFFFF)
+    if (psion_kept[KEPT_MARK] == 0xFFFF)
         goto L_103B;
     {
         const uint16_t list = si;
         for (unsigned k = 0; k < 0x200; k += 2)
-            set_ml16((uint16_t)(list - 0x200 + k), ml16((uint16_t)(0x7C78 + k)));
+            set_ml16((uint16_t)(list - 0x200 + k), psion_kept[k / 2]);
         uint16_t first = (uint16_t)(list - 4), tried;
         struct ply_eval e;
         make_move(first, entry_move(first), &tried);
@@ -862,7 +862,7 @@ L_1041:
     /* The root moves' table at 6E00 (for each move: its word, a 0, then
      * 8 bytes; 2Ah moves), from the list down. */
     for (int k = 0; k < ROOT_ROWS; k++) {
-        ROOTS(6 * k) = ml16((uint16_t)(root - 4 * k));
+        ROOTS(6 * k) = entry_move(root - 4 * k);
         ROOTS(6 * k + 1) = 0;
     }
     psion_time_for_move(root);
@@ -909,7 +909,7 @@ L_1089:
             SCORE = 0;
             goto L_1089;
         }
-        if (ml16(root - 4) == 0)
+        if (entry_move(root - 4) == 0)
             goto L_10C7;
         /* Level 0: a random move (10EF); else on but at step 1Bh, unless
          * at level 0Dh. */

@@ -111,3 +111,33 @@ a safety net.
 
 **Priority:** low; since v4.1 it costs at most a few nodes on rare
 occasions.
+
+## 3. Nothing bounds the move lists
+
+**Seen:** in the code, while planning phase 8's move lists (2026-12-16);
+not in a game.
+
+**The cause:** the search's move lists grow down from `9074`, one ply's
+list below the other's, in a buffer that ends at `7B00`; below it is the
+history (`7272..7AFF`). Nothing in Lang's code checks the lists' end:
+in a deep enough search they run past the kept list (`7C78..7E77`) and
+the user's list (`7C32` down), which is harmless (neither is read before
+it is written again: the kept list is read only at a search's start and
+written after Psion's move; the user's list is made and used at the
+user's turn), and then into the history, which is not: the game's moves,
+which the repetition test and the take-back read, are overwritten. The
+port faults there instead (`engine fault: not an address of the move
+lists`), which ends the game.
+
+**How likely:** 1,373 entries fit between `9074` and `7B00`. A search of
+30 seconds (a tactical middle game, depth 15) used 541. The plies are
+limited (about 20, by the per-ply routines), but 50 to 100 moves a ply
+would exceed the space; in practice the deep plies have few moves, so it
+takes a very long search in a wide position (infinite analysis).
+
+**Proposed fix:** a search buffer larger than Lang's (the lists need no
+other change), or, keeping his size, a clean end before the buffer's end
+(the generator refusing a list that would not fit, as a cutoff). The
+first is simpler and changes no search that fits in Lang's buffer.
+
+**Priority:** low; never seen.

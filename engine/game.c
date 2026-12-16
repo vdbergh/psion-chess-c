@@ -197,9 +197,9 @@ static enum input enter(uint8_t key, struct key *r)
     uint8_t chosen = VARS->chosen;
     if (!chosen) {
         /* 0614: a from-square: a legal move from it? */
-        for (uint16_t at = 0x7C32;;) {
+        for (uint16_t at = USER_LIST_TOP;;) {
             at = (uint16_t)(at - 4);
-            uint16_t m = (uint16_t)(0xEEEE & ml16(at));
+            uint16_t m = (uint16_t)(0xEEEE & entry_move(at));
             if (!m)
                 return illegal(r);
             if (sq == (uint8_t)(m >> 8))
@@ -211,9 +211,9 @@ static enum input enter(uint8_t key, struct key *r)
     uint16_t move = (uint16_t)((chosen << 8 | sq) & 0xEEEE);
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     uint16_t first = 0;
-    for (uint16_t at = 0x7C32;;) {
+    for (uint16_t at = USER_LIST_TOP;;) {
         at = (uint16_t)(at - 4);
-        uint16_t m = (uint16_t)(0xEEEE & ml16(at));
+        uint16_t m = (uint16_t)(0xEEEE & entry_move(at));
         if (!m)
             return move_found(first, to, r);
         if (move == m) {
@@ -603,7 +603,7 @@ L240E:
     unselect();
     LINE(2)[1] = 0;
     VARS->shown_line[0] = 0;
-    set_ml16(0x7E74, 0xFFFF);
+    psion_kept[KEPT_MARK] = 0xFFFF;
 L241D:
     stack_reset();
     if (repeated_twice()) {
@@ -630,16 +630,15 @@ L244D:
     {
         uint16_t si = psion_entry;
         VARS->clock_on = 0;
-        set_ml16(0x7C78, 0);
-        set_ml16(0x7C7A, 0);
+        psion_kept[0] = psion_kept[1] = 0;
         /* The list's 1FCh bytes below the move to 7C7C (the move list
          * kept for the next search). */
         for (unsigned k = 0; k < 0x1FC; k += 2)
-            set_ml16((uint16_t)(0x7C7C + k), ml16((uint16_t)(si - 0x1FC + k)));
+            psion_kept[2 + k / 2] = ml16((uint16_t)(si - 0x1FC + k));
         uint16_t tried;
-        make_move(si, ml16(si), &tried);
+        make_move(si, entry_move(si), &tried);
         HIST(next_ply(si)) = 0;
-        record_move(si, ml16(si));
+        record_move(si, entry_move(si));
     }
     goto L241D;
 L247A:
@@ -674,7 +673,7 @@ L24AD:
          * expected (70A4) or the book's: the hint (7C34). */
         STATE->own_search = 0;
         show_status();
-        LIST_BASE(2) = 0x7C32;
+        LIST_BASE(2) = USER_LIST_TOP;
         uint16_t list = gen_moves_except(0, 0);
         LIST_BASE(2) = 0x9074;
         uint16_t end = GAME->history_end;
@@ -694,7 +693,7 @@ L24AD:
         uint16_t at = list;
         for (;;) {
             at = (uint16_t)(at - 4);
-            uint16_t m = ml16(at);
+            uint16_t m = entry_move(at);
             if (!m)
                 break;
             if (m == hint) {
@@ -707,9 +706,9 @@ L24AD:
         }
         /* 2547 */
         book_move(list);
-        hint = ml16(list - 4);
+        hint = entry_move(list - 4);
     L254F:
-        set_ml16(0x7C34, hint);
+        set_ml16(USER_HINT, hint);
     }
     goto L2597;
 L26E0:
@@ -733,12 +732,12 @@ L2606:
     {
         uint16_t si = typed;
         uint16_t tried;
-        make_move(si, ml16(si), &tried);
+        make_move(si, entry_move(si), &tried);
         move_typed();
         struct eval ev;
         evaluation(si, &ev);
         HIST(next_ply(si)) = 0;
-        record_move(si, ml16(si));
+        record_move(si, entry_move(si));
     }
     goto L240B;
 L25D4:
@@ -799,9 +798,9 @@ static int key(uint8_t k)
          * to the entry that is that move (079B jumps back to the
          * compare, not to the making). */
         uint16_t entry = prompt.first;
-        uint16_t move = ml16(entry);
+        uint16_t move = entry_move(entry);
         move = (uint16_t)((move & 0x00FF) | (((move >> 8) & 0xEE) | bits) << 8);
-        while (move != ml16(entry))
+        while (move != entry_move(entry))
             entry = (uint16_t)(entry - 4);
         move_found(entry, bits, &r);
         return state = input_done(r);
