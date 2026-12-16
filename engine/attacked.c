@@ -6,7 +6,7 @@
  * project's MIT licence (see LICENSE).
  *
  * The test walks a side's list of piece squares (the words at [slot+40h]
- * of the piece lists, see docs/stack.md, pattern 2) and asks for each
+ * of the piece lists, see docs/porting/stack.md, pattern 2) and asks for each
  * piece whether it attacks the target square. The table at 055C/055D,
  * indexed by the piece's square minus the target, gives the step along
  * which the piece could attack (055C) and the kinds of pieces that can

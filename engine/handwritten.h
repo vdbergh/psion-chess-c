@@ -1,5 +1,5 @@
 /* Routines of Lang's engine rewritten by hand (phases 6 to 8, see
- * docs/plan.md), called across the engine's files. The numbers are the
+ * docs/porting/plan.md), called across the engine's files. The numbers are the
  * addresses of Lang's routines in Psion's code (segment 0259).
  *
  * Freely distributable by permission of Richard Lang; not under this

@@ -5,7 +5,7 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * These are handlers of the evaluation's threaded code (docs/stack.md,
+ * These are handlers of the evaluation's threaded code (docs/porting/stack.md,
  * patterns 2 and 5): each is entered with SI just past its slot in the
  * piece list, and ends by jumping to the next slot's handler
  * (lodsw; jmp ax). Each scans the piece's lines:
@@ -32,8 +32,7 @@
  * temporary BP: their real BP is kept at 700 (with the bonuses) and
  * comes back for the file.
  *
- * Only the evaluation (engine/evaluate.c) calls these; it is checked at
- * each call of 2974.
+ * Only the evaluation (engine/evaluate.c) calls these.
  */
 #include "psion_engine.h"
 #include "handwritten.h"

@@ -70,7 +70,7 @@ check, and are not in the source.
 1. **Code map.** A recursive disassembler from the known entry points,
    which also follows the call tables (`5A92`, `6720`). It lists every
    routine reached, with its callers, and marks engine and interface
-   code. Output: `docs/code-map.md`. *Done*, apart from the open
+   code. Output: `docs/porting/code-map.md`. *Done*, apart from the open
    questions listed there: about 6,700 instructions of engine code, and
    a boundary of 20 stubs into Psion's code.
 2. **Lifter.** `tools/lift.py`: a decoder for the 8086 instructions
@@ -103,7 +103,7 @@ check, and are not in the source.
    variants), reusing psion-uci's `chess.cpp` but not DOSBox. *Done*:
    `./psion`, in C++ (the user's choice, so that psion-uci's logic and
    tests are reused), with psion-uci's behaviour less its options for
-   the emulated PC. See [uci.md](uci.md), with the validation
+   the emulated PC. See [uci.md](../uci.md), with the validation
    (`make validate`).
 6. **Refactoring.** Rewrite the lifted engine into readable C (structs
    for the board and piece list, named variables instead of data
@@ -196,7 +196,7 @@ check, and are not in the source.
        hand-written code calls routines with `psion_call`, so no return
        addresses are pushed between hand-written routines; only calls
        between lifted and hand-written code cross the machine stack
-       (`docs/lifter.md`): *done*. The move lists were already plain
+       (`docs/porting/lifter.md`): *done*. The move lists were already plain
        arrays at fixed addresses in the hand-written move generator. `make handdiff` compares functionally: it leaves out
        SP, the stack (`9080`..`947F`), `5A4C` and `06FE`. The driver's paths for the levels and
        modes the UCI program does not use (5A6B clear, level 0's random
@@ -600,6 +600,14 @@ check, and are not in the source.
    Each step is checked by `make equiv` (identical makes and lines),
    `make validate` and `make integration`, and the speed is measured
    before and after.
+
+## After phase 8
+
+The docs were split (2026-12-16): those of the porting process (this
+plan, the code map, the lifter, the harness, the stack use and the data
+map) are in `docs/porting/`; the engine as it is is described in
+[engine.md](../engine.md), with [uci.md](../uci.md),
+[strength.md](../strength.md) and [bugs.md](../bugs.md).
 
 ## Open questions
 

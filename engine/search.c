@@ -1,6 +1,6 @@
 /* Richard Lang's search (Psion Chess 2.13, 0259:0D92..0E83, 0FFD..1165,
  * 1244..15CD, 1731..17BB), rewritten by hand from the lifted code
- * (tools/lift.py). See docs/stack.md, pattern 4.
+ * (tools/lift.py). See docs/porting/stack.md, pattern 4.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -21,7 +21,7 @@
  * The code keeps Lang's control flow (the labels are his addresses) but
  * not his registers: the values he kept in them and on the machine stack
  * are named C values (see iteration_search), and the search's frames are
- * a C array (docs/stack.md). Everything it calls is C: make, unmake, the
+ * a C array (docs/porting/stack.md). Everything it calls is C: make, unmake, the
  * move generator, the evaluation, the per-ply routines, the set-up
  * (3679), the board's set-up (3407), the book (4249), the keyboard (0632)
  * and the display (0AEF). The driver (0FFD) returns whether it found a
@@ -193,7 +193,7 @@ static void xchg(uint16_t *a, uint16_t *b)
  * adapter's poll. */
 #define KEYBOARD(at) search_keyboard()
 
-/* The frames of the search (docs/stack.md, pattern 4; Lang kept them on
+/* The frames of the search (docs/porting/stack.md, pattern 4; Lang kept them on
  * the machine stack, four words above the undo block of each move): for
  * each ply below the root, what going down saved: the depth budget
  * (714C), the place in the parent's move list, and the parent's move
@@ -393,7 +393,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
 }
 
 /* 1267: the iteration's search, from the root's moves (the list down
- * from `at`), by the per-ply routines (docs/stack.md, pattern 4). The
+ * from `at`), by the per-ply routines (docs/porting/stack.md, pattern 4). The
  * values the code keeps, by name (Lang's registers):
  *   at     the move's entry in the ply's list (SI)
  *   ply    the ply (7076; AX)

@@ -13,7 +13,7 @@ This note also describes how that was checked against psion-uci.
 `psion_load_memory()` (`adapter/psionmem.c`) builds the data segment
 as Psion's start-up leaves it. It once read Psion's files; now it takes
 the same data from `engine/data.c` and `adapter/psion_data.c` (see
-[uci.md](uci.md#psions-data)). In the UCI program,
+[uci.md](../uci.md#psions-data)). In the UCI program,
 `psion_views_load()` then takes the engine's structures out of it, into
 their own objects (see [data.md](data.md#order-of-work), step 4); the
 validation's builds keep them in the segment.
@@ -90,7 +90,7 @@ for the dead stack (`9000`..`947B`, and start-up's below `988A`), where
 the lifted routines left return addresses and saved registers.
 
 `adapter/game.c` gives the loop psion-uci's commands, as the UCI
-program does (see [uci.md](uci.md)):
+program does (see [uci.md](../uci.md)):
 
 - **A move:** F3 F3, Enter on the from-square and on the to-square,
   and the piece at the promotion prompt.

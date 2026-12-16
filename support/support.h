@@ -1,7 +1,7 @@
 /* Support for the engine, written for this project: the parity of a
  * byte (Lang's code uses the parity flag to tell piece codes apart), and
  * the count of the writes of 0 to the search board, which is the
- * analysis's node count. (Until phase 8, docs/plan.md, this was
+ * analysis's node count. (Until phase 8, docs/porting/plan.md, this was
  * machine/, the model of the 8086 the lifted engine ran on.)
  *
  * Written for this project; contains nothing from Psion Chess.

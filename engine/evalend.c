@@ -6,7 +6,7 @@
  * project's MIT licence (see LICENSE).
  *
  * The evaluation (2974) runs the pieces' handlers in the order of the
- * piece lists (docs/stack.md, pattern 2). The black king's handler, at
+ * piece lists (docs/porting/stack.md, pattern 2). The black king's handler, at
  * 2A3B, comes last and finishes the evaluation (pattern 5):
  *
  * 1. King safety (2A3B..2A85, 2CDE..2D11): whether the king of the side

@@ -35,7 +35,7 @@ memory and the rest from its screen, while DOSBox runs Psion in real
 time. The port keeps the keys but replaces the rest:
 
 - **The engine** includes Lang's game loop (`engine/game.c`, rewritten
-  by hand from the lifted code: see [harness.md](harness.md#the-game-loop)).
+  by hand from the lifted code: see [harness.md](porting/harness.md#the-game-loop)).
   It runs only while the adapter calls it. Where Psion would wait for a
   key (its input loop, set-up mode, the end of a game, the promotion
   prompt), the loop returns to the adapter, and so it does at the call
@@ -198,7 +198,7 @@ Results (2026-12-15): all pass.
 
 Until phase 8 (2026-12-15) the validation also replayed searches
 recorded in psion-uci with the lifted code, and self-play games with
-the harness ([lifter.md](lifter.md), [harness.md](harness.md)).
+the harness ([lifter.md](porting/lifter.md), [harness.md](porting/harness.md)).
 
 Between the validations, `make equiv` (`tests/equiv.py`) checks a change
 in seconds without psion-uci: a UCI session of 30 searches at depth 5,

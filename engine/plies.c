@@ -6,7 +6,7 @@
  * project's MIT licence (see LICENSE).
  *
  * The table at 5A94 holds a routine for each ply (built by 195B, see
- * docs/stack.md, pattern 4). The search calls it after making a move: it
+ * docs/porting/stack.md, pattern 4). The search calls it after making a move: it
  * evaluates the position (2974) and, from the evaluation, the ply's
  * bounds and the move's and the position's flags (the entry's fourth
  * byte; 5A71, the threats), decides:

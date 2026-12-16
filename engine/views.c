@@ -1,5 +1,5 @@
 /* The engine's structures in their own objects, out of the data segment
- * (engine/psion_vars.h, docs/data.md).
+ * (engine/psion_vars.h, docs/porting/data.md).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -9,7 +9,7 @@
 #include "psion_vars.h"
 #include <string.h>
 
-/* The structures' own memory (docs/data.md, "Order of work", step 4): in
+/* The structures' own memory (docs/porting/data.md, "Order of work", step 4): in
  * the UCI program, the regions below live in these objects, laid out as
  * in Lang's segment (psion_place(), engine/psion_vars.h). */
 static const struct region {

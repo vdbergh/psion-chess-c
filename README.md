@@ -32,12 +32,12 @@ v3.6.3 1782 (see [docs/strength.md](docs/strength.md)).
 The engine is Lang's code, first translated mechanically to C (the
 lifter, `tools/lift.py`), then rewritten by hand routine by routine,
 each checked against the translation at every call
-([docs/plan.md](docs/plan.md), phases 2 to 7). Since phase 8 the
+([docs/porting/plan.md](docs/porting/plan.md), phases 2 to 7). Since phase 8 the
 translation is gone from the repository, and the checks are those of
 what the program does: `make validate` against psion-uci, and
 `make equiv`. Nothing is left of the 8086 but the parity table
 (`support/`, with the node count); the 64 KB data segment is gone since
-phase 8.
+phase 8. [docs/engine.md](docs/engine.md) describes the engine as it is.
 
 ## Building and running
 
@@ -67,7 +67,7 @@ validation ([docs/uci.md](docs/uci.md#validation)).
 Code that comes from Lang's engine is kept apart from the code written
 for this project. They meet only through `engine/psion_engine.h`, and
 are linked together at the end (see
-[docs/plan.md](docs/plan.md#separation-of-the-engine-and-the-adapter)).
+[docs/porting/plan.md](docs/porting/plan.md#separation-of-the-engine-and-the-adapter)).
 
 | Directory | Contents |
 |---|---|
@@ -76,7 +76,8 @@ are linked together at the end (see
 | `adapter/` | The UCI front end, the host functions for Psion's user interface (`host.c`, `psion_io.c`) |
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
-| `docs/` | [plan](docs/plan.md), [code map](docs/code-map.md), [lifter](docs/lifter.md), [harness](docs/harness.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [stack use](docs/stack.md), [data](docs/data.md), [Psion's bugs](docs/bugs.md) |
+| `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
+| `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
 
 `adapter/chess.cpp` and `chess.h` are psion-uci's, unchanged, and
 `tests/unit/test_chess.cpp` is psion-uci's, less the tests of its file

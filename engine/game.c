@@ -22,7 +22,7 @@
  * calling the function for it. Everything else the loop does, it does as
  * in Lang's code, with the routines it calls (engine/helpers.c, board.c,
  * book.c, display.c and the search). Lang's registers and the machine
- * stack are gone (phase 8, docs/plan.md): what a key comes to is its
+ * stack are gone (phase 8, docs/porting/plan.md): what a key comes to is its
  * byte with Lang's zero and sign flags (struct key), and what his code
  * kept on the stack while waiting at the promotion prompt is kept in
  * `prompt`.

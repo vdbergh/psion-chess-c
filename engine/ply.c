@@ -9,7 +9,7 @@
  *         as the ply's killer and as its line (see engine/lines.c); a
  *         C function of the search's (engine/search.c, 1799)
  *   195B  the schedule of the plies for the next iteration: the words at
- *         5A94 (the routine of each ply, see docs/stack.md), from the
+ *         5A94 (the routine of each ply, see docs/porting/stack.md), from the
  *         iteration's step (5A67) and the table at 0416 (plain C: only
  *         the driver calls it)
  *   1A51  whether the move in DX (DH from, DL to: the low bytes of their

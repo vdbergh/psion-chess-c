@@ -5,7 +5,7 @@
  * project's MIT licence (see LICENSE).
  *
  * It fills the current ply's move list with the moves of the side to
- * move, as described in docs/stack.md (pattern 1):
+ * move, as described in docs/porting/stack.md (pattern 1):
  *
  * - The list is an array of 4-byte entries {move, info} in the data
  *   segment. It is filled downwards from the ply's base (the word at

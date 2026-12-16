@@ -97,5 +97,5 @@ with that.
 v4.2.1 searches about 1.7 times as many nodes per second as v4.0: its
 engine keeps Psion's data in C objects instead of the 64 KB segment of
 the emulated PC, so most accesses no longer go through the machine
-model ([data.md](data.md)). That is about three quarters of a doubling,
+model ([data.md](porting/data.md)). That is about three quarters of a doubling,
 and the measured +62 ± 24 Elo fits.

@@ -8,7 +8,7 @@
  * The evaluation runs the handlers of the pieces in the order of the
  * piece lists: white's from its head (5A48) up to the white king, whose
  * handler goes on with black's list (from 5A4A), up to the black king,
- * whose handler finishes the evaluation (docs/stack.md, patterns 2 and
+ * whose handler finishes the evaluation (docs/porting/stack.md, patterns 2 and
  * 5). In Lang's code this is threaded code: each handler ends with
  * lodsw; jmp ax. Here it is a loop over the handler addresses:
  *
@@ -18,10 +18,8 @@
  *   2A3B  the black king: the end (engine/evalend.c)
  *
  * The state (struct eval) is the score so far (Lang's BP) and the work
- * list of the pins the sliders find (Lang's stack). 2974 keeps Lang's
- * registers for its callers (the search, the per-ply routines and the
- * game loop), checked at each call: the results in BP, DI, CX, SI, BX
- * and DX.
+ * list of the pins the sliders find (Lang's stack); the results are
+ * named after the registers Lang's code leaves them in.
  */
 #include "psion_engine.h"
 #include "handwritten.h"

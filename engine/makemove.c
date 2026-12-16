@@ -9,7 +9,7 @@
  * squares' addresses in the word board at 5B00, with the bits 11h for
  * the special moves) and its entry in the move list at SI. For each
  * square it changes it keeps the old contents in an undo stack (Lang
- * kept them on the machine stack, below the caller's SP: docs/stack.md,
+ * kept them on the machine stack, below the caller's SP: docs/porting/stack.md,
  * pattern 3), and it keeps the piece lists (6740, the pieces' squares;
  * 6700/6720, their evaluation and move-generation handlers), the attack
  * tables (1F16, 1F4A), the balance (5A42, from the tables at 0744) and
@@ -45,7 +45,7 @@ struct left {
 };
 
 /* The undo stack (Lang kept it on the machine stack, below the
- * caller's SP: docs/stack.md, pattern 3). Each make adds a block: the
+ * caller's SP: docs/porting/stack.md, pattern 3). Each make adds a block: the
  * balance 5A42, then for each square it changes its old contents and
  * the square, with a 0 word between records (the words Lang pushed, but
  * squares for his board addresses).

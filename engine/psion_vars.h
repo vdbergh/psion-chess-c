@@ -19,7 +19,7 @@
 #define V_STEP_DEPTH      0x0408  /* bytes: the depth budget for each step */
 #define V_LAST_MOVE       0x5A6E  /* the move made last (its entry) */
 
-/* The engine's data in C objects (docs/data.md): structures with named
+/* The engine's data in C objects (docs/porting/data.md): structures with named
  * fields, and byte arrays for the regions still reached by Lang's
  * addresses (the move lists, the history, the evaluation's tables, the
  * board).
@@ -238,7 +238,7 @@ VIEW_CHECK(struct vars7136, shown_line, 0x7152, 0x7136);
 /* The set-up's counts before a search (3679, DS:7050..7059), and set-up
  * mode's colour (7054, 7055) between searches. During a search the same
  * bytes hold the bounds of the plies 3 and on (BOUND): Lang's code uses
- * them for both, at different times (docs/data.md, "Shared memory"). */
+ * them for both, at different times (docs/porting/data.md, "Shared memory"). */
 struct __attribute__((may_alias)) counts {
     uint16_t minors;        /* 7050: the minor pieces of each side, from -1
                                (white's in the low byte) */
@@ -300,7 +300,7 @@ static inline uint16_t *hist_word(unsigned i)
 
 /* A word in a view (the segment is a byte array). */
 
-/* The position (docs/data.md, "The position"). A square is Lang's byte:
+/* The position (docs/porting/data.md, "The position"). A square is Lang's byte:
  * row × 20h + file × 2 (a8 = 00, h1 = EEh). The code computes with a
  * square as an int offset from a8 (the guards are at -46h..-1 and
  * 100h..145h), and these say where its data is: one object laid out as
@@ -611,7 +611,7 @@ extern uint16_t psion_bounds[22];
 /* Lang's constant data: the tables and the book (DS:0360..263F, from
  * Chess2.ovl: engine/data.c), read from there rather than from the data
  * segment's image. Only for the parts the engine never writes
- * (docs/data.md). */
+ * (docs/porting/data.md). */
 #define LANG_DATA_OFFSET 0x0360
 static inline uint8_t data8(uint16_t a)
 {

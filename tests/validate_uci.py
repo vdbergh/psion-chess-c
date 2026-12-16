@@ -50,7 +50,7 @@ POSITIONS = [
     "position fen 6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
     "position startpos moves g2g4 e7e5 f2f3",
     # Book moves last: Psion chooses among them at random (see
-    # docs/harness.md), so after one the two sessions may differ.
+    # docs/porting/harness.md), so after one the two sessions may differ.
     "position startpos moves e2e4",
     "position startpos moves e2e4 c7c5 g1f3 d7d6",
 ]
