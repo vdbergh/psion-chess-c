@@ -12,7 +12,7 @@
 #define PSION_ENGINE_H
 
 #include <stdint.h>
-#include "../machine/machine.h"
+#include "../support/support.h"
 
 #ifdef __cplusplus
 extern "C" {

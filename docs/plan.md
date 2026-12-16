@@ -40,13 +40,15 @@ Lang's engine and which was written for this project:
   header. Besides that code, the directory holds only the header that
   declares the engine's interface (`engine/psion_engine.h`). The engine
   is built as a library of its own (`libpsionengine.a`).
-- `machine/` holds the model of the 8086 that the lifted code runs on:
-  the registers, the flags and the memory. It is written for this
-  project and contains nothing from Lang. It goes away with the
-  refactoring.
-- `adapter/` holds everything else that is compiled: the harness, the
-  UCI front end, and the host functions that replace the engine's calls
-  into Psion's code (the stubs, the keyboard poll, the clock).
+- `support/` (until phase 8 `machine/`, the model of the 8086 that the
+  lifted code ran on: the registers, the flags and the memory) holds
+  what the engine uses that is not Lang's: the parity of a byte and the
+  node count. It is written for this project and contains nothing from
+  Lang.
+- `adapter/` holds everything else that is compiled: the UCI front end,
+  the image of Psion's data the engine is loaded from, and the host
+  functions that replace the engine's calls into Psion's code (the
+  keyboard poll, the messages).
 - `tools/`, `tests/` and `validation/` are this project's own tools.
   The lifter in `tools/` writes `engine/`, but is not part of it.
 
@@ -589,7 +591,8 @@ check, and are not in the source.
       accessors (`psion_rb()` ...), the fault net for the regions' old
       places (`psion_moved`) and the map's tracer (`make datamap`,
       `adapter/tracer.c`: it traced the accessors' calls) are gone;
-      `machine/` keeps the parity table and the count of the writes of
+      `machine/` (renamed `support/` afterwards) keeps the parity table
+      and the count of the writes of
       0 to the board (the node count). Lang's addresses remain as the
       numbering of the regions the code still reaches by them
       (`psion_place()`), at no cost.

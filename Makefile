@@ -14,7 +14,7 @@
 #                     the unit tests under Wine
 #
 # engine/ (Lang's engine, translated) is built into a library of its
-# own, libpsionengine.a; machine/ and adapter/ are this project's code.
+# own, libpsionengine.a; support/ and adapter/ are this project's code.
 
 TARGET ?= native
 ifeq ($(TARGET),windows)
@@ -43,7 +43,7 @@ override CXXFLAGS += -std=gnu++11 -Wall
 # recorded).
 ENGINE_FLAGS = -DPSION_TRACE
 
-MACHINE_OBJS = $(BUILD)/machine/machine.o
+SUPPORT_OBJS = $(BUILD)/support/support.o
 IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
 	$(BUILD)/adapter/psionmem.o
 IO_OBJS += $(BUILD)/adapter/psion_data.o
@@ -52,9 +52,9 @@ UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
 
 all: psion$(EXE)
 
-psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
+psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(SUPPORT_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
-		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
+		$(SUPPORT_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code, rewritten by hand from Lang's.
 ENGINE_CODE = game board book display analysis views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup

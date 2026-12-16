@@ -25,56 +25,37 @@
  *   1B6F  attacked_more(): on from where the walk stopped (a second one)
  *   1B1D  gives_check(): whether the move at its entry gives check, and
  *         double check: flags written into the entry
- * The walk keeps what Lang's code leaves in the registers (struct walk:
- * AX, CX, DI, the flags): where it stopped and CL are what the next walk
- * (1B6F, 1B4B) starts from, and its zero flag is the answer; the rest
- * is not read any more.
+ * The walk (struct walk) gives whether a piece attacks, its slot, and
+ * what the next walk (1B6F, 1B4B) starts from: where it stopped and CL
+ * (Lang's zero flag at the return is clear exactly when a piece
+ * attacks).
  */
 #include "psion_engine.h"
 #include "handwritten.h"
 #include "psion_vars.h"
 
-/* One step of the walk: the registers it uses, by name. */
+/* One step of the walk: what Lang's code keeps in its registers, by name. */
 struct walker {
     uint16_t at;        /* SI: the next of the list's squares */
     uint16_t target;    /* BX */
-    uint16_t line;      /* DI */
-    uint16_t ax;
+    uint16_t line;      /* DI: the piece's square, then its line */
     uint8_t code;       /* CL: the piece's code */
     uint8_t kinds;      /* CH */
 };
 
-static void result(struct walk *w, const struct walker *k, int found)
+static int result(struct walk *w, const struct walker *k, int found)
 {
     w->found = found;
     w->next = k->at;
     w->cx = (uint16_t)(k->kinds << 8 | k->code);
-    w->di = k->line;
-    w->ax = k->ax;
-}
-
-/* 1BA8: no piece attacks the square. */
-static int none(struct walk *w, struct walker *k)
-{
-    w->has_slot = 0;
-    result(w, k, 0);
-    w->cf = 0;
-    w->zf = 1;
-    w->sf = 0;
-    w->pf = 1;
-    return 0;
-}
-
-static void flags_of(struct walk *w, uint8_t v)
-{
-    w->cf = 0;
-    w->zf = v == 0;
-    w->sf = v >> 7;
-    w->pf = psion_parity[v];
+    if (found)
+        w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
+    return found;
 }
 
 /* The walk from 1B76 (go_on 0) or 1B71 (go_on 1: first, whether the
- * list goes on after the piece in code). */
+ * list goes on after the piece in code). 1BA8: none attacks the square;
+ * 1BCF and the like: one does (Lang's ZF is clear exactly then). */
 static int walk_from(struct walk *w, struct walker *k, int go_on)
 {
     for (;;) {
@@ -82,7 +63,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
             /* 1B71 */
             k->code &= 0x3A;
             if (k->code == 0)
-                return none(w, k);
+                return result(w, k, 0);
         }
         go_on = 1;
         /* 1B76: the next square of the list and the piece on it */
@@ -90,7 +71,6 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         k->code = 0;
         uint16_t sq = at_word(k->at);
         k->at = (uint16_t)(k->at + 2);
-        k->ax = k->line;
         k->line = sq;
         k->code = CELL((int16_t)sq).piece;
         if (psion_parity[k->code]) {
@@ -108,7 +88,6 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         if (k->kinds == 0) {
             /* 1BC2: a knight (no step) or a pawn (a step) */
             uint8_t step = data8((uint16_t)(k->line + 0x055C));
-            k->ax = (uint16_t)((k->ax & 0xFF00) | step);
             if (step != 0) {
                 /* 1BAD: a pawn attacks only forwards: the step's sign
                  * against its colour. */
@@ -117,53 +96,32 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
                     continue;
                 }
                 uint8_t v = (uint8_t)(step ^ k->code);
-                k->ax = (uint16_t)((k->ax & 0xFF00) | v);
-                if (v & 0x40) {
+                if ((v & 0x40) || (v & 0x03) == 0) {
                     go_on = 0;
                     continue;
                 }
-                v &= 0x03;
-                k->ax = (uint16_t)((k->ax & 0xFF00) | v);
-                if (v == 0) {
-                    go_on = 0;
-                    continue;
-                }
-                w->has_slot = 1;
-                w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
-                result(w, k, 1);
-                flags_of(w, v);
-                return 1;
+                return result(w, k, 1);
             }
             if (k->code & 0x08) {
                 go_on = 0;
                 continue;
             }
-            goto attacked;
+            return result(w, k, 1);
         }
         k->kinds = (uint8_t)(k->kinds - 1);
         if (k->kinds == 0) {
             /* 1BD7: the king: only if the square is not defended. */
-            uint8_t d = ATTACKS(!(k->code & 0x80), (int16_t)k->target).near;
-            k->ax = (uint16_t)((k->ax & 0xFF00) | d);
-            if (d != 0)
-                return none(w, k);
-            w->has_slot = 1;
-            w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
-            k->ax = (uint16_t)(k->ax + 1);
-            result(w, k, 1);
-            w->cf = 0;
-            w->zf = k->ax == 0;
-            w->sf = (uint8_t)(k->ax >> 15);
-            w->pf = psion_parity[(uint8_t)k->ax];
-            return 1;
+            if (ATTACKS(!(k->code & 0x80), (int16_t)k->target).near != 0)
+                return result(w, k, 0);
+            return result(w, k, 1);
         }
         /* 1B93: a slider: its line from the piece to the square. */
-        k->ax = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(k->line + 0x055C));
+        uint16_t step = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(k->line + 0x055C));
         k->line = (uint16_t)(k->line + k->target);
         k->kinds = 0;
         int blocked = 0;
         for (;;) {
-            k->line = (uint16_t)(k->line - k->ax);
+            k->line = (uint16_t)(k->line - step);
             if (k->target == k->line)
                 break;
             k->kinds = CELL((int16_t)k->line).piece;
@@ -176,14 +134,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
             go_on = 0;
             continue;
         }
-attacked:
-        /* 1BCF */
-        w->has_slot = 1;
-        w->slot = (uint8_t)at_word((uint16_t)(k->at - 2));
-        k->ax = (uint16_t)((k->ax & 0xFF00) | (uint8_t)(k->ax | 1));
-        result(w, k, 1);
-        flags_of(w, (uint8_t)k->ax);
-        return 1;
+        return result(w, k, 1);         /* 1BCF */
     }
 }
 
@@ -191,7 +142,7 @@ attacked:
 int attacked_by_list(int black, int n, uint16_t target, struct walk *w)
 {
     struct walker k = { SLOT_AT(black, n),
-                        target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+                        target, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
     return walk_from(w, &k, 0);
 }
 
@@ -199,7 +150,7 @@ int attacked_by_list(int black, int n, uint16_t target, struct walk *w)
  * w->cx's low byte. */
 int attacked_more(uint16_t target, struct walk *w)
 {
-    struct walker k = { w->next, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+    struct walker k = { w->next, target, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
     return walk_from(w, &k, 1);
 }
 
@@ -224,7 +175,7 @@ int attacked_by_side(uint16_t target, int white, struct walk *w)
             return attacked_by_list(1, POSV->head[1], target, w);
     }
     /* 1B6B: the squares from there */
-    struct walker k = { at, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+    struct walker k = { at, target, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
     return walk_from(w, &k, 0);
 }
 
@@ -244,14 +195,13 @@ void gives_check(uint16_t entry)
     if (STATE->side & 0x80)
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     struct walk w = { 0 };
-    attacked_square(king, &w);
-    if (w.zf) {
+    if (!attacked_square(king, &w)) {
         ENTRY(entry)->target = 1;
         return;
     }
     ENTRY(entry)->flags |= 0x80;
     ENTRY(entry)->target = w.slot;
-    if (!attacked_more(king, &w) || w.zf)
+    if (!attacked_more(king, &w))
         return;
     ENTRY(entry)->target = 1;
 }

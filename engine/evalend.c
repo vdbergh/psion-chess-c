@@ -192,7 +192,6 @@ static int attacked_by(int black, int sq, uint8_t *slot)
 {
     struct walk w;
     w.cx = 0;
-    w.di = 0;
     int found = attacked_by_list(black, POSV->head[black], (uint16_t)sq, &w);
     if (found)
         *slot = w.slot;

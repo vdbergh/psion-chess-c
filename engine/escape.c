@@ -57,7 +57,6 @@ static struct walk fresh(uint8_t cl)
 {
     struct walk w;
     w.cx = cl;
-    w.di = 0;
     return w;
 }
 
@@ -144,7 +143,6 @@ static uint16_t capture_checker(int sq)
             if (att_word(black, sq) == 0) {
                 struct walk d = fresh((uint8_t)w.cx);
                 d.cx = w.cx;
-                d.di = w.di;
                 if (!attacked_by_list(black != 0, POSV->head[black != 0], ADDR(sq), &d))
                     return (uint16_t)((king << 8 | (uint8_t)sq) + 1);
             }

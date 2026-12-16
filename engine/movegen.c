@@ -45,7 +45,6 @@ struct gen {
     uint16_t skip1;     /* BP: a move to leave out */
     uint8_t side;       /* DL: 20h when black is to move, E0h for white */
     uint8_t dh;         /* DH as Lang's code leaves it */
-    uint16_t bx;        /* BX as the king's handler leaves it */
 };
 
 static void push(struct gen *g, uint16_t v)
@@ -327,7 +326,6 @@ static uint16_t king(struct gen *g, int black, int n)
         if ((uint8_t)cx == 0)
             break;
     }
-    g->bx = (uint16_t)(BOARD_AT + s);
     return cx;
 }
 

@@ -43,9 +43,10 @@ bytes of the segment be read or written, from 1,121 call sites.
   written;
 - `flows LO..HI`: which function's writes are read by which.
 
-`make datamap` wrote the report to `build-datamap/report.txt` (the map
-and its tracer were retired in phase 8, step 6, with the segment:
-`tools/datamap.py` stays as their record).
+`make datamap` wrote the report to `build-datamap/report.txt`. The map,
+its tracer and `tools/datamap.py` were retired in phase 8, with the
+segment; they are in the git history (up to 6bc261c for the tracer,
+9997c77 for the tool).
 
 Of the 17,137 bytes:
 - 8,468 are only read, never written while Psion runs: constants;
@@ -522,8 +523,9 @@ The steps:
    The views are in
    `engine/psion_vars.h`, with a compile-time check of each field's
    offset; `engine/views.c` lists their ranges for the per-call check;
-   `tools/viewconv.py` rewrites the accessors' calls on a structure's
-   fields as accesses through its view.
+   `tools/viewconv.py` (in the git history up to 9997c77) rewrote the
+   accessors' calls on a structure's fields as accesses through its
+   view.
    Before a view's range can leave the segment, nothing may reach it
    but its view: no accessor call (`get16()` ...) may reach it. The
    tracer checks this over four sessions: the map's, the handcheck

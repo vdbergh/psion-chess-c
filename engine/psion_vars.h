@@ -12,41 +12,12 @@
 #include "psion_engine.h"
 #include <string.h>
 
-/* The game */
-#define V_GAME_PLY        0x7260  /* word: plies played in the game */
-#define V_SIDE            0x5A72  /* byte: bit 7 the side to move (black) and
-                                     the game's phase in the low bits */
-#define V_LEVEL           0x725A  /* byte: Psion's level (0..0Dh; negative:
-                                     levels of their own, no time management) */
-#define V_MODE            0x5A6B  /* byte: bit 7 the adapter's search */
-
-/* The time (in Psion's seconds) */
+/* Lang's addresses still named: his data's time per move for each level
+ * and depth budget for each step, and the entry of the move made last
+ * (5A6E, in the state: ENTRY(V_LAST_MOVE)). */
 #define V_LEVEL_TIMES     0x0417  /* bytes: each level's time per move */
-#define V_LEVEL_TIME_DEF  0x7266  /* word: the time per move when the level's
-                                     is 0 */
-#define V_TIME_USED       0x7268  /* word: the time the level's schedule says
-                                     has been used */
-#define V_TIME_NORMAL     0x5A78  /* word: the normal time for this move */
-#define V_TIME_MOST       0x5A7A  /* word: the most time for this move */
-#define V_SEARCH_TIME     0x5A7C  /* word: the time of the search so far
-                                     (counted up by the clock) */
-#define V_SEARCH_TIME2    0x713C  /* word: more of it */
-
-/* The iterations */
-#define V_STEP            0x5A67  /* byte: the iteration's step */
-#define V_STEP_GO_ON      0x5A6C  /* byte: set when the step was chosen to go
-                                     on past half the time */
 #define V_STEP_DEPTH      0x0408  /* bytes: the depth budget for each step */
-#define V_BUDGET          0x714C  /* byte: the depth budget (the root's) */
-#define V_SCORE           0x704E  /* word: the root's score (biased by
-                                     8000h) */
-#define V_ALPHA_NEG       0x704C  /* word: minus the root window's upper bound */
-#define V_WINDOW_LOW      0x713A  /* word: the root window's lower bound */
-#define V_LAST_SCORE      0x5A76  /* word: the score the iteration starts
-                                     from */
-#define V_LAST_MOVE       0x5A6E  /* word: the move made last */
-#define V_PLY             0x7076  /* byte (a word for the game loop): the
-                                     ply times 2 */
+#define V_LAST_MOVE       0x5A6E  /* the move made last (its entry) */
 
 /* The engine's data in C objects (docs/data.md): structures with named
  * fields, and byte arrays for the regions still reached by Lang's
@@ -342,7 +313,7 @@ static inline uint16_t *hist_word(unsigned i)
 /* The search board (5ABA..5C45): a word per square, the piece's code and
  * its slot's byte (the low byte of the slot's address: 00..1E white,
  * 80..9E black); FFFF off the board. Its writes of 0 are the node count
- * (machine.h, PSION_ZERO). */
+ * (support.h, PSION_ZERO). */
 struct cell {
     uint8_t piece, slot;    /* as a word (cell_word()), the piece low */
 };
@@ -378,10 +349,8 @@ static inline void set_slot(int s, uint8_t v)
 #define SQUARE_OF(black, n) ((int)(int16_t)PIECES(black)->at[n])
 #define CAPTURED ((uint16_t)-GUARD)     /* a captured piece's square
                                            (Lang's 5ABA, the first guard) */
-/* A slot's byte on the board, and back. */
+/* A slot's byte on the board. */
 #define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
-#define SLOT_SIDE(b) ((b) >> 7)
-#define SLOT_NUM(b) (((b) >> 1) & 0x0F)
 /* Lang's address of a slot's square word (6740.., 67C0..): where the
  * attack test's walk of a list stands (it can go past the list's end). */
 #define SLOT_AT(black, n) ((uint16_t)(((black) ? 0x67C0 : 0x6740) + 2 * (n)))
@@ -561,7 +530,7 @@ static inline void set_ply2(uint8_t p2)
 /* The move generator's and the evaluation's scratch (06FC..0709). */
 struct scratch {
     uint16_t skip;          /* 06FC: the generator's second move left out */
-    uint16_t gen_sp;        /* 06FE: the generator's SP (not kept) */
+    uint16_t unused_06fe;   /* 06FE: the generator's SP in Lang's code */
     uint16_t slider;        /* 0700: the sliders' saved score (sliders.c) */
     uint8_t mine[2];        /* 0702: the two largest threats to the side
                                to move */
@@ -632,12 +601,10 @@ extern uint16_t psion_routines[20];
  * here they have an object of their own. */
 extern uint16_t psion_bounds[22];
 #define BOUND(p2)      (psion_bounds[(p2) / 2])
-#define BOUNDS_AT 0x704A                /* Lang's address of BOUND(0) */
 #define SCORE          BOUND(4)         /* 704E: the root's score */
 #define LIST_BASE(p2)  (SEARCH->plies.w[(p2) / 2])  /* the base of its
                                        move list (7078 the root's; the
                                        array's element 0 is the counter) */
-#define LIST_BASES_AT 0x7076            /* Lang's address of LIST_BASE(0) */
 #define LINE(p2)       (&SEARCH->plies.w[13 + 9 * ((p2) / 2)])  /* its
                                        line: 9 words, ending in 0 */
 

@@ -35,8 +35,9 @@ each checked against the translation at every call
 ([docs/plan.md](docs/plan.md), phases 2 to 7). Since phase 8 the
 translation is gone from the repository, and the checks are those of
 what the program does: `make validate` against psion-uci, and
-`make equiv`. Of the 8086 only the parity table is left (`machine/`,
-with the node count); the 64 KB data segment is gone since phase 8.
+`make equiv`. Nothing is left of the 8086 but the parity table
+(`support/`, with the node count); the 64 KB data segment is gone since
+phase 8.
 
 ## Building and running
 
@@ -71,7 +72,7 @@ are linked together at the end (see
 | Directory | Contents |
 |---|---|
 | `engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `display.c`), the game loop (`game.c`), its data (`data.c`, from `tools/gendata.py`), and its interface header |
-| `machine/` | What is left of the model of the 8086: the parity of a byte, the node count |
+| `support/` | Support for the engine: the parity of a byte, the node count (until phase 8 `machine/`, the model of the 8086) |
 | `adapter/` | The UCI front end, the host functions for Psion's user interface (`host.c`, `psion_io.c`) |
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
 | `tests/`, `validation/` | Tests, and the patches for the reference |

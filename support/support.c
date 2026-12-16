@@ -1,6 +1,6 @@
-/* What is left of the model of the 8086 (see machine.h).
+/* Support for the engine (see support.h).
  * Written for this project; contains nothing from Psion Chess. */
-#include "machine.h"
+#include "support.h"
 
 unsigned long long psion_board_zeros;
 

@@ -54,15 +54,14 @@ uint16_t psion_attacks_add(uint8_t square, uint8_t kind);    /* 1F16 */
 uint16_t psion_attacks_remove(uint8_t square, uint8_t kind); /* 1F4A */
 
 /* engine/attacked.c: the walk of the test whether a square is attacked:
- * whether a piece attacks (found), its square's low byte (slot, when
- * has_slot), where the walk stopped (next: AX for 1B6F), and what Lang's
- * code leaves in CX, DI and the flags. cx and di are also inputs (CL to
- * 1B4B and 1B6F; DI's old value goes into AX at each step). */
+ * whether a piece attacks, its slot, and where the walk stopped, so that
+ * it can go on (1B6F). */
 struct walk {
-    int found, has_slot;
-    uint8_t slot;
-    uint16_t next, ax, cx, di;
-    uint8_t cf, zf, sf, pf;
+    int found;          /* a piece attacks the square */
+    uint8_t slot;       /* its slot's byte (Lang's DL) */
+    uint16_t next;      /* where the walk stopped (AX, for 1B6F) */
+    uint16_t cx;        /* CL the piece's code (also an input: 1B4B ors
+                           the attack count into it), CH */
 };
 int attacked_by_list(int black, int n, uint16_t target, struct walk *w); /* 1B69 */
 int attacked_more(uint16_t target, struct walk *w);                   /* 1B6F */
