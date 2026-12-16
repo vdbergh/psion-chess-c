@@ -92,7 +92,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         k->at = (uint16_t)(k->at + 2);
         k->ax = k->line;
         k->line = sq;
-        k->code = CELL(sq - BOARD_AT).piece;
+        k->code = CELL((int16_t)sq).piece;
         if (psion_parity[k->code]) {
             go_on = 0;          /* an empty slot */
             continue;
@@ -143,7 +143,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
         k->kinds = (uint8_t)(k->kinds - 1);
         if (k->kinds == 0) {
             /* 1BD7: the king: only if the square is not defended. */
-            uint8_t d = ATTACKS(!(k->code & 0x80), k->target - BOARD_AT).near;
+            uint8_t d = ATTACKS(!(k->code & 0x80), (int16_t)k->target).near;
             k->ax = (uint16_t)((k->ax & 0xFF00) | d);
             if (d != 0)
                 return none(w, k);
@@ -166,7 +166,7 @@ static int walk_from(struct walk *w, struct walker *k, int go_on)
             k->line = (uint16_t)(k->line - k->ax);
             if (k->target == k->line)
                 break;
-            k->kinds = CELL(k->line - BOARD_AT).piece;
+            k->kinds = CELL((int16_t)k->line).piece;
             if (k->kinds != 0) {
                 blocked = 1;
                 break;
@@ -187,10 +187,10 @@ attacked:
     }
 }
 
-/* 1B69: the list whose head is `head`. */
-int attacked_by_list(uint16_t head, uint16_t target, struct walk *w)
+/* 1B69: the list of a side (black) from its slot n (its head). */
+int attacked_by_list(int black, int n, uint16_t target, struct walk *w)
 {
-    struct walker k = { (uint16_t)((head & 0xFF00) | (uint8_t)(head + 0x40)),
+    struct walker k = { SLOT_AT(black, n),
                         target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
     return walk_from(w, &k, 0);
 }
@@ -208,31 +208,30 @@ int attacked_more(uint16_t target, struct walk *w)
  * CL (or'ed into black's count). */
 int attacked_by_side(uint16_t target, int white, struct walk *w)
 {
-    uint16_t head;
+    uint16_t at;
     uint8_t cl;
     if (white) {
-        head = POSV->head[0];
-        cl = ATTACKS(0, target - BOARD_AT).near;
+        cl = ATTACKS(0, (int16_t)target).near;
         w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
         if (cl == 0)
-            return attacked_by_list(head, target, w);
-        head = POSV->first[0];
+            return attacked_by_list(0, POSV->head[0], target, w);
+        at = SLOT_AT(0, POSV->first[0]);
     } else {
-        cl = (uint8_t)((uint8_t)w->cx | ATTACKS(1, target - BOARD_AT).near);
+        cl = (uint8_t)((uint8_t)w->cx | ATTACKS(1, (int16_t)target).near);
         w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
-        head = POSV->first[1];
+        at = SLOT_AT(1, POSV->first[1]);
         if (cl == 0)
-            return attacked_by_list(POSV->head[1], target, w);
+            return attacked_by_list(1, POSV->head[1], target, w);
     }
     /* 1B6B: the squares from there */
-    struct walker k = { head, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
+    struct walker k = { at, target, w->di, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
     return walk_from(w, &k, 0);
 }
 
 /* 1B46: the square `sq`, by the other colour than its piece's. */
 int attacked_square(uint16_t sq, struct walk *w)
 {
-    uint8_t cl = 0x80 & CELL(sq - BOARD_AT).piece;
+    uint8_t cl = 0x80 & CELL((int16_t)sq).piece;
     w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
     return attacked_by_side(sq, cl != 0, w);
 }

@@ -38,67 +38,45 @@
 #include "psion_vars.h"
 
 #define BOOK 0x095C
-#define PATH 0x887A     /* the book's moves followed, by depth (also 8878) */
-#define GAME_MOVES 0x7276
 
-/* 4373: the square followed back through the moves before `at` (words:
- * to-square low, from-square high) to the end mark FFFFh: a move from
- * the square gives its to-square. */
-/* A byte of the game's moves (the history) or of the book's path, 1604h
- * above them in the move lists' memory. */
-static uint8_t path8(uint16_t a)
-{
-    return a < 0x7B00 ? hist8(a) : *book_path_at(a);
-}
-
-static uint16_t path16(uint16_t a)
-{
-    return (uint16_t)(*book_path_at(a) | *book_path_at((uint16_t)(a + 1)) << 8);
-}
-
-static void set_path16(uint16_t a, uint16_t v)
-{
-    *book_path_at(a) = (uint8_t)v;
-    *book_path_at((uint16_t)(a + 1)) = (uint8_t)(v >> 8);
-}
-
-static uint8_t origin(uint8_t square, uint16_t at)
+/* 4373: the square followed back through the moves before index `at` of
+ * a line of moves (the history, or the book's path: a word each, to-square low, from-square high) to the start mark FFFFh:
+ * a move from the square gives its to-square. */
+static uint8_t origin(uint8_t square, const uint16_t *line, int at)
 {
     uint8_t s = square & 0xEE;
     for (;;) {
-        at--;
-        uint8_t from = path8(at);
+        uint16_t m = line[--at];
+        uint8_t from = (uint8_t)(m >> 8);
         if (from == 0xFF)
             return s;
-        at--;
         if ((from & 0xEE) == s)
-            s = path8(at) & 0xEE;
+            s = (uint8_t)m & 0xEE;
     }
 }
 
 /* 42CD..4312: whether the game reached the candidate's position as the
- * book's path did (PATH, 1604h above the game's moves): 1 if all the
- * game's moves are the book's, in order (Lang's AL then 0); else 2 if
- * for each move of the game the piece on its to-square came from the
- * same square through the game and through the book (AL FFh); else 0. */
+ * book's path did (index j of the path with index j + 1 of the history):
+ * 1 if all the game's moves are the book's, in order (Lang's AL then 0);
+ * else 2 if for each move of the game the piece on its to-square came
+ * from the same square through the game and through the book (AL FFh);
+ * else 0. */
 static int same_path(void)
 {
-    uint16_t at = GAME->history_end;
+    int at = GAME->history_end;
     for (;;) {
-        at = (uint16_t)(at - 2);
-        uint16_t m = hist16(at);
+        uint16_t m = HIST(--at);
         if (m == 0xFFFF)
             return 1;
-        if ((m & 0xEEEE) != path16((uint16_t)(at + 0x1604)))
+        if ((m & 0xEEEE) != BOOK_PATH(at - 1))
             break;
     }
     at = GAME->history_end;
     for (;;) {
-        at = (uint16_t)(at - 2);
-        uint8_t to = path8(at);
+        uint8_t to = (uint8_t)HIST(--at);
         if (to == 0xFF)
             return 2;
-        if (origin(to, at) != origin(to, (uint16_t)(at + 0x1604)))
+        if (origin(to, psion_history, at) != origin(to, psion_book_path, at - 1))
             return 0;
     }
 }
@@ -157,7 +135,7 @@ int book_move(uint16_t list_end)
     if (GAME->ply > 0x18 || GAME->start_ply != 0)
         return BOOK_VARS->choice != 0;
     BOOK_VARS->list_end = list_end;
-    set_path16(0x8878, 0xFFFF);
+    BOOK_PATH(0) = 0xFFFF;
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
     uint16_t at = BOOK;     /* DI */
@@ -211,10 +189,10 @@ entry:
         if (m & 0x0100)
             goto next;
         m &= 0xEEEE;
-        set_path16((uint16_t)(PATH + 2 * depth), m);
+        BOOK_PATH(1 + depth) = m;
         int found = 0;
         for (uint16_t k = 0; k < ply; k++)
-            if ((hist16((uint16_t)(GAME_MOVES + 2 * k)) & 0xEEEE) == m) {
+            if ((HIST(HISTORY_FIRST + k) & 0xEEEE) == m) {
                 found = 1;
                 break;
             }

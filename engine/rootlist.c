@@ -128,7 +128,7 @@ void keep_lines(uint16_t entry)
 {
     copy_line(keep_line_at(entry));
     uint16_t h = GAME->history_end;
-    if (hist8(h) & 0x10) {
+    if (HIST(h) & 0x10) {
         uint8_t side = STATE->side;
         if ((side & 0x20) && (SCORE & 0x8000)) {
             uint16_t b = (uint16_t)(POSV->balance + 2);

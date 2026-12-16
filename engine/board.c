@@ -45,41 +45,31 @@ static int put_pieces(uint8_t kind, struct lists *l)
         }
         /* The square: 0..63 to the 0x88 offset (rank * 20h + file * 2). */
         int square = ((i << 2) & 0xE0) + ((i << 1) & 0x0E);
-        uint16_t where = (uint16_t)(BOARD_AT + square);
         uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
         set_piece(square, code);
-        /* Its slot in the list of its colour: 2 bytes lower each. */
-        uint16_t slot;
-        if (code & 0x80) {
-            POSV->first[1] = (uint16_t)((POSV->first[1] & 0xFF00) | (uint8_t)(POSV->first[1] - 2));
-            slot = POSV->first[1];
-            if (slot == 0x677E)
-                return 0;
-        } else {
-            POSV->first[0] = (uint16_t)(POSV->first[0] - 2);
-            slot = POSV->first[0];
-            if (slot == 0x66FE)
-                return 0;
-        }
-        set_slot(square, (uint8_t)slot);
+        /* Its slot in the list of its colour: one lower each. */
+        int black = (code & 0x80) != 0;
+        int n = --POSV->first[black];
+        if (n < 0)
+            return 0;                   /* more than 16 */
+        set_slot(square, SLOT_BYTE(black, n));
         /* The slot's four words: the square, and from the kind's entry
          * in the table at 073E (8 bytes each), three words. */
-        struct pieces *list = PIECES(code & 0x80);
-        int n = SLOT_NUM(slot);
+        struct pieces *list = PIECES(black);
         uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
-        list->at[n] = where;
+        list->at[n] = (uint16_t)square;
         list->eval[n] = data16(entry);
         list->gen[n] = data16((uint16_t)(entry + 2));
         uint16_t attacks = data16((uint16_t)(entry + 4));
         list->flags[n] = attacks;
         /* The piece's value on its square, from the kind's table. */
-        uint16_t value = eval16((uint16_t)((where & 0xFF) + data16((uint16_t)(entry + 6))));
+        uint16_t value = eval16((uint16_t)((square & 0xFF) + data16((uint16_t)(entry + 6))));
         if (!value)
             return 0;
         l->material = (uint16_t)(l->material + value);
         /* Its attacks (AH of the last word: the kind for 1F16). */
         if (attacks >> 8)
-            psion_attacks_add((uint8_t)where, (uint8_t)(attacks >> 8));
+            psion_attacks_add((uint8_t)square, (uint8_t)(attacks >> 8));
     }
 }
 
@@ -96,12 +86,11 @@ int setup_board(void)
         POSV->pawn_files[k] = 0;
     POSV->pawn_score = POSV->last_file = 0;     /* 5A60, 5A61 with them */
     struct lists l = { 0x8000 };
-    POSV->first[0] = 0x6720;
-    POSV->first[1] = 0x67A0;
+    POSV->first[0] = POSV->first[1] = 16;
     /* The kings first: one each. */
     if (!put_pieces(0x00, &l))
         return 0;
-    if (POSV->first[0] != 0x671E || POSV->first[1] != 0x679E)
+    if (POSV->first[0] != 15 || POSV->first[1] != 15)
         return 0;
     if (!put_pieces(0x10, &l) || !put_pieces(0x08, &l) ||
         !put_pieces(0x18, &l))
@@ -112,8 +101,6 @@ int setup_board(void)
     if (!put_pieces(0x20, &l) || !put_pieces(0x28, &l))
         return 0;
     POSV->balance = l.material;
-    POSV->first[0] = (uint16_t)(POSV->first[0] + 0x40);
-    POSV->first[1] = (uint16_t)(POSV->first[1] + 0x40);
     return 1;
 }
 

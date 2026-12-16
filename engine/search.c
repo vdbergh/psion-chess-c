@@ -534,7 +534,7 @@ L_136C: {
     /* The recapture: of the piece the parent's move moved (its to
      * square, 5A70), if 1B46 finds it attacked (by the piece on `slot`),
      * unless it was the move tried before. */
-    uint16_t sq = (uint16_t)(0x5B00 | (STATE->last.target & 0xEE));
+    uint16_t sq = STATE->last.target & 0xEE;
     struct walk w = { 0 };
     if (!attacked_square(sq, &w))
         goto L_13EB;
@@ -930,11 +930,11 @@ L_10C7:
             t >>= 1;
         GAME->time_used = (uint16_t)((uint16_t)(GAME->time_used + t));
     }
-    set_hist16(GAME->history_end, 0);
+    HIST(GAME->history_end) = 0;
     *entry = si;
     return 1;
 L_10E7:
-    set_hist16(GAME->history_end, 0);
+    HIST(GAME->history_end) = 0;
     return 0;
 L_10EF:
     /* Level 0: a random choice (4186) among the moves within reach of

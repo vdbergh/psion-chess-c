@@ -38,7 +38,8 @@
  * followed piece's square now moves it to the move's from-square; when it
  * is back on its original square it is no longer followed. When none is,
  * the position repeats the one at *pos; a repetition counts only with the
- * same side to move (the bit 1 of the history offset against parity),
+ * same side to move (the parity of the history index against parity's:
+ * in Lang's code bit 1 of the history's addresses),
  * else the walk goes on. Returns 1 for a repetition (*pos at it). */
 static int repeats_from(uint16_t *pos, uint8_t parity)
 {
@@ -46,8 +47,8 @@ static int repeats_from(uint16_t *pos, uint8_t parity)
 restart:
     piece[0] = piece[1] = piece[2] = piece[3] = 1;
     for (;;) {
-        *pos = (uint16_t)(*pos - 2);
-        uint16_t move = hist16(*pos);
+        *pos = (uint16_t)(*pos - 1);
+        uint16_t move = HIST(*pos);
         if (move & 0x1111)
             return 0;                   /* irreversible */
         uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
@@ -70,7 +71,7 @@ restart:
             continue;
         if (k == 0 && piece[1] == 1) {
             /* All pieces back. */
-            if (((*pos ^ parity) & 2) == 0)
+            if (((*pos ^ parity) & 1) == 0)
                 return 1;
             goto restart;
         }
@@ -84,7 +85,7 @@ restart:
  * since the last irreversible move, with the same side to move. */
 int psion_repeats(void)
 {
-    uint16_t pos = (uint16_t)(GAME->history_end + PLY2);
+    uint16_t pos = (uint16_t)(GAME->history_end + PLY2 / 2);
     POSV->parity = (uint8_t)pos;
     return repeats_from(&pos, (uint8_t)pos);
 }

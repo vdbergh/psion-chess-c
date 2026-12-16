@@ -33,7 +33,7 @@
 
 /* The squares are int offsets from a8 (psion_vars.h); the attack test
  * (engine/attacked.c) still takes Lang's board addresses. */
-#define ADDR(s) ((uint16_t)(BOARD_AT + (s)))
+#define ADDR(s) ((uint16_t)(s))
 
 /* The king's square, kept at 5A4C meanwhile (Lang kept its board
  * address: the low byte, which the repetition test shares, is the
@@ -112,7 +112,7 @@ static uint16_t king_escape(void)
              * (1B69). */
             if (att_word(!black, to) == 0) {
                 struct walk w = fresh(cl);
-                if (!attacked_by_list((black ? POSV->head[0] : POSV->head[1]), ADDR(to), &w)) {
+                if (!attacked_by_list(!black, POSV->head[!black], ADDR(to), &w)) {
                     /* 2103: the king can go there. */
                     uint16_t move = (uint16_t)((uint8_t)king << 8 | (uint8_t)to);
                     if (CELL(to).piece != 0)
@@ -145,7 +145,7 @@ static uint16_t capture_checker(int sq)
                 struct walk d = fresh((uint8_t)w.cx);
                 d.cx = w.cx;
                 d.di = w.di;
-                if (!attacked_by_list((black ? POSV->head[1] : POSV->head[0]), ADDR(sq), &d))
+                if (!attacked_by_list(black != 0, POSV->head[black != 0], ADDR(sq), &d))
                     return (uint16_t)((king << 8 | (uint8_t)sq) + 1);
             }
             return 0;
@@ -261,7 +261,7 @@ uint16_t check_reply(uint16_t entry)
     uint16_t king = PIECES(1)->at[15];
     if (!(STATE->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
-    POSV->king_at = (uint16_t)((int)king - BOARD_AT);
+    POSV->king_at = king;
     uint16_t cx = entry_info(entry);
     if (cx & 0x01)
         return king_escape();   /* a double check */

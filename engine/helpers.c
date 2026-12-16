@@ -60,9 +60,9 @@ uint16_t next_ply(uint16_t entry)
     GAME->ply = (uint16_t)(GAME->ply + 1);
     STATE->reversible = (uint8_t)(STATE->reversible + 1);
     uint16_t end = GAME->history_end;
-    if (hist16(end) & 0x1111)
+    if (HIST(end) & 0x1111)
         STATE->reversible = 0;
-    end = (uint16_t)(end + 2);
+    end = (uint16_t)(end + 1);
     GAME->history_end = end;
     return end;
 }
@@ -102,7 +102,7 @@ void search_start(void)
 {
     GAME->start_ply = (uint16_t)(GAME->ply);
     GAME->start_side = (uint8_t)(STATE->side);
-    set_hist16(0x7274, 0xFFFF);
-    GAME->history_end = 0x7276;
+    HIST(HISTORY_FIRST - 1) = 0xFFFF;   /* the start mark */
+    GAME->history_end = HISTORY_FIRST;
     copy_board(psion_o_start_position);
 }

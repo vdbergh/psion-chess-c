@@ -121,15 +121,14 @@ static void unmake_records(struct left *l)
     for (;;) {
         int sq = (int16_t)upop();       /* the square */
         uint16_t old = upop();          /* its old contents */
-        uint16_t addr = (uint16_t)(BOARD_AT + sq);
         set_cell(sq, old);
         struct pieces *p = SLOT_LIST(old);
         int n = SLOT_N(old);
         uint16_t list = PIECE_LIST(old);
         uint16_t was = p->at[n];        /* where the piece was */
-        p->at[n] = addr;
+        p->at[n] = (uint16_t)sq;
         bx = list;
-        if ((was >> 8) != (addr >> 8)) {
+        if ((was >> 8) != ((uint16_t)sq >> 8)) {
             /* A captured piece comes back (it was off the board, at
              * 5ABA): its handlers and its attacks. */
             p->eval[n] = piece_info(old, 0);
@@ -156,15 +155,13 @@ static void unmake_records(struct left *l)
                 p->eval[n] = piece_info(old, 0);
                 p->gen[n] = piece_info(old, 1);
                 p->flags[n] = pawn;
-                uint16_t at = (uint16_t)(list - 0x40);
-                uint16_t *end = POSV->head[0] == at ? &POSV->head[0]
-                               : POSV->head[1] == at ? &POSV->head[1] : 0;
-                if (end) {
+                int side = (old >> 15) & 1;
+                if (POSV->head[side] == n) {
                     int m = n;
                     do
                         m++;
                     while (m < 16 && p->flags[m] == pawn);
-                    *end = (uint16_t)(at + 2 * (m - n));
+                    POSV->head[side] = (int16_t)m;
                 }
                 bx = psion_attacks_add((uint8_t)sq, (uint8_t)(pawn >> 8));
             } else {
@@ -229,13 +226,13 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
     uint16_t king = PIECES(1)->at[15];
     if (!(piece & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
-    uint16_t d = (uint16_t)(to_at - king);
+    uint16_t d = (uint16_t)(to_sq - king);
     int8_t step = (int8_t)data8((uint16_t)(0x055C + d));
     if (step == 0)
         return not_legal(l, d);
-    if ((uint8_t)step != data8((uint16_t)(0x055C + (uint16_t)((BOARD_AT + checker) - king))))
+    if ((uint8_t)step != data8((uint16_t)(0x055C + (uint16_t)(checker - king))))
         return not_legal(l, d);
-    for (int sq = (int)king - BOARD_AT + step;; sq += step) {
+    for (int sq = (int16_t)king + step;; sq += step) {
         if (sq == to_sq)
             return play(entry, move, l);
         if (CELL(sq).piece != 0)
@@ -297,7 +294,7 @@ static uint16_t play(uint16_t entry, uint16_t move, struct left *l)
         upush((uint16_t)sq);
         struct pieces *p = SLOT_LIST(captured);
         int n = SLOT_N(captured);
-        p->at[n] = 0x5ABA;              /* off the board: the first guard */
+        p->at[n] = CAPTURED;            /* off the board: the first guard */
         p->eval[n] = 0x2989;
         p->gen[n] = 0x30DA;
         uint16_t e = PIECE_ENTRY(captured);
@@ -319,7 +316,6 @@ move_piece: {
         upush(f);
         struct pieces *p = SLOT_LIST(piece);
         int n = SLOT_N(piece);
-        uint16_t list = PIECE_LIST(piece);
         p->at[n] = (uint16_t)((p->at[n] & 0xFF00) | t);
         uint8_t c = (uint8_t)(piece | 0x04);
         if (psion_parity[c])
@@ -354,14 +350,13 @@ move_piece: {
             }
             /* 1D3F */
             uint8_t sq = (uint8_t)p->at[n];
-            uint16_t head = (uint16_t)(list - 0x40);    /* its evaluation word */
-            uint16_t *end = &POSV->head[0];
+            int side = 0;               /* by the promotion's rank */
             if (sq & 0x80) {
                 newcode ^= 0x84;
-                end = &POSV->head[1];
+                side = 1;
             }
-            if (head < *end)
-                *end = head;
+            if (n < POSV->head[side])
+                POSV->head[side] = (int16_t)n;
             set_piece(sq, newcode);
             add_balance(eval16((uint16_t)(data16(ne) + sq)));
             p->flags[n] = data16((uint16_t)(ne - 2));
@@ -423,13 +418,13 @@ king_line: {
 legal: {
         /* 1DE0: the move into the history (7264 + ply); a move back of
          * the side's move two plies before is looked at (1E68). */
-        uint16_t hist = (uint16_t)(GAME->history_end + PLY2);
-        set_hist16((uint16_t)(hist - 2), move);
+        int hist = GAME->history_end + PLY2 / 2;     /* the next ply's */
+        HIST(hist - 1) = move;
         uint16_t back = swap_bytes(move);
-        if (back == hist16((uint16_t)(hist - 6))) {
+        if (back == HIST(hist - 3)) {
             /* 1E68: unless a special move came in between, whether the
              * other side's move in between can be taken back (1A51). */
-            uint16_t between = hist16((uint16_t)(hist - 4));
+            uint16_t between = HIST(hist - 2);
             if (!(between & 0x1111)) {
                 STATE->side = (uint8_t)((uint8_t)~STATE->side);
                 int back_too = move_possible(swap_bytes(between));
@@ -451,7 +446,8 @@ king: {
         int black = kind & 0x80;
         l->bx = to_at;
         struct walk w = { 0 };
-        int attacked = attacked_by_list((black ? POSV->head[0] : POSV->head[1]), to_at, &w);
+        int other = black ? 0 : 1;
+        int attacked = attacked_by_list(other, POSV->head[other], (uint16_t)to_sq, &w);
         if (attacked)
             return take_back(entry, l);
         uint16_t v = black ? STATE->king_black : STATE->king_white;
@@ -464,7 +460,7 @@ king: {
         uint8_t c = 0x80 & CELL(to_sq).piece;
         l->bx = (uint16_t)((move & 0x08) ? to_at - 2 : to_at + 2);
         w = (struct walk){ 0 };
-        attacked = attacked_by_side(l->bx, c != 0, &w);
+        attacked = attacked_by_side((uint16_t)((move & 0x08) ? to_sq - 2 : to_sq + 2), c != 0, &w);
         if (attacked)
             return take_back(entry, l);
         piece_move = (uint16_t)(move + ((move & 0x08) ? 0x04FE : 0xF702));

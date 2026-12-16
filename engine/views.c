@@ -25,12 +25,12 @@ static const struct region {
     { (uint8_t *)psion_pieces, 0x6700, 0x67FF },    /* the piece lists */
     { (uint8_t *)&psion_search, 0x6FFE, 0x7161 },   /* struct search_vars */
     { (uint8_t *)&psion_game, 0x7256, 0x7269 },     /* struct game_vars */
-    R(history, 0x7272, 0x7AFF),     /* the history */
+    { (uint8_t *)psion_history, 0x7272, 0x7AFF },   /* the history */
     R(lists, 0x7B00, 0x9077),       /* the move lists */
     { (uint8_t *)psion_bounds, 0x704A, 0x7075 },    /* the bounds (over the set-up's
                                        counts in Lang's code: stored
                                        after them) */
-    R(book_path, 0x8878, 0x88B7),
+    { (uint8_t *)psion_book_path, 0x8878, 0x88B7 }, /* the book's path */
     { (uint8_t *)&psion_display, 0x0352, 0x0357 },  /* the display's state */
     { psion_text, 0x039B, 0x03DA },                 /* the text line */
     { (uint8_t *)psion_sorted, 0x03DC, 0x0407 },    /* the sub-search's sorted list */
@@ -54,9 +54,9 @@ OBJ(tables, 0xD00);
 struct pieces psion_pieces[2];
 struct search_vars psion_search;
 struct game_vars psion_game;
-OBJ(history, 0x88E);
+uint16_t psion_history[HISTORY_WORDS];
 OBJ(lists, 0x1578);
-OBJ(book_path, 0x40);
+uint16_t psion_book_path[BOOK_PATH_WORDS];
 uint16_t psion_bounds[22];
 struct display_vars psion_display;
 uint8_t psion_text[0x40];

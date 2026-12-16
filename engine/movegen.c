@@ -348,9 +348,8 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2)
     /* The side to move (bit 7 of 5A72: black), and its piece list. */
     int black = (STATE->side & 0x80) != 0;
     uint16_t dx = black ? 0x0020 : 0xFFE0;
-    /* The first slot in use (5A44, 5A46: the address of its square's
-     * word). */
-    int n = ((black ? POSV->first[1] : POSV->first[0]) - 0x40 - (black ? 0x6780 : 0x6700)) / 2;
+    /* The first slot in use (5A44, 5A46). */
+    int n = POSV->first[black];
     g.side = (uint8_t)dx;
     g.dh = (uint8_t)(dx >> 8);
 

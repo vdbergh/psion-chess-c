@@ -71,10 +71,9 @@ void evaluation(uint16_t entry, struct eval *e)
     SCRATCH->unused_0707 = 0;
     SCRATCH->mark = ENTRY(entry)->to & 0xEE;
     SCRATCH->marks = 0;
-    /* The pieces: white's from its head (5A48: the address of the
-     * slot's handler), then black's (5A4A). */
+    /* The pieces: white's from its head (5A48), then black's (5A4A). */
     int black = 0;
-    int n = (POSV->head[0] - 0x6700) / 2;
+    int n = POSV->head[0];
     for (;; n++) {
         if (n == 16) {
             /* The side's king is gone, and Lang's walk runs past its
@@ -88,7 +87,7 @@ void evaluation(uint16_t entry, struct eval *e)
             break;
         case 0x298C:
             black = 1;
-            n = (POSV->head[1] - 0x6780) / 2 - 1;
+            n = POSV->head[1] - 1;
             break;
         case 0x2E2E: scan_slider(e, n, 0, BISHOP); break;
         case 0x2E36: scan_slider(e, n, 0, QUEEN); break;

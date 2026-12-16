@@ -64,7 +64,7 @@ struct walk {
     uint16_t next, ax, cx, di;
     uint8_t cf, zf, sf, pf;
 };
-int attacked_by_list(uint16_t head, uint16_t target, struct walk *w); /* 1B69 */
+int attacked_by_list(int black, int n, uint16_t target, struct walk *w); /* 1B69 */
 int attacked_more(uint16_t target, struct walk *w);                   /* 1B6F */
 int attacked_by_side(uint16_t target, int white, struct walk *w);     /* 1B4B */
 int attacked_square(uint16_t sq, struct walk *w);                     /* 1B46 */

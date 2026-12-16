@@ -454,6 +454,55 @@ check, and are not in the source.
       - *kept on purpose:* the evaluation's tables by Lang's addresses
         (`eval8()`): his data (the kinds' rows at `073E`) holds their
         addresses as the tables' names.
+      - *the rest, planned (2026-12-16)*, now that the segment is gone
+        and the buffers' layout is free (the only constraint: the same
+        makes and `info` lines):
+        - **A. The history by index**: `GAME->history_end` and
+          `STATE->takeback_end` as word indices into the history (the
+          start mark at index 1, the first move at 2); a ply's offset
+          `PLY2 / 2` words; the repetition test's parity on indices
+          (only positions are compared, so the base does not matter);
+          the book's walk of its path (the history, then a region of
+          its own, chosen by the address, read by bytes) with two
+          cursors and words.
+          *Done* (2026-12-16): `HIST(i)`, `BOOK_PATH(j)` (the path's j
+          with the history's j + 1); the book's origin walk reads words
+          back to the start mark. (The path was never mixed with the
+          history: each walk stays in one; Lang's code used one byte
+          accessor for both.)
+        - **B. What the position stores**: a slot's square as the
+          square (-46h captured), the lists' first slots and heads
+          (`5A44..5A4B`) as slot numbers; make's BX (which the search
+          compares with the killer) still Lang's value, computed; the
+          attack test's walk by slot number, keeping where it stopped;
+          its reads past a list's end after a king is captured kept as
+          Lang's (an emulation of his layout there), checked on the
+          bot's crash session of 2026-12-13 besides the usual checks.
+          *Done* (2026-12-16): a slot keeps its square as Lang's board
+          address less `5B00` (`CAPTURED` = `FFBA` for his `5ABA`): the
+          low byte and all differences are his, and so is the page test
+          by which unmake knows a captured piece; the lists' first slots
+          and heads are slot numbers, and the attack test's walk starts
+          from Lang's address of the slot's square word (`SLOT_AT()`);
+          its reads past a list's end translate the word read as Lang's
+          code would take it (`at_word()`). The bot's crash session does
+          not reach a king capture in its replays, so that path is
+          equal by construction (the subtraction moved from the callers
+          into `at_word()`), not by a run.
+        - **C. The move lists by entry** (the largest: ~140 places):
+          `struct entry` arrays (the search's lists down from Lang's
+          `9074`, with `LIST_BASE` as indices; the user's list at
+          `7C32` with the hint; the list kept at `7C78` with its mark
+          at `7E74`), entry handles as `struct entry *` (the state's
+          entries then `&STATE->last`); first a survey of the places
+          that rely on buffers being next to each other (the copy of a
+          list's top to `7C7C`, the driver's copy back, the sorted
+          moves on top of a list). Optional: it is readability only.
+        - **D. The evaluation's tables**: kept by Lang's addresses (see
+          above).
+        Each checked by `make equiv` per sub-step, gcov on the changed
+        lines, `make validate` and `make integration` before a commit,
+        and the speed.
    5. **Endian-free**: the word/byte unions (`struct cell`,
       `struct att`, `5A4C`) become separate fields, the `#error` for
       big-endian hosts goes, and a big-endian CI job (s390x under

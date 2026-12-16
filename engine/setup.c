@@ -69,7 +69,7 @@ static uint8_t count_material(uint16_t *kinds)
         if (v & 0x80) {
             /* a minor piece: counted, its place kept (the board
              * address after it, as Lang's); 3 */
-            COUNTS->last_minor = (uint16_t)(BOARD_AT + sq);
+            COUNTS->last_minor = (uint16_t)sq;
             if (code & 0x80)
                 minors = (uint16_t)(minors + 0x0100);
             else

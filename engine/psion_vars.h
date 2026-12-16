@@ -55,7 +55,7 @@
  *
  * Any byte order (phase 8, step 5): a word Lang's code also reads as
  * two bytes is kept as its two bytes, low first (struct entry, struct
- * cell, struct att, and ml16(), hist16(), eval16() over the byte
+ * cell, struct att, and ml16(), eval16() over the byte
  * arrays); a word kept as a uint16_t is only read as that word. */
 /* Where Lang's address `a` of a structure lives: in the structures' own
  * objects (engine/views.c: one byte array per region, laid out as
@@ -63,7 +63,7 @@
  * is made by the compiler. */
 #define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
 extern uint8_t psion_o_board[], psion_o_tables[],
-    psion_o_history[], psion_o_lists[], psion_o_book_path[],
+    psion_o_lists[],
     psion_o_game_board[],
     psion_o_start_position[];
 #define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
@@ -90,7 +90,6 @@ extern struct game_vars psion_game;
     X((uint8_t *)&psion_state, 0x5A62, 0x5A62, 0x5A85) \
     X((uint8_t *)&psion_posv, 0x5A42, 0x5A42, 0x5A61) \
     X((uint8_t *)&psion_game, 0x7256, 0x7256, 0x7269) \
-    X(psion_o_history, 0x7272, 0x7272, 0x7AFF) \
     X(psion_o_game_board, 0x5A00, 0x5A00, 0x5A41) \
     X(psion_o_start_position, 0x7216, 0x7216, 0x7255)
 
@@ -310,27 +309,21 @@ static inline void set_eval16(uint16_t a, uint16_t v)
     set_eval8((uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
 
-/* The history (DS:7272..7AFF): the moves of the game and then of the
- * search, a word a ply from 7276 (7274: FFFFh, the start mark;
- * GAME->history_end the next ply's address). The book compares it with
- * its path, 1604h above (book.c). Addressed by Lang's addresses, through
- * a byte view, as the evaluation's tables. */
-#define HISTORY VIEW(uint8_t, 0x7272)
-static inline uint8_t *hist_at(uint16_t a)
+/* The history (Lang's 7272..7AFF): the moves of the game and then of the
+ * search, a word a ply, by index (Lang's address 7272 + 2 * the index):
+ * the start mark FFFFh at 1 (7274), the first move at 2 (7276);
+ * GAME->history_end is the next ply's index. The book compares it with
+ * its path (book.c). */
+#define HISTORY_WORDS 0x447
+#define HISTORY_FIRST 2                 /* the first move's index */
+extern uint16_t psion_history[HISTORY_WORDS];
+static inline uint16_t *hist_word(unsigned i)
 {
-    return HISTORY + (uint16_t)(a - 0x7272);
+    if (i >= HISTORY_WORDS)
+        psion_fault((uint16_t)(0x7272 + 2 * i), "past the history");
+    return &psion_history[i];
 }
-static inline uint8_t hist8(uint16_t a) { return *hist_at(a); }
-static inline uint16_t hist16(uint16_t a)
-{
-    return (uint16_t)(hist8(a) | hist8((uint16_t)(a + 1)) << 8);
-}
-static inline void set_hist8(uint16_t a, uint8_t v) { *hist_at(a) = v; }
-static inline void set_hist16(uint16_t a, uint16_t v)
-{
-    set_hist8(a, (uint8_t)v);
-    set_hist8((uint16_t)(a + 1), (uint8_t)(v >> 8));
-}
+#define HIST(i) (*hist_word(i))
 
 
 /* A word in a view (the segment is a byte array). */
@@ -340,9 +333,10 @@ static inline void set_hist16(uint16_t a, uint16_t v)
  * square as an int offset from a8 (the guards are at -46h..-1 and
  * 100h..145h), and these say where its data is: one object laid out as
  * Lang's memory from 5ABA to 60FF (the board, the sliders' and the
- * attack tables), and the piece lists. What the position stores is
- * still Lang's: a slot's square as its board address (SQUARE_OF), the
- * lists' first slots and heads as addresses of their words. */
+ * attack tables), and the piece lists. A slot keeps its square
+ * (SQUARE_OF; CAPTURED for a captured piece), as a uint16_t: Lang's
+ * board address less BOARD_AT, whose low byte is 0, so that the low byte
+ * and the differences are his. */
 
 /* The search board (5ABA..5C45): a word per square, the piece's code and
  * its slot's byte (the low byte of the slot's address: 00..1E white,
@@ -380,19 +374,31 @@ static inline void set_slot(int s, uint8_t v)
  * handler, the move generator's, the square's board address (5ABA, the
  * first guard, for a captured piece) and the flags. */
 #define PIECES(black) (&psion_pieces[(black) ? 1 : 0])
-#define SQUARE_OF(black, n) ((int)PIECES(black)->at[n] - BOARD_AT)
+#define SQUARE_OF(black, n) ((int)(int16_t)PIECES(black)->at[n])
+#define CAPTURED ((uint16_t)-GUARD)     /* a captured piece's square
+                                           (Lang's 5ABA, the first guard) */
 /* A slot's byte on the board, and back. */
 #define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
 #define SLOT_SIDE(b) ((b) >> 7)
 #define SLOT_NUM(b) (((b) >> 1) & 0x0F)
+/* Lang's address of a slot's square word (6740.., 67C0..): where the
+ * attack test's walk of a list stands (it can go past the list's end). */
+#define SLOT_AT(black, n) ((uint16_t)(((black) ? 0x67C0 : 0x6740) + 2 * (n)))
 /* A slot's square word by its address (6740..675F, 67C0..67DF), as
  * Lang's code walks the lists. A walk can run past a list's end when a
  * king has been captured (engine/evaluate.c), and reads on as Lang's. */
 static inline uint16_t at_word(uint16_t a)
 {
+    if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
+        return PIECES((a & 0x80) != 0)->at[(a >> 1) & 0x0F];
+    /* Past a list's end: another word, which Lang's code takes as a
+     * board address (BOARD_AT + the square). */
+    uint16_t w;
     if (IN(a, 0x6700, 0x67FE) && !(a & 1))
-        return ((const uint16_t *)psion_pieces)[(a - 0x6700) / 2];
-    return (uint16_t)(*psion_place(a) | *psion_place((uint16_t)(a + 1)) << 8);
+        w = ((const uint16_t *)psion_pieces)[(a - 0x6700) / 2];
+    else
+        w = (uint16_t)(*psion_place(a) | *psion_place((uint16_t)(a + 1)) << 8);
+    return (uint16_t)(w - BOARD_AT);
 }
 
 /* The attack counts (5E00 white, 5F80 black, + the attacked square): the
@@ -410,12 +416,13 @@ static inline uint16_t att_word(int black, int s)
 /* The position's variables (5A42..5A61). */
 struct __attribute__((may_alias)) pos_vars {
     uint16_t balance;       /* 5A42: material and position, 8000h biased */
-    uint16_t first[2];      /* 5A44 white, 5A46 black: the first slot in
-                               use (the address of its square's word;
-                               while the set-up fills the lists, the
-                               next slot's - 40h) */
-    uint16_t head[2];       /* 5A48, 5A4A: the first slot without the
-                               pawns (the address of its handler) */
+    int16_t first[2];       /* 5A44 white, 5A46 black: the first slot in
+                               use, by number (Lang's: the address of
+                               its square's word; while the set-up fills
+                               the lists, the next slot's - 40h) */
+    int16_t head[2];        /* 5A48, 5A4A: the first slot without the
+                               pawns, by number (Lang's: the address of
+                               its handler) */
     uint16_t king_at;       /* 5A4C: the king's square (escape.c; Lang's
                                board address, the same low byte) */
     uint8_t parity;         /* the repetition test's parity (repeat.c;
@@ -631,16 +638,19 @@ static inline uint16_t psion_ui16(uint16_t a)
 }
 
 
-/* The book's path (8878..88B7: its start mark FFFFh at 8878, then a move
- * per depth from 887A, the book stopping at ply 18h): in Lang's code the
- * memory of the deepest move lists, used by the book before the search;
- * in the UCI program an object of its own. */
-static inline uint8_t *book_path_at(uint16_t a)
+/* The book's path (Lang's 8878..88B7, in his code the memory of the
+ * deepest move lists): its start mark FFFFh at 0, then a move per depth
+ * from 1, the book stopping at ply 18h. Its index j goes with the
+ * history's j + 1 (1604h apart in Lang's memory). */
+#define BOOK_PATH_WORDS 0x20
+extern uint16_t psion_book_path[BOOK_PATH_WORDS];
+static inline uint16_t *path_word(unsigned j)
 {
-    if (!IN(a, 0x8878, 0x88B7))
-        psion_fault(a, "not an address of the book's path");
-    return PLACE(psion_o_book_path, 0x8878, a);
+    if (j >= BOOK_PATH_WORDS)
+        psion_fault((uint16_t)(0x8878 + 2 * j), "past the book's path");
+    return &psion_book_path[j];
 }
+#define BOOK_PATH(j) (*path_word(j))
 
 
 /* Any of the engine's structures by Lang's address (psion_place()), for

@@ -185,14 +185,15 @@ static void work_list(struct eval *e)
 
 /* --- 1. King safety ----------------------------------------------- */
 
-/* Whether a piece of the list at head (its head, 5A48 or 5A4A) attacks
- * the square sq: 1B69. Returns 1 and the attacker's slot (low byte). */
-static int attacked_by(uint16_t head, int sq, uint8_t *slot)
+/* Whether a piece of a side's list (from its head, 5A48 or 5A4A)
+ * attacks the square sq: 1B69. Returns 1 and the attacker's slot (low
+ * byte). */
+static int attacked_by(int black, int sq, uint8_t *slot)
 {
     struct walk w;
     w.cx = 0;
     w.di = 0;
-    int found = attacked_by_list(head, (uint16_t)(BOARD_AT + sq), &w);
+    int found = attacked_by_list(black, POSV->head[black], (uint16_t)sq, &w);
     if (found)
         *slot = w.slot;
     return found;
@@ -230,7 +231,7 @@ static uint16_t king_safety(uint16_t score)
         return score;
     }
     uint8_t slot = 0;           /* a direct attack: there is an attacker */
-    attacked_by((white_to_move ? POSV->head[0] : POSV->head[1]), king, &slot);
+    attacked_by(white_to_move ? 0 : 1, king, &slot);
     SCRATCH->mark = slot;
     SCRATCH->marks = 0x80;
     return score;
@@ -267,11 +268,11 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
              * side's list on the board (its square word & 11h is 0: a
              * captured piece's is 5ABA), with a value, and below 10h? */
             const struct pieces *list = PIECES(black);
-            int n = SLOT_NUM(POSV->first[black]);
+            int n = POSV->first[black];
             uint8_t v;
             for (;; n++) {
                 if (n > 15)
-                    psion_fault(POSV->first[black], "evaluation: past the piece list");
+                    psion_fault(SLOT_AT(black, n), "evaluation: past the piece list");
                 if (list->at[n] & 0x11)
                     continue;
                 v = (uint8_t)list->flags[n];
@@ -291,7 +292,7 @@ static uint16_t seventh_rank(uint16_t score, uint8_t mask,
                         uint16_t pawn = cell_word(behind);
                         set_cell(behind, 0);
                         uint8_t slot_found;
-                        int attacked = attacked_by(POSV->head[black], sq, &slot_found);
+                        int attacked = attacked_by(black, sq, &slot_found);
                         set_cell(behind, pawn);
                         if (!attacked)
                             score = (uint16_t)(score + sgn * 0x20);
@@ -501,9 +502,9 @@ static uint16_t take_rays(int black, int sq)
 static uint16_t exchanges(uint16_t score, int black)
 {
     const struct pieces *list = PIECES(black);
-    for (int n = SLOT_NUM(POSV->first[black]);; n++) {
+    for (int n = POSV->first[black];; n++) {
         if (n > 15)
-            psion_fault(POSV->first[black], "evaluation: past the piece list");
+            psion_fault(SLOT_AT(black, n), "evaluation: past the piece list");
         int sq = SQUARE_OF(black, n);
         uint16_t att = take_rays(!black, sq);
         att = (uint16_t)(att + att_word(!black, sq));

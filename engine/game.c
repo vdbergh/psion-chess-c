@@ -111,11 +111,11 @@ static int key_at_once(uint8_t k)
         if (searching) {
             uint16_t at = GAME->history_end;
             if (!(searching & 0x80))
-                at = (uint16_t)(at - 2);
-            set_hist16(at, 0);
+                at = (uint16_t)(at - 1);
+            HIST(at) = 0;
         }
         if (GAME->start_ply != 0)
-            set_hist16(0x7276, 0);
+            HIST(HISTORY_FIRST) = 0;
         VARS->replay = 0;
         DISPLAY->redraw = 1;
         return 1;
@@ -422,7 +422,7 @@ static enum label setup_done(void)
     gives_check(0x5A6E);
     if (STATE->last.flags & 0x80)
         return illegal_position();      /* the side not to move in check */
-    set_hist16(0x7276, 0);
+    HIST(HISTORY_FIRST) = 0;
     no_last_move();
     STATE->side = (uint8_t)(~STATE->side);
     gives_check(0x5A6E);
@@ -437,7 +437,9 @@ static void replayed(uint16_t entry)
 {
     uint8_t how = COUNTS->style;
     if (how == 0 || how == 2) {
-        uint16_t move = hist16(entry);
+        uint16_t move = entry_move(entry);  /* Lang's code reads it
+                                               through the history's
+                                               address register: 5A80 */
         record_move(entry, move);
     }
 }
@@ -446,15 +448,15 @@ static void replayed(uint16_t entry)
  * (7216) up to the move before the last. */
 static enum label take_back(void)
 {
-    uint16_t last = (uint16_t)(GAME->history_end - 2);
-    if ((uint16_t)(hist16(last) + 1) == 0)
+    uint16_t last = (uint16_t)(GAME->history_end - 1);
+    if ((uint16_t)(HIST(last) + 1) == 0)
         return E_25D4;                  /* 278A: no move to take back */
     GAME->shown = 2;
     STATE->takeback_end = last;
     COUNTS->style = 1;                  /* the replay's kind */
     STATE->mode = 0;
-    GAME->history_end = 0x7276;
-    uint16_t moves = (uint16_t)(0x7276 - last);
+    GAME->history_end = HISTORY_FIRST;
+    int moves = last != HISTORY_FIRST;  /* moves to play again */
     for (int k = 0; k < 0x40; k++)
         GAME_BOARD(k) = psion_o_start_position[k];
     GAME->ply = (uint16_t)(GAME->start_ply);
@@ -472,7 +474,7 @@ static enum label take_back(void)
             /* 280C: the next move of the game, in the game loop's entry
              * (5A80). */
             VARS->clock_on = 0;
-            uint16_t move = (uint16_t)(hist16(GAME->history_end) & 0xFFEF);
+            uint16_t move = (uint16_t)(HIST(GAME->history_end) & 0xFFEF);
             stack_reset();
             if (!COUNTS->style)
                 psion_fault(0x281B, "replay with the keyboard not supported");
@@ -481,7 +483,7 @@ static enum label take_back(void)
             uint16_t tried;
             make_move(0x5A80, move, &tried);
             gives_check(0x5A80);
-            int last_one = (uint16_t)(GAME->history_end + 2 - STATE->takeback_end) == 0;
+            int last_one = GAME->history_end + 1 == STATE->takeback_end;
             next_ply(0x5A80);
             replayed(0x5A80);
             if (last_one)
@@ -636,7 +638,7 @@ L244D:
             set_ml16((uint16_t)(0x7C7C + k), ml16((uint16_t)(si - 0x1FC + k)));
         uint16_t tried;
         make_move(si, ml16(si), &tried);
-        set_hist16(next_ply(si), 0);
+        HIST(next_ply(si)) = 0;
         record_move(si, ml16(si));
     }
     goto L241D;
@@ -676,7 +678,7 @@ L24AD:
         uint16_t list = gen_moves_except(0, 0);
         LIST_BASE(2) = 0x9074;
         uint16_t end = GAME->history_end;
-        uint16_t kept = hist16(end);
+        uint16_t kept = HIST(end);
         /* 0D8C: the root moves scored (0D92, with 1633 for the root's
          * ply). */
         PLY_ROUTINE(2) = 0x1633;
@@ -685,7 +687,7 @@ L24AD:
             psion_fault(0x24CF, "the root list returned elsewhere");
         set_search_time(0);
         VARS->clock_on = 1;
-        set_hist16(end, kept);
+        HIST(end) = kept;
         if (best == 0)
             goto L248E;
         uint16_t hint = LINE(2)[1];
@@ -735,7 +737,7 @@ L2606:
         move_typed();
         struct eval ev;
         evaluation(si, &ev);
-        set_hist16(next_ply(si), 0);
+        HIST(next_ply(si)) = 0;
         record_move(si, ml16(si));
     }
     goto L240B;
