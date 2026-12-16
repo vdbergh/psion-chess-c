@@ -5,14 +5,14 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The tables are indexed by the square's address in the word board at
- * 5B00 (0x88, two bytes a square: 16 words a rank); a white entry at
+ * The tables are indexed by the square (the low byte of its address in
+ * the word board at 5B00: 0x88, two bytes a square, 16 words a rank); a white entry at
  * T+n has its black counterpart, negated, at T+F0h-n's rank. The style
  * (7054: 0, 1 when white is ahead, FFh when black is) shifts some values
  * towards the side ahead.
  *
- *   361C  3621 with the style 0 (for the game loop, with Lang's
- *         registers)
+ *   361C  3621 with the style 0, for the game loop
+ *         (piece_values_plain())
  *   3621  the piece values at 6100 (the words from 082E, each by rows of
  *         eight squares: 3648), then 5A62, 5A64 and the tables at 6200
  *         and 62E0 cleared

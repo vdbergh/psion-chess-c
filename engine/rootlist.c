@@ -19,8 +19,7 @@
  *   1213  1166 and 1192 (from where 1166 ended), then a correction of
  *         the balance at 5A42
  *
- * Only the search and its driver call these, and they read none of the
- * registers Lang's code leaves (AX = 2 after 1213, which they set).
+ * Only the search and its driver call these.
  */
 #include "psion_engine.h"
 #include "handwritten.h"

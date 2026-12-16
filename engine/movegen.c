@@ -7,12 +7,11 @@
  * It fills the current ply's move list with the moves of the side to
  * move, as described in docs/porting/stack.md (pattern 1):
  *
- * - The list is an array of 4-byte entries {move, info} in the data
- *   segment. It is filled downwards from the ply's base (the word at
- *   7076 + ply) and ends with {0, 0}. Where it ends becomes the next
+ * - The list is an array of 4-byte entries {move, info} (the move
+ *   lists, psion_vars.h). It is filled downwards from the ply's base
+ *   (LIST_BASE) and ends with {0, 0}. Where it ends becomes the next
  *   ply's base. Lang's code points SP at the list and pushes the
- *   entries. Here `list` plays the role of SP, and writes the same words
- *   to the same places.
+ *   entries; here `list` plays the role of SP.
  * - A move is from-square << 8 | to-square (the low bytes of the
  *   squares' addresses on the board at 5B00). The to-square is odd for a
  *   capture. The from-square is changed for special moves (a double step
@@ -21,12 +20,11 @@
  *   the handler in each slot's move-generation word (pattern 2). The
  *   king's handler comes last and ends the list (or, if the king has
  *   been captured in the search, the end of the table).
- * - Two moves can be left out: BP and the word at 6FC (the entry at
- *   30B4, for the moves the search has already tried).
+ * - Two moves can be left out (gen_moves_except(); Lang's BP and the
+ *   word at 6FC: the moves the search has already tried).
  *
- * The memory reads and writes, and the registers at the end, are those
- * of Lang's code, including what it leaves in BX and DH and the return
- * addresses its helpers' calls leave in the list. (Checked call by call
+ * The memory it leaves is that of Lang's code, including the return
+ * addresses his helpers' calls leave in the list. (Checked call by call
  * against the lifted code until phase 8.)
  */
 #include "psion_engine.h"

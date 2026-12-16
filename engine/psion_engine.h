@@ -132,8 +132,9 @@ void psion_host_message(uint8_t m);
  * psion_game_start(). */
 void psion_engine_load(const uint8_t *image);
 
-/* The engine hit something the model does not handle (a division
- * fault, an unknown address). Does not return. */
+/* The engine cannot go on: Lang's code would go astray here (a list or
+ * an address outside its data, a case it does not handle). Does not
+ * return. */
 __attribute__((noreturn)) void psion_fault(uint16_t ip, const char *what);
 
 /* The engine met a case that Lang's code does not handle, and went on in

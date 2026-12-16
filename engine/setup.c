@@ -28,9 +28,7 @@
  * a queen), 714A (the phase, 0..4) and the phase's bits in 5A72 (40h,
  * 20h, and the low bits).
  *
- * Only the search's driver (0FFD) calls 3679, and it reads none of the
- * registers 3679 leaves (but SP and DF, which it keeps): it is checked
- * at each call on memory (tools/lift.py, HANDWRITTEN).
+ * Only the search's driver (0FFD) calls 3679 (setup_evaluation()).
  */
 #include "psion_engine.h"
 #include "handwritten.h"

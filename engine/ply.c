@@ -12,15 +12,13 @@
  *         5A94 (the routine of each ply, see docs/porting/stack.md), from the
  *         iteration's step (5A67) and the table at 0416 (plain C: only
  *         the driver calls it)
- *   1A51  whether the move in DX (DH from, DL to: the low bytes of their
- *         addresses in the word board at 5B00, with the bits 11h for the
- *         special moves) can be played in the position: DX kept and ZF
- *         clear if so, DX = 0 and ZF set if not. For the killers and the
- *         moves of the last line.
+ *   1A51  move_possible(): whether the move (from-square high, to-square
+ *         low: the squares' bytes, with the bits 11h for the special
+ *         moves) can be played in the position. For the killers and the
+ *         move back (engine/makemove.c).
  *
- * The string instructions follow the direction flag, as in Lang's code.
- * The memory, the registers and the flags at the return are those of
- * Lang's code. (Checked call by call against the lifted code until phase 8.)
+ * Readable C with the effects on memory of Lang's code. (Checked call by
+ * call against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
 #include "handwritten.h"

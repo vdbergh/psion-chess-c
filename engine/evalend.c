@@ -26,10 +26,8 @@
  *    written into its move-list entry.
  *
  * Readable C: the sections pass the score and their results as values.
- * The memory, and the registers the search reads (BP, DI, CX, SI, BX,
- * DX: see score()), are those of Lang's code; the check of each call
- * compares those (the evaluation's entry, 2974, names them in
- * tools/lift.py).
+ * The memory, and the results (struct eval, named after the registers
+ * Lang's code leaves them in: see score()), are those of Lang's code.
  */
 #include "psion_engine.h"
 #include "handwritten.h"

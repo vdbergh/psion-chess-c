@@ -18,8 +18,9 @@
  *   0010h  a move to be played more often
  *
  * The walk follows the moves of the game: an entry's move found among
- * the game's moves (7276 on, any order: transpositions count) is
- * followed down (its path kept at 887A, by depth), until the depth is
+ * the game's moves (the history from its first move on, any order:
+ * transpositions count) is followed down (its path kept by depth,
+ * BOOK_PATH; Lang's 887A), until the depth is
  * the game's ply. The entries there are the candidates. A candidate is
  * passed over unless the game reached the position as the book's path
  * (887A) did (same_path()). Otherwise its move, if it is in the list of
@@ -83,7 +84,7 @@ static int same_path(void)
 
 /* 4313..4370: the candidate at `entry`: its move put last in the list of
  * legal moves (if there), and the choice. `played`: AL as Lang's code
- * leaves it (0 or FFh, from same_origins()). */
+ * leaves it (0 or FFh, from same_path()). */
 static void candidate(uint16_t entry, uint8_t played)
 {
     uint16_t book = data16(entry);

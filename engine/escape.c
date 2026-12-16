@@ -51,8 +51,8 @@ static uint16_t line_of(int from, int to)
     return (uint16_t)(0x055C + (uint16_t)(from - to));
 }
 
-/* A walk of the attack test from scratch (its inputs CX and DI only
- * shape what it leaves in registers). */
+/* A walk of the attack test from scratch, with Lang's CL (1B4B ors the
+ * attack count into it). */
 static struct walk fresh(uint8_t cl)
 {
     struct walk w;

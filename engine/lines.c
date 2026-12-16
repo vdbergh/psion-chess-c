@@ -15,12 +15,11 @@
  *         of its line, followed by the next ply's line (but at the ply
  *         10h)
  *   15FF  the same, with the move alone as the line
- *   163A  1B1D (does the move at SI give check), then DX = the bound at
- *         704A+[7076] (the ply's), AX = [7076]+1; a per-ply routine of
- *         the even steps (not used by the UCI program's levels)
+ *   163A  1B1D (does the move give check), then the ply's bound: a
+ *         per-ply routine of the even steps, which the UCI program's
+ *         levels do not use (not here)
  *
- * Only the search calls 15CE and 15FF (it reads none of the registers
- * they leave: they keep AX and SI).
+ * Only the search calls 15CE and 15FF (store_line(), store_move()).
  */
 #include "psion_engine.h"
 #include "handwritten.h"

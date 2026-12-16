@@ -1,5 +1,7 @@
-/* The engine's structures in their own objects, out of the data segment
- * (engine/psion_vars.h, docs/porting/data.md).
+/* The engine's data objects, filled from the image of Psion's data
+ * segment (psion_engine_load()), the bytes of Psion's interface the game
+ * loop reads, and the table that maps Lang's addresses to the objects
+ * (psion_place(), engine/psion_vars.h; docs/porting/data.md).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -9,9 +11,8 @@
 #include "psion_vars.h"
 #include <string.h>
 
-/* The structures' own memory (docs/porting/data.md, "Order of work", step 4): in
- * the UCI program, the regions below live in these objects, laid out as
- * in Lang's segment (psion_place(), engine/psion_vars.h). */
+/* The regions of Lang's data segment that are loaded from the image,
+ * and the objects they go to. */
 static const struct region {
     uint8_t *obj;
     uint16_t lo, hi;

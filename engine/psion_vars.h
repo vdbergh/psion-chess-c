@@ -28,10 +28,10 @@
  * two bytes is kept as its two bytes, low first (struct entry, struct
  * cell, struct att, and ml16(), eval16() over the byte
  * arrays); a word kept as a uint16_t is only read as that word. */
-/* Where Lang's address `a` of a structure lives: in the structures' own
- * objects (engine/views.c: one byte array per region, laid out as
- * Lang's). Anything else is a fault. With a constant address the choice
- * is made by the compiler. */
+/* Where Lang's address `a` lives, for the data still reached by his
+ * addresses: in the object of its region (engine/views.c), laid out as
+ * his. Anything else is a fault. With a constant address the choice is
+ * made by the compiler. */
 #define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
 extern uint8_t psion_o_board[], psion_o_tables[],
     psion_o_lists[], psion_user_lists[],
@@ -260,10 +260,9 @@ VIEW_CHECK(struct counts, kinds, 0x7059, 0x7050);
  * at 6200, the kings' at 6600); 6800..6DFF bytes by rank and file
  * (6800, 6900), by a byte of eight files' bits (6A00..6CFF) and whether
  * a byte is a square (6D00). The engine addresses them as Lang does, by
- * his addresses (a table's base and a square's offset); these are their
- * accesses, through a byte view, so that the tables can leave the
- * segment by changing EVAL_TABLES alone. (6700..67FF, the piece lists,
- * are the position's.) */
+ * his addresses (a table's base and a square's offset: his data names
+ * the tables so), a byte at a time. (6700..67FF, the piece lists, are
+ * the position's.) */
 #define EVAL_TABLES VIEW(uint8_t, 0x6100)
 static inline uint8_t *eval_at(uint16_t a)
 {
@@ -343,8 +342,8 @@ static inline void set_slot(int s, uint8_t v)
 
 /* The piece lists (6700 white, 6780 black): 16 slots a side, the king's
  * the last. A slot's four words are 20h bytes apart: the evaluation's
- * handler, the move generator's, the square's board address (5ABA, the
- * first guard, for a captured piece) and the flags. */
+ * handler, the move generator's, the square (SQUARE_OF(); CAPTURED for
+ * a captured piece: Lang's 5ABA, the first guard) and the flags. */
 #define PIECES(black) (&psion_pieces[(black) ? 1 : 0])
 #define SQUARE_OF(black, n) ((int)(int16_t)PIECES(black)->at[n])
 #define CAPTURED ((uint16_t)-GUARD)     /* a captured piece's square

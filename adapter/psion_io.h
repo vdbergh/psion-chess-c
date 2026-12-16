@@ -15,7 +15,7 @@ struct psion_io_events {
     /* A keyboard poll by the search (0632): return a key to give the
      * engine, or 0. */
     int (*poll)(unsigned long poll, void *ctx);
-    /* A make (1C5C), with the move in DX. */
+    /* A make (1C5C), with the move. */
     void (*make)(uint16_t move, void *ctx);
     /* A move recorded in the game (0C26): the user's or Psion's. */
     void (*move)(uint16_t move, void *ctx);

@@ -5,23 +5,23 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * Make (1C5C) takes the move in DX (DH from, DL to: the low bytes of the
- * squares' addresses in the word board at 5B00, with the bits 11h for
- * the special moves) and its entry in the move list at SI. For each
+ * Make (1C5C, make_move()) takes the move (from-square high, to-square
+ * low: the squares' bytes, with the bits 11h for the special moves; in
+ * Lang's code DX) and its entry in the move list (SI). For each
  * square it changes it keeps the old contents in an undo stack (Lang
  * kept them on the machine stack, below the caller's SP: docs/porting/stack.md,
  * pattern 3), and it keeps the piece lists (6740, the pieces' squares;
  * 6700/6720, their evaluation and move-generation handlers), the attack
  * tables (1F16, 1F4A), the balance (5A42, from the tables at 0744) and
- * the move history (7264+7076). BP at the end: 0 if the move is illegal
- * (then it is taken back, or was not made), else 2, or the result of
- * 1A51 for a move that repeats the one two plies before.
+ * the move history. Its result (Lang's BP): 0 if the move is illegal
+ * (then it is taken back, or was not made), else 2, or FF02h/0002h for a
+ * move back (the side's move two plies before taken back), by 1A51.
  *
  * Before making it, when the side to move is in check (5A71), the move
- * must answer the check (1C22..1C5B, 1BEE..1C21): if not, BP = 0 and an
- * ordinary return.
+ * must answer the check (1C22..1C5B, 1BEE..1C21): if not, the result is
+ * 0.
  *
- * Unmake (1FB8) takes the last make's records off the undo stack, back to
+ * Unmake (1FB8, unmake_move()) takes the last make's records off the undo stack, back to
  * the saved balance, restoring the squares, the piece lists and the
  * attack tables. Make goes on into it (1FBC) to take back an illegal
  * move.

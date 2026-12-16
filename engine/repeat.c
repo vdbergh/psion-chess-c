@@ -27,8 +27,8 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-/* --- Readable C, for the hand-written search (the same effects on
- *     memory; no registers or flags). --- */
+/* --- Readable C, for the search and the game loop (the same effects
+ *     on memory). --- */
 
 /* The test of 41C0: back from the move before *pos in the history of
  * moves (a word each, from-square high, to-square low), up to the last

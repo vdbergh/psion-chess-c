@@ -13,7 +13,7 @@
  *         first, then by kind (3483); the attack tables (5C80..607F) and
  *         the pawns' file masks (5A52..5A61) built anew, the material
  *         (5A42); the lists' ends in 5A44/5A46 (and, without the pawns,
- *         5A48/5A4A)
+ *         5A48/5A4A), here slot numbers
  *
  * A position that cannot be set up (not one king of each colour, more
  * than 16 pieces of a colour, a piece where it has no value, such as a

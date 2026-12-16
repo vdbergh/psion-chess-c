@@ -5,9 +5,10 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The squares are addresses in the word board at 5B00 (see
- * engine/tables.c); `side` is 00h for white and E0h for black, xored
- * into a white square's low byte to get black's.
+ * The squares are Lang's square bytes (psion_vars.h: in his code their
+ * addresses in the word board at 5B00), and the tables are reached at
+ * their base + the square (see engine/tables.c); `side` is 00h for white
+ * and E0h for black, xored into a white square to get black's.
  *
  *   3AC8  the white king castled (or moved: bit 2 of its code; the king
  *         at `king`, bit 3 its wing): its shelter (3B94 or 3B8B), then

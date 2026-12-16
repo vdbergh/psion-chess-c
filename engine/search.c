@@ -188,9 +188,7 @@ static void xchg(uint16_t *a, uint16_t *b)
     *b = t;
 }
 
-/* The keyboard poll of the search (0632, engine/game.c), with Lang's
- * registers in r as they were there (SI the move's entry, SP), for the
- * adapter's poll. */
+/* The keyboard poll of the search (0632, engine/game.c: MOVE-NOW). */
 #define KEYBOARD(at) search_keyboard()
 
 /* The frames of the search (docs/porting/stack.md, pattern 4; Lang kept them on
