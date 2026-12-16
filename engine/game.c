@@ -35,7 +35,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define RB(a) psion_rb((uint16_t)(a))
+#define RB(a) psion_ui8((uint16_t)(a))
 
 /* Psion's keys, as its keyboard routine gives them (5B2C: letters in
  * upper case). */
@@ -528,7 +528,7 @@ static int dispatch(uint16_t at, uint8_t key)
         if (!k)
             return loop(E_2594);
         if (key == k)
-            return loop(handler(psion_rw((uint16_t)(at + 1)), key));
+            return loop(handler(psion_ui16((uint16_t)(at + 1)), key));
     }
 }
 

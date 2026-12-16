@@ -2,8 +2,6 @@
  * Written for this project; contains nothing from Psion Chess. */
 #include "machine.h"
 
-uint8_t psion_mem[65536] __attribute__((aligned(16)));
-uint8_t psion_moved[65536];
 unsigned long long psion_board_zeros;
 
 #define P2(n) n, n ^ 1, n ^ 1, n

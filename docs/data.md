@@ -43,7 +43,9 @@ bytes of the segment be read or written, from 1,121 call sites.
   written;
 - `flows LO..HI`: which function's writes are read by which.
 
-`make datamap` writes the report to `build-datamap/report.txt`.
+`make datamap` wrote the report to `build-datamap/report.txt` (the map
+and its tracer were retired in phase 8, step 6, with the segment:
+`tools/datamap.py` stays as their record).
 
 Of the 17,137 bytes:
 - 8,468 are only read, never written while Psion runs: constants;

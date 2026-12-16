@@ -1,4 +1,4 @@
-/* The engine's memory as Psion's start-up leaves it, from the data the
+/* The image of Psion's data segment as its start-up leaves it, from the data the
  * port carries (engine/data.c, adapter/psion_data.c, generated from
  * Psion's files by tools/gendata.py). Written for this project. */
 #include <string.h>
@@ -6,16 +6,18 @@
 #include "psion_data.h"
 #include "psionmem.h"
 
+uint8_t psion_image[65536];
+
 void psion_load_memory(void)
 {
-    memset(psion_mem, 0, sizeof psion_mem);
+    memset(psion_image, 0, sizeof psion_image);
     /* Chess2.ovl's data segment: Psion's part, then the engine's. */
     for (const struct psion_data_run *r = psion_ui_runs; r->size; r++)
-        memcpy(psion_mem + r->offset, r->bytes, r->size);
-    memcpy(psion_mem + psion_engine_data_offset, psion_engine_data,
+        memcpy(psion_image + r->offset, r->bytes, r->size);
+    memcpy(psion_image + psion_engine_data_offset, psion_engine_data,
            psion_engine_data_size);
     /* The block of Chess7.ovl, which Psion's start-up copies to 4038. */
-    memcpy(psion_mem + psion_chess7_dest, psion_chess7_block,
+    memcpy(psion_image + psion_chess7_dest, psion_chess7_block,
            psion_chess7_size);
     /* Psion's start-up code also puts its key letters (from that block)
      * into the engine's tables: the key table at 0682 (3-byte entries,
@@ -38,5 +40,5 @@ void psion_load_memory(void)
         {0x06E2, 34}, {0x06E3, 35},
     };
     for (size_t i = 0; i < sizeof letters / sizeof letters[0]; i++)
-        psion_mem[letters[i][0]] = psion_chess7_block[letters[i][1]];
+        psion_image[letters[i][0]] = psion_chess7_block[letters[i][1]];
 }

@@ -42,7 +42,7 @@ int psion_io_start(const struct psion_io_events *events)
     if (events)
         ev = *events;
     psion_load_memory();
-    psion_views_load();
+    psion_engine_load(psion_image);
     host_poll_hook = poll_hook;
     host_make_hook = make_hook;
     host_move_hook = move_hook;
@@ -62,14 +62,14 @@ const char *psion_io_message(int index)
     static char buf[64];
     unsigned a = 0x4038 + 43;
     for (int i = 0; i < index; i++) {
-        a += 1 + psion_mem[a];
+        a += 1 + psion_image[a];
         if (a >= 0x4038 + 0x796)
             return "";
     }
-    unsigned n = psion_mem[a];
+    unsigned n = psion_image[a];
     if (n >= sizeof buf)
         n = sizeof buf - 1;
-    memcpy(buf, psion_mem + a + 1, n);
+    memcpy(buf, psion_image + a + 1, n);
     buf[n] = 0;
     while (n > 0 && buf[n - 1] == ' ')
         buf[--n] = 0;

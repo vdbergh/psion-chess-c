@@ -36,7 +36,6 @@
 #include "nodes.h"
 #include "psion_io.h"
 #include "psionmem.h"
-#include "tracer.h"
 #include "uci.h"
 
 unsigned int GetTicks() {
@@ -125,9 +124,6 @@ namespace psion {
     static void quit_now(int code) {
         fflush(stdout);
         fflush(stderr);
-#ifdef PSION_ACCESS_SITES
-        psion_tracer_dump();
-#endif
         _exit(code);
     }
 

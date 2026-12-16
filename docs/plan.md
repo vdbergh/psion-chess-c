@@ -514,6 +514,20 @@ check, and are not in the source.
       move lists, the history, the evaluation's tables, the game's
       board and start position).
 
+      *The segment gone: done* (2026-12-16). The adapter builds the image
+      of Psion's data segment (`psion_image`, `adapter/psionmem.c`) and
+      gives it to the engine once (`psion_engine_load()`), which copies
+      its regions into its objects and the bytes of Psion's interface it
+      reads (the set-up and promotion letters, the key tables, the key
+      letters: `psion_ui8()`) into arrays of its own. `psion_mem`, its
+      accessors (`psion_rb()` ...), the fault net for the regions' old
+      places (`psion_moved`) and the map's tracer (`make datamap`,
+      `adapter/tracer.c`: it traced the accessors' calls) are gone;
+      `machine/` keeps the parity table and the count of the writes of
+      0 to the board (the node count). Lang's addresses remain as the
+      numbering of the regions the code still reaches by them
+      (`psion_place()`), at no cost.
+
    Each step is checked by `make equiv` (identical makes and lines),
    `make validate` and `make integration`, and the speed is measured
    before and after.

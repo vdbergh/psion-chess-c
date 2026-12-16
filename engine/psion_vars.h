@@ -1,7 +1,7 @@
-/* Psion's variables in its data segment, by name, for the engine code
- * written as readable C. The engine still keeps its state in the 64 KB
- * data segment (psion_mem): these give its addresses names and the
- * accesses a type. The names grow as the code is made readable.
+/* The engine's data, by name: Psion's variables, once in its 64 KB data
+ * segment, as C objects. Where the code still reaches data by Lang's
+ * addresses (the move lists, the history, the evaluation's tables, the
+ * board), psion_place() and the helpers below say where it lives.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -51,8 +51,7 @@
 /* The engine's data in C objects (docs/data.md): structures with named
  * fields, and byte arrays for the regions still reached by Lang's
  * addresses (the move lists, the history, the evaluation's tables, the
- * board). The map's tracer sees only the accesses through the accessors
- * (psion_rb() and the like).
+ * board).
  *
  * Any byte order (phase 8, step 5): a word Lang's code also reads as
  * two bytes is kept as its two bytes, low first (struct entry, struct
@@ -97,10 +96,10 @@ extern struct game_vars psion_game;
 
 /* For an address not known when compiling: its region's number (1 on, in
  * the order above; 0 for none) and each region's object minus its base,
- * set up by psion_views_load() (engine/views.c). */
+ * set up by psion_engine_load() (engine/views.c). */
 extern uint8_t psion_region_of[65536];
 extern intptr_t psion_region_delta[];
-void psion_place_fault(uint16_t a);
+__attribute__((noreturn)) void psion_place_fault(uint16_t a);
 
 static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
 {
@@ -110,7 +109,6 @@ static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
         PSION_REGIONS(X)
 #undef X
         psion_place_fault(a);
-        return psion_mem + a;
     }
     uint8_t k = psion_region_of[a];
     if (__builtin_expect(k == 0, 0))
@@ -611,9 +609,8 @@ extern uint16_t psion_bounds[22];
 
 /* Lang's constant data: the tables and the book (DS:0360..263F, from
  * Chess2.ovl: engine/data.c), read from there rather than from the data
- * segment (where the start-up image still has them). Only for the parts
- * the engine never writes (docs/data.md). The map's tracer does not see
- * these reads. */
+ * segment's image. Only for the parts the engine never writes
+ * (docs/data.md). */
 #define LANG_DATA_OFFSET 0x0360
 static inline uint8_t data8(uint16_t a)
 {
@@ -624,10 +621,14 @@ static inline uint16_t data16(uint16_t a)
     return (uint16_t)(data8(a) | data8((uint16_t)(a + 1)) << 8);
 }
 
-static inline uint8_t get8(uint16_t a) { return psion_rb(a); }
-static inline uint16_t get16(uint16_t a) { return psion_rw(a); }
-static inline void set8(uint16_t a, uint8_t v) { psion_wb(a, v); }
-static inline void set16(uint16_t a, uint16_t v) { psion_ww(a, v); }
+/* The bytes of Psion's interface the game loop reads, by their address
+ * in its data segment: the set-up and promotion letters (0358..036F),
+ * the key tables (0682..06EF) and the key letters (4038..405F). */
+uint8_t psion_ui8(uint16_t a);
+static inline uint16_t psion_ui16(uint16_t a)
+{
+    return (uint16_t)(psion_ui8(a) | psion_ui8((uint16_t)(a + 1)) << 8);
+}
 
 
 /* The book's path (8878..88B7: its start mark FFFFh at 8878, then a move

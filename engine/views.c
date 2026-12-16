@@ -72,20 +72,36 @@ OBJ(start_position, 0x40);
 
 static void place_table(void);
 
-/* After the start-up image is loaded: the structures from it, and their
- * old places in the segment marked (an access there is a fault). The
- * image's bytes are copied as they are: the regions of word fields are
- * all 0 in it (or, the sub-search's stop word, FFFFh), so that the byte
- * order does not matter; the others are bytes. */
-void psion_views_load(void)
+/* The bytes of Psion's interface the game loop reads (psion_ui8()). */
+static uint8_t ui_letters[0x0370 - 0x0358];     /* 0358..036F */
+static uint8_t ui_tables[0x06F0 - 0x0682];      /* 0682..06EF */
+static uint8_t ui_keys[0x4060 - 0x4038];        /* 4038..405F */
+
+uint8_t psion_ui8(uint16_t a)
+{
+    if (IN(a, 0x0358, 0x036F))
+        return ui_letters[a - 0x0358];
+    if (IN(a, 0x0682, 0x06EF))
+        return ui_tables[a - 0x0682];
+    if (IN(a, 0x4038, 0x405F))
+        return ui_keys[a - 0x4038];
+    psion_fault(a, "not an address of Psion's interface data");
+}
+
+/* From the start-up image: the structures, and the interface's bytes.
+ * The image's bytes are copied as they are: the regions of word fields
+ * are all 0 in it (or, the sub-search's stop word, FFFFh), so that the
+ * byte order does not matter; the others are bytes. */
+void psion_engine_load(const uint8_t *image)
 {
     place_table();
     for (unsigned k = 0; k < NREGIONS; k++) {
         const struct region *r = &regions[k];
-        unsigned n = (unsigned)(r->hi - r->lo + 1);
-        memcpy(r->obj, psion_mem + r->lo, n);
-        memset(psion_moved + r->lo, 1, n);
+        memcpy(r->obj, image + r->lo, (unsigned)(r->hi - r->lo + 1));
     }
+    memcpy(ui_letters, image + 0x0358, sizeof ui_letters);
+    memcpy(ui_tables, image + 0x0682, sizeof ui_tables);
+    memcpy(ui_keys, image + 0x4038, sizeof ui_keys);
 }
 
 /* psion_place()'s table for addresses not known when compiling. */
@@ -114,7 +130,3 @@ void psion_place_fault(uint16_t a)
     psion_fault(a, "not an address of the engine's structures");
 }
 
-void psion_moved_fault(uint16_t a)
-{
-    psion_fault(a, "an access to a structure's old place in the segment");
-}

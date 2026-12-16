@@ -7,9 +7,6 @@
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
 #   make equiv        the equivalence check (tests/equiv.py)
-#   make datamap      the map of the engine's data (docs/data.md): the
-#                     program with the tracer of every access (in
-#                     build-datamap), a UCI session, the report
 #   make data         regenerate engine/data.c and adapter/psion_data.c
 #                     from Psion's files
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
@@ -49,7 +46,7 @@ ENGINE_FLAGS = -DPSION_TRACE
 MACHINE_OBJS = $(BUILD)/machine/machine.o
 IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
 	$(BUILD)/adapter/psionmem.o
-IO_OBJS += $(BUILD)/adapter/psion_data.o $(TRACER_OBJS)
+IO_OBJS += $(BUILD)/adapter/psion_data.o
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
 	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
 
@@ -144,26 +141,8 @@ data:
 	python3 tools/gendata.py
 
 clean:
-	rm -rf build build-windows build-datamap build-base psion psion.exe
+	rm -rf build build-windows build-base psion psion.exe
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-# The map of the data (docs/data.md, tools/datamap.py): the program
-# built with -DPSION_ACCESS_SITES and adapter/tracer.c in its own build
-# directory, a UCI session under the tracer, and the report (in
-# build-datamap/report.txt; tools/datamap.py queries the trace further).
-DATAMAP = build-datamap
-datamap:
-	$(MAKE) BUILD=$(DATAMAP) CFLAGS="-O1 -g -DPSION_ACCESS_SITES" \
-		CXXFLAGS="-O1 -g -DPSION_ACCESS_SITES" \
-		TRACER_OBJS=$(DATAMAP)/adapter/tracer.o $(DATAMAP)/psion
-	python3 tools/datamap.py record $(DATAMAP)/psion $(DATAMAP)/trace.txt
-	python3 tools/datamap.py report $(DATAMAP)/psion $(DATAMAP)/trace.txt \
-		> $(DATAMAP)/report.txt
-	@echo "report in $(DATAMAP)/report.txt"
-
-$(BUILD)/psion: $(UCI_OBJS) $(IO_OBJS) $(MACHINE_OBJS) $(BUILD)/libpsionengine.a
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
-		$(MACHINE_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
-
-.PHONY: all check integration ref validate data clean FORCE quick nodes datamap equiv
+.PHONY: all check integration ref validate data clean FORCE quick nodes equiv

@@ -30,8 +30,7 @@ extern "C" {
 #define PSION_GAME_SEARCHED 5   /* the search has returned (244D) */
 /* A command given where the loop does not take it changes nothing. */
 
-/* A game from the start (23B5), with Psion's memory as start-up leaves
- * it (psion_mem filled by the adapter). */
+/* A game from the start (23B5), after psion_engine_load(). */
 int psion_game_start(void);
 int psion_game_state(void);
 int psion_game_new(void);          /* '$': a new game */
@@ -126,9 +125,12 @@ uint8_t psion_host_poll(void);
  * CHECKMATE ...: the texts of Chess7.ovl). */
 void psion_host_message(uint8_t m);
 
-/* The engine's structures out of the segment (engine/views.c): filled
- * from it after the start-up image is loaded. */
-void psion_views_load(void);
+/* The engine's memory from the image of Psion's data segment as its
+ * start-up leaves it (64 KB, built by the adapter from Psion's files: see
+ * adapter/psionmem.c): its structures, and the bytes of Psion's
+ * interface it reads (the key letters and tables). Before
+ * psion_game_start(). */
+void psion_engine_load(const uint8_t *image);
 
 /* The engine hit something the model does not handle (a division
  * fault, an unknown address). Does not return. */
