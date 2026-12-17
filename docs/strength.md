@@ -1,19 +1,19 @@
 # Strength
 
-**On the CCRL Blitz scale, v4.2.1 with its defaults rates 2043 ± 19**
-(December 2026). v4.0 rated 1974 ± 19 in the same match, and psion-uci
-v3.6.3 1782 ± 23, measured the same way (psion-uci's
+**On the CCRL Blitz scale, v4.3 with its defaults rates 2062 ± 19**
+(December 2026). v4.2.1 rated 2043 ± 19 and v4.0 1974 ± 19 in the same
+match, and psion-uci v3.6.3 1782 ± 23, measured the same way (psion-uci's
 [docs/strength.md](https://github.com/vdbergh/psion-chess/blob/main/docs/strength.md)).
-The search is Psion's in all three; the differences come from speed.
+The search is Psion's in all four; the differences come from speed.
 
 ## The matches
 
-Two gauntlets, v4.0 and v4.2.1, against four engines from the CCRL Blitz
+Three gauntlets, v4.0, v4.2.1 and v4.3, against four engines from the CCRL Blitz
 list of 28 November 2026, with the same settings:
 
 - **Games:** 300 against each opponent, 1,200 in all.
 - **Openings:** `8moves_v3.pgn`, 150 openings per opponent, each played
-  with both colours. The same random seed (`-srand 20261201`), so both
+  with both colours. The same random seed (`-srand 20261201`), so all
   matches played the same openings with the same colours against the
   same opponents.
 - **Hardware:** five games at a time on a Ryzen 5 PRO 230 (12 threads).
@@ -24,13 +24,15 @@ list of 28 November 2026, with the same settings:
   at a time) and 2,054 ms on CCRL's i7-4770K. This is the same time
   control as the v3.6.3 match.
 
-| Opponent | CCRL Blitz | v4.2.1's score | Performance | v4.0's score | Performance |
-|---|---|---|---|---|---|
-| micro-Max 4.8 | 1853 | 72.3% | 2020 | 61.8% | 1937 |
-| Rustic Alpha 3.0.0 | 1792 | 78.2% | 2014 | 72.7% | 1962 |
-| Stash 14.0 | 2057 | 46.2% | 2030 | 36.7% | 1962 |
-| BBC 1.1 | 2018 | 60.5% | 2092 | 51.7% | 2030 |
-| All four | | 64.3% | **2043** | 55.7% | **1974** |
+Each entry is the score, then the performance.
+
+| Opponent | CCRL Blitz | v4.3 | v4.2.1 | v4.0 |
+|---|---|---|---|---|
+| micro-Max 4.8 | 1853 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
+| Rustic Alpha 3.0.0 | 1792 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
+| Stash 14.0 | 2057 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
+| BBC 1.1 | 2018 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
+| All four | | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
 
 ## How the ratings were computed
 
@@ -42,12 +44,13 @@ list of 28 November 2026, with the same settings:
   ± 20 on the CCRL list).
 - **Check with loose anchors:** Ordo 1.2.6, with each anchor loose with
   its own CCRL error (`-y`) and the draw rate taken from the games
-  (`-D`), gives 2043 ± 22 for v4.2.1 and 1975 ± 21 for v4.0. Ordo treats
-  the games as independent. The anchors move by at most 10 Elo; in both
-  matches BBC goes down (to 2009 and 2008).
+  (`-D`), gives 2061 ± 22 for v4.3, 2043 ± 22 for v4.2.1 and 1975 ± 21
+  for v4.0. Ordo treats the games as independent. The anchors move by
+  at most 10 Elo; in all three matches BBC goes down (to 2011, 2009 and
+  2008).
 - **Agreement between opponents:** the four performances agree with one
   rating within their errors (about ± 40 each at 300 games). BBC's is
-  the highest in both matches.
+  the highest in all three matches.
 
 ## v4.2.1 against v4.0
 
@@ -58,7 +61,25 @@ the per-opening differences, converted at the score level of the two
 matches). v4.0's 1974 plus this gain gives 2036, consistent with the
 direct fit.
 
+## v4.3 against v4.2.1
+
+v4.3 plays the same moves as v4.2.1 in the same searches, only faster,
+and the two matches again played the same games. v4.3 scored 799
+points, v4.2.1 771.5: **+18 ± 21 Elo** (95%, computed as above). This is
+not significant on its own, but it agrees with the two direct fits
+(2062 and 2043). 713 of the 1,200 games had the same result.
+
 ## Games not decided on the board
+
+**v4.3's match:** the opponents lost 16 games other than on the board:
+
+- BBC 1.1 lost 8 on time.
+- micro-Max lost 1 on time and 6 by a stalled connection.
+- Stash 14.0 lost 1 on time.
+
+Psion had no time losses, stalls or illegal moves. Without these 16
+games, the rating is 2058 ± 19 (Ordo with loose anchors: 2057 ± 21), so
+they are worth about 4 Elo.
 
 **v4.2.1's match:** the opponents lost 10 games other than on the board:
 
@@ -99,3 +120,9 @@ engine keeps Psion's data in C objects instead of the 64 KB segment of
 the emulated PC, so most accesses no longer go through the machine
 model ([data.md](porting/data.md)). That is about three quarters of a doubling,
 and the measured +62 ± 24 Elo fits.
+
+v4.3 is about 1.3 times as fast as v4.2.1 in the middle game and up to
+1.45 times in endings ([releases/v4.3.md](releases/v4.3.md)): the last
+of the 8086 model is gone. That is less than half a doubling; at the
+rate v4.2.1's gain suggests (about 80 Elo a doubling) it would be worth
+some 30 to 40 Elo. The measured +18 ± 21 is consistent with that.
