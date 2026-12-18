@@ -600,6 +600,43 @@ check, and are not in the source.
    Each step is checked by `make equiv` (identical makes and lines),
    `make validate` and `make integration`, and the speed is measured
    before and after.
+9. **No globals.** The engine's data is still global: the objects of
+   `engine/views.c` (Psion's variables, about 30 KB), the table of
+   `psion_place()` (`psion_region_of`, 64 KB), and the statics of
+   `makemove.c` (the undo stack), `search.c` (the frames), `game.c`
+   (the game loop's state) and `analysis.c`. The aim: each function
+   gets the data it uses as arguments, and nothing else. Planned
+   2026-12-18, not started.
+
+   The size of it (v4.3): `STATE` is used about 200 times in 19 files,
+   `GAME` 100 times in 12, `ENTRY` 51, `BOUND` 27, `PIECES` 17; the
+   other objects 4 to 15 times in one to three files. About 300
+   functions.
+
+   The steps:
+   1. **No addresses.** The code that still reaches data by Lang's
+      addresses (the move lists, the history, the evaluation's tables,
+      the board: `psion_place()`, `ENTRY()`, `BOUND`) reaches it by
+      index and square instead. As long as an address picks the object,
+      the objects have to be at fixed places. `psion_region_of` and
+      `psion_region_delta` go.
+   2. **One structure.** The objects and the statics are gathered in a
+      `struct psion_engine`, passed by pointer from the engine's entry
+      points. The old names stay for now, as macros over that pointer:
+      a mechanical step, with the same makes.
+   3. **The arguments.** Routine by routine, each function gets only
+      the parts it uses (the board and the piece lists for the
+      generator and make, the evaluation's tables for the evaluation,
+      the game's variables and the clock for the time management), and
+      the macros of step 2 go. This is where the design is.
+   4. **The constant data.** The start-up image and the interface's
+      bytes (`psion_ui8()`) become constant data passed in once.
+
+   Each step is checked by `make equiv`, `make validate` and `make
+   integration`. The risk is speed: the globals are at fixed
+   addresses, and a pointer passed through make, the generator and the
+   evaluation can cost some percent unless it stays in a register. So
+   the speed is measured after each step, not only at the end.
 
 ## After phase 8
 
