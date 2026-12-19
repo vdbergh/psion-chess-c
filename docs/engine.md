@@ -255,6 +255,48 @@ than the ply's bound becomes the new bound, the move the ply's killer
 and the first move of its line (`new_bound()`, `17BC`). The search keeps
 no transposition table; a repetition is scored as a draw (`41B5`).
 
+## What a search inherits
+
+A search depends on more than the position and the game's history:
+some of Psion's data lives on from the searches before it, in the
+same process, through new games too.
+
+- **The killers** (`KILLER(p2)`, in `SEARCH`): a move a ply. The search
+  writes them when a quiet move becomes a ply's new bound (`killer()`
+  in `lines.c`, from `new_bound()`), and between iterations the best
+  line goes over the killers of the plies 2 to 6 (`copy_line()`,
+  `1192`). Nothing clears them, not at a search's start and not at a
+  new game: only `psion_engine_load()` sets them, from the image. The
+  first iteration of a search tries each ply's killer right after the
+  recapture, if it can be played there (`move_possible()`, `1A51`). So
+  the order of the moves, the tree and at times the move chosen depend
+  on every search before it in the process. This is why a psion-uci
+  session matches a fresh start only in its first game
+  ([harness.md](porting/harness.md)), why `make validate` compares whole
+  sessions ([uci.md](uci.md)), and why bug 1's crash could not be
+  replayed ([bugs.md](bugs.md)).
+- **The random number** (`VARS->random`): counted up while the game
+  loop waits for input, by the book (`psion_random_next()`) and by the
+  time waited that the adapter adds (`psion_game_add_random()`; not
+  under `$PSION_DETERMINISTIC`). It chooses among the book's moves and,
+  at level 0, among the best moves.
+- **The time used** (`GAME->time_used`): the level's schedule counts
+  it from move to move. This one is the game's by design.
+- **The move lists' contents** (`psion_o_lists`): as the last search
+  left them. Each ply's list is generated again before it is used, and
+  no read of an old entry has been found; not checked in full.
+- **The kept list** (`psion_kept`): after Psion's move, the list below
+  it is kept, and a search that starts with no move entered since
+  takes its root list from it (`search_driver()`). That was for
+  Psion's own pondering, which this engine does not support: entering
+  the next move clears it (`KEPT_MARK`), so it does not reach a search
+  here.
+
+Set again by each search (or by the set-up before it), so not
+inherited: the root's line and the hint (`LINE(2)`), the score the
+iterations start from, the time flags, the pawn structure's score and
+the evaluation's tables.
+
 ## Make and unmake
 
 `make_move()` (`1C5C`) makes a move on the board, the piece lists, the

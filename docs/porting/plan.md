@@ -607,7 +607,10 @@ check, and are not in the source.
    (the game loop's state) and `analysis.c`. The aim: each function
    gets the data it uses as arguments, and nothing else. Planned
    2026-12-18, not started. The globals are listed in
-   [engine.md](../engine.md#the-globals).
+   [engine.md](../engine.md#the-globals). Some of them are state a
+   search inherits from the searches before it (the killers, the random
+   number: [engine.md](../engine.md#what-a-search-inherits)); they stay
+   with the engine's session and are passed from search to search.
 
    The size of it (v4.3): `STATE` is used about 200 times in 19 files,
    `GAME` 100 times in 12, `ENTRY` 51, `BOUND` 27, `PIECES` 17; the
