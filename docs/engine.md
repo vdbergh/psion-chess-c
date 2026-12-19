@@ -144,6 +144,65 @@ the byte arrays), and a word kept as a `uint16_t` is only read as that
 word. CI builds and checks the engine on s390x (big-endian) as on the
 others.
 
+### The globals
+
+All of the engine's data is global: one engine per process. Phase 9 of
+the [plan](porting/plan.md) replaces these by arguments to the
+functions that use them; an entry goes from this list when it is gone.
+Sizes in bytes, as built (v4.3, 64-bit Linux).
+
+**Psion's variables** (`views.c`, filled from the image by
+`psion_engine_load()`):
+
+| Object | Size | Lang's addresses | What it holds |
+|---|---|---|---|
+| `psion_posv` (`POSV`) | 32 | 5A42..5A61 | the position's variables |
+| `psion_state` (`STATE`) | 36 | 5A62..5A85 | the search's and the game loop's state |
+| `psion_routines` | 40 | 5A92..5AB9 | the per-ply routines |
+| `psion_o_board` | 1,606 | 5ABA..60FF | the board, the attack counts |
+| `psion_o_tables` | 3,328 | 6100..6DFF | the evaluation's tables |
+| `psion_pieces` (`PIECES`) | 256 | 6700..67FF | the piece lists |
+| `psion_roots` (`ROOTS`) | 508 | 6E00..6FFB | the root moves' table |
+| `psion_search` (`SEARCH`) | 356 | 6FFE..7161 | the search's variables |
+| `psion_bounds` (`BOUND`) | 44 | 704A..7075 | the bounds of the plies 3 and on |
+| `psion_o_start_position` | 64 | 7216..7255 | the game's start position |
+| `psion_game` (`GAME`) | 20 | 7256..7269 | the game's variables |
+| `psion_history` (`HIST`) | 2,190 | 7272..7AFF | the history |
+| `psion_o_lists` | 5,496 | 7B00..9077 | the search's move lists |
+| `psion_user_lists` | 376 | 9100..9277 | the user's move list |
+| `psion_kept` | 512 | | the list kept between searches |
+| `psion_book_path` | 64 | 8878..88B7 | the book's path |
+| `psion_book` | 4 | 2640..2643 | the book's choice, the list's end |
+| `psion_o_game_board` | 66 | 5A00..5A41 | the game's board |
+| `psion_display` | 6 | 0352..0357 | the display's state |
+| `psion_text` | 64 | 039B..03DA | the text line |
+| `psion_text_in_use` | 1 | 71A3 | the text line in use |
+| `psion_sorted` | 44 | 03DC..0407 | the sub-search's sorted list |
+| `psion_scratch` | 14 | 06FC..0709 | the generator's and the evaluation's scratch |
+
+**The map of Lang's addresses** (`views.c`): `psion_region_of` (65,536)
+and `psion_region_delta` (256), for `psion_place()` with an address not
+known when compiling. Set up by `psion_engine_load()`.
+
+**Static to a file:**
+
+| Variable | File | Size | What it holds |
+|---|---|---|---|
+| `undo`, `nundo` | `makemove.c` | 8,192 + 4 | the undo stack (Lang's machine stack) |
+| `blocks`, `nblocks` | `makemove.c` | 2,048 + 4 | where each make's block starts |
+| `frames`, `nframes` | `search.c` | 1,024 + 4 | the search's frames (Lang's machine stack) |
+| `state` | `game.c` | 4 | the game loop's state (`PSION_GAME_...`) |
+| `typed`, `psion_entry`, `psion_found` | `game.c` | 2, 2, 4 | the move typed, Psion's move and whether it found one |
+| `prompt` | `game.c` | 12 | what Lang's code kept on the stack at the promotion prompt |
+| `an` | `analysis.c` | 8 | the adapter's analysis callbacks |
+| `ui_letters`, `ui_tables`, `ui_keys` | `views.c` | 24, 110, 40 | Psion's interface bytes (`psion_ui8()`), from the image |
+
+**Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
+data), `regions` (`views.c`: the image's regions and their objects)
+and small tables in `attacks.c`, `movegen.c` and `setup.c`.
+
+In all about 95 KB written at run time, of which 64 KB is the map.
+
 ## The game loop
 
 `game.c` is Lang's loop between searches, with his labels: a new game

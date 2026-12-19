@@ -606,7 +606,8 @@ check, and are not in the source.
    `makemove.c` (the undo stack), `search.c` (the frames), `game.c`
    (the game loop's state) and `analysis.c`. The aim: each function
    gets the data it uses as arguments, and nothing else. Planned
-   2026-12-18, not started.
+   2026-12-18, not started. The globals are listed in
+   [engine.md](../engine.md#the-globals).
 
    The size of it (v4.3): `STATE` is used about 200 times in 19 files,
    `GAME` 100 times in 12, `ENTRY` 51, `BOUND` 27, `PIECES` 17; the
