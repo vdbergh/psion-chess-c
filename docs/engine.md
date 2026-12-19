@@ -146,7 +146,7 @@ others.
 
 ### The globals
 
-All of the engine's data is global: one engine per process. Phase 9 of
+All of the engine's data is global: one engine per process. Phase 11 of
 the [plan](porting/plan.md) replaces these by arguments to the
 functions that use them; an entry goes from this list when it is gone.
 Sizes in bytes, as built (v4.3, 64-bit Linux).

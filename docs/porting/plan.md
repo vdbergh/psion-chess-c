@@ -600,81 +600,40 @@ check, and are not in the source.
    Each step is checked by `make equiv` (identical makes and lines),
    `make validate` and `make integration`, and the speed is measured
    before and after.
-9. **No globals.** The engine's data is still global: the objects of
-   `engine/views.c` (Psion's variables, about 30 KB), the table of
-   `psion_place()` (`psion_region_of`, 64 KB), and the statics of
-   `makemove.c` (the undo stack), `search.c` (the frames), `game.c`
-   (the game loop's state) and `analysis.c`. The aim: each function
-   gets the data it uses as arguments, and nothing else. Planned
-   2026-12-18, not started. The globals are listed in
-   [engine.md](../engine.md#the-globals). Some of them are state a
-   search inherits from the searches before it (the killers, the random
-   number: [engine.md](../engine.md#what-a-search-inherits)); they stay
-   with the engine's session and are passed from search to search.
+9. **Stateless searches.** A search depends on the searches before it
+   in the process ([engine.md](../engine.md#what-a-search-inherits)):
+   the killers are never cleared, not even by `ucinewgame`, and the
+   random number runs on. This goes against UCI, where a `position`
+   and a `go` should say what is searched: the same command can give
+   another move after other searches, a game is played with the
+   killers of the games before it, and bug 1's crash could not be
+   replayed ([bugs.md](../bugs.md)). A killer is kept by ply, not by
+   position, so after a GUI jumps to another position the old killers
+   are noise in the move order, unlike a hash table's entries. Planned
+   2026-12-19, not started.
 
-   The size of it (v4.3): `STATE` is used about 200 times in 19 files,
-   `GAME` 100 times in 12, `ENTRY` 51, `BOUND` 27, `PIECES` 17; the
-   other objects 4 to 15 times in one to three files. About 300
-   functions.
+   - **The killers:** set back to the image's values at each
+     `position`, so that a search depends only on the position, the
+     moves before it and the settings.
+   - **The random number:** from the position (or a fixed value at
+     `ucinewgame`), so that the book's choices and level 0's are
+     repeatable; under `$PSION_DETERMINISTIC` as now.
+   - **Psion's behaviour kept as an option:** a UCI option (off by
+     default) keeps the state from search to search as Lang's code
+     does. `make validate` and `make equiv` compare whole sessions
+     with psion-uci, which keeps the state, so they run with it on;
+     "plays exactly as psion-uci" then holds with the option on.
+   - **The strength:** the old killers may help a little within a
+     game (the next search starts near the last, though two plies
+     on). A match against v4.3 on the CCRL setup
+     ([strength.md](../strength.md)) measures the default; done
+     after the change, not before.
 
-   The steps:
-   1. **No addresses.** The code that still reaches data by Lang's
-      addresses (the move lists, the history, the evaluation's tables,
-      the board: `psion_place()`, `ENTRY()`, `BOUND`) reaches it by
-      index and square instead. As long as an address picks the object,
-      the objects have to be at fixed places. `psion_region_of` and
-      `psion_region_delta` go.
-   2. **One structure.** The objects and the statics are gathered in a
-      `struct psion_engine`, passed by pointer from the engine's entry
-      points. The old names stay for now, as macros over that pointer:
-      a mechanical step, with the same makes.
-   3. **The arguments.** Routine by routine, each function gets only
-      the parts it uses (the board and the piece lists for the
-      generator and make, the evaluation's tables for the evaluation,
-      the game's variables and the clock for the time management), and
-      the macros of step 2 go. This is where the design is.
-   4. **The constant data.** The start-up image and the interface's
-      bytes (`psion_ui8()`) become constant data passed in once.
-
-   Each step is checked by `make equiv`, `make validate` and `make
-   integration`. The risk is speed: the globals are at fixed
-   addresses, and a pointer passed through make, the generator and the
-   evaluation can cost some percent unless it stays in a register. So
-   the speed is measured after each step, not only at the end.
-10. **Stateless searches.** A search depends on the searches before it
-    in the process ([engine.md](../engine.md#what-a-search-inherits)):
-    the killers are never cleared, not even by `ucinewgame`, and the
-    random number runs on. This goes against UCI, where a `position`
-    and a `go` should say what is searched: the same command can give
-    another move after other searches, a game is played with the
-    killers of the games before it, and bug 1's crash could not be
-    replayed ([bugs.md](../bugs.md)). A killer is kept by ply, not by
-    position, so after a GUI jumps to another position the old killers
-    are noise in the move order, unlike a hash table's entries. Planned
-    2026-12-19, not started.
-
-    - **The killers:** set back to the image's values at each
-      `position`, so that a search depends only on the position, the
-      moves before it and the settings.
-    - **The random number:** from the position (or a fixed value at
-      `ucinewgame`), so that the book's choices and level 0's are
-      repeatable; under `$PSION_DETERMINISTIC` as now.
-    - **Psion's behaviour kept as an option:** a UCI option (off by
-      default) keeps the state from search to search as Lang's code
-      does. `make validate` and `make equiv` compare whole sessions
-      with psion-uci, which keeps the state, so they run with it on;
-      "plays exactly as psion-uci" then holds with the option on.
-    - **The strength:** the old killers may help a little within a
-      game (the next search starts near the last, though two plies
-      on). A match against v4.3 on the CCRL setup
-      ([strength.md](../strength.md)) measures the default; done
-      after the change, not before.
-
-    It also simplifies phase 9: without the killers and the random
-    number carried over, a search needs no state from the ones before
-    it, and only the game (the position, its history, the time used)
-    is passed from search to search. It can be done before phase 9.
-11. **A position and a search, as in Fruit.** Fruit and Stockfish run
+   It also simplifies phase 11: without the killers and the random
+   number carried over, a search needs no state from the ones before
+   it, and only the game (the position, its history, the time used)
+   is passed from search to search.
+10. **A position and a search, as in Fruit.** Fruit and Stockfish run
     a UCI loop around a core that is a library: `position` sets a
     position object, `go` calls `search(position, limits)`, which
     returns the best move, and the search reads `stop`, `ponderhit`,
@@ -722,10 +681,50 @@ check, and are not in the source.
     4. **The game loop** is then off the UCI path. It stays, as long as
        it is needed, for the comparison with psion-uci.
 
-    With phase 10, a search is then a function of the position, its
+    With phase 9, a search is then a function of the position, its
     moves, the limits and the settings. That is also most of what
-    phase 9 asks: the order 10, 11, 9 leaves phase 9 the narrowing of
-    the arguments.
+    phase 11 asks, which is left with the narrowing of the arguments.
+11. **No globals.** The engine's data is still global: the objects of
+    `engine/views.c` (Psion's variables, about 30 KB), the table of
+    `psion_place()` (`psion_region_of`, 64 KB), and the statics of
+    `makemove.c` (the undo stack), `search.c` (the frames), `game.c`
+    (the game loop's state) and `analysis.c`. The aim: each function
+    gets the data it uses as arguments, and nothing else. Planned
+    2026-12-18, not started. The globals are listed in
+    [engine.md](../engine.md#the-globals). Phases 9 and 10 come first:
+    after them no state passes from search to search (the killers and
+    the random number reset, the position set from scratch), and the
+    game loop is off the UCI path.
+
+    The size of it (v4.3): `STATE` is used about 200 times in 19 files,
+    `GAME` 100 times in 12, `ENTRY` 51, `BOUND` 27, `PIECES` 17; the
+    other objects 4 to 15 times in one to three files. About 300
+    functions.
+
+    The steps:
+    1. **No addresses.** The code that still reaches data by Lang's
+       addresses (the move lists, the history, the evaluation's tables,
+       the board: `psion_place()`, `ENTRY()`, `BOUND`) reaches it by
+       index and square instead. As long as an address picks the object,
+       the objects have to be at fixed places. `psion_region_of` and
+       `psion_region_delta` go.
+    2. **One structure.** The objects and the statics are gathered in a
+       `struct psion_engine`, passed by pointer from the engine's entry
+       points. The old names stay for now, as macros over that pointer:
+       a mechanical step, with the same makes.
+    3. **The arguments.** Routine by routine, each function gets only
+       the parts it uses (the board and the piece lists for the
+       generator and make, the evaluation's tables for the evaluation,
+       the game's variables and the clock for the time management), and
+       the macros of step 2 go. This is where the design is.
+    4. **The constant data.** The start-up image and the interface's
+       bytes (`psion_ui8()`) become constant data passed in once.
+
+    Each step is checked by `make equiv`, `make validate` and `make
+    integration`. The risk is speed: the globals are at fixed
+    addresses, and a pointer passed through make, the generator and the
+    evaluation can cost some percent unless it stays in a register. So
+    the speed is measured after each step, not only at the end.
 
 ## After phase 8
 
