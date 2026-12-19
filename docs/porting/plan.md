@@ -641,6 +641,39 @@ check, and are not in the source.
    addresses, and a pointer passed through make, the generator and the
    evaluation can cost some percent unless it stays in a register. So
    the speed is measured after each step, not only at the end.
+10. **Stateless searches.** A search depends on the searches before it
+    in the process ([engine.md](../engine.md#what-a-search-inherits)):
+    the killers are never cleared, not even by `ucinewgame`, and the
+    random number runs on. This goes against UCI, where a `position`
+    and a `go` should say what is searched: the same command can give
+    another move after other searches, a game is played with the
+    killers of the games before it, and bug 1's crash could not be
+    replayed ([bugs.md](../bugs.md)). A killer is kept by ply, not by
+    position, so after a GUI jumps to another position the old killers
+    are noise in the move order, unlike a hash table's entries. Planned
+    2026-12-19, not started.
+
+    - **The killers:** set back to the image's values at each
+      `position`, so that a search depends only on the position, the
+      moves before it and the settings.
+    - **The random number:** from the position (or a fixed value at
+      `ucinewgame`), so that the book's choices and level 0's are
+      repeatable; under `$PSION_DETERMINISTIC` as now.
+    - **Psion's behaviour kept as an option:** a UCI option (off by
+      default) keeps the state from search to search as Lang's code
+      does. `make validate` and `make equiv` compare whole sessions
+      with psion-uci, which keeps the state, so they run with it on;
+      "plays exactly as psion-uci" then holds with the option on.
+    - **The strength:** the old killers may help a little within a
+      game (the next search starts near the last, though two plies
+      on). A match against v4.3 on the CCRL setup
+      ([strength.md](../strength.md)) measures the default; done
+      after the change, not before.
+
+    It also simplifies phase 9: without the killers and the random
+    number carried over, a search needs no state from the ones before
+    it, and only the game (the position, its history, the time used)
+    is passed from search to search. It can be done before phase 9.
 
 ## After phase 8
 
