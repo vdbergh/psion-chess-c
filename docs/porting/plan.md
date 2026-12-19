@@ -674,6 +674,58 @@ check, and are not in the source.
     number carried over, a search needs no state from the ones before
     it, and only the game (the position, its history, the time used)
     is passed from search to search. It can be done before phase 9.
+11. **A position and a search, as in Fruit.** Fruit and Stockfish run
+    a UCI loop around a core that is a library: `position` sets a
+    position object, `go` calls `search(position, limits)`, which
+    returns the best move, and the search reads `stop`, `ponderhit`,
+    `isready` and `quit` while it runs (Fruit polls the input in the
+    search; Stockfish's main thread reads it while its threads search,
+    and sets flags). The UCI loop and the polling here are much like
+    Fruit's (`adapter/uci.cpp`, [uci.md](../uci.md)). The core is not:
+    between them sits Lang's game loop (`engine/game.c`), which models
+    Psion as a program with a keyboard and a user, because the port
+    replays psion-uci's keys:
+    - the GUI's position is reached **incrementally**, by editing
+      Psion's game (`sync_position()`): moves as F3 F3, Enter, Enter
+      (and a promotion's letter), takebacks (`T`), a new game (`$`),
+      a FEN through set-up mode, two-player mode switched on, with
+      retries, and positions Psion refuses (after a game's end) given
+      up as unsupported;
+    - `go` runs the search when the game loop says it is Psion's turn
+      (`PSION_GAME_SEARCH`), and `psion_game_play()` plays the move
+      found in Psion's game;
+    - a `stop` is the key MOVE-NOW at a keyboard poll, the time
+      management is Psion's level schedule on a clock the adapter
+      ticks, and the `info` lines come from the writes Psion made for
+      its screen (`struct psion_analysis`).
+
+    That was needed to follow psion-uci key by key; with the adapter
+    no longer pressing keys it is not. Planned 2026-12-19, not
+    started. The steps:
+    1. **The position set, not synced.** `psion_set_position(start,
+       moves)` sets Psion's game from the start position or a FEN and
+       the moves, from scratch at every `position`: no takebacks, no
+       new games, no two-player mode, no retries, nothing refused. The
+       piece slots must come out as now (they order the moves, so the
+       searches): from the start position by making the moves, which
+       is what Psion's takeback does too (it plays the game again from
+       its start); from a FEN in `SetupKeys()`'s order, as the set-up
+       mode puts them. Then `make validate` and `make equiv` still
+       hold.
+    2. **The search as a function.** `psion_search(limits, callbacks)`
+       returns the move and does not play it. MOVE-NOW becomes a stop
+       flag; the `info` lines and the polls are callbacks.
+    3. **The time.** Psion's time management stays, fed by `go`'s
+       limits; the time used that the level's schedule keeps from move
+       to move (`GAME->time_used`) comes from them too, so it is no
+       longer game state.
+    4. **The game loop** is then off the UCI path. It stays, as long as
+       it is needed, for the comparison with psion-uci.
+
+    With phase 10, a search is then a function of the position, its
+    moves, the limits and the settings. That is also most of what
+    phase 9 asks: the order 10, 11, 9 leaves phase 9 the narrowing of
+    the arguments.
 
 ## After phase 8
 
