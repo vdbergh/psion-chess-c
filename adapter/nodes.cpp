@@ -277,5 +277,9 @@ namespace psion {
         return psion_board_zero_writes() / 2;
     }
 
+    unsigned long long Nodes_Writes() {
+        return psion_board_zero_writes();
+    }
+
 } // namespace psion
 

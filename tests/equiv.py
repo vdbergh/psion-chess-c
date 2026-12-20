@@ -91,7 +91,7 @@ def run(engine):
             if line.startswith(prefix):
                 return
 
-    p.stdin.write("uci\nisready\n")
+    p.stdin.write("uci\nsetoption name Keep State value true\nisready\n")
     p.stdin.flush()
     until("readyok")
     for cmd in SESSION:

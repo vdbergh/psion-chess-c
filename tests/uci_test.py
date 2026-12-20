@@ -1106,6 +1106,39 @@ class QuitTest(unittest.TestCase):
             self.assertEqual(out.returncode, 2)
             self.assertIn('psion: ', out.stderr.decode())
 
+    def test_stateless(self):
+        """By default a search depends only on its position: after other
+        searches it gives the same lines as in a new process. Keep State
+        is offered, and its value checked."""
+        target = 'position startpos moves g2g4 a7a6 h2h4 h7h6'
+        others = ['position fen r1b1k2r/ppppnppp/2n2q2/2b5/3NP3/2P1B3/'
+                  'PP3PPP/RN1QKB1R w KQkq - 0 7',
+                  'position fen 8/5pk1/6p1/3P4/1p3P2/1P4P1/5K2/8 b - - 0 40',
+                  'position startpos']
+
+        def lines(positions):
+            e = Engine()
+            try:
+                e.send('uci')
+                _, before = e.expect('uciok', 10)
+                self.assertIn('option name Keep State type check default '
+                              'false', before)
+                e.send('setoption name Keep State value maybe')
+                line, _ = e.expect('info string Keep State', 10)
+                for pos in positions:
+                    e.send(pos)
+                    e.ready()
+                    e.send('go depth 6')
+                    _, out = e.expect('bestmove', 60)
+                return [re.sub(r' (time|nps|hashfull) \d+', '', l)
+                        for l in out if l.startswith('info depth')]
+            finally:
+                e.close()
+
+        fresh = lines([target])
+        self.assertTrue(fresh)
+        self.assertEqual(lines(others + [target]), fresh)
+
     def test_go_without_position(self):
         """Before any "position", every "go" searches the start position."""
         e = Engine()

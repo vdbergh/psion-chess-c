@@ -429,6 +429,42 @@ namespace psion {
         psion_game_add_random((uint16_t)((now - idle_since) * 97u));
     }
 
+    // Keep State (off by default): the killers and the random number go
+    // on from search to search, as in Lang's code and psion-uci, so that
+    // a search depends on the ones before it in the process. Off, each
+    // search starts from the killers of the start-up image and a random
+    // number taken from the position, so that it depends only on the
+    // position, the moves before it and the settings (docs/engine.md,
+    // "What a search inherits").
+    static bool keep_state = false;
+
+    // A 16-bit number from the board and the side to move (FNV-1a).
+    static uint16_t position_random(const Board board, bool white) {
+        uint32_t h = 2166136261u;
+        for (int r = 0; r < 8; r++) {
+            for (int f = 0; f < 8; f++) {
+                h = (h ^ (uint8_t)board[r][f]) * 16777619u;
+            }
+        }
+        h = (h ^ (white ? 1u : 2u)) * 16777619u;
+        return (uint16_t)(h ^ (h >> 16));
+    }
+
+    // Before Psion is asked to move (and so before its book).
+    static void start_search_state() {
+        if (keep_state) {
+            add_waiting_time();
+            return;
+        }
+        Board board;
+        BoardAfter(game_state.start, game_state.moves,
+                   game_state.moves.size(), board);
+        bool white = game_state.start.white ==
+                     (game_state.moves.size() % 2 == 0);
+        psion_game_clear_killers();
+        psion_game_set_random(position_random(board, white));
+    }
+
     /* UCI */
 
     const unsigned int DEFAULT_MOVE_OVERHEAD_MS = 10;
@@ -514,9 +550,16 @@ namespace psion {
         unsigned long clock_seconds;
     } uci;
 
-    static unsigned long long search_start_nodes = 0;
+    // A search's nodes: half its own writes of 0000 (Nodes_Writes()), or
+    // with Keep State as psion-uci counts them, the difference of the
+    // halved totals, which can be one more or less after other searches.
+    static unsigned long long search_start_writes = 0;
     static unsigned long search_nodes() {
-        return (unsigned long)(Nodes_Count() - search_start_nodes);
+        unsigned long long w = Nodes_Writes();
+        if (keep_state) {
+            return (unsigned long)(w / 2 - search_start_writes / 2);
+        }
+        return (unsigned long)((w - search_start_writes) / 2);
     }
 
     static std::string info_head(bool mate, int score) {
@@ -792,6 +835,7 @@ namespace psion {
             uci_send("id name Psion Chess 2.13 (1985)\n");
             uci_send("id author Richard Lang\n");
             uci_send("option name Ponder type check default false\n");
+            uci_send("option name Keep State type check default false\n");
             uci_send("option name Move Overhead type spin default %u min 0 "
                      "max %u\n",
                      DEFAULT_MOVE_OVERHEAD_MS, MAX_MOVE_OVERHEAD_MS);
@@ -867,7 +911,14 @@ namespace psion {
             if (!ParseSetOption(tokens, name, value)) {
                 return;
             }
-            if (SameOptionName(name, "Move Overhead")) {
+            if (SameOptionName(name, "Keep State")) {
+                if (value == "true" || value == "false") {
+                    keep_state = value == "true";
+                } else {
+                    uci_send("info string Keep State must be true or "
+                             "false\n");
+                }
+            } else if (SameOptionName(name, "Move Overhead")) {
                 char *end;
                 long v = strtol(value.c_str(), &end, 10);
                 if (value.empty() || *end || v < 0 ||
@@ -1388,7 +1439,7 @@ namespace psion {
                    uci.search_board);
         uci.search_white = game_state.start.white ==
                            (game_state.moves.size() % 2 == 0);
-        search_start_nodes = Nodes_Count();
+        search_start_writes = Nodes_Writes();
         Nodes_ClearPv();
         uci.info_move.clear();
         uci.info_ponder.clear();
@@ -1401,7 +1452,7 @@ namespace psion {
         uci.below_window = false;
         uci.last_info_sent = false;
         uci.clock_seconds = 0;
-        add_waiting_time();
+        start_search_state();
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
         game_state.thinking = true;
@@ -1515,7 +1566,7 @@ namespace psion {
         uci.own_tm = false;
         uci.search = SEARCH_RUNNING;
         uci.movenow_sent = true; // no MOVE-NOW
-        add_waiting_time();
+        start_search_state();
         psion_moved.clear();
         if (psion_game_compute() == PSION_GAME_SEARCH) {
             searching = true;

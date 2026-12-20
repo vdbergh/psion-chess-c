@@ -9,6 +9,8 @@ namespace psion {
     // takes the difference. (From psion-uci's nodes.cpp; here the engine
     // counts them: psion_board_zero_writes().)
     unsigned long long Nodes_Count();
+    // The writes of 0000 behind Nodes_Count().
+    unsigned long long Nodes_Writes();
 
     // Gives the engine the analysis's handlers (psion_set_analysis()):
     // once, after the engine has been started.

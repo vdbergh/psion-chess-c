@@ -69,7 +69,7 @@ def session(cmd, env, done):
             if line.startswith(prefix):
                 return line.split()
 
-    p.stdin.write("uci\nisready\n")
+    p.stdin.write("uci\nsetoption name Keep State value true\nisready\n")
     p.stdin.flush()
     until("readyok")
     best = []

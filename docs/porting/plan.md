@@ -610,7 +610,7 @@ check, and are not in the source.
    replayed ([bugs.md](../bugs.md)). A killer is kept by ply, not by
    position, so after a GUI jumps to another position the old killers
    are noise in the move order, unlike a hash table's entries. Planned
-   2026-12-19, not started.
+   2026-12-19; done 2026-12-20 but for the match.
 
    - **The killers:** set back to the image's values at each
      `position`, so that a search depends only on the position, the
@@ -633,6 +633,20 @@ check, and are not in the source.
    number carried over, a search needs no state from the ones before
    it, and only the game (the position, its history, the time used)
    is passed from search to search.
+
+   Done (2026-12-20): the adapter sets both before each search, before
+   Psion looks in its book (`start_search_state()` in
+   `adapter/uci.cpp`, with `psion_game_clear_killers()` and
+   `psion_game_set_random()`; the random number is a hash of the board
+   and the side to move). One more thing went on from search to
+   search: the node count, half the writes of 0000 since the start,
+   so that a search's count could be one more or less after other
+   searches; it is now half the search's own writes (with `Keep State`
+   as before, as psion-uci counts). The option is `Keep State`;
+   `make equiv`, `make validate` and `tests/compare_depth.py` turn it
+   on, and all pass. A new integration test (`test_stateless`) checks
+   that a search after three others gives the lines of a new process.
+   The match against v4.3 is still to be played.
 10. **A position and a search, as in Fruit.** Fruit and Stockfish run
     a UCI loop around a core that is a library: `position` sets a
     position object, `go` calls `search(position, limits)`, which

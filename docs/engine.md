@@ -292,6 +292,16 @@ same process, through new games too.
   the next move clears it (`KEPT_MARK`), so it does not reach a search
   here.
 
+Since phase 9 of the [plan](porting/plan.md) the UCI adapter by
+default sets the first two again before each search, before Psion
+looks in its book: the killers as in the start-up image
+(`psion_game_clear_killers()`: all 0) and the random number from the
+position (`psion_game_set_random()`, a hash of the board and the side
+to move). A search then depends only on the position, the moves before
+it (the repetitions, the time used) and the settings. The UCI option
+`Keep State` leaves them as Lang's code does, for the comparisons with
+psion-uci ([uci.md](uci.md)).
+
 Set again by each search (or by the set-up before it), so not
 inherited: the root's line and the hint (`LINE(2)`), the score the
 iterations start from, the time flags, the pawn structure's score and

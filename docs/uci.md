@@ -125,9 +125,24 @@ Differences from psion-uci that a GUI can see:
   moment the line was found.
 - **No `--alt-tm`**, and of the `TM` options only those of the time
   Psion is given for a move (see above).
+- **Each search on its own** (phase 9 of the
+  [plan](porting/plan.md)). In psion-uci, as in Lang's code, the
+  killers and the random number go on from search to search, so a
+  search depends on the ones before it in the process, through new
+  games too ([engine.md](engine.md#what-a-search-inherits)). The port
+  by default starts each search with the killers of the start-up image
+  (all empty) and a random number taken from the position (the board
+  and the side to move), so that the same `position` and `go` give the
+  same search whatever came before. A search's node count is then half
+  its own writes of 0000 to the search board, not the difference of
+  the halved totals, which could be one more or less. The option
+  `Keep State` (a check, off by default) gives psion-uci's behaviour.
 - **Book moves** depend on the time Psion waited for the last key (the
-  counter `714E`). The port adds the time the adapter waited to it, so
-  its book choices are random too, though not the same as psion-uci's.
+  counter `714E`). By default the port takes the random number from
+  the position instead, so the book's choice is the same each time in
+  a position. With `Keep State` the port adds the time the adapter
+  waited to it, so its book choices are random too, though not the
+  same as psion-uci's.
 
 ## A bug in Psion 2.13: a captured king
 
@@ -174,7 +189,8 @@ made for, with `validation/reference.patch`. `make validate`
 1. **The unit tests** of the adapter's chess logic (`make check`,
    psion-uci's `test_chess.cpp`).
 2. **The program:** one UCI session is sent to both
-   (`tests/validate_uci.py`).
+   (`tests/validate_uci.py`), with `Keep State` on in the port (as in
+   steps 3 and `make equiv`).
    - The session has 14 positions: from the start and from FENs, with
      a promotion, an underpromotion, mates and book moves. They come in
      an order that makes Psion take moves back and start new games

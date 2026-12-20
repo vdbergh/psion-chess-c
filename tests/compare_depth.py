@@ -34,7 +34,7 @@ def run(engine, depth):
     out = []
     p = subprocess.Popen([engine], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True)
-    p.stdin.write("uci\nisready\n")
+    p.stdin.write("uci\nsetoption name Keep State value true\nisready\n")
     p.stdin.flush()
     results = []
     lines = []

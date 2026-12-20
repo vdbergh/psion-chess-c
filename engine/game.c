@@ -31,6 +31,7 @@
  * project's MIT licence (see LICENSE).
  */
 #include <stdio.h>
+#include <string.h>
 #include "psion_engine.h"
 #include "handwritten.h"
 #include "psion_vars.h"
@@ -894,6 +895,17 @@ uint8_t psion_game_square(int file, int rank)
 void psion_game_add_random(uint16_t n)
 {
     VARS->random = (uint16_t)(VARS->random + n);
+}
+
+void psion_game_set_random(uint16_t n)
+{
+    VARS->random = n;
+}
+
+void psion_game_clear_killers(void)
+{
+    /* All 0 in the image (psion_engine_load()). */
+    memset(SEARCH->killer, 0, sizeof SEARCH->killer);
 }
 
 void psion_game_move_now(void)

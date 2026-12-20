@@ -73,6 +73,11 @@ uint8_t psion_game_iteration(void);      /* 5A67: the iteration counter */
 uint8_t psion_game_square(int file, int rank);
 /* Adds to the random number (714E) Psion counts up while it waits. */
 void psion_game_add_random(uint16_t n);
+/* Sets the random number (714E): for searches that do not depend on
+ * the ones before them (docs/engine.md, "What a search inherits"). */
+void psion_game_set_random(uint16_t n);
+/* Clears the killers (6FFE), as the start-up image has them. */
+void psion_game_clear_killers(void);
 /* MOVE-NOW as the keyboard poll does it (0662): for a search that does
  * not poll. */
 void psion_game_move_now(void);

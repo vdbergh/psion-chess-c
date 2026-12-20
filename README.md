@@ -20,7 +20,10 @@ psion-uci's options for the emulated PC (see [docs/uci.md](docs/uci.md)):
 - the same `info` lines;
 - the same time management (Psion's own) and pondering;
 - the same handling of positions, including FENs through Psion's
-  set-up mode.
+  set-up mode;
+- but by default each search on its own: the killers and the random
+  number do not go on from search to search as in Psion (the option
+  `Keep State` turns that back on).
 
 It searches about 10 to 17 times as fast as psion-uci (v4.0 about 6 to
 10 times, v4.2.1 about 1.7 times as fast as v4.0), and makes the same
