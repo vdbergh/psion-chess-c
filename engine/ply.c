@@ -94,7 +94,7 @@ void ply_schedule(struct psion_engine *eng)
 
 /* 1B07, 1B16: at the square `to`: empty and the move's to square as it
  * is (no capture), or an enemy piece and a capture. */
-static int arrive(struct psion_engine *eng, int to, uint8_t dl, uint8_t piece)
+static int arrive(struct psion_position *eng, int to, uint8_t dl, uint8_t piece)
 {
     uint8_t there = CELL(to).piece;
     if (there == 0)
@@ -118,7 +118,7 @@ static int by_table(struct psion_engine *eng, int from, int to, uint8_t piece, u
         int step = (int8_t)data8((uint16_t)(t - 1));
         for (int at = from + step;; at += step) {
             if (at == to)
-                return arrive(eng, to, dl, piece);
+                return arrive(PSION_POS(eng), to, dl, piece);
             if (CELL(at).piece != 0)
                 return 0;
         }
@@ -130,12 +130,12 @@ static int by_table(struct psion_engine *eng, int from, int to, uint8_t piece, u
             /* 1AE6: a knight: no step between the squares */
             if (data8((uint16_t)(t - 1)) != 0)
                 return 0;
-            return arrive(eng, to, dl, piece);
+            return arrive(PSION_POS(eng), to, dl, piece);
         }
         /* 1AF5: the king: to a square the other side does not attack. */
-        if (att_word(eng, !(piece & 0x80), to) != 0)
+        if (att_word(PSION_POS(eng), !(piece & 0x80), to) != 0)
             return 0;
-        return arrive(eng, to, dl, piece);
+        return arrive(PSION_POS(eng), to, dl, piece);
     }
     /* 1A89: a pawn: forwards for its side. */
     if (!((data8((uint16_t)(t - 1)) ^ piece) & 0x80))
@@ -173,7 +173,7 @@ static int castling(struct psion_engine *eng, int from, int to, uint8_t piece, u
     if (STATE->last.flags & 0x80)
         return 0;               /* in check */
     int other = !(piece & 0x80);
-#define FREE(sq) ((cell_word(eng, sq) | att_word(eng, other, sq)) == 0)
+#define FREE(sq) ((cell_word(PSION_POS(eng), sq) | att_word(PSION_POS(eng), other, sq)) == 0)
     int rook;
     if (dl < dh) {
         /* the queen's side */
@@ -181,7 +181,7 @@ static int castling(struct psion_engine *eng, int from, int to, uint8_t piece, u
             return 0;
         if (!FREE(from - 4))
             return 0;
-        if (cell_word(eng, from - 6) != 0)
+        if (cell_word(PSION_POS(eng), from - 6) != 0)
             return 0;
         rook = from - 8;
     } else {

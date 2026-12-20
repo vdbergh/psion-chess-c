@@ -37,14 +37,14 @@ static const int8_t steps[8] = { 2, -2, 0x1E, 0x20, 0x22, -0x1E, -0x20, -0x22 };
 static const int8_t jumps[8] = { 0x24, -0x24, 0x1C, -0x1C, 0x42, -0x42, 0x3E, -0x3E };
 
 /* 1EC2 */
-static void neighbours(struct psion_engine *eng, int black, int s, uint8_t v)
+static void neighbours(struct psion_position *eng, int black, int s, uint8_t v)
 {
     for (int i = 0; i < 8; i++)
         ATTACKS(black, s + steps[i]).steps += v;
 }
 
 /* 1FA0 */
-static void knight(struct psion_engine *eng, int black, int s, uint8_t v)
+static void knight(struct psion_position *eng, int black, int s, uint8_t v)
 {
     for (int i = 0; i < 8; i++)
         ATTACKS(black, s + jumps[i]).near += v;
@@ -52,7 +52,7 @@ static void knight(struct psion_engine *eng, int black, int s, uint8_t v)
 
 /* 1F28: a pawn's two captures, and its bit in the file masks (toggled:
  * the same for adding and taking away). */
-static uint16_t pawn(struct psion_engine *eng, int black, int s, uint8_t v)
+static uint16_t pawn(struct psion_position *eng, int black, int s, uint8_t v)
 {
     int ahead = black ? 0x20 : -0x20;
     ATTACKS(black, s + ahead - 2).near += v;
@@ -93,7 +93,7 @@ static uint16_t base(int black, enum attacker k, int s)
 }
 
 /* 1F16: add the attacks of the piece of the kind on the square. */
-uint16_t psion_attacks_add(struct psion_engine *eng, uint8_t square, uint8_t kind)
+uint16_t psion_attacks_add(struct psion_position *eng, uint8_t square, uint8_t kind)
 {
     int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
@@ -114,7 +114,7 @@ uint16_t psion_attacks_add(struct psion_engine *eng, uint8_t square, uint8_t kin
 }
 
 /* 1F4A: take away the attacks of the piece of the kind on the square. */
-uint16_t psion_attacks_remove(struct psion_engine *eng, uint8_t square, uint8_t kind)
+uint16_t psion_attacks_remove(struct psion_position *eng, uint8_t square, uint8_t kind)
 {
     int s = square & 0xEE;
     int black = (kind & 0x80) != 0;

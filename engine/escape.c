@@ -38,7 +38,7 @@
 /* The king's square, kept at 5A4C meanwhile (Lang kept its board
  * address: the low byte, which the repetition test shares, is the
  * same). */
-static int king_sq(struct psion_engine *eng)
+static int king_sq(struct psion_position *eng)
 {
     return (int16_t)POSV->king_at;
 }
@@ -61,7 +61,7 @@ static struct walk fresh(uint8_t cl)
 }
 
 /* 2162: is the piece on `sq` pinned to its king (at 5A4C)? */
-static int pinned(struct psion_engine *eng, int sq)
+static int pinned(struct psion_position *eng, int sq)
 {
     int king = king_sq(eng);
     uint16_t line = line_of(sq, king);
@@ -93,7 +93,7 @@ static int pinned(struct psion_engine *eng, int sq)
 
 /* 20B2: can the king step to a square that is not attacked? Its steps:
  * 2, then the bytes at 067A (ending in 0). */
-static uint16_t king_escape(struct psion_engine *eng)
+static uint16_t king_escape(struct psion_position *eng)
 {
     int king = king_sq(eng);
     uint16_t piece = cell_word(eng, king);
@@ -130,7 +130,7 @@ static uint16_t king_escape(struct psion_engine *eng)
 }
 
 /* 2117: can the piece on `sq` (the checking piece) be taken? */
-static uint16_t capture_checker(struct psion_engine *eng, int sq)
+static uint16_t capture_checker(struct psion_position *eng, int sq)
 {
     struct walk w = fresh(0);
     if (!attacked_square(eng, ADDR(sq), &w))
@@ -170,7 +170,7 @@ static uint16_t en_passant_reply(struct psion_engine *eng, int at, int checker, 
         return 0;
     if ((uint8_t)(checker + 2 * dir + 1) != ENTRY(entry)->from)
         return 0;
-    if (pinned(eng, at))
+    if (pinned(PSION_POS(eng), at))
         return 0;
     return (uint16_t)(((uint8_t)at << 8 | (uint8_t)(checker + dir)) + 1);
 }
@@ -178,7 +178,7 @@ static uint16_t en_passant_reply(struct psion_engine *eng, int at, int checker, 
 /* 223D: can a piece that is not pinned move to the square `at`? (dir:
  * the side's pawn direction, 20h for black, -20h for white.) First a
  * pawn's step from behind (or double step), then any other piece. */
-static uint16_t block(struct psion_engine *eng, int at, int dir)
+static uint16_t block(struct psion_position *eng, int at, int dir)
 {
     int from = at - dir;
     uint8_t code = CELL(from).piece;
@@ -223,7 +223,7 @@ static uint16_t block(struct psion_engine *eng, int at, int dir)
  * the move's target, entry+2)? */
 static uint16_t interpose(struct psion_engine *eng, uint16_t entry)
 {
-    int king = king_sq(eng);
+    int king = king_sq(PSION_POS(eng));
     int checker = 0xEE & ENTRY(entry)->target;
     int8_t step = (int8_t)data8(line_of(checker, king));
     if (step == 0)
@@ -233,7 +233,7 @@ static uint16_t interpose(struct psion_engine *eng, uint16_t entry)
     if (CELL(at).piece == 0) {
         /* The squares between: can a piece go there? */
         do {
-            uint16_t move = block(eng, at, dir);
+            uint16_t move = block(PSION_POS(eng), at, dir);
             if (move)
                 return move;
             at += step;
@@ -262,22 +262,22 @@ uint16_t check_reply(struct psion_engine *eng, uint16_t entry)
     POSV->king_at = king;
     uint16_t cx = entry_info(entry);
     if (cx & 0x01)
-        return king_escape(eng);   /* a double check */
+        return king_escape(PSION_POS(eng));   /* a double check */
     int checker = cx & 0xEE;
     uint16_t move;
     if ((uint8_t)(cx >> 8) & 0x40) {
         /* The checking piece first: take it, then the king, then
          * between. */
-        if ((move = capture_checker(eng, checker)) != 0)
+        if ((move = capture_checker(PSION_POS(eng), checker)) != 0)
             return move;
-        if ((move = king_escape(eng)) != 0)
+        if ((move = king_escape(PSION_POS(eng))) != 0)
             return move;
         return interpose(eng, entry);
     }
-    if ((move = king_escape(eng)) != 0)
+    if ((move = king_escape(PSION_POS(eng))) != 0)
         return move;
     if ((move = interpose(eng, entry)) != 0)
         return move;
-    return capture_checker(eng, 0xEE & ENTRY(entry)->target);
+    return capture_checker(PSION_POS(eng), 0xEE & ENTRY(entry)->target);
 }
 

@@ -531,7 +531,7 @@ L_136C: {
      * unless it was the move tried before. */
     uint16_t sq = STATE->last.target & 0xEE;
     struct walk w = { 0 };
-    if (!attacked_square(eng, sq, &w))
+    if (!attacked_square(PSION_POS(eng), sq, &w))
         goto L_13EB;
     uint16_t move = (uint16_t)(w.slot << 8 | (uint8_t)(sq + 1));
     if (move == tried)

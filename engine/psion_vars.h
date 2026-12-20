@@ -387,22 +387,22 @@ struct cell {
 #define BOARD_AT 0x5B00
 #define GUARD 0x46      /* the guard rows: squares -46h..-1, 100h..145h */
 #define CELL(s) (*(struct cell *)(void *)BOARD_PLACE(BOARD_AT + (s)))
-static inline uint16_t cell_word(struct psion_engine *eng, int s)
+static inline uint16_t cell_word(struct psion_position *eng, int s)
 {
     return (uint16_t)(CELL(s).piece | CELL(s).slot << 8);
 }
-static inline void set_cell(struct psion_engine *eng, int s, uint16_t v)
+static inline void set_cell(struct psion_position *eng, int s, uint16_t v)
 {
     PSION_ZERO((uint16_t)(BOARD_AT + s), v);
     CELL(s).piece = (uint8_t)v;
     CELL(s).slot = (uint8_t)(v >> 8);
 }
-static inline void set_piece(struct psion_engine *eng, int s, uint8_t v)
+static inline void set_piece(struct psion_position *eng, int s, uint8_t v)
 {
     PSION_ZERO((uint16_t)(BOARD_AT + s), v);
     CELL(s).piece = v;
 }
-static inline void set_slot(struct psion_engine *eng, int s, uint8_t v)
+static inline void set_slot(struct psion_position *eng, int s, uint8_t v)
 {
     PSION_ZERO((uint16_t)(BOARD_AT + s + 1), v);
     CELL(s).slot = v;
@@ -424,7 +424,7 @@ static inline void set_slot(struct psion_engine *eng, int s, uint8_t v)
 /* A slot's square word by its address (6740..675F, 67C0..67DF), as
  * Lang's code walks the lists. A walk can run past a list's end when a
  * king has been captured (engine/evaluate.c), and reads on as Lang's. */
-static inline uint16_t at_word(struct psion_engine *eng, uint16_t a)
+static inline uint16_t at_word(struct psion_position *eng, uint16_t a)
 {
     if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
         return PIECES((a & 0x80) != 0)->at[(a >> 1) & 0x0F];
@@ -458,7 +458,7 @@ struct att {
     uint8_t near, steps;    /* as a word (att_word()), near low */
 };
 #define ATTACKS(black, s) (*(struct att *)(void *)BOARD_PLACE(((black) ? 0x5F80 : 0x5E00) + (s)))
-static inline uint16_t att_word(struct psion_engine *eng, int black, int s)
+static inline uint16_t att_word(struct psion_position *eng, int black, int s)
 {
     return (uint16_t)(ATTACKS(black, s).near | ATTACKS(black, s).steps << 8);
 }
@@ -540,7 +540,7 @@ static inline void set_ml16(struct psion_engine *eng, uint16_t a, uint16_t v)
 /* The byte at square s's place in the position, for a walk that may go
  * past the board's guards (the board object reaches from -46h to 5FFh:
  * the guards, then the sliders' and the attack tables); a fault beyond. */
-static inline uint8_t board_byte(struct psion_engine *eng, int s)
+static inline uint8_t board_byte(struct psion_position *eng, int s)
 {
     if (s < -GUARD || s > 0x5FF)
         psion_fault((uint16_t)(BOARD_AT + s), "a square off the position");
@@ -556,7 +556,7 @@ static inline int square_add(int s, uint16_t step)
 
 /* The sliders' and the attack tables (5C80..607F, with the gap and
  * guards between them), cleared. */
-static inline void clear_attack_tables(struct psion_engine *eng)
+static inline void clear_attack_tables(struct psion_position *eng)
 {
     memset(BOARD_PLACE(0x5C80), 0, 0x400);
 }

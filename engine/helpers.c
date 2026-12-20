@@ -90,7 +90,7 @@ void square_tables(struct psion_engine *eng)
 }
 
 /* 2956: the board's pieces, rank by rank (64 bytes), to dst. */
-void copy_board(struct psion_engine *eng, uint8_t *dst)
+void copy_board(struct psion_position *eng, uint8_t *dst)
 {
     for (int row = 0; row < 8; row++)
         for (int file = 0; file < 8; file++)
@@ -104,5 +104,5 @@ void search_start(struct psion_engine *eng)
     GAME->start_side = (uint8_t)(STATE->side);
     HIST(HISTORY_FIRST - 1) = 0xFFFF;   /* the start mark */
     GAME->history_end = HISTORY_FIRST;
-    copy_board(eng, psion_o_start_position);
+    copy_board(PSION_POS(eng), psion_o_start_position);
 }

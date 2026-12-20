@@ -165,7 +165,7 @@ void record_move(struct psion_engine *eng, uint16_t entry, uint16_t move)
         for (int k = 0; k < 0x40; k++)
             GAME_BOARD(k) = ml8(eng, (uint16_t)(USER_BOARD + k));
     } else {
-        copy_board(eng, psion_o_game_board);
+        copy_board(PSION_POS(eng), psion_o_game_board);
     }
     show_board(eng);
 }

@@ -63,7 +63,7 @@ static void count(struct scan *s)
     s->bp = (uint16_t)(s->black ? s->bp - 1 : s->bp + 1);
 }
 
-static void add_attack(struct psion_engine *eng, struct scan *s, int xray)
+static void add_attack(struct psion_position *eng, struct scan *s, int xray)
 {
     struct ray *r = &RAYS(s->black, s->sq);
     if (xray)
@@ -74,7 +74,7 @@ static void add_attack(struct psion_engine *eng, struct scan *s, int xray)
 
 /* The square after bx in direction d that is not empty; counts the empty
  * ones if `counting`. Returns its contents (AL). */
-static uint8_t next_piece(struct psion_engine *eng, struct scan *s, int d, int counting)
+static uint8_t next_piece(struct psion_position *eng, struct scan *s, int d, int counting)
 {
     uint8_t al;
     for (;;) {
@@ -88,7 +88,7 @@ static uint8_t next_piece(struct psion_engine *eng, struct scan *s, int d, int c
 }
 
 /* One half-line from the piece's square, in direction d. */
-static void half_line(struct psion_engine *eng, struct scan *s, int d)
+static void half_line(struct psion_position *eng, struct scan *s, int d)
 {
     uint8_t al, ah;
     s->ax = 0;
@@ -170,7 +170,7 @@ xray_on:
 
 /* The common part: the lines in turn, as the step in CX, the types to
  * x-ray through in DL and the attack weight in DH say. */
-static void scan(struct psion_engine *eng, struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
+static void scan(struct psion_position *eng, struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
                  int save_bp, uint16_t handler)
 {
     struct scan s;
@@ -220,7 +220,7 @@ static void scan(struct psion_engine *eng, struct eval *e, int n, int black, uin
     e->score = s.bp;
 }
 
-void scan_slider(struct psion_engine *eng, struct eval *e, int n, int black, enum slider kind)
+void scan_slider(struct psion_position *eng, struct eval *e, int n, int black, enum slider kind)
 {
     switch (kind) {
     case BISHOP:

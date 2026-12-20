@@ -46,13 +46,13 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         /* The square: 0..63 to the 0x88 offset (rank * 20h + file * 2). */
         int square = ((i << 2) & 0xE0) + ((i << 1) & 0x0E);
         uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
-        set_piece(eng, square, code);
+        set_piece(PSION_POS(eng), square, code);
         /* Its slot in the list of its colour: one lower each. */
         int black = (code & 0x80) != 0;
         int n = --POSV->first[black];
         if (n < 0)
             return 0;                   /* more than 16 */
-        set_slot(eng, square, SLOT_BYTE(black, n));
+        set_slot(PSION_POS(eng), square, SLOT_BYTE(black, n));
         /* The slot's four words: the square, and from the kind's entry
          * in the table at 073E (8 bytes each), three words. */
         struct pieces *list = PIECES(black);
@@ -69,7 +69,7 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         l->material = (uint16_t)(l->material + value);
         /* Its attacks (AH of the last word: the kind for 1F16). */
         if (attacks >> 8)
-            psion_attacks_add(eng, (uint8_t)square, (uint8_t)(attacks >> 8));
+            psion_attacks_add(PSION_POS(eng), (uint8_t)square, (uint8_t)(attacks >> 8));
     }
 }
 
@@ -80,8 +80,8 @@ int setup_board(struct psion_engine *eng)
      * of 0 to the search board, see adapter/nodes.cpp). */
     for (int row = 0; row < 8; row++)
         for (int file = 0; file < 8; file++)
-            set_cell(eng, row * 0x20 + file * 2, 0);
-    clear_attack_tables(eng);
+            set_cell(PSION_POS(eng), row * 0x20 + file * 2, 0);
+    clear_attack_tables(PSION_POS(eng));
     for (int k = 2; k < 0x10; k++)
         POSV->pawn_files[k] = 0;
     POSV->pawn_score = POSV->last_file = 0;     /* 5A60, 5A61 with them */

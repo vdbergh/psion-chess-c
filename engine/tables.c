@@ -158,7 +158,7 @@ static void pawn_malus(struct psion_engine *eng, int s, uint8_t v)
 }
 
 /* The bits all set in the piece on the square s. */
-static int has(struct psion_engine *eng, int s, uint8_t bits) { return (CELL(s).piece & bits) == bits; }
+static int has(struct psion_position *eng, int s, uint8_t bits) { return (CELL(s).piece & bits) == bits; }
 
 /* 377D */
 void setup_opening_tables(struct psion_engine *eng)
@@ -177,29 +177,29 @@ void setup_opening_tables(struct psion_engine *eng)
         add8(eng, 0x638E, 1);
         add8(eng, 0x637E, (uint8_t)-1);
         early >>= 1;
-        if (has(eng, 0xE6, 0x13)) {
+        if (has(PSION_POS(eng), 0xE6, 0x13)) {
             add8(eng, 0x61AA, 2);
             add8(eng, 0x65E6, (uint8_t)early);
         }
-        if (has(eng, 0x06, 0x13)) {
+        if (has(PSION_POS(eng), 0x06, 0x13)) {
             add8(eng, 0x615A, (uint8_t)-2);
             add8(eng, 0x6516, (uint8_t)-(uint8_t)early);
         }
     }
     /* 37D5: the pieces on their squares. */
-    if (has(eng, 0xE4, 0x18)) {
+    if (has(PSION_POS(eng), 0xE4, 0x18)) {
         add8(eng, 0x65C6, (uint8_t)-3);
         add8(eng, 0x61C6, (uint8_t)-3);
     }
-    if (has(eng, 0xEA, 0x18)) {
+    if (has(PSION_POS(eng), 0xEA, 0x18)) {
         add8(eng, 0x65C8, (uint8_t)-3);
         add8(eng, 0x61C8, (uint8_t)-3);
     }
-    if (has(eng, 0x04, 0x18)) {
+    if (has(PSION_POS(eng), 0x04, 0x18)) {
         add8(eng, 0x6536, 3);
         add8(eng, 0x6136, 3);
     }
-    if (has(eng, 0x0A, 0x18)) {
+    if (has(PSION_POS(eng), 0x0A, 0x18)) {
         add8(eng, 0x6538, 3);
         add8(eng, 0x6138, 3);
     }

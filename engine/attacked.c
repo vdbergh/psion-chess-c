@@ -43,7 +43,7 @@ struct walker {
     uint8_t kinds;      /* CH */
 };
 
-static int result(struct psion_engine *eng, struct walk *w, const struct walker *k, int found)
+static int result(struct psion_position *eng, struct walk *w, const struct walker *k, int found)
 {
     w->found = found;
     w->next = k->at;
@@ -56,7 +56,7 @@ static int result(struct psion_engine *eng, struct walk *w, const struct walker 
 /* The walk from 1B76 (go_on 0) or 1B71 (go_on 1: first, whether the
  * list goes on after the piece in code). 1BA8: none attacks the square;
  * 1BCF and the like: one does (Lang's ZF is clear exactly then). */
-static int walk_from(struct psion_engine *eng, struct walk *w, struct walker *k, int go_on)
+static int walk_from(struct psion_position *eng, struct walk *w, struct walker *k, int go_on)
 {
     for (;;) {
         if (go_on) {
@@ -139,7 +139,7 @@ static int walk_from(struct psion_engine *eng, struct walk *w, struct walker *k,
 }
 
 /* 1B69: the list of a side (black) from its slot n (its head). */
-int attacked_by_list(struct psion_engine *eng, int black, int n, uint16_t target, struct walk *w)
+int attacked_by_list(struct psion_position *eng, int black, int n, uint16_t target, struct walk *w)
 {
     struct walker k = { SLOT_AT(black, n),
                         target, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
@@ -148,7 +148,7 @@ int attacked_by_list(struct psion_engine *eng, int black, int n, uint16_t target
 
 /* 1B6F: on from where the walk stopped (w->next), after the piece in
  * w->cx's low byte. */
-int attacked_more(struct psion_engine *eng, uint16_t target, struct walk *w)
+int attacked_more(struct psion_position *eng, uint16_t target, struct walk *w)
 {
     struct walker k = { w->next, target, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
     return walk_from(eng, w, &k, 1);
@@ -157,7 +157,7 @@ int attacked_more(struct psion_engine *eng, uint16_t target, struct walk *w)
 /* 1B4B: the target, white's pieces asked if `white` (Lang's ZF clear:
  * the piece on it is black), else black's; w->cx's low byte as Lang's
  * CL (or'ed into black's count). */
-int attacked_by_side(struct psion_engine *eng, uint16_t target, int white, struct walk *w)
+int attacked_by_side(struct psion_position *eng, uint16_t target, int white, struct walk *w)
 {
     uint16_t at;
     uint8_t cl;
@@ -180,7 +180,7 @@ int attacked_by_side(struct psion_engine *eng, uint16_t target, int white, struc
 }
 
 /* 1B46: the square `sq`, by the other colour than its piece's. */
-int attacked_square(struct psion_engine *eng, uint16_t sq, struct walk *w)
+int attacked_square(struct psion_position *eng, uint16_t sq, struct walk *w)
 {
     uint8_t cl = 0x80 & CELL((int16_t)sq).piece;
     w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
@@ -195,13 +195,13 @@ void gives_check(struct psion_engine *eng, uint16_t entry)
     if (STATE->side & 0x80)
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     struct walk w = { 0 };
-    if (!attacked_square(eng, king, &w)) {
+    if (!attacked_square(PSION_POS(eng), king, &w)) {
         ENTRY(entry)->target = 1;
         return;
     }
     ENTRY(entry)->flags |= 0x80;
     ENTRY(entry)->target = w.slot;
-    if (!attacked_more(eng, king, &w))
+    if (!attacked_more(PSION_POS(eng), king, &w))
         return;
     ENTRY(entry)->target = 1;
 }

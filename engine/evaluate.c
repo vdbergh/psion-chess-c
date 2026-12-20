@@ -87,12 +87,12 @@ void evaluation(struct psion_engine *eng, uint16_t entry, struct eval *e)
             black = 1;
             n = POSV->head[1] - 1;
             break;
-        case 0x2E2E: scan_slider(eng, e, n, 0, BISHOP); break;
-        case 0x2E36: scan_slider(eng, e, n, 0, QUEEN); break;
-        case 0x2E3B: scan_slider(eng, e, n, 0, ROOK); break;
-        case 0x2F6F: scan_slider(eng, e, n, 1, BISHOP); break;
-        case 0x2F77: scan_slider(eng, e, n, 1, QUEEN); break;
-        case 0x2F7C: scan_slider(eng, e, n, 1, ROOK); break;
+        case 0x2E2E: scan_slider(PSION_POS(eng), e, n, 0, BISHOP); break;
+        case 0x2E36: scan_slider(PSION_POS(eng), e, n, 0, QUEEN); break;
+        case 0x2E3B: scan_slider(PSION_POS(eng), e, n, 0, ROOK); break;
+        case 0x2F6F: scan_slider(PSION_POS(eng), e, n, 1, BISHOP); break;
+        case 0x2F77: scan_slider(PSION_POS(eng), e, n, 1, QUEEN); break;
+        case 0x2F7C: scan_slider(PSION_POS(eng), e, n, 1, ROOK); break;
         case 0x2A3B:
             eval_finish(eng, e);
             return;

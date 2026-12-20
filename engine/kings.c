@@ -45,7 +45,7 @@
 static void add8(struct psion_engine *eng, uint16_t a, uint8_t v) { set_eval8(eng, a, (uint8_t)(eval8(eng, a) + v)); }
 
 /* A pawn (bits 28h) on the square. */
-static int pawn_at(struct psion_engine *eng, int s) { return (CELL(s).piece & 0x28) == 0x28; }
+static int pawn_at(struct psion_position *eng, int s) { return (CELL(s).piece & 0x28) == 0x28; }
 
 /* 3B2A: the list into the table at 6200. */
 static void list_into_table(struct psion_engine *eng, uint16_t list, uint8_t side)
@@ -65,7 +65,7 @@ void setup_king_list_a(struct psion_engine *eng, uint8_t side) { list_into_table
 void setup_king_list_b(struct psion_engine *eng, uint8_t side) { list_into_table(eng, 0x088C, side); }   /* 3B27 */
 
 /* 3B53: the score of the list for the side's pawns in place. */
-static uint8_t list_score(struct psion_engine *eng, uint16_t list, uint8_t side)
+static uint8_t list_score(struct psion_position *eng, uint16_t list, uint8_t side)
 {
     uint8_t score = 0;
     for (;;) {
@@ -86,8 +86,8 @@ static uint8_t list_score(struct psion_engine *eng, uint16_t list, uint8_t side)
     return (uint8_t)(score - 9);
 }
 
-uint8_t setup_king_score_a(struct psion_engine *eng, uint8_t side) { return list_score(eng, 0x087F, side); } /* 3B4B */
-uint8_t setup_king_score_b(struct psion_engine *eng, uint8_t side) { return list_score(eng, 0x088C, side); } /* 3B50 */
+uint8_t setup_king_score_a(struct psion_position *eng, uint8_t side) { return list_score(eng, 0x087F, side); } /* 3B4B */
+uint8_t setup_king_score_b(struct psion_position *eng, uint8_t side) { return list_score(eng, 0x088C, side); } /* 3B50 */
 
 /* 3BD5 (white: less), 3C3C (black: more): the file from the square s
  * by the step: 2 in the tables t1 and t2 (by square) at each square, 1
@@ -152,7 +152,7 @@ void setup_castled_white(struct psion_engine *eng, int king)
         return;
     }
     shelter(eng, 0xCA, 0x6198, 0);
-    if (!pawn_at(eng, 0xCC)) {
+    if (!pawn_at(PSION_POS(eng), 0xCC)) {
         add8(eng, 0x62CE, 2);
         add8(eng, 0x62CA, 2);
         add8(eng, 0x63CC, 1);
@@ -171,7 +171,7 @@ void setup_castled_black(struct psion_engine *eng, int king, uint8_t side)
         return;
     }
     shelter(eng, 0x2A, 0x6168, 1);
-    if (!pawn_at(eng, 0x2C)) {
+    if (!pawn_at(PSION_POS(eng), 0x2C)) {
         add8(eng, 0x623E, (uint8_t)-2);
         add8(eng, 0x623A, (uint8_t)-2);
         add8(eng, 0x633C, (uint8_t)-1);

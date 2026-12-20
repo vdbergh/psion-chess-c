@@ -9,6 +9,7 @@
 #define PSION_HANDWRITTEN_H
 
 #include "psion_engine.h"
+struct psion_position;   /* the position's part of the engine (psion_vars.h) */
 
 /* engine/movegen.c */
 /* 30B4: the moves of the side to move but skip1 and skip2 into the ply's
@@ -38,7 +39,7 @@ struct eval {
 /* engine/sliders.c: the sliding pieces' handlers (2E2E.. white,
  * 2F6F.. black), for the piece in slot n of its side's list. */
 enum slider { BISHOP, ROOK, QUEEN };
-void scan_slider(struct psion_engine *eng, struct eval *e, int n, int black, enum slider kind);
+void scan_slider(struct psion_position *eng, struct eval *e, int n, int black, enum slider kind);
 
 /* engine/evalend.c: the end of the evaluation (2A3B, the black king's
  * handler): the king's safety, the pins, the pawns, the exchanges. */
@@ -50,8 +51,8 @@ void evaluation(struct psion_engine *eng, uint16_t entry, struct eval *e);
 
 /* engine/attacks.c: the updates of the attack tables for a piece that
  * appears on or leaves a square. */
-uint16_t psion_attacks_add(struct psion_engine *eng, uint8_t square, uint8_t kind);    /* 1F16 */
-uint16_t psion_attacks_remove(struct psion_engine *eng, uint8_t square, uint8_t kind); /* 1F4A */
+uint16_t psion_attacks_add(struct psion_position *eng, uint8_t square, uint8_t kind);    /* 1F16 */
+uint16_t psion_attacks_remove(struct psion_position *eng, uint8_t square, uint8_t kind); /* 1F4A */
 
 /* engine/attacked.c: the walk of the test whether a square is attacked:
  * whether a piece attacks, its slot, and where the walk stopped, so that
@@ -63,10 +64,10 @@ struct walk {
     uint16_t cx;        /* CL the piece's code (also an input: 1B4B ors
                            the attack count into it), CH */
 };
-int attacked_by_list(struct psion_engine *eng, int black, int n, uint16_t target, struct walk *w); /* 1B69 */
-int attacked_more(struct psion_engine *eng, uint16_t target, struct walk *w);                   /* 1B6F */
-int attacked_by_side(struct psion_engine *eng, uint16_t target, int white, struct walk *w);     /* 1B4B */
-int attacked_square(struct psion_engine *eng, uint16_t sq, struct walk *w);                     /* 1B46 */
+int attacked_by_list(struct psion_position *eng, int black, int n, uint16_t target, struct walk *w); /* 1B69 */
+int attacked_more(struct psion_position *eng, uint16_t target, struct walk *w);                   /* 1B6F */
+int attacked_by_side(struct psion_position *eng, uint16_t target, int white, struct walk *w);     /* 1B4B */
+int attacked_square(struct psion_position *eng, uint16_t sq, struct walk *w);                     /* 1B46 */
 
 /* engine/attacked.c: whether a square is attacked. */
 
@@ -109,8 +110,8 @@ void setup_castled_white(struct psion_engine *eng, int king);                 /*
 void setup_castled_black(struct psion_engine *eng, int king, uint8_t side);   /* 3AF6 */
 void setup_king_list_a(struct psion_engine *eng, uint8_t side);                    /* 3B22 */
 void setup_king_list_b(struct psion_engine *eng, uint8_t side);                    /* 3B27 */
-uint8_t setup_king_score_a(struct psion_engine *eng, uint8_t side);                /* 3B4B */
-uint8_t setup_king_score_b(struct psion_engine *eng, uint8_t side);                /* 3B50 */
+uint8_t setup_king_score_a(struct psion_position *eng, uint8_t side);                /* 3B4B */
+uint8_t setup_king_score_b(struct psion_position *eng, uint8_t side);                /* 3B50 */
 void setup_king_table_a(struct psion_engine *eng);                           /* 3C5A */
 void setup_king_table_b(struct psion_engine *eng);                           /* 3C62 */
 
@@ -170,7 +171,7 @@ uint8_t index_square(uint8_t i);                         /* 0D74 */
 void game_board_clear(struct psion_engine *eng, uint8_t sq);                       /* 0D49 */
 uint16_t next_ply(struct psion_engine *eng, uint16_t entry);                       /* 28D2 */
 void square_tables(struct psion_engine *eng);                                /* 28FC */
-void copy_board(struct psion_engine *eng, uint8_t *dst);                           /* 2956 */
+void copy_board(struct psion_position *eng, uint8_t *dst);                           /* 2956 */
 void search_start(struct psion_engine *eng);                                 /* 2937 */
 void gives_check(struct psion_engine *eng, uint16_t entry);                        /* 1B1D */
 int repeated_twice(struct psion_engine *eng);                                /* 41A1 */

@@ -191,11 +191,11 @@ static void each_pawn(struct psion_engine *eng, int passed)
 static void king_not_castled(struct psion_engine *eng, int black)
 {
     uint8_t side = black ? 0xE0 : 0;
-    uint8_t b = setup_king_score_b(eng, side);
+    uint8_t b = setup_king_score_b(PSION_POS(eng), side);
     add8(eng, black ? 0x661C : 0x66EC, black ? (uint8_t)-b : b);
     if (!(b & 0x80))
         setup_king_list_b(eng, side);
-    uint8_t a = (uint8_t)(setup_king_score_a(eng, side) - 2);
+    uint8_t a = (uint8_t)(setup_king_score_a(PSION_POS(eng), side) - 2);
     add8(eng, black ? 0x6614 : 0x66E4, black ? (uint8_t)-a : a);
     a = (uint8_t)(a + 8);
     uint8_t best = (uint8_t)(b + 8);

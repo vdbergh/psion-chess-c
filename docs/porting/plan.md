@@ -821,6 +821,26 @@ check, and are not in the source.
        global left. The makes and the speed are the same, and
        `make validate` passes. The second half, giving each function
        only the parts it uses, is next.
+
+       What stood in its way were Lang's addresses: an address not known
+       when compiling could reach any region, so every function seemed
+       to need everything. The last such place (`at_word()`, a walk past
+       a piece list's end) now reaches its two regions only; the move
+       entries' (`ENTRY()`) are the search's lists, the user's list and
+       the state. Which members each function then uses, through its
+       callees too, was read from the object code with the accessors
+       not inlined. The first part (2026-12-20): `struct
+       psion_position`, inside the engine, holds the board, the piece
+       lists, the position's variables, the evaluation's tables and
+       scratch and the count of zero writes. The 48 functions that use
+       nothing else (the attack tables, the attack tests, the sliders'
+       scans, the walks of the board and its helpers in
+       `psion_vars.h`) take `struct psion_position *` instead of the
+       engine; their callers pass `PSION_POS(eng)`, and the macros of
+       those members take either (`_Generic`), so that the compiler
+       holds a narrowed function to the position. The makes are the
+       same, `make validate` passes, and the speed is the same or a
+       little better (1.90 against 1.88M nodes per second).
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

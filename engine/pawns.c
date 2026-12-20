@@ -48,7 +48,7 @@ static void add8(struct psion_engine *eng, uint16_t a, uint8_t v) { set_eval8(en
 
 /* A piece other than a pawn, or the edge. */
 static int piece(uint8_t code) { return code != 0 && psion_parity[code]; }
-static int pawn(struct psion_engine *eng, uint8_t code) { return (code & 0x28) == 0x28; }
+static int pawn(struct psion_position *eng, uint8_t code) { return (code & 0x28) == 0x28; }
 
 static uint8_t ror4(uint8_t b) { return (uint8_t)(b >> 4 | b << 4); }
 
@@ -122,7 +122,7 @@ void setup_pawn_neighbours(struct psion_engine *eng, int sq, int black)
 }
 
 /* An enemy pawn (by `side`: 00h white, 80h black). */
-static int enemy_pawn(struct psion_engine *eng, uint8_t code, uint8_t side)
+static int enemy_pawn(struct psion_position *eng, uint8_t code, uint8_t side)
 {
     return ((code ^ side) & 0x80) && pawn(eng, code);
 }
@@ -146,17 +146,17 @@ void setup_passed_pawn(struct psion_engine *eng, int sq, int black)
         if (!on_rows(at))
             break;
         uint8_t c = CELL(at).piece;
-        if (enemy_pawn(eng, c, side)) {
+        if (enemy_pawn(PSION_POS(eng), c, side)) {
             blocked = 1;
             break;
         }
         c = CELL(at + 2).piece;
-        if (!psion_parity[c] && enemy_pawn(eng, c, side)) {
+        if (!psion_parity[c] && enemy_pawn(PSION_POS(eng), c, side)) {
             blocked = 1;
             break;
         }
         c = CELL(at - 2).piece;
-        if (!psion_parity[c] && enemy_pawn(eng, c, side)) {
+        if (!psion_parity[c] && enemy_pawn(PSION_POS(eng), c, side)) {
             blocked = 1;
             break;
         }
@@ -266,12 +266,12 @@ void setup_pawn_file(struct psion_engine *eng, int sq, uint16_t table, uint8_t v
     if (c != 0) {
         if (psion_parity[c])
             return;                     /* a piece */
-        if (pawn(eng, c)) {
+        if (pawn(PSION_POS(eng), c)) {
             /* A pawn: not beside another pawn. */
             uint8_t right = CELL(sq + 2).piece;
-            if (right != 0 && (psion_parity[right] || pawn(eng, right))) {
+            if (right != 0 && (psion_parity[right] || pawn(PSION_POS(eng), right))) {
                 uint8_t left = CELL(sq - 2).piece;
-                if (left != 0 && (psion_parity[left] || pawn(eng, left)))
+                if (left != 0 && (psion_parity[left] || pawn(PSION_POS(eng), left)))
                     return;
             }
         }

@@ -59,7 +59,7 @@ static void add(struct psion_engine *eng, struct gen *g, uint16_t info, uint16_t
 
 /* A capture is generated unless it is one of the moves to leave out. A
  * quiet move is checked only against the first (as in Lang's code). */
-static int wanted(struct psion_engine *eng, struct gen *g, uint16_t move)
+static int wanted(struct psion_position *eng, struct gen *g, uint16_t move)
 {
     return move != g->skip1 && move != SCRATCH->skip;
 }
@@ -78,7 +78,7 @@ static void en_passant(struct psion_engine *eng, struct gen *g, int s)
 {
     uint16_t to = (uint8_t)(ENTRY(V_LAST_MOVE)->to + g->side);
     uint16_t move = (uint16_t)((((uint8_t)s) << 8 | to) + 1);
-    if (wanted(eng, g, move))
+    if (wanted(PSION_POS(eng), g, move))
         add(eng, g, 0, move);
 }
 
@@ -90,7 +90,7 @@ static void promotions(struct psion_engine *eng, struct gen *g, uint16_t move, u
     uint16_t info = 0x2000 | cl;
     for (int i = 0; i < 4; i++) {
         move = (uint16_t)((uint8_t)((move >> 8) + step[i]) << 8 | (uint8_t)move);
-        if (wanted(eng, g, move))
+        if (wanted(PSION_POS(eng), g, move))
             add(eng, g, info, move);
         info = 0;
     }
@@ -122,7 +122,7 @@ static void slider(struct psion_engine *eng, struct gen *g, int black, int n, ui
                 if (!(dh & 0x80)) {
                     dh = 0;
                     uint16_t move = (uint16_t)((fsq << 8 | (uint8_t)s) + 1);
-                    if (wanted(eng, g, move))
+                    if (wanted(PSION_POS(eng), g, move))
                         add(eng, g, g->side, move);
                 }
             }
@@ -155,7 +155,7 @@ static void leaper(struct psion_engine *eng, struct gen *g, int black, int n)
             dh ^= g->side;
             if (!(dh & 0x80)) {
                 uint16_t move = (uint16_t)((fsq << 8 | (uint8_t)s) + 1);
-                if (wanted(eng, g, move))
+                if (wanted(PSION_POS(eng), g, move))
                     add(eng, g, g->side, move);
             }
         }
@@ -183,7 +183,7 @@ static void pawn_captures(struct psion_engine *eng, struct gen *g, uint8_t fsq, 
         if (cl & 0x80)
             continue;
         uint16_t move = (uint16_t)((fsq << 8 | (uint8_t)s) + 1);
-        if (wanted(eng, g, move))
+        if (wanted(PSION_POS(eng), g, move))
             add(eng, g, cl, move);
     }
 }
@@ -211,7 +211,7 @@ static void pawn_capture_promotions(struct psion_engine *eng, struct gen *g, uin
 /* 3213: a pawn. dx is its step ahead (20h or -20h, from the side). On
  * the ranks where (from-square & C0h) has even parity, the second and
  * seventh, a pawn can make a double step or a promotion. */
-static void pawn(struct psion_engine *eng, struct gen *g, int black, int n)
+static void pawn(struct psion_position *eng, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(black, n);
     uint8_t fsq = (uint8_t)s;
@@ -275,7 +275,7 @@ static uint16_t king(struct psion_engine *eng, struct gen *g, int black, int n)
     if (!(CELL(s).piece & 0x04) && !(STATE->last.flags & 0x80)) {
         uint8_t al = CELL(s + 2).piece | CELL(s + 4).piece;
         if (al == 0 && (al = CELL(s + 6).piece) != 0 && !(al & 0x04)
-                && (cx = att_word(eng, opp, s + 2) | att_word(eng, opp, s + 4)) == 0) {
+                && (cx = att_word(PSION_POS(eng), opp, s + 2) | att_word(PSION_POS(eng), opp, s + 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0x104);
             if (ax != g->skip1)
                 add(eng, g, cx, ax);
@@ -283,7 +283,7 @@ static uint16_t king(struct psion_engine *eng, struct gen *g, int black, int n)
         }
         al = CELL(s - 2).piece | CELL(s - 4).piece | CELL(s - 6).piece;
         if (al == 0 && (al = CELL(s - 8).piece) != 0 && !(al & 0x04)
-                && (cx = att_word(eng, opp, s - 2) | att_word(eng, opp, s - 4)) == 0) {
+                && (cx = att_word(PSION_POS(eng), opp, s - 2) | att_word(PSION_POS(eng), opp, s - 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0xFC);
             if (ax != g->skip1)
                 add(eng, g, cx, ax);
@@ -300,7 +300,7 @@ static uint16_t king(struct psion_engine *eng, struct gen *g, int black, int n)
         s += cx;
         cx = CELL(s).piece;
         if (cx == 0) {
-            cx = att_word(eng, opp, s);
+            cx = att_word(PSION_POS(eng), opp, s);
             if (cx == 0) {
                 ax = (uint16_t)((ax & 0xFF00) | (uint8_t)s);
                 if (ax != g->skip1)
@@ -311,10 +311,10 @@ static uint16_t king(struct psion_engine *eng, struct gen *g, int black, int n)
         } else if (!BORDER(cx)) {
             cx = (uint8_t)(cx ^ g->side);
             if (!(cx & 0x80)) {
-                cx = att_word(eng, opp, s);
+                cx = att_word(PSION_POS(eng), opp, s);
                 if (cx == 0) {
                     ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 1);
-                    if (wanted(eng, g, ax))
+                    if (wanted(PSION_POS(eng), g, ax))
                         add(eng, g, cx, ax);
                 }
                 cx = 0;
@@ -400,7 +400,7 @@ static uint16_t generate(struct psion_engine *eng, uint16_t skip1, uint16_t skip
             leaper(eng, &g, black, n);
             continue;
         case 0x3213:
-            pawn(eng, &g, black, n);
+            pawn(PSION_POS(eng), &g, black, n);
             continue;
         case 0x3320:
         case 0x3325:

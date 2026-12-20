@@ -490,7 +490,7 @@ static enum label take_back(struct psion_engine *eng)
     VARS->replay = 0;
     if (COUNTS->style & 0x80) {
         GAME->user = (STATE->side & 0x80) ? 0 : 0xFF;
-        copy_board(eng, psion_o_game_board);
+        copy_board(PSION_POS(eng), psion_o_game_board);
         show_board(eng);
         return E_241D;
     }
@@ -569,7 +569,7 @@ static int loop(struct psion_engine *eng, enum label e)
 L23B5:
     /* A game: the tables at 5ABA.., the evaluation's, level 3. */
     for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
-        set_cell(eng, sq, 0xFFFF);           /* the board, all off */
+        set_cell(PSION_POS(eng), sq, 0xFFFF);           /* the board, all off */
     piece_values_plain(eng);
     GAME->level = 3;
     square_tables(eng);
@@ -590,7 +590,7 @@ L23FA:
     search_start(eng);
     STATE->reversible = 0;
 L2405:
-    copy_board(eng, psion_o_game_board);
+    copy_board(PSION_POS(eng), psion_o_game_board);
     show_board(eng);
 L240B:
     /* A move has been played. */
@@ -772,7 +772,7 @@ static int key(struct psion_engine *eng, uint8_t k)
             return state = loop(eng, E_NEW);
         /* 0D66 .. 0D48: the board shown again, back to 25A1 with AH 0
          * (the sign flag clear). */
-        copy_board(eng, psion_o_game_board);
+        copy_board(PSION_POS(eng), psion_o_game_board);
         show_board(eng);
         r.sf = 0;
         return state = input_done(eng, r);
@@ -971,7 +971,7 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
         return -1;
     if (state == PSION_GAME_OVER) {
         /* 0D48: the board shown again, as for any key there. */
-        copy_board(eng, psion_o_game_board);
+        copy_board(PSION_POS(eng), psion_o_game_board);
         show_board(eng);
     }
     /* 'C' (273B). */
