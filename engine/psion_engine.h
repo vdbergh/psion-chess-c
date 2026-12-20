@@ -90,6 +90,8 @@ void psion_game_clock_tick(void);
 uint8_t psion_game_level(void);          /* 725A: 0..0Dh (0Bh level 11,
                                             0Dh Infinite), 80h.. its own */
 void psion_game_set_level(uint8_t level);
+/* Easy mode (725E, no pondering) on or off, as 'E' (036F) sets it. */
+void psion_game_set_easy(int on);
 int psion_game_easy_on(void);            /* 725E */
 int psion_game_two_player_on(void);      /* 7262 = 80h */
 uint16_t psion_game_ply(void);           /* 7260: plies played (from 14h

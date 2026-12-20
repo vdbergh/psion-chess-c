@@ -1010,6 +1010,7 @@ int psion_game_play(void)
 uint8_t psion_game_level(void) { return GAME->level; }
 void psion_game_set_level(uint8_t level) { GAME->level = (uint8_t)(level); }
 int psion_game_easy_on(void) { return GAME->easy != 0; }
+void psion_game_set_easy(int on) { GAME->easy = on ? 0xFF : 0; }
 int psion_game_two_player_on(void) { return GAME->two_player == 0x80; }
 uint16_t psion_game_ply(void) { return GAME->ply; }
 uint8_t psion_game_iteration(void) { return STATE->step; }

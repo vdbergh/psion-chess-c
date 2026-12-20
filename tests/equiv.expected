@@ -128,8 +128,8 @@ position startpos moves e2e4 e7e5
 info depth 1 nodes 1 pv g1f3
 bestmove g1f3
 position startpos moves e2e4 e7e5 g1f3
-info depth 1 nodes 1 pv b8c6
-bestmove b8c6
+info depth 1 nodes 1 pv d7d6
+bestmove d7d6
 position fen rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1
 info depth 2 seldepth 3 nodes 194 score cp 8 pv e7e5 d2d4 b8c6
 info depth 4 seldepth 5 nodes 645 score cp -17 pv e7e5 d2d4 b8c6 d4e5 c6e5
@@ -154,8 +154,8 @@ position startpos moves e2e4
 info depth 1 nodes 1 pv e7e5
 bestmove e7e5
 position startpos moves e2e4 c7c5 g1f3 d7d6
-info depth 1 nodes 1 pv d2d4
-bestmove d2d4
+info depth 1 nodes 1 pv f1b5
+bestmove f1b5
 position fen r3k2r/pp3ppp/1np1pn2/q2pP3/3P4/2NB1N2/PPP2PPP/R2QK2R w KQkq d6 0 10
 info depth 2 seldepth 3 nodes 302 score cp 596 pv e5f6 g7f6 d1e2
 info depth 4 seldepth 6 nodes 1630 score cp 529 pv e5f6 g7f6 d1d2 b6c4 d3c4

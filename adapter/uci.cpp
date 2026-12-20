@@ -539,7 +539,6 @@ namespace psion {
         Board search_board;
         bool search_white;
         bool level_set;
-        int easy_presses;
         std::string info_move;
         std::string info_ponder;
         std::vector<std::string> info_pv;
@@ -943,29 +942,19 @@ namespace psion {
         }
     }
 
-    // Level Infinite, with 'l' (Psion goes round its levels).
+    // Level Infinite (psion-uci presses 'L' until it is shown; each
+    // search sets its level anyway) and easy mode (no pondering), set,
+    // not typed (phase 10).
     static bool level_set_check() {
-        if (uci.level_set) {
-            return true;
+        if (!uci.level_set) {
+            uci.level_set = true;
+            set_level(LEVEL_INFINITE);
         }
-        for (int i = 0; i < 32 && psion_game_level() != LEVEL_INFINITE; i++) {
-            psion_game_next_level();
-        }
-        uci.level_set = true;
-        say("Level %s\n", psion_game_level() == LEVEL_INFINITE
-                              ? "Infinite" : "not set");
         return true;
     }
 
-    const int MAX_EASY_PRESSES = 4;
     static bool easy_check() {
-        while (!psion_game_easy_on() && uci.easy_presses < MAX_EASY_PRESSES) {
-            uci.easy_presses++;
-            psion_game_easy();
-        }
-        if (psion_game_easy_on()) {
-            uci.easy_presses = 0;
-        }
+        psion_game_set_easy(1);
         return true;
     }
 
@@ -1038,7 +1027,7 @@ namespace psion {
         say("Set-up failed\n");
         uci_send("info string Cannot set up the position\n");
         uci.unsupported = true;
-        psion_game_new(); // leaves set-up mode: a new game
+        psion_game_set_position(0, 0, 0); // leaves set-up mode
         game_state.start = StandardStart();
         game_state.moves.clear();
     }

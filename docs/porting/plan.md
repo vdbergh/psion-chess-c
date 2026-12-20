@@ -673,7 +673,7 @@ check, and are not in the source.
       its screen (`struct psion_analysis`).
 
     That was needed to follow psion-uci key by key; with the adapter
-    no longer pressing keys it is not. Planned 2026-12-19, started
+    no longer pressing keys it is not. Planned 2026-12-19, done
     2026-12-20. The steps:
     1. **The position set, not synced.** `psion_set_position(start,
        moves)` sets Psion's game from the start position or a FEN and
@@ -724,6 +724,27 @@ check, and are not in the source.
        written again. The makes are the same, and `make validate`
        passes. The info lines and the polls already were callbacks
        (`struct psion_analysis`, `psion_host_poll()`).
+
+       Step 3 needed no change: with Psion's own time management the
+       adapter already replaces the normal and the most time that
+       Psion computes from its level's schedule (`Nodes_SetSearchTimes()`,
+       from `go`'s limits), and without a clock the level is Infinite;
+       and since the game is set from scratch, the time used
+       (`GAME->time_used`) is the schedule's for the game's ply
+       (`time_used()`, `0E84`), not what earlier searches spent.
+
+       Step 4 (2026-12-20): the UCI path no longer types keys. Level
+       Infinite and easy mode are set (`psion_game_set_level()`,
+       `psion_game_set_easy()`) instead of typed with `L` and `E`, and a
+       failed set-up is left with `psion_game_set_position()` instead
+       of `$`. What is left of the game loop there is inside the two
+       calls, which take the paths of Lang's code for a new game, the
+       set-up, a move typed and `C`; the keys (`psion_game_new()`,
+       `psion_game_enter()` and the like) serve the interactive mode,
+       which plays a game as psion-uci does, and the start (`2`, as
+       psion-uci types ahead). With `Keep State` the random number
+       again sees fewer passes of the input loop: two book choices in
+       `tests/equiv.expected` changed. Phase 10 is done.
     2. **The search as a function.** `psion_search(limits, callbacks)`
        returns the move and does not play it. MOVE-NOW becomes a stop
        flag; the `info` lines and the polls are callbacks.
