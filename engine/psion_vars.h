@@ -65,26 +65,20 @@ extern struct game_vars psion_game;
     X(psion_o_game_board, 0x5A00, 0x5A00, 0x5A41) \
     X(psion_o_start_position, 0x7216, 0x7216, 0x7255)
 
-/* For an address not known when compiling: its region's number (1 on, in
- * the order above; 0 for none) and each region's object minus its base,
- * set up by psion_engine_load() (engine/views.c). */
-extern uint8_t psion_region_of[65536];
-extern intptr_t psion_region_delta[];
 __attribute__((noreturn)) void psion_place_fault(uint16_t a);
 
+/* The region's object, by comparing with each region in turn: chosen by
+ * the compiler for a constant address. The move entries, which most of
+ * the addresses not known when compiling are, have ENTRY() below; the
+ * others are few (phase 11: the 64 KB table that mapped every address
+ * to its region is gone). */
 static inline __attribute__((always_inline)) uint8_t *psion_place(uint16_t a)
 {
-    if (__builtin_constant_p(a)) {
 #define X(obj, base, lo, hi) \
-        if (IN(a, lo, hi)) return PLACE(obj, base, a);
-        PSION_REGIONS(X)
+    if (IN(a, lo, hi)) return PLACE(obj, base, a);
+    PSION_REGIONS(X)
 #undef X
-        psion_place_fault(a);
-    }
-    uint8_t k = psion_region_of[a];
-    if (__builtin_expect(k == 0, 0))
-        psion_place_fault(a);
-    return (uint8_t *)(psion_region_delta[k] + a);
+    psion_place_fault(a);
 }
 #define VIEW(type, at) ((type *)(void *)psion_place((uint16_t)(at)))
 #define VIEW_CHECK(type, field, at, base) \
@@ -112,7 +106,22 @@ static inline uint16_t emove(const struct entry *e) { return (uint16_t)(e->to | 
 static inline uint16_t einfo(const struct entry *e) { return (uint16_t)(e->target | e->flags << 8); }
 static inline void set_emove(struct entry *e, uint16_t v) { e->to = (uint8_t)v; e->from = (uint8_t)(v >> 8); }
 static inline void set_einfo(struct entry *e, uint16_t v) { e->target = (uint8_t)v; e->flags = (uint8_t)(v >> 8); }
-#define ENTRY(a) VIEW(struct entry, a)
+/* An entry by its address: in the search's lists (7B00..9077), the
+ * user's (9100..9277), or the state's two (5A6E, the move made last;
+ * 5A80, the game loop's). */
+static inline __attribute__((always_inline)) struct entry *entry_place(uint16_t a)
+{
+    if (__builtin_constant_p(a))
+        return VIEW(struct entry, a);
+    if (__builtin_expect(IN(a, 0x7B00, 0x9077), 1))
+        return (struct entry *)(void *)PLACE(psion_o_lists, 0x7B00, a);
+    if (IN(a, 0x9100, 0x9277))
+        return (struct entry *)(void *)PLACE(psion_user_lists, 0x9100, a);
+    if (IN(a, 0x5A62, 0x5A85))
+        return (struct entry *)(void *)PLACE((uint8_t *)&psion_state, 0x5A62, a);
+    psion_place_fault(a);
+}
+#define ENTRY(a) entry_place((uint16_t)(a))
 #define entry_move(a) emove(ENTRY(a))
 #define entry_info(a) einfo(ENTRY(a))
 #define set_entry_move(a, v) set_emove(ENTRY(a), (v))

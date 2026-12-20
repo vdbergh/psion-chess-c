@@ -73,7 +73,6 @@ OBJ(start_position, 0x40);
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
 
-static void place_table(void);
 
 /* The bytes of Psion's interface the game loop reads (psion_ui8()). */
 static uint8_t ui_letters[0x0370 - 0x0358];     /* 0358..036F */
@@ -97,7 +96,6 @@ uint8_t psion_ui8(uint16_t a)
  * byte order does not matter; the others are bytes. */
 void psion_engine_load(const uint8_t *image)
 {
-    place_table();
     for (unsigned k = 0; k < NREGIONS; k++) {
         const struct region *r = &regions[k];
         memcpy(r->obj, image + r->lo, (unsigned)(r->hi - r->lo + 1));
@@ -105,27 +103,6 @@ void psion_engine_load(const uint8_t *image)
     memcpy(ui_letters, image + 0x0358, sizeof ui_letters);
     memcpy(ui_tables, image + 0x0682, sizeof ui_tables);
     memcpy(ui_keys, image + 0x4038, sizeof ui_keys);
-}
-
-/* psion_place()'s table for addresses not known when compiling. */
-uint8_t psion_region_of[65536];
-intptr_t psion_region_delta[32];
-
-static void place_table(void)
-{
-    static const struct { uint8_t *obj; uint16_t base, lo, hi; } order[] = {
-#define X(obj, base, lo, hi) { obj, base, lo, hi },
-        PSION_REGIONS(X)
-#undef X
-    };
-    unsigned n = sizeof order / sizeof order[0];
-    if (n >= sizeof psion_region_delta / sizeof psion_region_delta[0])
-        psion_fault(0, "too many regions");
-    for (unsigned k = n; k-- > 0;) {       /* the first in the order wins */
-        psion_region_delta[k + 1] = (intptr_t)order[k].obj - order[k].base;
-        memset(psion_region_of + order[k].lo, (int)(k + 1),
-               (size_t)(order[k].hi - order[k].lo + 1));
-    }
 }
 
 void psion_place_fault(uint16_t a)

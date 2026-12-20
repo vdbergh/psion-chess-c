@@ -184,9 +184,11 @@ Sizes in bytes, as built (v4.3, 64-bit Linux).
 | `psion_sorted` | 44 | 03DC..0407 | the sub-search's sorted list |
 | `psion_scratch` | 14 | 06FC..0709 | the generator's and the evaluation's scratch |
 
-**The map of Lang's addresses** (`views.c`): `psion_region_of` (65,536)
-and `psion_region_delta` (256), for `psion_place()` with an address not
-known when compiling. Set up by `psion_engine_load()`.
+**Lang's addresses** still pick the object for the code that computes
+them (`psion_place()`, `ENTRY()`), by comparing with each region's
+range: chosen by the compiler for a constant address. The 64 KB table
+that mapped every address to its region (`psion_region_of`,
+`psion_region_delta`) is gone since phase 11.
 
 **Static to a file:**
 
@@ -205,7 +207,7 @@ known when compiling. Set up by `psion_engine_load()`.
 data), `regions` (`views.c`: the image's regions and their objects)
 and small tables in `attacks.c`, `movegen.c` and `setup.c`.
 
-In all about 95 KB written at run time, of which 64 KB is the map.
+In all about 30 KB written at run time (95 KB until the map of addresses went in phase 11).
 
 ## The game loop
 

@@ -764,7 +764,7 @@ check, and are not in the source.
     `makemove.c` (the undo stack), `search.c` (the frames), `game.c`
     (the game loop's state) and `analysis.c`. The aim: each function
     gets the data it uses as arguments, and nothing else. Planned
-    2026-12-18, not started. The globals are listed in
+    2026-12-18, started 2026-12-20. The globals are listed in
     [engine.md](../engine.md#the-globals). Phases 9 and 10 come first:
     after them no state passes from search to search (the killers and
     the random number reset, the position set from scratch), and the
@@ -782,6 +782,20 @@ check, and are not in the source.
        index and square instead. As long as an address picks the object,
        the objects have to be at fixed places. `psion_region_of` and
        `psion_region_delta` go.
+
+       Done in part (2026-12-20): the table is gone. About 100 places
+       reached it, with an address not known when compiling; nearly all
+       are move entries, which live in three places only (the search's
+       lists, the user's list, the state's two entries), and `ENTRY()`
+       now picks among them by comparing (`entry_place()`); the few
+       others compare with each region in turn (`psion_place()`). The
+       speed is the same (1.8 to 1.9M nodes per second either way in a
+       benchmark of four searches to depth 9), and so are the makes. The
+       addresses themselves stay: an address minus its region's base is
+       an offset into the region's object, which works as well when the
+       objects are in a structure behind a pointer (step 2). Turning
+       them into indices is left to step 3, where it makes a routine
+       clearer.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:
