@@ -423,8 +423,21 @@ static inline uint16_t at_word(struct psion_engine *eng, uint16_t a)
     uint16_t w;
     if (IN(a, 0x6700, 0x67FE) && !(a & 1))
         w = ((const uint16_t *)psion_pieces)[(a - 0x6700) / 2];
-    else
-        w = (uint16_t)(*psion_place(eng, a) | *psion_place(eng, (uint16_t)(a + 1)) << 8);
+    else {
+        /* The piece lists' other bytes, or the evaluation's tables
+         * around them (6100..6DFF): the only regions a walk reaches. */
+        const uint8_t *p;
+        if (IN(a, 0x6700, 0x67FE))
+            p = (const uint8_t *)psion_pieces + (a - 0x6700);
+        else if (a == 0x67FF)           /* a byte of each */
+            return (uint16_t)((((const uint8_t *)psion_pieces)[0xFF] |
+                               psion_o_tables[0x6800 - 0x6100] << 8) - BOARD_AT);
+        else if (IN(a, 0x6100, 0x6DFE))
+            p = psion_o_tables + (a - 0x6100);
+        else
+            psion_place_fault(a);
+        w = (uint16_t)(p[0] | p[1] << 8);
+    }
     return (uint16_t)(w - BOARD_AT);
 }
 
