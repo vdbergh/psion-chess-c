@@ -71,6 +71,13 @@ struct psion_move {
 };
 int psion_game_set_position(const struct psion_setup *setup,
                             const struct psion_move *moves, int n);
+/* Psion's move for the side to move, as 'C' and the search (244A) find
+ * it, not played (244D is not run): 1 with the move (as the game records
+ * it, from-square high, to-square low, on the word board), 0 if the
+ * search found none, -1 if Psion does not search (the game is over).
+ * The game is then at PSION_GAME_SEARCHED, for psion_game_set_position()
+ * (or psion_game_play()). */
+int psion_game_think(uint16_t *move);
 /* From PSION_GAME_SEARCH: the search (0FFD), to PSION_GAME_SEARCHED;
  * then Psion plays its move. */
 int psion_game_search(void);
@@ -98,8 +105,9 @@ void psion_game_add_random(uint16_t n);
 void psion_game_set_random(uint16_t n);
 /* Clears the killers (6FFE), as the start-up image has them. */
 void psion_game_clear_killers(void);
-/* MOVE-NOW as the keyboard poll does it (0662): for a search that does
- * not poll. */
+/* MOVE-NOW, the search's stop: what the key does at the keyboard poll
+ * (0662): no longer two-player mode, and time up (5A6D). From the poll,
+ * or between polls for a search that does not poll. */
 void psion_game_move_now(void);
 /* For a ponderhit with Psion's own time management: the time targets
  * (5A78, 5A7A, in Psion's seconds), the time already spent (713C) and
@@ -142,9 +150,9 @@ extern const uint8_t psion_engine_data[];
 /* Psion's own code, which the engine called through its stubs
  * (3510..361A): of these only two matter here (the others draw). */
 
-/* The keyboard poll of the search (35CD): the key, as Psion's code maps
- * it (letters in upper case: 'M' is MOVE-NOW), or 0 for none. */
-uint8_t psion_host_poll(void);
+/* The keyboard poll of the search (35CD): where the adapter reads its
+ * input, and stops the search with psion_game_move_now(). */
+void psion_host_poll(void);
 
 /* A message on Psion's screen (35C0): its number (YOUR MOVE, THINKING,
  * CHECKMATE ...: the texts of Chess7.ovl). */

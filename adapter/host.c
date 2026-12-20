@@ -8,16 +8,17 @@
 #include "host.h"
 
 unsigned long host_polls;
-int (*host_poll_hook)(unsigned long poll);
+void (*host_poll_hook)(unsigned long poll);
 void (*host_make_hook)(uint16_t move);
 void (*host_move_hook)(uint16_t move);
 void (*host_message_hook)(uint8_t m);
 void (*host_notice_hook)(const char *what);
 
-uint8_t psion_host_poll(void)
+void psion_host_poll(void)
 {
     host_polls++;
-    return host_poll_hook ? (uint8_t)host_poll_hook(host_polls) : 0;
+    if (host_poll_hook)
+        host_poll_hook(host_polls);
 }
 
 void psion_host_message(uint8_t m)

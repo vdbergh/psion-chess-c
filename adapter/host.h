@@ -11,10 +11,9 @@ extern "C" {
 /* Keyboard polls of the search (psion_host_poll()) so far. */
 extern unsigned long host_polls;
 
-/* Called at each keyboard poll of the search (if set); returns the key
- * to give the engine (as Psion's code maps it: upper case, e.g. 'M' for
- * MOVE-NOW), or 0 for none. */
-extern int (*host_poll_hook)(unsigned long poll);
+/* Called at each keyboard poll of the search (if set); MOVE-NOW is
+ * psion_game_move_now(). */
+extern void (*host_poll_hook)(unsigned long poll);
 
 /* Called at each move made (make) and each move recorded in the game
  * (if set), with the move. */

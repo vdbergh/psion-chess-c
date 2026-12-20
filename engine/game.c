@@ -911,7 +911,7 @@ static uint16_t user_entry(uint8_t from, uint8_t to, uint8_t piece)
 int psion_game_set_position(const struct psion_setup *setup,
                             const struct psion_move *moves, int n)
 {
-    if (state == PSION_GAME_SEARCH || state == PSION_GAME_SEARCHED)
+    if (state == PSION_GAME_SEARCH)
         psion_fault(0x23D1, "a new game during a search");
     /* '$' (0861, 08DC): a new game. */
     key_at_once(RB(0x403C));
@@ -968,6 +968,27 @@ int psion_game_set_position(const struct psion_setup *setup,
         state = loop(E_2606);
     }
     return n;
+}
+
+int psion_game_think(uint16_t *move)
+{
+    if (state != PSION_GAME_INPUT && state != PSION_GAME_OVER)
+        return -1;
+    if (state == PSION_GAME_OVER) {
+        /* 0D48: the board shown again, as for any key there. */
+        copy_board(psion_o_game_board);
+        show_board();
+    }
+    /* 'C' (273B). */
+    state = loop(compute());
+    if (state != PSION_GAME_SEARCH)
+        return -1;
+    psion_found = search_driver(&psion_entry);
+    state = PSION_GAME_SEARCHED;
+    if (!psion_found)
+        return 0;
+    *move = entry_move(psion_entry);
+    return 1;
 }
 
 int psion_game_search(void)
@@ -1044,29 +1065,12 @@ void psion_game_clock_tick(void)
         STATE->time_up = 1;
 }
 
-/* 0632: the keyboard poll of the search. The adapter gives only MOVE-NOW
- * (403D, 'M'): no longer two-player mode, and time up (5A6D). Psion's
- * other keys there (the hint, the analysis display; and a move typed
- * while Psion ponders) are not supported. */
+/* 0632: the keyboard poll of the search. The adapter's only key there was
+ * MOVE-NOW (403D, 'M'), now psion_game_move_now(), which it calls from
+ * the poll; Psion's other keys there (the hint, the analysis display; and
+ * a move typed while Psion ponders) are not supported. (The key also
+ * cleared Psion's text line, 0861, which only the screen shows.) */
 void search_keyboard(void)
 {
-    uint8_t k = psion_host_poll();
-    if (!k)
-        return;
-    /* 0861 */
-    if (psion_text_in_use)
-        clear_text();
-    if (k == RB(0x403C) || k == RB(0x4039) || k == RB(0x403A) ||
-        k == RB(0x4054) || k == RB(0x4055))
-        psion_fault(0x0861, "key not supported in a search");
-    if (STATE->time_up)
-        return;
-    if (!(STATE->own_search & 0x80))
-        psion_fault(0x0678, "a key while Psion ponders is not supported");
-    if (k == RB(0x4047) || k == RB(0x4051))
-        psion_fault(0x064B, "key not supported in a search");
-    if (k == RB(0x403D)) {
-        GAME->two_player = 0;
-        STATE->time_up = 1;
-    }
+    psion_host_poll();
 }

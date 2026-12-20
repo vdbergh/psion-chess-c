@@ -709,6 +709,21 @@ check, and are not in the source.
        number again sees other passes of the input loop, so
        `tests/equiv.expected` was written again). A game of 300 plies
        now takes about 2 ms. Step 1 is done.
+
+       Step 2 (2026-12-20): `psion_game_think(&move)` does what `C` and
+       the game loop do up to the search (`244A`), searches, and
+       returns the move without playing it (`244D` is not run); the
+       adapter decodes it on the board it searched. MOVE-NOW is
+       `psion_game_move_now()`, called from the poll (`psion_host_poll()`
+       returns nothing now), as the key did there (`0662`), less the
+       clearing of Psion's text line. Since Psion no longer plays its
+       move, a `go` without a new `position` needs no takeback, and the
+       last `info` line's node count no longer includes the make of
+       Psion's move and the scoring of the replies after it (20 to 40
+       nodes); `tests/nodes.expected` and `tests/equiv.expected` were
+       written again. The makes are the same, and `make validate`
+       passes. The info lines and the polls already were callbacks
+       (`struct psion_analysis`, `psion_host_poll()`).
     2. **The search as a function.** `psion_search(limits, callbacks)`
        returns the move and does not play it. MOVE-NOW becomes a stop
        flag; the `info` lines and the polls are callbacks.

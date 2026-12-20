@@ -53,10 +53,14 @@ from Psion's files by `tools/gendata.py`).
   `_SEARCHED`), and the next call gives the key: `psion_game_new()`,
   `psion_game_enter(square)` (Enter on a square: a move is two),
   `psion_game_setup_put()`, `psion_game_take_back()` and the like. At
-  `PSION_GAME_SEARCH` the adapter calls `psion_game_search()`, then
-  `psion_game_play()` to play the move found.
+  `PSION_GAME_SEARCH` the interactive mode calls `psion_game_search()`,
+  then `psion_game_play()` to play the move found. The UCI adapter uses
+  two calls instead (phase 10 of the [plan](porting/plan.md)):
+  `psion_game_set_position()` sets the game from scratch, and
+  `psion_game_think()` returns Psion's move without playing it.
 - **During a search:** the engine polls the keyboard
-  (`psion_host_poll()`: the adapter answers MOVE-NOW, or nothing), and
+  (`psion_host_poll()`: there the adapter reads its input, and stops
+  the search with `psion_game_move_now()`), and
   reports what the analysis follows (`struct psion_analysis`: the
   iteration, the window, the ply, the line shown, the time targets).
   The adapter runs Psion's clock (`psion_game_clock_tick()`).

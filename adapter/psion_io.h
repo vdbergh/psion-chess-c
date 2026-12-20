@@ -12,9 +12,9 @@ extern "C" {
 
 /* What the controller is told while the engine runs. All are optional. */
 struct psion_io_events {
-    /* A keyboard poll by the search (0632): return a key to give the
-     * engine, or 0. */
-    int (*poll)(unsigned long poll, void *ctx);
+    /* A keyboard poll by the search (0632): the place to stop it, with
+     * psion_game_move_now(). */
+    void (*poll)(unsigned long poll, void *ctx);
     /* A make (1C5C), with the move. */
     void (*make)(uint16_t move, void *ctx);
     /* A move recorded in the game (0C26): the user's or Psion's. */

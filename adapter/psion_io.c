@@ -14,9 +14,10 @@
 
 static struct psion_io_events ev;
 
-static int poll_hook(unsigned long poll)
+static void poll_hook(unsigned long poll)
 {
-    return ev.poll ? ev.poll(poll, ev.ctx) : 0;
+    if (ev.poll)
+        ev.poll(poll, ev.ctx);
 }
 
 static void make_hook(uint16_t move)

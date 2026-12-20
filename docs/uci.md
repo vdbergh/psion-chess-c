@@ -38,8 +38,11 @@ time. The port keeps the keys but replaces the rest:
   by hand from the lifted code: see [harness.md](porting/harness.md#the-game-loop)).
   It runs only while the adapter calls it. Where Psion would wait for a
   key (its input loop, set-up mode, the end of a game, the promotion
-  prompt), the loop returns to the adapter, and so it does at the call
-  of the search (`244A`) and at its return (`244D`).
+  prompt), the loop returns to the adapter. A search is a call
+  (`psion_game_think()`, since phase 10): what `C` and the loop do up
+  to the search (`244A`), and the search, which returns the move
+  without playing it (`244D` is not run); the next search sets the game
+  from scratch anyway.
 - **The keys** that remain are the ones psion-uci presses, given as calls at the
   places where Psion waits for them (`psion_game_...()` in
   `engine/psion_engine.h`): `$`, `2`, `C`, `E`, `L`, `T`, F3, and in
@@ -73,9 +76,9 @@ time. The port keeps the keys but replaces the rest:
   The adapter follows the game through the engine's recording of each
   move (`0C26`), not through the board, and after setting up a
   position checks Psion's search board against the game. The other
-  keys (`C`, `E`, `L`, MOVE-NOW) still go through the game loop, and
-  so do the moves of the interactive mode (F3 F3, Enter, Enter, as
-  psion-uci).
+  keys (`E`, `L`) still go through the game loop, and so do the moves
+  of the interactive mode (F3 F3, Enter, Enter, `C`, the search and
+  Psion's move played, as psion-uci).
 - **The screen** is not drawn. Psion's messages come from its message
   stub (`35C0`, message number in AL): YOUR MOVE, THINKING, CHECKMATE,
   STALEMATE, DRAW, SET-UP POSITION WHITE/BLACK, PROMOTE TO, ILLEGAL
@@ -105,8 +108,10 @@ time. The port keeps the keys but replaces the rest:
     commands wait until the search has ended);
   - it runs Psion's clock;
   - it sends the `info` lines;
-  - it decides on MOVE-NOW, which it gives as the key `M` at that poll,
-    with level 11 as psion-uci does.
+  - it decides on MOVE-NOW, which it gives at that poll with
+    `psion_game_move_now()` (what the key `M` did there, `0662`: no
+    longer two-player mode, and time up), with level 11 as psion-uci
+    does.
 - **Psion's clock**: once per Psion's second (1.044 s divided by the
   clock factor, 300 by default as in psion-uci), the adapter calls the
   clock routine `0B7B`, as the timer interrupt would.

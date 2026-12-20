@@ -306,11 +306,13 @@ namespace psion {
 
     static bool searching = false;   // between 244A and 244D
     static std::string psion_moved;  // the move Psion played last
-    static int search_poll(unsigned long poll);
+    static void search_poll(unsigned long poll);
     static void search_makes();
 
-    static int ev_poll(unsigned long poll, void *) {
-        return searching ? search_poll(poll) : 0;
+    static void ev_poll(unsigned long poll, void *) {
+        if (searching) {
+            search_poll(poll);
+        }
     }
 
     // For validation (tests/validate_uci.py): with $PSION_MAKES=file, the
@@ -330,8 +332,19 @@ namespace psion {
     }
 
     static unsigned long makes_since_check = 0;
+    // "s N" once a search has begun: at its first make or poll, or at
+    // its end (a search without either); not if Psion does not search.
+    static bool makes_begun = false;
+    static void makes_begin() {
+        if (makes_file && !makes_begun) {
+            makes_begun = true;
+            fprintf(makes_file, "s %d\n", ++makes_search);
+        }
+    }
+
     static void ev_make(uint16_t move, void *) {
         if (searching && makes_file) {
+            makes_begin();
             fprintf(makes_file, "m %04X\n", move);
         }
         if (searching && ++makes_since_check >= 1024) {
@@ -495,7 +508,6 @@ namespace psion {
         bool unsupported; // ... but we cannot set it up
         StartPosition target_start;
         std::vector<std::string> target; // moves from target_start
-        bool move_added;      // Psion's move was added to the target
         bool readyok_pending;
         bool go_pending;
         SearchState search;
@@ -697,11 +709,6 @@ namespace psion {
     // Called when Psion has played a move in a search.
     static void UciEngineMoved(const std::string &move) {
         game_state.thinking = false;
-        psion_game_two_player(); // back to 2-player mode
-        if (uci.has_target && !uci.unsupported) {
-            uci.target.push_back(move);
-            uci.move_added = true;
-        }
         UciAnalysis();
         if (!uci.movenow_sent) {
             // Psion stopped by itself (its own time management).
@@ -727,12 +734,6 @@ namespace psion {
             uci.unsupported = false;
             uci.target_start = StandardStart();
             uci.target.clear();
-        }
-        if (uci.move_added) {
-            // A "go" without a new "position": the GUI's position is still
-            // the one before Psion's last move, which is taken back.
-            uci.move_added = false;
-            uci.target.pop_back();
         }
         if (uci.has_target && uci.unsupported) {
             uci_send("bestmove 0000\n");
@@ -774,7 +775,6 @@ namespace psion {
         uci.unsupported = !req.supported;
         uci.target_start = req.start;
         uci.target = req.moves;
-        uci.move_added = false;
         if (!req.supported) {
             uci_send("info string %s\n", req.error.c_str());
         }
@@ -849,7 +849,6 @@ namespace psion {
             uci.unsupported = false;
             uci.target_start = StandardStart();
             uci.target.clear();
-            uci.move_added = false;
             uci.clock_base_known = false;
         } else if (cmd == "position") {
             if (uci.search == SEARCH_NONE) {
@@ -1322,12 +1321,15 @@ namespace psion {
         return false;
     }
 
-    static int search_poll(unsigned long) {
+    // MOVE-NOW at a poll of the search (as the key 'M' was, 0662).
+    static void search_poll(unsigned long) {
+        makes_begin();
         if (validate_stop()) {
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
-            return 'M';
+            psion_game_move_now();
+            return;
         }
         search_step();
         if (uci.movenow_key) {
@@ -1335,9 +1337,8 @@ namespace psion {
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
-            return 'M';
+            psion_game_move_now();
         }
-        return 0;
     }
 
     // Every 1024 makes: for a search that does not poll (psion-uci's
@@ -1389,42 +1390,38 @@ namespace psion {
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
         game_state.thinking = true;
-        psion_moved.clear();
-        if (psion_game_compute() != PSION_GAME_SEARCH) {
-            // Psion ignored the 'c': it considers the game over.
-            uci_send("info string Game over (Psion shows %s)\n",
-                     game_over_result().c_str());
-            report_move("0000");
-            return;
-        }
         searching = true;
         makes_since_check = 0;
         validate_last = 0;
         validate_stopped = false;
         makes_open();
-        if (makes_file) {
-            fprintf(makes_file, "s %d\n", ++makes_search);
-        }
-        int state = psion_game_search();
-        if (makes_file) {
+        makes_begun = false;
+        // The search (phase 10): Psion's move, not played; the next
+        // search sets the game from scratch again.
+        uint16_t found = 0;
+        int result = psion_game_think(&found);
+        if (makes_file && result >= 0) {
+            makes_begin();
             fprintf(makes_file, "e\n");
             fflush(makes_file);
         }
         searching = false;
-        if (state == PSION_GAME_SEARCHED) {
-            psion_moved.clear();
-            psion_game_play(); // Psion plays its move
+        if (result < 0) {
+            // Psion does not search: it considers the game over.
+            uci_send("info string Game over (Psion shows %s)\n",
+                     game_over_result().c_str());
+            report_move("0000");
+            return;
         }
         UciAnalysis();
         say("Searched %u ms, %lu nodes\n", GetTicks() - uci.thinking_start,
             search_nodes());
-        if (psion_moved.empty()) {
+        if (result == 0) {
             say("Psion did not move\n");
-            psion_game_two_player();
             finish_search("0000");
             return;
         }
-        UciEngineMoved(psion_moved);
+        UciEngineMoved(decode_move(found, uci.search_board));
     }
 
     // Drives Psion towards the state the GUI asked for, after commands.
