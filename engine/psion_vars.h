@@ -22,20 +22,30 @@ struct psion_engine;
 struct pieces; struct state; struct pos_vars; struct game_vars;
 struct search_vars; struct scratch; struct display_vars; struct book_vars;
 #define PSION_ACCESS static inline __attribute__((always_inline))
-PSION_ACCESS struct pos_vars *psion_posv_(struct psion_engine *eng);
-#define psion_posv (*psion_posv_(eng))
-PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_engine *eng);
-#define psion_board_zeros (*psion_board_zeros_(eng))
+/* The position (struct psion_position, a part of the engine): the board,
+ * the piece lists, the position's variables, the evaluation's tables and
+ * scratch, the count of zero writes. A function that uses nothing else
+ * is given only it; PSION_POS(eng) is the position of an engine, or the
+ * position itself, so that the macros below work with either. */
+struct psion_position;
+PSION_ACCESS struct psion_position *psion_pos_of_(struct psion_engine *eng);
+PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) { return pos; }
+#define PSION_POS(x) (_Generic((x), struct psion_engine *: psion_pos_of_, \
+                                     struct psion_position *: psion_pos_self_)(x))
+PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *eng);
+#define psion_posv (*psion_posv_(PSION_POS(eng)))
+PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *eng);
+#define psion_board_zeros (*psion_board_zeros_(PSION_POS(eng)))
 PSION_ACCESS struct state *psion_state_(struct psion_engine *eng);
 #define psion_state (*psion_state_(eng))
 PSION_ACCESS uint16_t *psion_routines_(struct psion_engine *eng);
 #define psion_routines (psion_routines_(eng))
-PSION_ACCESS uint8_t *psion_o_board_(struct psion_engine *eng);
-#define psion_o_board (psion_o_board_(eng))
-PSION_ACCESS uint8_t *psion_o_tables_(struct psion_engine *eng);
-#define psion_o_tables (psion_o_tables_(eng))
-PSION_ACCESS struct pieces *psion_pieces_(struct psion_engine *eng);
-#define psion_pieces (psion_pieces_(eng))
+PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *eng);
+#define psion_o_board (psion_o_board_(PSION_POS(eng)))
+PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *eng);
+#define psion_o_tables (psion_o_tables_(PSION_POS(eng)))
+PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *eng);
+#define psion_pieces (psion_pieces_(PSION_POS(eng)))
 PSION_ACCESS struct search_vars *psion_search_(struct psion_engine *eng);
 #define psion_search (*psion_search_(eng))
 PSION_ACCESS struct game_vars *psion_game_(struct psion_engine *eng);
@@ -58,8 +68,8 @@ PSION_ACCESS uint8_t *psion_text_(struct psion_engine *eng);
 #define psion_text (psion_text_(eng))
 PSION_ACCESS uint16_t *psion_sorted_(struct psion_engine *eng);
 #define psion_sorted (psion_sorted_(eng))
-PSION_ACCESS struct scratch *psion_scratch_(struct psion_engine *eng);
-#define psion_scratch (*psion_scratch_(eng))
+PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *eng);
+#define psion_scratch (*psion_scratch_(PSION_POS(eng)))
 PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng);
 #define psion_book (*psion_book_(eng))
 PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng);
@@ -735,14 +745,22 @@ struct prompt {
 #define UNDO_WORDS 4096
 #define UNDO_BLOCKS 512
 
-/* All the engine's data (docs/engine.md, "The globals"). */
-struct psion_engine {
+/* The position (see PSION_POS above). */
+struct psion_position {
     struct pos_vars posv;
-    struct state state;
-    uint16_t routines[20];
     uint8_t o_board[0x646] __attribute__((aligned(16)));
     uint8_t o_tables[0xD00] __attribute__((aligned(16)));
     struct pieces pieces[2];
+    struct scratch scratch;
+    /* The writes of 0 to the search board (support/support.h). */
+    unsigned long long board_zeros;
+};
+
+/* All the engine's data (docs/engine.md, "The globals"). */
+struct psion_engine {
+    struct psion_position pos;
+    struct state state;
+    uint16_t routines[20];
     struct search_vars search;
     struct game_vars game;
     uint8_t user_lists[0x178];
@@ -754,7 +772,6 @@ struct psion_engine {
     struct display_vars display;
     uint8_t text[0x40];
     uint16_t sorted[0x16];
-    struct scratch scratch;
     struct book_vars book;
     uint8_t o_game_board[0x42] __attribute__((aligned(16)));
     uint16_t roots[0xFE];
@@ -781,17 +798,16 @@ struct psion_engine {
     struct prompt prompt;
     /* engine/analysis.c: the analysis's handlers. */
     const struct psion_analysis *an;
-    /* The writes of 0 to the search board (support/support.h). */
-    unsigned long long board_zeros;
 };
-PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_engine *eng) { return &eng->board_zeros; }
+PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *eng) { return &eng->board_zeros; }
+PSION_ACCESS struct psion_position *psion_pos_of_(struct psion_engine *eng) { return &eng->pos; }
 
-PSION_ACCESS struct pos_vars *psion_posv_(struct psion_engine *eng) { return &eng->posv; }
+PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *eng) { return &eng->posv; }
 PSION_ACCESS struct state *psion_state_(struct psion_engine *eng) { return &eng->state; }
 PSION_ACCESS uint16_t *psion_routines_(struct psion_engine *eng) { return eng->routines; }
-PSION_ACCESS uint8_t *psion_o_board_(struct psion_engine *eng) { return eng->o_board; }
-PSION_ACCESS uint8_t *psion_o_tables_(struct psion_engine *eng) { return eng->o_tables; }
-PSION_ACCESS struct pieces *psion_pieces_(struct psion_engine *eng) { return eng->pieces; }
+PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *eng) { return eng->o_board; }
+PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *eng) { return eng->o_tables; }
+PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *eng) { return eng->pieces; }
 PSION_ACCESS struct search_vars *psion_search_(struct psion_engine *eng) { return &eng->search; }
 PSION_ACCESS struct game_vars *psion_game_(struct psion_engine *eng) { return &eng->game; }
 PSION_ACCESS uint8_t *psion_user_lists_(struct psion_engine *eng) { return eng->user_lists; }
@@ -803,7 +819,7 @@ PSION_ACCESS uint16_t *psion_bounds_(struct psion_engine *eng) { return eng->bou
 PSION_ACCESS struct display_vars *psion_display_(struct psion_engine *eng) { return &eng->display; }
 PSION_ACCESS uint8_t *psion_text_(struct psion_engine *eng) { return eng->text; }
 PSION_ACCESS uint16_t *psion_sorted_(struct psion_engine *eng) { return eng->sorted; }
-PSION_ACCESS struct scratch *psion_scratch_(struct psion_engine *eng) { return &eng->scratch; }
+PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *eng) { return &eng->scratch; }
 PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng) { return &eng->book; }
 PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng) { return eng->o_game_board; }
 PSION_ACCESS uint16_t *psion_roots_(struct psion_engine *eng) { return eng->roots; }

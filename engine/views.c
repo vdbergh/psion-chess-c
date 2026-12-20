@@ -20,12 +20,13 @@ static const struct region {
     uint16_t lo, hi;
 } regions[] = {
 #define R(name, lo, hi) { offsetof(struct psion_engine, o_##name), lo, hi }
-    { offsetof(struct psion_engine, posv), 0x5A42, 0x5A61 },     /* the position's variables */
+#define RP(name, lo, hi) { offsetof(struct psion_engine, pos.o_##name), lo, hi }
+    { offsetof(struct psion_engine, pos.posv), 0x5A42, 0x5A61 },     /* the position's variables */
     { offsetof(struct psion_engine, state), 0x5A62, 0x5A85 },    /* struct state */
     { offsetof(struct psion_engine, routines), 0x5A92, 0x5AB9 },  /* the per-ply routines */
-    R(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
-    R(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */
-    { offsetof(struct psion_engine, pieces), 0x6700, 0x67FF },    /* the piece lists */
+    RP(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
+    RP(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */
+    { offsetof(struct psion_engine, pos.pieces), 0x6700, 0x67FF },    /* the piece lists */
     { offsetof(struct psion_engine, search), 0x6FFE, 0x7161 },   /* struct search_vars */
     { offsetof(struct psion_engine, game), 0x7256, 0x7269 },     /* struct game_vars */
     { offsetof(struct psion_engine, history), 0x7272, 0x7AFF },   /* the history */
@@ -37,7 +38,7 @@ static const struct region {
     { offsetof(struct psion_engine, display), 0x0352, 0x0357 },  /* the display's state */
     { offsetof(struct psion_engine, text), 0x039B, 0x03DA },                 /* the text line */
     { offsetof(struct psion_engine, sorted), 0x03DC, 0x0407 },    /* the sub-search's sorted list */
-    { offsetof(struct psion_engine, scratch), 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
+    { offsetof(struct psion_engine, pos.scratch), 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
     { offsetof(struct psion_engine, book), 0x2640, 0x2643 },     /* the book's choice, the list end */
     R(game_board, 0x5A00, 0x5A41),  /* the game's board */
     { offsetof(struct psion_engine, roots), 0x6E00, 0x6FFB },     /* the root moves' table */
@@ -46,6 +47,7 @@ static const struct region {
                                        memory in Lang's code: stored
                                        after them) */
 #undef R
+#undef RP
 };
 
 struct psion_engine *psion_engine_new(void)
