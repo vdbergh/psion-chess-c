@@ -145,13 +145,13 @@ void setup_piece_tables(struct psion_engine *eng, uint16_t rows, uint16_t ranks)
 
 /* 384B, 385A: the pawn (bits 28h) on the square s: v more at 6330h + s,
  * or less at 62E0h + s (the table at 6300, by square). */
-static void pawn_bonus(struct psion_engine *eng, int s, uint8_t v)
+static void pawn_bonus(struct psion_position *eng, int s, uint8_t v)
 {
     if ((CELL(s).piece & 0x28) == 0x28)
         add8(PSION_POS(eng), (uint16_t)(0x6330 + s), v);
 }
 
-static void pawn_malus(struct psion_engine *eng, int s, uint8_t v)
+static void pawn_malus(struct psion_position *eng, int s, uint8_t v)
 {
     if ((CELL(s).piece & 0x28) == 0x28)
         add8(PSION_POS(eng), (uint16_t)(0x62E0 + s), (uint8_t)-v);
@@ -208,14 +208,14 @@ void setup_opening_tables(struct psion_engine *eng)
     add8(PSION_POS(eng), 0x6332, (uint8_t)-3);
     add8(PSION_POS(eng), 0x633C, (uint8_t)-3);
     /* The pawns. */
-    pawn_malus(eng, 0xC6, 2);
-    pawn_malus(eng, 0xC8, 2);
-    pawn_bonus(eng, 0x26, 2);
+    pawn_malus(PSION_POS(eng), 0xC6, 2);
+    pawn_malus(PSION_POS(eng), 0xC8, 2);
+    pawn_bonus(PSION_POS(eng), 0x26, 2);
     add8(PSION_POS(eng), 0x64E0, 1);
     add8(PSION_POS(eng), 0x64EE, 1);
     add8(PSION_POS(eng), 0x6410, (uint8_t)-1);
     add8(PSION_POS(eng), 0x641E, (uint8_t)-1);
-    pawn_bonus(eng, 0x28, 2);
+    pawn_bonus(PSION_POS(eng), 0x28, 2);
 }
 
 /* 3896: the table at 6200 from `rows`: a signed byte a rank, as eight

@@ -215,7 +215,7 @@ static void king_not_castled(struct psion_engine *eng, int black)
 
 /* 3A7B..3AC1: the corners: 2, 3 and 4 at 6270.. for a rook on its
  * corner (bit 1 of the corner's code), less for black's. */
-static void corners(struct psion_engine *eng)
+static void corners(struct psion_position *eng)
 {
     static const struct { int sq; int16_t a, b, c; int black; } k[4] = {
         { 0x00, 0x00, 0x20, 0x40, 0 },
@@ -266,7 +266,7 @@ static void kings_and_pawns(struct psion_engine *eng)
             add8(PSION_POS(eng), (uint16_t)((0x6200 | sq) + 0x10), v);
         }
     } else {
-        corners(eng);
+        corners(PSION_POS(eng));
     }
     each_pawn(eng, 0);                       /* 3AC2 */
 }
