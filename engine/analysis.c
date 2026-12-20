@@ -12,7 +12,7 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static const struct psion_analysis *an;
+#define an (psion_e->an)
 
 void psion_set_analysis(const struct psion_analysis *a)
 {

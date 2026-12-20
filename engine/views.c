@@ -10,74 +10,53 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 #include <string.h>
+#include <stddef.h>
 
 /* The regions of Lang's data segment that are loaded from the image,
  * and the objects they go to. */
 static const struct region {
-    uint8_t *obj;
+    size_t off;
     uint16_t lo, hi;
 } regions[] = {
-#define R(name, lo, hi) { psion_o_##name, lo, hi }
-    { (uint8_t *)&psion_posv, 0x5A42, 0x5A61 },     /* the position's variables */
-    { (uint8_t *)&psion_state, 0x5A62, 0x5A85 },    /* struct state */
-    { (uint8_t *)psion_routines, 0x5A92, 0x5AB9 },  /* the per-ply routines */
+#define R(name, lo, hi) { offsetof(struct psion_engine, o_##name), lo, hi }
+    { offsetof(struct psion_engine, posv), 0x5A42, 0x5A61 },     /* the position's variables */
+    { offsetof(struct psion_engine, state), 0x5A62, 0x5A85 },    /* struct state */
+    { offsetof(struct psion_engine, routines), 0x5A92, 0x5AB9 },  /* the per-ply routines */
     R(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
     R(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */
-    { (uint8_t *)psion_pieces, 0x6700, 0x67FF },    /* the piece lists */
-    { (uint8_t *)&psion_search, 0x6FFE, 0x7161 },   /* struct search_vars */
-    { (uint8_t *)&psion_game, 0x7256, 0x7269 },     /* struct game_vars */
-    { (uint8_t *)psion_history, 0x7272, 0x7AFF },   /* the history */
+    { offsetof(struct psion_engine, pieces), 0x6700, 0x67FF },    /* the piece lists */
+    { offsetof(struct psion_engine, search), 0x6FFE, 0x7161 },   /* struct search_vars */
+    { offsetof(struct psion_engine, game), 0x7256, 0x7269 },     /* struct game_vars */
+    { offsetof(struct psion_engine, history), 0x7272, 0x7AFF },   /* the history */
     R(lists, 0x7B00, 0x9077),       /* the move lists */
-    { (uint8_t *)psion_bounds, 0x704A, 0x7075 },    /* the bounds (over the set-up's
+    { offsetof(struct psion_engine, bounds), 0x704A, 0x7075 },    /* the bounds (over the set-up's
                                        counts in Lang's code: stored
                                        after them) */
-    { (uint8_t *)psion_book_path, 0x8878, 0x88B7 }, /* the book's path */
-    { (uint8_t *)&psion_display, 0x0352, 0x0357 },  /* the display's state */
-    { psion_text, 0x039B, 0x03DA },                 /* the text line */
-    { (uint8_t *)psion_sorted, 0x03DC, 0x0407 },    /* the sub-search's sorted list */
-    { (uint8_t *)&psion_scratch, 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
-    { (uint8_t *)&psion_book, 0x2640, 0x2643 },     /* the book's choice, the list end */
+    { offsetof(struct psion_engine, book_path), 0x8878, 0x88B7 }, /* the book's path */
+    { offsetof(struct psion_engine, display), 0x0352, 0x0357 },  /* the display's state */
+    { offsetof(struct psion_engine, text), 0x039B, 0x03DA },                 /* the text line */
+    { offsetof(struct psion_engine, sorted), 0x03DC, 0x0407 },    /* the sub-search's sorted list */
+    { offsetof(struct psion_engine, scratch), 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
+    { offsetof(struct psion_engine, book), 0x2640, 0x2643 },     /* the book's choice, the list end */
     R(game_board, 0x5A00, 0x5A41),  /* the game's board */
-    { (uint8_t *)psion_roots, 0x6E00, 0x6FFB },     /* the root moves' table */
-    { &psion_text_in_use, 0x71A3, 0x71A3 },         /* the text line in use */
+    { offsetof(struct psion_engine, roots), 0x6E00, 0x6FFB },     /* the root moves' table */
+    { offsetof(struct psion_engine, text_in_use), 0x71A3, 0x71A3 },         /* the text line in use */
     R(start_position, 0x7216, 0x7255), /* the game's start position */   /* the book's path (over the lists'
                                        memory in Lang's code: stored
                                        after them) */
 #undef R
 };
 
-#define OBJ(name, size) uint8_t psion_o_##name[size] __attribute__((aligned(16)))
-struct pos_vars psion_posv;
-struct state psion_state;
-uint16_t psion_routines[20];
-OBJ(board, 0x646);
-OBJ(tables, 0xD00);
-struct pieces psion_pieces[2];
-struct search_vars psion_search;
-struct game_vars psion_game;
-uint8_t psion_user_lists[0x178];         /* 0 in the image: not loaded */
-uint16_t psion_kept[KEPT_WORDS];           /* the same */
-uint16_t psion_history[HISTORY_WORDS];
-OBJ(lists, 0x1578);
-uint16_t psion_book_path[BOOK_PATH_WORDS];
-uint16_t psion_bounds[22];
-struct display_vars psion_display;
-uint8_t psion_text[0x40];
-uint16_t psion_sorted[0x16];
-struct scratch psion_scratch;
-struct book_vars psion_book;
-OBJ(game_board, 0x42);
-uint16_t psion_roots[0xFE];
-uint8_t psion_text_in_use;
-OBJ(start_position, 0x40);
+static struct psion_engine engine;
+struct psion_engine *const psion_e = &engine;
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
 
 
 /* The bytes of Psion's interface the game loop reads (psion_ui8()). */
-static uint8_t ui_letters[0x0370 - 0x0358];     /* 0358..036F */
-static uint8_t ui_tables[0x06F0 - 0x0682];      /* 0682..06EF */
-static uint8_t ui_keys[0x4060 - 0x4038];        /* 4038..405F */
+#define ui_letters (psion_e->ui_letters)
+#define ui_tables (psion_e->ui_tables)
+#define ui_keys (psion_e->ui_keys)
 
 uint8_t psion_ui8(uint16_t a)
 {
@@ -98,7 +77,7 @@ void psion_engine_load(const uint8_t *image)
 {
     for (unsigned k = 0; k < NREGIONS; k++) {
         const struct region *r = &regions[k];
-        memcpy(r->obj, image + r->lo, (unsigned)(r->hi - r->lo + 1));
+        memcpy((uint8_t *)psion_e + r->off, image + r->lo, (unsigned)(r->hi - r->lo + 1));
     }
     memcpy(ui_letters, image + 0x0358, sizeof ui_letters);
     memcpy(ui_tables, image + 0x0682, sizeof ui_tables);

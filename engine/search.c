@@ -196,11 +196,8 @@ static void xchg(uint16_t *a, uint16_t *b)
  * each ply below the root, what going down saved: the depth budget
  * (714C), the place in the parent's move list, and the parent's move
  * being searched (5A6E, 5A70). */
-#define MAX_FRAMES 128
-static struct frame {
-    uint16_t budget, next, move[2];
-} frames[MAX_FRAMES];
-static int nframes;
+#define frames (psion_e->frames)
+#define nframes (psion_e->nframes)
 
 void psion_search_reset(void)
 {

@@ -796,6 +796,19 @@ check, and are not in the source.
        objects are in a structure behind a pointer (step 2). Turning
        them into indices is left to step 3, where it makes a routine
        clearer.
+    2. Done (2026-12-20), in its first form: `struct psion_engine` (end
+       of `engine/psion_vars.h`) holds all the objects of `views.c`
+       and the statics of `makemove.c`, `search.c`, `game.c`,
+       `analysis.c` and `views.c`; its one instance is reached through
+       `psion_e`, a constant pointer for now (so that the compiler need
+       not load it again after each store through a byte pointer). The
+       old names are macros over it, through accessors defined after
+       the structure (the header's helpers use the objects before their
+       types are complete). The loader copies the image's regions by
+       their offsets in the structure. The engine's writable data is
+       now that one object (26.6 KB) and the pointer; the makes are the
+       same, `make validate` passes, and the speed is the same. Passing
+       the pointer from the entry points is the start of step 3.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

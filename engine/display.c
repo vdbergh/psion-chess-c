@@ -71,7 +71,7 @@ void show_search_line(void)
 
 static void clear_text_line(void)
 {
-    memset(psion_text, ' ', sizeof psion_text);
+    memset(psion_text, ' ', 0x40);
     psion_text_in_use = 0;
 }
 

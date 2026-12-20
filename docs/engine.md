@@ -150,13 +150,17 @@ others.
 
 ### The globals
 
-All of the engine's data is global: one engine per process. Phase 11 of
-the [plan](porting/plan.md) replaces these by arguments to the
-functions that use them; an entry goes from this list when it is gone.
-Sizes in bytes, as built (v4.3, 64-bit Linux).
+All of the engine's data is in one structure, `struct psion_engine`
+(end of `psion_vars.h`, 26.6 KB), of which there is one instance
+(`views.c`), reached through the constant pointer `psion_e`: one engine
+per process. The old names below are macros over that pointer (step 2
+of phase 11 of the [plan](porting/plan.md)); the next step replaces
+them by arguments to the functions that use them, and an entry goes
+from this list when it is gone. Sizes in bytes, as built (v4.3, 64-bit
+Linux).
 
-**Psion's variables** (`views.c`, filled from the image by
-`psion_engine_load()`):
+**Psion's variables** (members of the same names without `psion_`,
+filled from the image by `psion_engine_load()`):
 
 | Object | Size | Lang's addresses | What it holds |
 |---|---|---|---|
@@ -190,7 +194,8 @@ range: chosen by the compiler for a constant address. The 64 KB table
 that mapped every address to its region (`psion_region_of`,
 `psion_region_delta`) is gone since phase 11.
 
-**Static to a file:**
+**Once static to a file** (now members too, with macros of the old
+names in their files; the game loop's state is `loop_state`):
 
 | Variable | File | Size | What it holds |
 |---|---|---|---|

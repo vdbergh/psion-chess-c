@@ -52,12 +52,10 @@ struct left {
  * Unmake takes the block off. The game loop leaves the moves of the game
  * made, and starts again with an empty stack (mov sp,947C): then the
  * blocks are dropped too (psion_stack_reset). */
-#define UNDO_WORDS 4096
-#define UNDO_BLOCKS 512
-static uint16_t undo[UNDO_WORDS];
-static int nundo;
-static int blocks[UNDO_BLOCKS];
-static int nblocks;
+#define undo (psion_e->undo)
+#define nundo (psion_e->nundo)
+#define blocks (psion_e->blocks)
+#define nblocks (psion_e->nblocks)
 
 static void upush(uint16_t v)
 {

@@ -43,7 +43,7 @@
 #define KEY_ENTER 0x1E
 #define KEY_F3 0x14
 
-static int state;                    /* PSION_GAME_... */
+#define state (psion_e->loop_state)  /* PSION_GAME_... */
 
 /* Where the loop goes on (the labels of Lang's code it jumps to). */
 enum label { E_START, E_NEW, E_23FA, E_2405, E_240B, E_241D, E_24A6,
@@ -63,19 +63,14 @@ static struct key key_of(uint8_t al)
 
 /* The entry of the move typed (05FD: DI), and of Psion's move with
  * whether the search found one (244D: SI, ZF clear). */
-static uint16_t typed;
-static uint16_t psion_entry;
-static int psion_found;
+#define typed (psion_e->typed)
+#define psion_entry (psion_e->entry)
+#define psion_found (psion_e->found)
 
 /* What Lang's code keeps on the stack at the promotion prompt: the first
  * of the move's entries, the time of the search, and the to-square's
  * place in the game's board with the piece that was shown there. */
-static struct {
-    uint16_t first;
-    uint16_t search_time;
-    int to;
-    uint8_t piece;
-} prompt;
+#define prompt (psion_e->prompt)
 
 static int loop(enum label e);
 
