@@ -211,7 +211,7 @@ static void pawn_capture_promotions(struct psion_engine *eng, struct gen *g, uin
 /* 3213: a pawn. dx is its step ahead (20h or -20h, from the side). On
  * the ranks where (from-square & C0h) has even parity, the second and
  * seventh, a pawn can make a double step or a promotion. */
-static void pawn(struct psion_position *eng, struct gen *g, int black, int n)
+static void pawn(struct psion_engine *eng, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(black, n);
     uint8_t fsq = (uint8_t)s;
@@ -400,7 +400,7 @@ static uint16_t generate(struct psion_engine *eng, uint16_t skip1, uint16_t skip
             leaper(eng, &g, black, n);
             continue;
         case 0x3213:
-            pawn(PSION_POS(eng), &g, black, n);
+            pawn(eng, &g, black, n);
             continue;
         case 0x3320:
         case 0x3325:

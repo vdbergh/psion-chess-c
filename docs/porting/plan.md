@@ -841,6 +841,18 @@ check, and are not in the source.
        holds a narrowed function to the position. The makes are the
        same, `make validate` passes, and the speed is the same or a
        little better (1.90 against 1.88M nodes per second).
+       The engine is now built with
+       `-Werror=incompatible-pointer-types`, so that a narrowed function
+       cannot pass its position where the engine is wanted (the position
+       is the engine's first member, so such a call would still work, by
+       accident). That caught two slips of the first part (movegen.c's
+       own `pawn()`, named like attacks.c's), and drove the second:
+       narrowing a callee where a narrowed function called it, and
+       widening back the ones that turned out to need more (the
+       unmake's undo stack). 82 functions take the position now, among
+       them the evaluation tables' helpers (`eval8()` and the others,
+       which take either through `PSION_POS`), the pawn and king
+       tables' set-up and the square tables.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

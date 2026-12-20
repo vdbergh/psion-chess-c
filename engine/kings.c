@@ -42,13 +42,13 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static void add8(struct psion_engine *eng, uint16_t a, uint8_t v) { set_eval8(eng, a, (uint8_t)(eval8(eng, a) + v)); }
+static void add8(struct psion_position *eng, uint16_t a, uint8_t v) { set_eval8(eng, a, (uint8_t)(eval8(eng, a) + v)); }
 
 /* A pawn (bits 28h) on the square. */
 static int pawn_at(struct psion_position *eng, int s) { return (CELL(s).piece & 0x28) == 0x28; }
 
 /* 3B2A: the list into the table at 6200. */
-static void list_into_table(struct psion_engine *eng, uint16_t list, uint8_t side)
+static void list_into_table(struct psion_position *eng, uint16_t list, uint8_t side)
 {
     uint8_t v = data8(list++);
     do {
@@ -61,8 +61,8 @@ static void list_into_table(struct psion_engine *eng, uint16_t list, uint8_t sid
     } while (v != 0);
 }
 
-void setup_king_list_a(struct psion_engine *eng, uint8_t side) { list_into_table(eng, 0x087F, side); }   /* 3B22 */
-void setup_king_list_b(struct psion_engine *eng, uint8_t side) { list_into_table(eng, 0x088C, side); }   /* 3B27 */
+void setup_king_list_a(struct psion_position *eng, uint8_t side) { list_into_table(eng, 0x087F, side); }   /* 3B22 */
+void setup_king_list_b(struct psion_position *eng, uint8_t side) { list_into_table(eng, 0x088C, side); }   /* 3B27 */
 
 /* 3B53: the score of the list for the side's pawns in place. */
 static uint8_t list_score(struct psion_position *eng, uint16_t list, uint8_t side)
@@ -92,7 +92,7 @@ uint8_t setup_king_score_b(struct psion_position *eng, uint8_t side) { return li
 /* 3BD5 (white: less), 3C3C (black: more): the file from the square s
  * by the step: 2 in the tables t1 and t2 (by square) at each square, 1
  * after a pawn, until a piece (or a second pawn; the guards stop it). */
-static void file_ahead(struct psion_engine *eng, int s, int step, uint16_t t1, uint16_t t2, int black)
+static void file_ahead(struct psion_position *eng, int s, int step, uint16_t t1, uint16_t t2, int black)
 {
     uint8_t v = 2;
     for (;;) {
@@ -100,8 +100,8 @@ static void file_ahead(struct psion_engine *eng, int s, int step, uint16_t t1, u
         uint8_t code = CELL(s).piece;
         if (code != 0 && psion_parity[code])
             return;
-        add8(eng, (uint16_t)(t1 + s), black ? v : (uint8_t)-v);
-        add8(eng, (uint16_t)(t2 + s), black ? v : (uint8_t)-v);
+        add8(PSION_POS(eng), (uint16_t)(t1 + s), black ? v : (uint8_t)-v);
+        add8(PSION_POS(eng), (uint16_t)(t2 + s), black ? v : (uint8_t)-v);
         if ((code & 0x28) == 0x28 && --v == 0)
             return;
     }
@@ -109,7 +109,7 @@ static void file_ahead(struct psion_engine *eng, int s, int step, uint16_t t1, u
 
 /* 3BA5, 3C0C: a shelter pawn's square s. The tables are by square
  * (6100.., black's half at + 0, white's at + 10h). */
-static void shelter_pawn(struct psion_engine *eng, int s, int black)
+static void shelter_pawn(struct psion_position *eng, int s, int black)
 {
     if (black) {
         add8(eng, (uint16_t)(0x6500 + s), 2);
@@ -118,9 +118,9 @@ static void shelter_pawn(struct psion_engine *eng, int s, int black)
         add8(eng, (uint16_t)(0x6400 + s), 2);
         add8(eng, (uint16_t)(0x6120 + s), 2);
         add8(eng, (uint16_t)(0x6140 + s), 1);
-        file_ahead(eng, s, 0x20, 0x6400, 0x6500, 1);
-        file_ahead(eng, s, 0x22, 0x6300, 0x6500, 1);
-        file_ahead(eng, s, 0x1E, 0x6300, 0x6500, 1);
+        file_ahead(PSION_POS(eng), s, 0x20, 0x6400, 0x6500, 1);
+        file_ahead(PSION_POS(eng), s, 0x22, 0x6300, 0x6500, 1);
+        file_ahead(PSION_POS(eng), s, 0x1E, 0x6300, 0x6500, 1);
     } else {
         add8(eng, (uint16_t)(0x6510 + s), (uint8_t)-2);
         add8(eng, (uint16_t)(0x6310 + s), (uint8_t)-2);
@@ -128,30 +128,30 @@ static void shelter_pawn(struct psion_engine *eng, int s, int black)
         add8(eng, (uint16_t)(0x6410 + s), (uint8_t)-2);
         add8(eng, (uint16_t)(0x60F0 + s), (uint8_t)-2);
         add8(eng, (uint16_t)(0x60D0 + s), (uint8_t)-1);
-        file_ahead(eng, s, -0x20, 0x6410, 0x6510, 0);
-        file_ahead(eng, s, -0x22, 0x6310, 0x6510, 0);
-        file_ahead(eng, s, -0x1E, 0x6310, 0x6510, 0);
+        file_ahead(PSION_POS(eng), s, -0x20, 0x6410, 0x6510, 0);
+        file_ahead(PSION_POS(eng), s, -0x22, 0x6310, 0x6510, 0);
+        file_ahead(PSION_POS(eng), s, -0x1E, 0x6310, 0x6510, 0);
     }
 }
 
 /* 3B8B, 3B94, 3BF2, 3BFB: the three pawns of the shelter from the square
  * first. */
-static void shelter(struct psion_engine *eng, int first, uint16_t corner, int black)
+static void shelter(struct psion_position *eng, int first, uint16_t corner, int black)
 {
-    add8(eng, corner, black ? 1 : (uint8_t)-1);
+    add8(PSION_POS(eng), corner, black ? 1 : (uint8_t)-1);
     for (int k = 0; k < 3; k++)
-        shelter_pawn(eng, first + 2 * k, black);
+        shelter_pawn(PSION_POS(eng), first + 2 * k, black);
 }
 
 /* 3AC8 */
-void setup_castled_white(struct psion_engine *eng, int king)
+void setup_castled_white(struct psion_position *eng, int king)
 {
     if (!(king & 0x08)) {
-        shelter(eng, 0xC0, 0x6196, 0);
+        shelter(PSION_POS(eng), 0xC0, 0x6196, 0);
         setup_king_list_a(eng, 0);
         return;
     }
-    shelter(eng, 0xCA, 0x6198, 0);
+    shelter(PSION_POS(eng), 0xCA, 0x6198, 0);
     if (!pawn_at(PSION_POS(eng), 0xCC)) {
         add8(eng, 0x62CE, 2);
         add8(eng, 0x62CA, 2);
@@ -163,14 +163,14 @@ void setup_castled_white(struct psion_engine *eng, int king)
 }
 
 /* 3AF6 */
-void setup_castled_black(struct psion_engine *eng, int king, uint8_t side)
+void setup_castled_black(struct psion_position *eng, int king, uint8_t side)
 {
     if (!(king & 0x08)) {
-        shelter(eng, 0x20, 0x6166, 1);
+        shelter(PSION_POS(eng), 0x20, 0x6166, 1);
         setup_king_list_a(eng, side);
         return;
     }
-    shelter(eng, 0x2A, 0x6168, 1);
+    shelter(PSION_POS(eng), 0x2A, 0x6168, 1);
     if (!pawn_at(PSION_POS(eng), 0x2C)) {
         add8(eng, 0x623E, (uint8_t)-2);
         add8(eng, 0x623A, (uint8_t)-2);

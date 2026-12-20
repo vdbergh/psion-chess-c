@@ -99,30 +99,30 @@ int move_possible(struct psion_engine *eng, uint16_t move);                     
 /* engine/tables.c: the set-up of the evaluation's tables. */
 void setup_piece_values(struct psion_engine *eng);                           /* 3621 */
 void setup_opening_tables(struct psion_engine *eng);                         /* 377D */
-void setup_square_tables(struct psion_engine *eng, uint16_t rows);                 /* 3869, 386E */
-void setup_square_tables_bits(struct psion_engine *eng, uint16_t rows, uint8_t dl, uint8_t dh); /* 38B7, 38BF */
+void setup_square_tables(struct psion_position *eng, uint16_t rows);                 /* 3869, 386E */
+void setup_square_tables_bits(struct psion_position *eng, uint16_t rows, uint8_t dl, uint8_t dh); /* 38B7, 38BF */
 void setup_piece_tables(struct psion_engine *eng, uint16_t rows, uint16_t ranks);  /* 390A, 3911 */
 void setup_piece_table(struct psion_engine *eng, uint16_t rows, uint16_t ranks, uint16_t table,
                        uint8_t base, uint8_t dh);        /* 3958 */
 
 /* engine/kings.c: the tables around the kings. */
-void setup_castled_white(struct psion_engine *eng, int king);                 /* 3AC8 */
-void setup_castled_black(struct psion_engine *eng, int king, uint8_t side);   /* 3AF6 */
-void setup_king_list_a(struct psion_engine *eng, uint8_t side);                    /* 3B22 */
-void setup_king_list_b(struct psion_engine *eng, uint8_t side);                    /* 3B27 */
+void setup_castled_white(struct psion_position *eng, int king);                 /* 3AC8 */
+void setup_castled_black(struct psion_position *eng, int king, uint8_t side);   /* 3AF6 */
+void setup_king_list_a(struct psion_position *eng, uint8_t side);                    /* 3B22 */
+void setup_king_list_b(struct psion_position *eng, uint8_t side);                    /* 3B27 */
 uint8_t setup_king_score_a(struct psion_position *eng, uint8_t side);                /* 3B4B */
 uint8_t setup_king_score_b(struct psion_position *eng, uint8_t side);                /* 3B50 */
 void setup_king_table_a(struct psion_engine *eng);                           /* 3C5A */
 void setup_king_table_b(struct psion_engine *eng);                           /* 3C62 */
 
 /* engine/pawns.c: the tables for the pawns. */
-uint16_t setup_pawn_pattern(struct psion_engine *eng, uint16_t list, uint16_t table, uint16_t sq, int black); /* 3D55 */
-void setup_pawn_pairs(struct psion_engine *eng, uint16_t list, uint8_t king);      /* 3D74 */
-void setup_pawn_neighbours(struct psion_engine *eng, int sq, int black);      /* 3DA7 */
+uint16_t setup_pawn_pattern(struct psion_position *eng, uint16_t list, uint16_t table, uint16_t sq, int black); /* 3D55 */
+void setup_pawn_pairs(struct psion_position *eng, uint16_t list, uint8_t king);      /* 3D74 */
+void setup_pawn_neighbours(struct psion_position *eng, int sq, int black);      /* 3DA7 */
 void setup_passed_pawn(struct psion_engine *eng, int sq, int black);          /* 3E00 */
-void setup_pawn_file(struct psion_engine *eng, int sq, uint16_t table, uint8_t v); /* 3F9D */
-void setup_file_tables(struct psion_engine *eng);                            /* 40EA */
-void setup_file_tables_at(struct psion_engine *eng, uint8_t first, uint16_t white, uint16_t black,
+void setup_pawn_file(struct psion_position *eng, int sq, uint16_t table, uint8_t v); /* 3F9D */
+void setup_file_tables(struct psion_position *eng);                            /* 40EA */
+void setup_file_tables_at(struct psion_position *eng, uint8_t first, uint16_t white, uint16_t black,
                           uint16_t gaps);                /* 411D */
 
 /* engine/repeat.c: random numbers, repetitions, a piece's origin. */
@@ -170,7 +170,7 @@ int square_index(uint8_t sq);                            /* 0D80 */
 uint8_t index_square(uint8_t i);                         /* 0D74 */
 void game_board_clear(struct psion_engine *eng, uint8_t sq);                       /* 0D49 */
 uint16_t next_ply(struct psion_engine *eng, uint16_t entry);                       /* 28D2 */
-void square_tables(struct psion_engine *eng);                                /* 28FC */
+void square_tables(struct psion_position *eng);                                /* 28FC */
 void copy_board(struct psion_position *eng, uint8_t *dst);                           /* 2956 */
 void search_start(struct psion_engine *eng);                                 /* 2937 */
 void gives_check(struct psion_engine *eng, uint16_t entry);                        /* 1B1D */

@@ -68,7 +68,7 @@ uint16_t next_ply(struct psion_engine *eng, uint16_t entry)
 }
 
 /* 28FC (see above). */
-void square_tables(struct psion_engine *eng)
+void square_tables(struct psion_position *eng)
 {
     for (unsigned n = 0;; ) {
         /* 2923 */

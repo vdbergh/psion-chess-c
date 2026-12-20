@@ -572,7 +572,7 @@ L23B5:
         set_cell(PSION_POS(eng), sq, 0xFFFF);           /* the board, all off */
     piece_values_plain(eng);
     GAME->level = 3;
-    square_tables(eng);
+    square_tables(PSION_POS(eng));
     if (!new_board(eng))
         goto L26E0;
 L23D1:

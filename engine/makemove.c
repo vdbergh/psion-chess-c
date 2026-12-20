@@ -253,7 +253,7 @@ static uint16_t take_back(struct psion_engine *eng, uint16_t entry, struct left 
 static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
 
 /* The piece's value at a square: in its table's page, from its start. */
-static uint16_t value_at(struct psion_engine *eng, uint16_t e, uint8_t sq)
+static uint16_t value_at(struct psion_position *eng, uint16_t e, uint8_t sq)
 {
     uint16_t table = data16((uint16_t)(e + 6));
     return eval16(eng, (uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
@@ -296,7 +296,7 @@ static uint16_t play(struct psion_engine *eng, uint16_t entry, uint16_t move, st
         p->eval[n] = 0x2989;
         p->gen[n] = 0x30DA;
         uint16_t e = PIECE_ENTRY(captured);
-        add_balance(PSION_POS(eng), (uint16_t)-value_at(eng, e, (uint8_t)sq));
+        add_balance(PSION_POS(eng), (uint16_t)-value_at(PSION_POS(eng), e, (uint8_t)sq));
         upush(eng, 0);
         if (entry_kind(e))
             psion_attacks_remove(PSION_POS(eng), (uint8_t)sq, entry_kind(e));
@@ -321,14 +321,14 @@ move_piece: {
         uint16_t code = (uint16_t)((piece & 0xFF00) | c);
         set_cell(PSION_POS(eng), t, code);
         e = PIECE_ENTRY(code);
-        uint16_t v_to = value_at(eng, e, t);
+        uint16_t v_to = value_at(PSION_POS(eng), e, t);
         if (v_to == 0) {
             /* 1D01: a promotion (no value for the pawn there): the
              * pawn's value and attacks off; the new piece's (by the
              * entry's bits 11h: a queen, a rook, a bishop, a knight)
              * code, handlers, value, and the end of the side's piece
              * list (5A48, 5A4A). */
-            add_balance(PSION_POS(eng), (uint16_t)-value_at(eng, e, f));
+            add_balance(PSION_POS(eng), (uint16_t)-value_at(PSION_POS(eng), e, f));
             psion_attacks_remove(PSION_POS(eng), f, entry_kind(e));
             uint8_t promo = ENTRY(entry)->from & 0x11;
             uint16_t ne = (uint16_t)(e + 6 - 0x18);
@@ -364,7 +364,7 @@ move_piece: {
         }
         /* 1D7A: an ordinary move: the balance by the piece's values, its
          * attacks moved. */
-        diff = (uint16_t)(v_to - value_at(eng, e, f));
+        diff = (uint16_t)(v_to - value_at(PSION_POS(eng), e, f));
         add_balance(PSION_POS(eng), diff);
         kind = entry_kind(e);
         if (!kind)

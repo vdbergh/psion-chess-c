@@ -332,22 +332,28 @@ VIEW_CHECK(struct counts, kinds, 0x7059, 0x7050);
  * his addresses (a table's base and a square's offset: his data names
  * the tables so), a byte at a time. (6700..67FF, the piece lists, are
  * the position's.) */
-#define EVAL_TABLES VIEW(uint8_t, 0x6100)
-static inline uint8_t *eval_at(struct psion_engine *eng, uint16_t a)
+/* They are the position's: the helpers take the position, and through
+ * the macros an engine or a position (PSION_POS). */
+static inline uint8_t *eval_at_(struct psion_position *eng, uint16_t a)
 {
-    return EVAL_TABLES + (uint16_t)(a - 0x6100);
+    return psion_o_tables + (uint16_t)(a - 0x6100);
 }
-static inline uint8_t eval8(struct psion_engine *eng, uint16_t a) { return *eval_at(eng, a); }
-static inline uint16_t eval16(struct psion_engine *eng, uint16_t a)
+static inline uint8_t eval8_(struct psion_position *eng, uint16_t a) { return *eval_at_(eng, a); }
+static inline uint16_t eval16_(struct psion_position *eng, uint16_t a)
 {
-    return (uint16_t)(eval8(eng, a) | eval8(eng, (uint16_t)(a + 1)) << 8);
+    return (uint16_t)(eval8_(eng, a) | eval8_(eng, (uint16_t)(a + 1)) << 8);
 }
-static inline void set_eval8(struct psion_engine *eng, uint16_t a, uint8_t v) { *eval_at(eng, a) = v; }
-static inline void set_eval16(struct psion_engine *eng, uint16_t a, uint16_t v)
+static inline void set_eval8_(struct psion_position *eng, uint16_t a, uint8_t v) { *eval_at_(eng, a) = v; }
+static inline void set_eval16_(struct psion_position *eng, uint16_t a, uint16_t v)
 {
-    set_eval8(eng, a, (uint8_t)v);
-    set_eval8(eng, (uint16_t)(a + 1), (uint8_t)(v >> 8));
+    set_eval8_(eng, a, (uint8_t)v);
+    set_eval8_(eng, (uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
+#define eval_at(x, a) eval_at_(PSION_POS(x), a)
+#define eval8(x, a) eval8_(PSION_POS(x), a)
+#define eval16(x, a) eval16_(PSION_POS(x), a)
+#define set_eval8(x, a, v) set_eval8_(PSION_POS(x), a, v)
+#define set_eval16(x, a, v) set_eval16_(PSION_POS(x), a, v)
 
 /* The history (Lang's 7272..7AFF): the moves of the game and then of the
  * search, a word a ply, by index (Lang's address 7272 + 2 * the index):

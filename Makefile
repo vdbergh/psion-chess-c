@@ -41,7 +41,7 @@ override CXXFLAGS += -std=gnu++11 -Wall
 
 # The engine for the UCI program: with the trace hooks (make, moves
 # recorded).
-ENGINE_FLAGS = -DPSION_TRACE
+ENGINE_FLAGS = -DPSION_TRACE -Werror=incompatible-pointer-types
 
 SUPPORT_OBJS = $(BUILD)/support/support.o
 IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
