@@ -5,7 +5,7 @@ info depth 6 seldepth 7 nodes 6865 score cp -42 pv e2e4 e7e5 b1c3 b8c6 h2h3 g8f6
 info depth 6 seldepth 7 nodes 13107 score cp -42 pv e2e4 e7e5 b1c3 b8c6 h2h3 g8f6 g1f3
 bestmove e2e4 ponder e7e5
 position startpos moves a2a4 h7h5 e2e4 e7e5
-info depth 2 seldepth 3 nodes 218 score cp -13 pv g1f3 b8c6 b1c3
+info depth 2 seldepth 3 nodes 219 score cp -13 pv g1f3 b8c6 b1c3
 info depth 4 seldepth 5 nodes 921 score cp -29 pv g1f3 g8f6 b1c3 d7d5 d2d3
 info depth 6 seldepth 7 nodes 18999 score cp -50 pv g1f3 g8f6 b1c3 d7d5 e4d5 e5e4 f3e5
 info depth 6 seldepth 7 nodes 27078 score cp -13 pv b1c3 g8f6 d2d4 e5d4 d1d4 b8c6 d4d1
@@ -52,7 +52,7 @@ info depth 6 seldepth 7 nodes 355 score cp 8 pv e3d2 e6d6 d2d3 d6e6 d3e3 e6d7 e3
 info depth 6 seldepth 7 nodes 485 score cp 8 pv e3d2 e6d6 d2d3 d6e6 d3e3 e6d7 e3f3
 bestmove e3d2 ponder e6d6
 position fen 2rr3k/pp3pp1/1nnqbN1p/3pN3/2pP4/2P3Q1/PPB4P/R4RK1 w - - 0 1
-info depth 2 seldepth 3 nodes 251 score cp -138 pv f6h5 g7g6 h5f6
+info depth 2 seldepth 3 nodes 252 score cp -138 pv f6h5 g7g6 h5f6
 info depth 4 seldepth 9 nodes 1378 score cp -158 pv f6h5 g7g6 e5c6 d6g3 h2g3 c8c6 h5f6
 info depth 4 seldepth 9 nodes 3266 score cp -54 lowerbound pv f6e8
 info depth 4 seldepth 9 nodes 5905 score cp 142 pv f6e8 d6e5 d4e5 d8e8 a1d1
@@ -74,15 +74,15 @@ info depth 6 seldepth 7 nodes 31476 score cp -833 pv e1f2 c3d3 f8d7 a1d4 f2f3 d4
 info depth 6 seldepth 7 nodes 31510 score cp -833 pv e1f2 c3d3 f8d7 a1d4 f2f3 d4d6 d7c5
 bestmove e1f2 ponder c3d3
 position fen 8/5P2/8/8/8/2k5/p7/4K3 w - - 0 1 moves f7f8r a2a1b
-info depth 2 seldepth 3 nodes 121 score cp 146 pv f8f3 c3c4 e1d2
+info depth 2 seldepth 3 nodes 120 score cp 146 pv f8f3 c3c4 e1d2
 info depth 4 seldepth 7 nodes 442 score cp 146 pv f8f3 c3c4 e1d2 a1d4 f3f4
 info depth 6 seldepth 7 nodes 2893 score cp 142 pv f8f3 c3c4 e1d2 a1e5 f3f2 c4d5 f2f5
-info depth 6 seldepth 7 nodes 4435 score cp 146 pv e1e2 c3c4 e2e3 a1d4 e3e4 d4c5 f8c8
+info depth 6 seldepth 7 nodes 4434 score cp 146 pv e1e2 c3c4 e2e3 a1d4 e3e4 d4c5 f8c8
 info depth 6 seldepth 7 nodes 14364 score cp 146 pv e1e2 c3c4 e2e3 a1d4 e3e4 d4c5 f8c8
 bestmove e1e2 ponder c3c4
 position startpos moves h2h4 g7g5 h4g5 h7h6 g5h6 g8f6 h6h7 h8g8 h7g8q
 info depth 2 seldepth 3 nodes 204 score cp -646 pv f6g8 e2e4 e7e5
-info depth 4 seldepth 5 nodes 523 score cp -646 pv f6g8 e2e4 e7e5 b1c3 b8c6
+info depth 4 seldepth 5 nodes 522 score cp -646 pv f6g8 e2e4 e7e5 b1c3 b8c6
 info depth 6 seldepth 7 nodes 6298 score cp -667 pv f6g8 e2e4 d7d5 b1c3 g8f6 e4d5 f6d5
 info depth 6 seldepth 7 nodes 12663 score cp -667 pv f6g8 e2e4 d7d5 b1c3 g8f6 e4d5 f6d5
 bestmove f6g8 ponder e2e4
@@ -113,10 +113,10 @@ info depth 6 seldepth 7 nodes 1323 score cp 450 pv h1h7 e8d8 h7g7 d8e8 e1d2 e8d8
 info depth 6 seldepth 7 nodes 2762 score cp 450 pv h1h7 e8d8 h7g7 d8e8 e1d2 e8d8 g7g8
 bestmove h1h7 ponder e8d8
 position fen 8/8/8/8/8/8/8/K6k w - - 0 1
-info depth 2 seldepth 3 nodes 52 score cp 8 pv a1b2 h1g2 b2c3
+info depth 2 seldepth 3 nodes 53 score cp 8 pv a1b2 h1g2 b2c3
 info depth 4 seldepth 5 nodes 84 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4
 info depth 6 seldepth 7 nodes 234 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4 f3f4 d4d5
-info depth 6 seldepth 7 nodes 333 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4 f3f4 d4d5
+info depth 6 seldepth 7 nodes 334 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4 f3f4 d4d5
 bestmove a1b2 ponder h1g2
 position startpos moves g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8
 info string Game over (Psion shows DRAW)
@@ -128,8 +128,8 @@ position startpos moves e2e4 e7e5
 info depth 1 nodes 1 pv g1f3
 bestmove g1f3
 position startpos moves e2e4 e7e5 g1f3
-info depth 1 nodes 1 pv b8c6
-bestmove b8c6
+info depth 1 nodes 1 pv d7d6
+bestmove d7d6
 position fen rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1
 info depth 2 seldepth 3 nodes 194 score cp 8 pv e7e5 d2d4 b8c6
 info depth 4 seldepth 5 nodes 645 score cp -17 pv e7e5 d2d4 b8c6 d4e5 c6e5
@@ -138,21 +138,21 @@ info depth 6 seldepth 8 nodes 15669 score cp 8 pv d7d5 d1e2 g8f6 e4e5 f6e4 b1c3 
 info depth 6 seldepth 8 nodes 20098 score cp 8 pv d7d5 d1e2 g8f6 e4e5 f6e4 b1c3 c8f5
 bestmove d7d5 ponder d1e2
 position fen rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1 moves d7d5 e4d5
-info depth 2 seldepth 3 nodes 353 score cp 88 pv d8d5 b1c3 d5d4
+info depth 2 seldepth 3 nodes 354 score cp 88 pv d8d5 b1c3 d5d4
 info depth 4 seldepth 8 nodes 1204 score cp 92 pv d8d5 b1c3 d5e6 f1e2 g8f6
-info depth 6 seldepth 8 nodes 11330 score cp 71 pv d8d5 d1f3 g8f6 b1c3 d5e6 f1e2 c7c6
-info depth 6 seldepth 8 nodes 19721 score cp 71 pv d8d5 d1f3 g8f6 b1c3 d5e6 f1e2 c7c6
+info depth 6 seldepth 8 nodes 11331 score cp 71 pv d8d5 d1f3 g8f6 b1c3 d5e6 f1e2 c7c6
+info depth 6 seldepth 8 nodes 19722 score cp 71 pv d8d5 d1f3 g8f6 b1c3 d5e6 f1e2 c7c6
 bestmove d8d5 ponder d1f3
 position startpos moves a2a4 h7h5 e2e4
-info depth 2 seldepth 3 nodes 241 score cp 58 pv e7e5 d2d4 b8c6
-info depth 4 seldepth 5 nodes 828 score cp 17 pv e7e5 d2d4 e5d4 f1e2 g8f6
-info depth 6 seldepth 7 nodes 11669 score cp 21 pv e7e5 g1f3 g8f6 f3e5 f6e4 d2d3 e4f6
-info depth 6 seldepth 10 nodes 25033 score cp 46 pv d7d5 e4d5 d8d5 d2d4 d5e4 c1e3 g8f6
+info depth 2 seldepth 3 nodes 240 score cp 58 pv e7e5 d2d4 b8c6
+info depth 4 seldepth 5 nodes 827 score cp 17 pv e7e5 d2d4 e5d4 f1e2 g8f6
+info depth 6 seldepth 7 nodes 11668 score cp 21 pv e7e5 g1f3 g8f6 f3e5 f6e4 d2d3 e4f6
+info depth 6 seldepth 10 nodes 25032 score cp 46 pv d7d5 e4d5 d8d5 d2d4 d5e4 c1e3 g8f6
 info depth 6 seldepth 10 nodes 28287 score cp 46 pv d7d5 e4d5 d8d5 d2d4 d5e4 c1e3 g8f6
 bestmove d7d5 ponder e4d5
 position startpos moves e2e4
-info depth 1 nodes 1 pv e7e5
-bestmove e7e5
+info depth 1 nodes 1 pv c7c5
+bestmove c7c5
 position startpos moves e2e4 c7c5 g1f3 d7d6
 info depth 1 nodes 1 pv d2d4
 bestmove d2d4
@@ -165,10 +165,10 @@ bestmove e5f6 ponder g7f6
 position fen r1b1k2r/ppppnppp/2n2q2/2b5/3NP3/2P1B3/PP3PPP/RN1QKB1R w KQkq - 0 7
 info depth 2 seldepth 3 nodes 355 score cp 4 pv f1e2 d7d5 d1d3
 info depth 2 seldepth 3 nodes 708 score cp 38 pv f1c4 d7d6 e1g1
-info depth 4 seldepth 8 nodes 2571 score cp 0 pv f1e2 d7d5 e4d5 e7d5 e1g1
+info depth 4 seldepth 8 nodes 2572 score cp 0 pv f1e2 d7d5 e4d5 e7d5 e1g1
 info depth 6 seldepth 9 nodes 47091 score cp 0 pv f1e2 f6g6 e2f3 d7d6 h2h3 e8g8 d4b5
 info depth 6 seldepth 11 nodes 147001 score cp 13 pv d1d3 e8g8 d4c6 f6c6 b1a3 c5e3 d3e3
-info depth 6 seldepth 11 nodes 148764 score cp 13 pv d1d3 e8g8 d4c6 f6c6 b1a3 c5e3 d3e3
+info depth 6 seldepth 11 nodes 148765 score cp 13 pv d1d3 e8g8 d4c6 f6c6 b1a3 c5e3 d3e3
 bestmove d1d3 ponder e8g8
 position fen 8/5pk1/6p1/3P4/1p3P2/1P4P1/5K2/8 b - - 0 40
 info depth 2 seldepth 3 nodes 73 score cp -96 pv g7f6 g3g4 f6e7
@@ -180,18 +180,18 @@ position fen r3k2r/ppp2ppp/2b5/8/8/2B5/PPP2PPP/R3K2R w KQkq - 0 1
 info depth 2 seldepth 3 nodes 134 score cp 29 pv c3g7 c6g2 h1g1
 info depth 4 seldepth 9 nodes 1607 score cp 4 pv c3g7 h8g8 g7e5 c6g2 h1g1
 info depth 4 seldepth 9 nodes 3289 score cp 29 pv f2f3 e8g8 e1c1 a8e8 h1e1
-info depth 6 seldepth 9 nodes 14489 score cp 0 pv f2f3 e8c8 e1g1 f7f6 a1e1 h8e8 e1e8
-info depth 6 seldepth 9 nodes 23460 score cp 25 pv e1g1 e8g8 f1e1 a8e8 a1d1 e8e1 d1e1
+info depth 6 seldepth 9 nodes 14488 score cp 0 pv f2f3 e8c8 e1g1 f7f6 a1e1 h8e8 e1e8
+info depth 6 seldepth 9 nodes 23459 score cp 25 pv e1g1 e8g8 f1e1 a8e8 a1d1 e8e1 d1e1
 info depth 6 seldepth 9 nodes 35541 score cp 25 pv e1g1 e8g8 f1e1 a8e8 a1d1 e8e1 d1e1
 bestmove e1g1 ponder e8g8
 position fen 2kr1bnr/pppqpppp/2n5/3p1b2/3P1B2/2N5/PPPQPPPP/2KR1BNR w - - 0 1
 info depth 2 seldepth 3 nodes 172 score cp 0 pv g1f3 c6b4 f3e1
 info depth 2 seldepth 3 nodes 307 score cp 83 pv c3b5 e7e5 d4e5
-info depth 4 seldepth 8 nodes 1018 score cp 25 pv c3b5 e7e5 d4e5 c6b4 b5a7
+info depth 4 seldepth 8 nodes 1017 score cp 25 pv c3b5 e7e5 d4e5 c6b4 b5a7
 info depth 6 seldepth 8 nodes 13136 score cp -29 pv c3b5 a7a6 b5a3 g8f6 g1f3 f6e4 d2e3
-info depth 6 seldepth 8 nodes 25492 score cp 17 pv g1f3 g8f6 e2e3 f6e4 c3e4 d5e4 f3g5
-info depth 6 seldepth 8 nodes 35119 score cp 21 pv f2f3 g8f6 g2g4 f5g6 c3b5 h7h5 b5c7
-info depth 6 seldepth 8 nodes 50185 score cp 21 pv f2f3 g8f6 g2g4 f5g6 c3b5 h7h5 b5c7
+info depth 6 seldepth 8 nodes 25491 score cp 17 pv g1f3 g8f6 e2e3 f6e4 c3e4 d5e4 f3g5
+info depth 6 seldepth 8 nodes 35118 score cp 21 pv f2f3 g8f6 g2g4 f5g6 c3b5 h7h5 b5c7
+info depth 6 seldepth 8 nodes 50184 score cp 21 pv f2f3 g8f6 g2g4 f5g6 c3b5 h7h5 b5c7
 bestmove f2f3 ponder g8f6
 position fen 8/1P6/8/8/8/8/6p1/K6k w - - 0 1
 info depth 2 seldepth 3 nodes 80 score cp 0 pv b7b8q g2g1q a1b2
@@ -201,10 +201,10 @@ info depth 6 seldepth 7 nodes 1228 score cp 4 pv b7b8q g2g1q b8b1 g1b1 a1b1 h1g2
 bestmove b7b8q ponder g2g1q
 position fen 8/1P6/8/8/8/8/6p1/K6k b - - 0 1
 info depth 2 seldepth 3 nodes 87 score cp 817 pv g2g1q a1b2 g1b6
-info depth 4 seldepth 6 nodes 176 score cp 900 lowerbound pv g2g1q
-info depth 4 seldepth 7 nodes 1411 score cp 975 pv g2g1q a1b2 g1b6 b2c3 b6b7 c3d4 b7f3
-info depth 6 seldepth 7 nodes 2823 score cp 975 pv g2g1q a1b2 g1b6 b2c3 b6b7 c3d4 b7f3
-info depth 6 seldepth 7 nodes 3200 score cp 975 pv g2g1q a1b2 g1b6 b2c3 b6b7 c3d4 b7f3
+info depth 4 seldepth 6 nodes 175 score cp 900 lowerbound pv g2g1q
+info depth 4 seldepth 7 nodes 1410 score cp 975 pv g2g1q a1b2 g1b6 b2c3 b6b7 c3d4 b7f3
+info depth 6 seldepth 7 nodes 2822 score cp 975 pv g2g1q a1b2 g1b6 b2c3 b6b7 c3d4 b7f3
+info depth 6 seldepth 7 nodes 3199 score cp 975 pv g2g1q a1b2 g1b6 b2c3 b6b7 c3d4 b7f3
 bestmove g2g1q ponder a1b2
 search 1: 13398 makes 87a3f9b610354cb9
 search 2: 36235 makes 09cf44fd116cbdb4

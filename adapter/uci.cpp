@@ -250,7 +250,6 @@ namespace psion {
     static bool illegal_move_seen = false;     // "ILLEGAL MOVE"
     static bool illegal_position_seen = false; // "ILLEGAL POSITION"
 
-    static int psion_ply() { return psion_game_ply(); }
     static bool two_player_mode() { return psion_game_two_player_on() != 0; }
     static bool in_setup_mode() {
         return status_message == MSG_SETUP_WHITE ||
@@ -491,9 +490,7 @@ namespace psion {
     static const int TIME_OPTION_COUNT =
         sizeof(TIME_OPTIONS) / sizeof(TIME_OPTIONS[0]);
 
-    const int MAX_RETRIES = 3;
     const int MAX_TWO_PLAYER_PRESSES = 5;
-    const int MAX_SYNC_STEPS = 2000;
 
     enum SearchState { SEARCH_NONE, SEARCH_RUNNING, SEARCH_HOLDING };
 
@@ -502,7 +499,6 @@ namespace psion {
         bool unsupported; // ... but we cannot set it up
         StartPosition target_start;
         std::vector<std::string> target; // moves from target_start
-        bool new_game;        // ucinewgame: '$' before the next position
         bool move_added;      // Psion's move was added to the target
         bool readyok_pending;
         bool go_pending;
@@ -534,10 +530,8 @@ namespace psion {
         bool last_info_sent;
         Board search_board;
         bool search_white;
-        int retries;
         bool level_set;
         int easy_presses;
-        int two_player_presses;
         std::string info_move;
         std::string info_ponder;
         std::vector<std::string> info_pv;
@@ -785,7 +779,6 @@ namespace psion {
         uci.target_start = req.start;
         uci.target = req.moves;
         uci.move_added = false;
-        uci.retries = 0;
         if (!req.supported) {
             uci_send("info string %s\n", req.error.c_str());
         }
@@ -856,13 +849,11 @@ namespace psion {
                 uci.readyok_pending = true;
             }
         } else if (cmd == "ucinewgame") {
-            uci.new_game = true;
             uci.has_target = true;
             uci.unsupported = false;
             uci.target_start = StandardStart();
             uci.target.clear();
             uci.move_added = false;
-            uci.retries = 0;
             uci.clock_base_known = false;
         } else if (cmd == "position") {
             if (uci.search == SEARCH_NONE) {
@@ -1103,33 +1094,6 @@ namespace psion {
         game_state.moves.clear();
     }
 
-    // Starts the game at uci.target_start: a new game, and then the
-    // set-up (only from a new game in the start position).
-    static void start_target_game() {
-        if (uci.target_start.standard || !game_state.start.standard ||
-            !game_state.moves.empty() || psion_ply() != 0) {
-            new_game();
-        } else if (!set_up(uci.target_start)) {
-            setup_failed();
-        }
-    }
-
-    // Takes back the moves Psion has played beyond those of the target.
-    static void take_back() {
-        std::vector<std::string> &moves = game_state.moves;
-        size_t n = moves.size() - CommonMoves(moves, uci.target);
-        for (size_t i = 0; i < n; i++) {
-            int ply = psion_ply();
-            psion_game_take_back();
-            if (psion_ply() == ply - 1 && !moves.empty()) {
-                moves.pop_back();
-            } else {
-                say("Takeback did not work\n");
-                break;
-            }
-        }
-    }
-
     // Enters a move as psion-uci does: F3 F3 (set-up mode in and out,
     // which puts the cursor back and goes through the game loop again),
     // the cursor on the from-square and Enter, on the to-square and
@@ -1150,85 +1114,60 @@ namespace psion {
                game_state.moves.back() == m;
     }
 
-    // Brings Psion to the position the GUI asked for, as psion-uci's
-    // UciStep does step by step. Returns false if it cannot.
-    static void sync_position() {
-        for (int step = 0; step < MAX_SYNC_STEPS && !uci_synced(); step++) {
-            std::vector<std::string> &moves = game_state.moves;
-            if (uci.new_game) {
-                uci.new_game = false;
-                if (!moves.empty()) {
-                    new_game();
-                    continue;
-                }
+    // 2-player mode, so that Psion does not answer the moves entered.
+    static bool two_player_check() {
+        for (int i = 0; !two_player_mode() && i < MAX_TWO_PLAYER_PRESSES;
+             i++) {
+            psion_game_two_player();
+        }
+        return two_player_mode();
+    }
+
+    static void cannot_set_up(const char *why) {
+        say("%s\n", why);
+        uci_send("info string Cannot set up the position\n");
+        uci.unsupported = true;
+    }
+
+    // Sets Psion's game to the position the GUI asked for, from scratch
+    // (phase 10 of docs/porting/plan.md): a new game, the set-up of a FEN,
+    // 2-player mode, and the moves, entered as psion-uci enters them.
+    // Psion's takeback replays the game from the start too, so the pieces
+    // have the slots they had when psion-uci took moves back to get there.
+    static void set_position() {
+        if (!uci.has_target || uci.unsupported) {
+            return;
+        }
+        new_game();
+        if (!uci.target_start.standard) {
+            if (!two_player_check()) {
+                cannot_set_up("Psion does not switch to 2-player mode");
+                return;
             }
-            if (!two_player_mode() &&
-                SameStart(game_state.start, uci.target_start) &&
-                PlanSync(moves, uci.target) == SYNC_TAKEBACK) {
-                take_back();
-                continue;
+            if (!set_up(uci.target_start)) {
+                setup_failed();
+                return;
             }
-            if (!two_player_mode()) {
-                if (++uci.two_player_presses > MAX_TWO_PLAYER_PRESSES) {
-                    say("Psion does not switch to 2-player mode, starting a new game\n");
-                    uci.two_player_presses = 0;
-                    new_game();
-                } else {
-                    psion_game_two_player();
-                }
-                continue;
-            }
-            uci.two_player_presses = 0;
-            if (!SameStart(game_state.start, uci.target_start)) {
-                start_target_game();
-                continue;
-            }
-            if (moves.size() < uci.target.size() && game_over_shown()) {
+        }
+        if (!two_player_check()) {
+            cannot_set_up("Psion does not switch to 2-player mode");
+            return;
+        }
+        for (size_t i = 0; i < uci.target.size(); i++) {
+            const std::string &m = uci.target[i];
+            if (game_over_shown()) {
                 uci_send("info string Psion does not accept %s: game over "
                          "(Psion shows %s)\n",
-                         uci.target[moves.size()].c_str(),
-                         game_over_result().c_str());
+                         m.c_str(), game_over_result().c_str());
                 uci.unsupported = true;
                 return;
             }
-            switch (PlanSync(moves, uci.target)) {
-            case SYNC_SEND_MOVE: {
-                const std::string &m = uci.target[moves.size()];
-                if (!send_move(m)) {
-                    say("Psion did not play %s\n", m.c_str());
-                    if (moves.size() > uci.target.size() ||
-                        (!moves.empty() && moves.back() != uci.target[moves.size() - 1])) {
-                        // Psion played something else: taken back next.
-                    }
-                    if (++uci.retries > MAX_RETRIES) {
-                        uci_send("info string Psion does not accept %s\n",
-                                 m.c_str());
-                        uci.unsupported = true;
-                        return;
-                    }
-                } else {
-                    uci.retries = 0;
-                }
-                break;
+            if (!send_move(m)) {
+                uci_send("info string Psion does not accept %s\n",
+                         m.c_str());
+                uci.unsupported = true;
+                return;
             }
-            case SYNC_TAKEBACK:
-                take_back();
-                break;
-            case SYNC_NEW_GAME:
-                if (uci.target_start.standard) {
-                    new_game();
-                } else {
-                    start_target_game();
-                }
-                break;
-            case SYNC_DONE:
-                break;
-            }
-        }
-        if (!uci_synced()) {
-            uci_send("info string Cannot set up the position\n");
-            uci.unsupported = true;
-            return;
         }
         // A check of the board: Psion's against the game's.
         Board psion_board, game_board;
@@ -1238,8 +1177,7 @@ namespace psion {
         if (memcmp(psion_board, game_board, sizeof(Board)) != 0) {
             say("Psion's board differs from the game:\n");
             say_board(psion_board);
-            uci_send("info string Cannot set up the position\n");
-            uci.unsupported = true;
+            cannot_set_up("Set-up failed");
         }
     }
 
@@ -1502,8 +1440,9 @@ namespace psion {
         if (!level_set_check() || !easy_check()) {
             return;
         }
-        if (!uci_synced()) {
-            sync_position();
+        // From scratch before each search, and for a new position.
+        if (!uci_synced() || uci.go_pending) {
+            set_position();
         }
         if (uci.readyok_pending) {
             uci.readyok_pending = false;
@@ -1551,8 +1490,12 @@ namespace psion {
         uci.target_start = game_state.start;
         uci.target = game_state.moves;
         uci.target.push_back(move);
-        sync_position();
-        if (uci.unsupported || !uci_synced()) {
+        // The move alone, as typed: Psion's clock account (its level's
+        // schedule) goes on as in the game played.
+        if (!game_over_shown() && two_player_check()) {
+            send_move(move);
+        }
+        if (!uci_synced()) {
             say("Psion does not accept %s\n", move.c_str());
             uci.unsupported = false;
             return;

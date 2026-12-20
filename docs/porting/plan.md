@@ -673,8 +673,8 @@ check, and are not in the source.
       its screen (`struct psion_analysis`).
 
     That was needed to follow psion-uci key by key; with the adapter
-    no longer pressing keys it is not. Planned 2026-12-19, not
-    started. The steps:
+    no longer pressing keys it is not. Planned 2026-12-19, started
+    2026-12-20. The steps:
     1. **The position set, not synced.** `psion_set_position(start,
        moves)` sets Psion's game from the start position or a FEN and
        the moves, from scratch at every `position`: no takebacks, no
@@ -685,6 +685,18 @@ check, and are not in the source.
        its start); from a FEN in `SetupKeys()`'s order, as the set-up
        mode puts them. Then `make validate` and `make equiv` still
        hold.
+
+       First the adapter (2026-12-20): `set_position()` replaces
+       `sync_position()` and sets Psion's game from scratch, before
+       each search and for each new position, still with Psion's keys:
+       a new game, the set-up of a FEN, two-player mode, the moves.
+       The takebacks, the retries and the sync's planning are gone.
+       The searches are the same: `make validate` passes, and
+       `make equiv` has the same makes in all 30 searches; with
+       `Keep State` the random number counts other keys, so one book
+       choice changed, and some node counts by one (the writes of
+       0000 between the searches), so `tests/equiv.expected` was
+       written again. A game of 300 plies is set up in about 4 ms.
     2. **The search as a function.** `psion_search(limits, callbacks)`
        returns the move and does not play it. MOVE-NOW becomes a stop
        flag; the `info` lines and the polls are callbacks.

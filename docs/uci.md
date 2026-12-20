@@ -59,10 +59,16 @@ time. The port keeps the keys but replaces the rest:
   the cursor kept by the adapter), then F3 again. So the piece indices
   are the same as in psion-uci (see "Piece indices after a FEN" in
   psion-uci's `search-internals.md`).
-- **The game** is followed through the engine's recording of each move
-  (`0C26`), not through the board. A takeback (`T`) counts when Psion's
-  ply counter `7260` goes down. After setting up a position, the adapter
-  checks Psion's search board against the game.
+- **The game** is set from scratch for each new position and before
+  each search (`set_position()`, since phase 10 of the
+  [plan](porting/plan.md)): a new game (`$`), the set-up of a FEN,
+  2-player mode, and the moves. psion-uci instead brings Psion's game
+  to the GUI's by takebacks, new games and moves; since Psion's
+  takeback plays the game again from its start (`278D`), the pieces
+  have the same slots either way, and the searches the same makes.
+  The adapter follows the game through the engine's recording of each
+  move (`0C26`), not through the board, and after setting up a
+  position checks Psion's search board against the game.
 - **The screen** is not drawn. Psion's messages come from its message
   stub (`35C0`, message number in AL): YOUR MOVE, THINKING, CHECKMATE,
   STALEMATE, DRAW, SET-UP POSITION WHITE/BLACK, PROMOTE TO, ILLEGAL
@@ -109,7 +115,8 @@ time. The port keeps the keys but replaces the rest:
     searches without a clock (`movetime`, `depth`, `nodes`, `mate`) and
     a `stop`;
   - pondering;
-  - the sync of the GUI's position by moves, takebacks or a new game;
+  - the handling of positions Psion refuses (after a game has ended,
+    or a set-up it does not take);
   - book moves and game ends;
   - the commands deferred during a search.
 
@@ -142,7 +149,10 @@ Differences from psion-uci that a GUI can see:
   the position instead, so the book's choice is the same each time in
   a position. With `Keep State` the port adds the time the adapter
   waited to it, so its book choices are random too, though not the
-  same as psion-uci's.
+  same as psion-uci's. With `Keep State`, the random number also
+  counts the keys of the set-up, which are not psion-uci's since the
+  game is set from scratch; so are the writes of 0000 behind the node
+  count, which can then differ from psion-uci's by one.
 
 ## A bug in Psion 2.13: a captured king
 
@@ -193,8 +203,8 @@ made for, with `validation/reference.patch`. `make validate`
    steps 3 and `make equiv`).
    - The session has 14 positions: from the start and from FENs, with
      a promotion, an underpromotion, mates and book moves. They come in
-     an order that makes Psion take moves back and start new games
-     between the searches.
+     an order that makes psion-uci take moves back and start new games
+     between the searches (the port sets each from scratch).
    - Both search with `go infinite` and `PSION_VALIDATE_DEPTH=5`, which
      stops a search in both at the same keyboard poll: the first one
      after an iteration of depth 5 has completed. The patch gives
