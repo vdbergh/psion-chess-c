@@ -393,7 +393,7 @@ king_line: {
          * square the piece left (the table at 055C: the step, 055D the
          * kinds that attack along it)? The first piece from the king:
          * the other side's, a slider of the kind. */
-        uint8_t side = STATE->side;
+        uint8_t side = PSTATE->side;
         uint8_t king = (uint8_t)PIECES((side & 0x80) != 0)->at[15];
         uint16_t diffsq = (uint16_t)(((move >> 8) & 0xEE) - king);
         uint16_t line = (uint16_t)(0x055C + diffsq);
@@ -424,9 +424,9 @@ legal: {
              * other side's move in between can be taken back (1A51). */
             uint16_t between = HIST(hist - 2);
             if (!(between & 0x1111)) {
-                STATE->side = (uint8_t)((uint8_t)~STATE->side);
+                PSTATE->side = (uint8_t)((uint8_t)~PSTATE->side);
                 int back_too = move_possible(PSION_SEARCH(eng), swap_bytes(between));
-                STATE->side = (uint8_t)((uint8_t)~STATE->side);
+                PSTATE->side = (uint8_t)((uint8_t)~PSTATE->side);
                 STATE->move_back = 0x02;
                 return back_too ? 0xFF02 : 0x0002;
             }
@@ -448,7 +448,7 @@ king: {
         int attacked = attacked_by_list(PSION_POS(eng), other, POSV->head[other], (uint16_t)to_sq, &w);
         if (attacked)
             return take_back(PSION_SEARCH(eng), entry, l);
-        uint16_t v = black ? STATE->king_black : STATE->king_white;
+        uint16_t v = black ? PSTATE->king_black : PSTATE->king_white;
         if (!(move & 0x0100)) {
             add_balance(PSION_POS(eng), (uint16_t)-v);
             goto legal;

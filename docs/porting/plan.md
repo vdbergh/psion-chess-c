@@ -870,6 +870,20 @@ check, and are not in the source.
        (`iteration_search()`, `search_driver()`) and the public calls.
        The makes are the same, `make validate` passes, and the speed is
        the same (1.90 against 1.87M nodes per second).
+
+       Lang's mixed structures next: the fields of `STATE` and `GAME`
+       that are the position's (the side to move, the plies since the
+       last irreversible move, the kings' values) went to the position
+       (`PSTATE`), the game loop's (its mode, where a takeback stops,
+       the user's side, two-player mode, the analysis display, what is
+       shown) to the engine (`LOOPV`), each loaded from its address;
+       their places stay as `unused_` fields, so that the move entries
+       in the state keep their addresses. No more functions take only
+       the position (those that use the side to move use the search's
+       lists or variables too), but the search holds none of the game
+       loop's data now: eight functions that read it (`compute()`,
+       `two_player()`, `show_line()` and others) take the engine. Same
+       makes and speed; `make validate` passes.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

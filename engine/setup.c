@@ -208,9 +208,9 @@ static void king_not_castled(struct psion_searcher *eng, int black)
         v = 0;
     uint16_t w = (uint16_t)(int16_t)(int8_t)(v + 4);
     if (black)
-        STATE->king_black = (uint16_t)((uint16_t)-w);
+        PSTATE->king_black = (uint16_t)((uint16_t)-w);
     else
-        STATE->king_white = (uint16_t)(w);
+        PSTATE->king_white = (uint16_t)(w);
 }
 
 /* 3A7B..3AC1: the corners: 2, 3 and 4 at 6270.. for a rook on its
@@ -237,8 +237,8 @@ static void corners(struct psion_position *eng)
  * game. */
 static void kings_and_pawns(struct psion_searcher *eng)
 {
-    STATE->king_white = 1;
-    STATE->king_black = 0xFFFF;
+    PSTATE->king_white = 1;
+    PSTATE->king_black = 0xFFFF;
     setup_piece_table(PSION_SEARCH(eng), 0x0901, 0x08F9, 0x6600, 0x64, 0);
     int wk = SQUARE_OF(0, 15), bk = SQUARE_OF(1, 15);
     if (CELL(wk).piece & 0x04)
@@ -256,7 +256,7 @@ static void kings_and_pawns(struct psion_searcher *eng)
      * in their corners. */
     if ((CELL(bk).piece & 0x04) && (CELL(wk).piece & 0x04) && ((wk ^ bk) & 0x08)) {
         uint16_t list = (bk & 0x08) ? 0x083D : 0x0834;
-        uint8_t v = (STATE->side & 0x40) ? 3 : 2;
+        uint8_t v = (PSTATE->side & 0x40) ? 3 : 2;
         for (;;) {
             uint8_t sq = data8(list++);
             if (sq == 0)
@@ -349,7 +349,7 @@ void setup_evaluation(struct psion_searcher *eng)
 {
     uint16_t kinds;
     uint8_t material = count_material(PSION_SEARCH(eng), &kinds);
-    STATE->side = (uint8_t)(STATE->side & 0x80);
+    PSTATE->side = (uint8_t)(PSTATE->side & 0x80);
     if (material > 0x33) {
         /* the opening */
         setup_opening_tables(PSION_SEARCH(eng));
@@ -358,7 +358,7 @@ void setup_evaluation(struct psion_searcher *eng)
         return;
     }
     VARS->phase++;
-    STATE->side = (uint8_t)(STATE->side | 0x40);
+    PSTATE->side = (uint8_t)(PSTATE->side | 0x40);
     if (material > 0x27 && (material > 0x2C || (kinds & 0x8000))) {
         /* the middle game */
         setup_opening_tables(PSION_SEARCH(eng));
@@ -368,9 +368,9 @@ void setup_evaluation(struct psion_searcher *eng)
     }
     /* 372D */
     VARS->phase++;
-    STATE->side = (uint8_t)(STATE->side | 0x20);
-    STATE->king_white = 0;
-    STATE->king_black = 0;
+    PSTATE->side = (uint8_t)(PSTATE->side | 0x20);
+    PSTATE->king_white = 0;
+    PSTATE->king_black = 0;
     if (material > 0x23) {
         setup_piece_tables(PSION_SEARCH(eng), 0x08A1, 0x0899);
         setup_king_table_b(PSION_SEARCH(eng));
@@ -382,7 +382,7 @@ void setup_evaluation(struct psion_searcher *eng)
     /* 3750 */
     VARS->phase++;
     if (material <= 0x19)
-        STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
+        PSTATE->side = (uint8_t)((uint8_t)(PSTATE->side + 1));
     if (kinds & 0x2000) {
         /* with pawns */
         setup_piece_tables(PSION_SEARCH(eng), 0x08D1, 0x08D1);
@@ -394,7 +394,7 @@ void setup_evaluation(struct psion_searcher *eng)
     }
     /* without pawns */
     VARS->phase = 0;
-    STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
+    PSTATE->side = (uint8_t)((uint8_t)(PSTATE->side + 1));
     setup_piece_values(PSION_SEARCH(eng));
     ending(PSION_SEARCH(eng), material);
 }

@@ -108,10 +108,10 @@ int new_board(struct psion_engine *eng)
 {
     GAME->ply = 0;
     /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
-    STATE->mode = STATE->own_search = STATE->step_go_on = STATE->time_up = 0;
+    LOOPV->mode = STATE->own_search = STATE->step_go_on = STATE->time_up = 0;
     set_emove(&STATE->last, 0);
     STATE->last.target = STATE->last.flags = 0;
-    STATE->side = STATE->reversible = 0;
+    PSTATE->side = PSTATE->reversible = 0;
     /* The back ranks from the table at 072E, the pawns between. */
     for (int k = 0; k < 8; k++)
         GAME_BOARD(k) = data8((uint16_t)(0x072E + k));

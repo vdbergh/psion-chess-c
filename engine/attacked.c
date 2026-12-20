@@ -192,7 +192,7 @@ int attacked_square(struct psion_position *eng, uint16_t sq, struct walk *w)
 void gives_check(struct psion_searcher *eng, uint16_t entry)
 {
     uint16_t king = PIECES(1)->at[15];
-    if (STATE->side & 0x80)
+    if (PSTATE->side & 0x80)
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     struct walk w = { 0 };
     if (!attacked_square(PSION_POS(eng), king, &w)) {

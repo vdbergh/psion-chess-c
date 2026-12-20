@@ -128,7 +128,7 @@ void keep_lines(struct psion_searcher *eng, uint16_t entry)
     copy_line(PSION_SEARCH(eng), keep_line_at(PSION_SEARCH(eng), entry));
     uint16_t h = GAME->history_end;
     if (HIST(h) & 0x10) {
-        uint8_t side = STATE->side;
+        uint8_t side = PSTATE->side;
         if ((side & 0x20) && (SCORE & 0x8000)) {
             uint16_t b = (uint16_t)(POSV->balance + 2);
             POSV->balance = b;

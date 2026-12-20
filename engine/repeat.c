@@ -105,7 +105,7 @@ void psion_random_next(struct psion_engine *eng)
  * (with the same side to move). */
 int repeated_twice(struct psion_searcher *eng)
 {
-    if (STATE->reversible >= 0x64)
+    if (PSTATE->reversible >= 0x64)
         return 1;
     uint16_t pos = GAME->history_end;
     POSV->parity = (uint8_t)pos;

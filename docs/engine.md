@@ -170,8 +170,9 @@ position (`struct psion_position`), and a function takes the smallest
 of the three that has what it uses:
 
 - **The position:** the board and the attack counts, the piece lists,
-  the position's variables, the evaluation's tables and scratch, the
-  count of zero writes. The attack tables and tests, the sliders'
+  the position's variables, the side to move and the plies since the
+  last irreversible move and the kings' values (`PSTATE`), the
+  evaluation's tables and scratch, the count of zero writes. The attack tables and tests, the sliders'
   scans, the pawn and king tables' set-up, the square tables and the
   board's helpers take it (85 functions).
 - **The search:** besides the position, the state, the per-ply
@@ -183,7 +184,9 @@ of the three that has what it uses:
   repetitions and the time schedule take it (128 functions).
 - **The engine:** besides the search, the display and the text line,
   the book and its path, the game's board and start position, the
-  interface's bytes and the game loop's own. The game loop, the
+  interface's bytes and the game loop's own (`LOOPV`: its mode, where a
+  takeback stops, the user's side, two-player mode, the analysis
+  display, what the status line shows). The game loop, the
   display, the book, set-up, the search's driver and the public calls
   (`psion_game_*`) take it.
 
@@ -194,6 +197,13 @@ reaches only the regions of the part it is given: a constant address
 beyond them does not compile. The engine is built with
 `-Werror=incompatible-pointer-types`, so that a function cannot pass
 its part where a larger one is wanted.
+
+Lang's state (`STATE`, 5A62..5A85) and game variables (`GAME`,
+7256..7269) mixed the three: their fields that are the position's
+(`struct pos_state`) or the game loop's (`struct loop_vars`) are in
+those parts, loaded from their addresses, and the two structures keep
+their places as `unused_` fields, so that Lang's addresses of the
+others (the move made last at 5A6E, the game loop's entry at 5A80) hold.
 
 **Psion's variables** (members of the same names without `psion_`,
 filled from the image by `psion_engine_load()`):

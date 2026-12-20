@@ -197,8 +197,8 @@ int book_move(struct psion_engine *eng, uint16_t list_end);
 /* engine/display.c: what the engine shows (the drawing itself is gone),
  * by Lang's routines: */
 void show_board(struct psion_engine *eng);                  /* 0416 */
-void show_line(struct psion_searcher *eng, uint16_t score);         /* 043E */
-void show_search_line(struct psion_searcher *eng);            /* 0AEF */
+void show_line(struct psion_engine *eng, uint16_t score);         /* 043E */
+void show_search_line(struct psion_engine *eng);            /* 0AEF */
 void clear_line(struct psion_engine *eng);                  /* 0494 */
 void clear_text(struct psion_engine *eng);                  /* 0499 */
 void show_message(struct psion_engine *eng, uint8_t m);           /* 04BA */

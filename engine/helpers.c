@@ -56,12 +56,12 @@ uint16_t next_ply(struct psion_searcher *eng, uint16_t entry)
     set_emove(&STATE->last, entry_move(entry));
     STATE->last.target = (uint8_t)info;
     STATE->last.flags = (uint8_t)(info >> 8);
-    STATE->side = (uint8_t)(STATE->side ^ 0x80);
+    PSTATE->side = (uint8_t)(PSTATE->side ^ 0x80);
     GAME->ply = (uint16_t)(GAME->ply + 1);
-    STATE->reversible = (uint8_t)(STATE->reversible + 1);
+    PSTATE->reversible = (uint8_t)(PSTATE->reversible + 1);
     uint16_t end = GAME->history_end;
     if (HIST(end) & 0x1111)
-        STATE->reversible = 0;
+        PSTATE->reversible = 0;
     end = (uint16_t)(end + 1);
     GAME->history_end = end;
     return end;
@@ -101,7 +101,7 @@ void copy_board(struct psion_position *eng, uint8_t *dst)
 void search_start(struct psion_engine *eng)
 {
     GAME->start_ply = (uint16_t)(GAME->ply);
-    GAME->start_side = (uint8_t)(STATE->side);
+    GAME->start_side = (uint8_t)(PSTATE->side);
     HIST(HISTORY_FIRST - 1) = 0xFFFF;   /* the start mark */
     GAME->history_end = HISTORY_FIRST;
     copy_board(PSION_POS(eng), psion_o_start_position);

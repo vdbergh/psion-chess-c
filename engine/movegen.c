@@ -342,7 +342,7 @@ static uint16_t generate(struct psion_searcher *eng, uint16_t skip1, uint16_t sk
     g.list = base;
 
     /* The side to move (bit 7 of 5A72: black), and its piece list. */
-    int black = (STATE->side & 0x80) != 0;
+    int black = (PSTATE->side & 0x80) != 0;
     uint16_t dx = black ? 0x0020 : 0xFFE0;
     /* The first slot in use (5A44, 5A46). */
     int n = POSV->first[black];

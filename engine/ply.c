@@ -231,7 +231,7 @@ int move_possible(struct psion_searcher *eng, uint16_t move)
     uint8_t piece = CELL(from).piece;
     if (piece == 0)
         return 0;
-    if ((STATE->side ^ piece) & 0x80)
+    if ((PSTATE->side ^ piece) & 0x80)
         return 0;
     if ((uint8_t)from != dh)
         return special(PSION_SEARCH(eng), from, piece, move);

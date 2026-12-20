@@ -24,6 +24,21 @@ static const struct region {
 #define RP(name, lo, hi) { offsetof(struct psion_engine, sr.pos.o_##name), lo, hi }
     { offsetof(struct psion_engine, sr.pos.posv), 0x5A42, 0x5A61 },     /* the position's variables */
     { offsetof(struct psion_engine, sr.state), 0x5A62, 0x5A85 },    /* struct state */
+    /* The fields of Lang's state and game variables that are the
+     * position's (struct pos_state) and the game loop's (struct
+     * loop_vars), from their addresses (after the structures). */
+#define F(member, lo, hi) { offsetof(struct psion_engine, member), lo, hi },
+    F(sr.pos.pstate.king_white, 0x5A62, 0x5A63)
+    F(sr.pos.pstate.king_black, 0x5A64, 0x5A65)
+    F(sr.pos.pstate.side, 0x5A72, 0x5A72)
+    F(sr.pos.pstate.reversible, 0x5A73, 0x5A73)
+    F(loopv.mode, 0x5A6A, 0x5A6A)
+    F(loopv.takeback_end, 0x5A74, 0x5A75)
+    F(loopv.analysis, 0x7259, 0x7259)
+    F(loopv.user, 0x725B, 0x725B)
+    F(loopv.shown, 0x725C, 0x725C)
+    F(loopv.two_player, 0x7262, 0x7262)
+#undef F
     { offsetof(struct psion_engine, sr.routines), 0x5A92, 0x5AB9 },  /* the per-ply routines */
     RP(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
     RP(tables, 0x6100, 0x6DFF),      /* the evaluation's tables */

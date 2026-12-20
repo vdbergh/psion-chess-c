@@ -203,7 +203,7 @@ static int attacked_by(struct psion_position *eng, int black, int sq, uint8_t *s
  * 0708 notes the check and the checking piece's slot. */
 static uint16_t king_safety(struct psion_searcher *eng, uint16_t score)
 {
-    uint8_t side = STATE->side;
+    uint8_t side = PSTATE->side;
     score = (uint16_t)((int16_t)score >> (side & 3));
     int white_to_move = !(side & 0x80);
     /* The other side's king, and the side to move's attacks on it: all
@@ -325,7 +325,7 @@ static uint16_t seventh_rank(struct psion_position *eng, uint16_t score, uint8_t
  * (5A61 clear); the score gets it, and the material balance (5A42). */
 static uint16_t pawn_structure(struct psion_searcher *eng, uint16_t score)
 {
-    uint8_t side = STATE->side;
+    uint8_t side = PSTATE->side;
     if (side & 0x80)
         SCRATCH->mark |= 0x10;
     uint16_t kept = (uint16_t)(POSV->pawn_score | POSV->last_file << 8);

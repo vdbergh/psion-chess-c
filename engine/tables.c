@@ -78,8 +78,8 @@ static uint16_t piece_values(struct psion_searcher *eng, uint16_t *dx)
         v = value_rows(PSION_SEARCH(eng), &at, v, dx);
         v = (uint16_t)((v & 0xFF00) | data8(si++));
     } while (v != 0);
-    STATE->king_white = 0;
-    STATE->king_black = 0;
+    PSTATE->king_white = 0;
+    PSTATE->king_black = 0;
     for (int k = 0; k < 16; k++) {
         set_eval16(eng, (uint16_t)(0x6200 + 2 * k), 0);
         set_eval16(eng, (uint16_t)(0x62E0 + 2 * k), 0);

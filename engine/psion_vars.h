@@ -21,6 +21,7 @@
 struct psion_engine;
 struct pieces; struct state; struct pos_vars; struct game_vars;
 struct search_vars; struct scratch; struct display_vars; struct book_vars;
+struct pos_state; struct loop_vars;
 #define PSION_ACCESS static inline __attribute__((always_inline))
 /* The position (struct psion_position, a part of the engine): the board,
  * the piece lists, the position's variables, the evaluation's tables and
@@ -46,6 +47,10 @@ PSION_ACCESS struct psion_searcher *psion_search_self_(struct psion_searcher *sr
 #define PSION_SEARCH(x) (_Generic((x), struct psion_engine *: psion_search_of_, \
                                         struct psion_searcher *: psion_search_self_)(x))
 PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *eng);
+PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *eng);
+#define psion_pstate (*psion_pstate_(PSION_POS(eng)))
+PSION_ACCESS struct loop_vars *psion_loopv_(struct psion_engine *eng);
+#define psion_loopv (*psion_loopv_(eng))
 #define psion_posv (*psion_posv_(PSION_POS(eng)))
 PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *eng);
 #define psion_board_zeros (*psion_board_zeros_(PSION_POS(eng)))
@@ -233,17 +238,19 @@ struct __attribute__((may_alias)) game_vars {
                                (2937: the game's ply at the start of the
                                search); 0 for a game from the start */
     uint8_t start_side;     /* 7258: the side to move then (5A72) */
-    uint8_t analysis;       /* 7259: the analysis display on (A key) */
+    uint8_t unused_7259;    /* 7259: the analysis display (struct
+                               loop_vars) */
     uint8_t level;          /* 725A: 0..0Dh (0Bh level 11, 0Dh Infinite);
                                80h and up: levels of their own */
-    uint8_t user;           /* 725B: the user's side (xor 5A72: whose turn) */
-    uint8_t shown;          /* 725C: what the status line shows */
+    uint8_t unused_725b;    /* 725B, 725C: the user's side, what the
+                               status line shows (struct loop_vars) */
+    uint8_t unused_725c;
     uint8_t unused_725d;    /* 725D: the R key's flag (not used here) */
     uint8_t easy;           /* 725E: easy mode (no pondering) */
     uint8_t unused_725f;
     uint16_t ply;           /* 7260: plies played (from 14h or 15h after a
                                set-up) */
-    uint8_t two_player;     /* 7262: 80h two-player mode; 0 Psion plays */
+    uint8_t unused_7262;    /* 7262: two-player mode (struct loop_vars) */
     uint8_t level_time;     /* 7263: the level's time per move */
     uint16_t history_end;   /* 7264: the end of the history (7276..): the
                                address of the next move's word */
@@ -257,7 +264,7 @@ VIEW_CHECK(struct game_vars, start_side, 0x7258, 0x7256);
 VIEW_CHECK(struct game_vars, level, 0x725A, 0x7256);
 VIEW_CHECK(struct game_vars, easy, 0x725E, 0x7256);
 VIEW_CHECK(struct game_vars, ply, 0x7260, 0x7256);
-VIEW_CHECK(struct game_vars, two_player, 0x7262, 0x7256);
+VIEW_CHECK(struct game_vars, level_time, 0x7263, 0x7256);
 VIEW_CHECK(struct game_vars, history_end, 0x7264, 0x7256);
 VIEW_CHECK(struct game_vars, time_used, 0x7268, 0x7256);
 _Static_assert(sizeof(struct game_vars) == 0x14, "game_vars");
@@ -265,9 +272,9 @@ _Static_assert(sizeof(struct game_vars) == 0x14, "game_vars");
 
 /* The state of the search and the game loop (DS:5A62..5A85). */
 struct __attribute__((may_alias)) state {
-    uint16_t king_white;    /* 5A62: the value of the white king's move
-                               (castling or not), by the set-up */
-    uint16_t king_black;    /* 5A64: the same for black (negated) */
+    uint16_t unused_5a62;   /* 5A62, 5A64: the kings' values (the
+                               position's: struct pos_state) */
+    uint16_t unused_5a64;
     uint8_t sorted_plies;   /* 5A66: the plies of the step that the
                                sub-search sorts (195B) */
     uint8_t step;           /* 5A67: the iteration's step (the analysis
@@ -275,8 +282,8 @@ struct __attribute__((may_alias)) state {
     uint8_t move_back;      /* 5A68: 2 when make finds a move back
                                (1DF2), 0 from the search */
     uint8_t unused_5a69;
-    uint8_t mode;           /* 5A6A: the game loop's mode: 0 playing, 1
-                               and 3 set-up, 80h.. the game over */
+    uint8_t unused_5a6a;    /* 5A6A: the game loop's mode (struct
+                               loop_vars) */
     uint8_t own_search;     /* 5A6B: bit 7 Psion's search, 1 pondering */
     uint8_t step_go_on;     /* 5A6C: the step chosen to go on past half
                                the time */
@@ -286,11 +293,12 @@ struct __attribute__((may_alias)) state {
                                target (5A70; bit 0 a double check), the
                                check and the threats in flags (5A71: bit
                                7 in check, bit 6 a double check, ...) */
-    uint8_t side;           /* 5A72: bit 7 the side to move (black), the
-                               game's phase in the low bits */
-    uint8_t reversible;     /* 5A73: the plies since the last
-                               irreversible move */
-    uint16_t takeback_end;  /* 5A74: where a takeback stops (history) */
+    uint8_t unused_5a72;    /* 5A72, 5A73: the side to move, the plies
+                               since the last irreversible move (the
+                               position's: struct pos_state) */
+    uint8_t unused_5a73;
+    uint16_t unused_5a74;   /* 5A74: where a takeback stops (struct
+                               loop_vars) */
     uint16_t last_score;    /* 5A76: the score the iteration starts from */
     uint16_t time_normal;   /* 5A78: the normal time for this move */
     uint16_t time_most;     /* 5A7A: the most time for this move */
@@ -299,16 +307,43 @@ struct __attribute__((may_alias)) state {
     uint8_t unused_5a7f;
     struct entry entry;     /* 5A80: a move entry for the game loop (the
                                takeback's moves; set-up's square) */
-    uint16_t typed;         /* 5A84: a move typed while Psion ponders */
+    uint16_t unused_5a84;   /* 5A84: a move typed while Psion ponders
+                               (the game loop keeps its own) */
 };
 VIEW_CHECK(struct state, step, 0x5A67, 0x5A62);
-VIEW_CHECK(struct state, mode, 0x5A6A, 0x5A62);
+VIEW_CHECK(struct state, own_search, 0x5A6B, 0x5A62);
 VIEW_CHECK(struct state, last, 0x5A6E, 0x5A62);
-VIEW_CHECK(struct state, side, 0x5A72, 0x5A62);
+VIEW_CHECK(struct state, last_score, 0x5A76, 0x5A62);
 VIEW_CHECK(struct state, search_time, 0x5A7C, 0x5A62);
-VIEW_CHECK(struct state, typed, 0x5A84, 0x5A62);
+VIEW_CHECK(struct state, unused_5a84, 0x5A84, 0x5A62);
 _Static_assert(sizeof(struct state) == 0x24, "state");
 #define STATE (&psion_state)
+
+/* The position's part of Lang's state: the side to move and the plies
+ * since the last irreversible move, the kings' values (at their own
+ * addresses in Lang's data, loaded so: engine/views.c). */
+struct pos_state {
+    uint16_t king_white;    /* 5A62: the value of the white king's move
+                               (castling or not), by the set-up */
+    uint16_t king_black;    /* 5A64: the same for black (negated) */
+    uint8_t side;           /* 5A72: bit 7 the side to move (black), the
+                               game's phase in the low bits */
+    uint8_t reversible;     /* 5A73: the plies since the last
+                               irreversible move */
+};
+#define PSTATE (&psion_pstate)
+
+/* The game loop's part of Lang's state and game variables (the same). */
+struct loop_vars {
+    uint8_t mode;           /* 5A6A: the game loop's mode: 0 playing, 1
+                               and 3 set-up, 80h.. the game over */
+    uint16_t takeback_end;  /* 5A74: where a takeback stops (history) */
+    uint8_t analysis;       /* 7259: the analysis display on (A key) */
+    uint8_t user;           /* 725B: the user's side (xor 5A72: whose turn) */
+    uint8_t shown;          /* 725C: what the status line shows */
+    uint8_t two_player;     /* 7262: 80h two-player mode; 0 Psion plays */
+};
+#define LOOPV (&psion_loopv)
 
 /* The variables at DS:7136..7161: the root window's lower end, the
  * clock, the phase, the depth budget, the random number, and the line
@@ -792,6 +827,7 @@ struct prompt {
 /* The position (see PSION_POS above). */
 struct psion_position {
     struct pos_vars posv;
+    struct pos_state pstate;
     uint8_t o_board[0x646] __attribute__((aligned(16)));
     uint8_t o_tables[0xD00] __attribute__((aligned(16)));
     struct pieces pieces[2];
@@ -829,6 +865,7 @@ struct psion_searcher {
 /* All the engine's data (docs/engine.md, "The globals"). */
 struct psion_engine {
     struct psion_searcher sr;
+    struct loop_vars loopv;
     uint16_t book_path[BOOK_PATH_WORDS];
     struct display_vars display;
     uint8_t text[0x40];
@@ -854,6 +891,8 @@ PSION_ACCESS struct psion_position *psion_pos_of_search_(struct psion_searcher *
 PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng) { return &eng->sr; }
 
 PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *eng) { return &eng->posv; }
+PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *eng) { return &eng->pstate; }
+PSION_ACCESS struct loop_vars *psion_loopv_(struct psion_engine *eng) { return &eng->loopv; }
 PSION_ACCESS struct state *psion_state_(struct psion_searcher *eng) { return &eng->state; }
 PSION_ACCESS uint16_t *psion_routines_(struct psion_searcher *eng) { return eng->routines; }
 PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *eng) { return eng->o_board; }

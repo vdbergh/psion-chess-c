@@ -235,9 +235,9 @@ static enum ply_decision ply_1799(struct psion_searcher *eng, struct ply_eval *p
         return PLY_CUTOFF;              /* 1754 */
     if ((ENTRY(p->entry)->flags & 0xC0) == 0x80) {
         /* A check (not a capture): has the other side a reply? */
-        STATE->side = (uint8_t)((uint8_t)~STATE->side);
+        PSTATE->side = (uint8_t)((uint8_t)~PSTATE->side);
         uint16_t reply = check_reply(PSION_SEARCH(eng), p->entry);
-        STATE->side = (uint8_t)((uint8_t)~STATE->side);
+        PSTATE->side = (uint8_t)((uint8_t)~PSTATE->side);
         if (!reply) {
             /* 173B: no reply: mate. The bound from the ply (17BC
              * negates it: the mate's score). */
@@ -356,7 +356,7 @@ static int matters_under_threat(struct psion_searcher *eng, uint16_t move, uint1
         return 1;
     if (ENTRY(entry)->flags & 0x20)
         return 1;
-    uint8_t king = (uint8_t)SQUARE_OF(!(STATE->side & 0x80), 15);
+    uint8_t king = (uint8_t)SQUARE_OF(!(PSTATE->side & 0x80), 15);
     uint16_t line = (uint16_t)(0x055D + king - to);
     uint8_t dirs = data8(line);
     if (dirs == 0)
@@ -472,7 +472,7 @@ L_12E3: {
         ply = next;
         goto L_12CC;
     }
-    STATE->side = (uint8_t)(STATE->side ^ 0x80);
+    PSTATE->side = (uint8_t)(PSTATE->side ^ 0x80);
     STATE->move_back = 0;
     /* 12F4: the frame: the budget, the place in the list, the parent's
      * move; the move (its word and its flags) into 5A6E, 5A70. */
@@ -670,7 +670,7 @@ L_1470:
     if (PLY2 == 0)
         goto L_145C;
     at = pop_frame(PSION_SEARCH(eng), 0x1487);
-    STATE->side = (uint8_t)(STATE->side ^ 0x80);
+    PSTATE->side = (uint8_t)(PSTATE->side ^ 0x80);
     if (STATE->time_up)
         goto L_1470;                    /* MOVE-NOW: all the way up */
     ply = PLY2;
@@ -695,7 +695,7 @@ L_14A4: {
 }
 L_14BA:
     /* A new best root move: shown (0AEF), first in the list (11A6). */
-    show_search_line(PSION_SEARCH(eng));
+    show_search_line(eng);
     if (best_first(PSION_SEARCH(eng), at))
         goto L_145C;
     ply = 2;
@@ -714,7 +714,7 @@ L_14D2:
         goto L_1466;
     set_ply(PSION_SEARCH(eng), lo(ply));
     at = pop_frame(PSION_SEARCH(eng), 0x14E7);
-    STATE->side = (uint8_t)(STATE->side ^ 0x80);
+    PSTATE->side = (uint8_t)(PSTATE->side ^ 0x80);
     ply = PLY2;
 L_14EF:
     /* The ply's next move: by the sub-search's list (1264) at the step's
@@ -921,7 +921,7 @@ L_10C7:
      * it after MOVE-NOW); the history's next word 0. */
     if (STATE->own_search & 0x80) {
         uint16_t t = STATE->search_time;
-        if (GAME->two_player)
+        if (LOOPV->two_player)
             t >>= 1;
         GAME->time_used = (uint16_t)((uint16_t)(GAME->time_used + t));
     }

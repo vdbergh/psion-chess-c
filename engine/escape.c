@@ -257,7 +257,7 @@ uint16_t check_reply(struct psion_searcher *eng, uint16_t entry)
     /* The king of the side to move next (Lang's mov ax,[67DE] keeps its
      * high byte for the white king's square). */
     uint16_t king = PIECES(1)->at[15];
-    if (!(STATE->side & 0x80))
+    if (!(PSTATE->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
     POSV->king_at = king;
     uint16_t cx = entry_info(entry);
