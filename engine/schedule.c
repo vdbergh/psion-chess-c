@@ -28,7 +28,7 @@
 
 /* 0E84's effect: the time the level's schedule says has been used (7268):
  * the level's time per move times the moves played less two, or 0. */
-void time_used(struct psion_engine *eng)
+void time_used(struct psion_searcher *eng)
 {
     uint8_t level = GAME->level;
     uint16_t used = 0;
@@ -51,7 +51,7 @@ void time_used(struct psion_engine *eng)
  * search will try first (for the recapture rule). */
 void psion_time_for_move(struct psion_engine *eng, uint16_t first)
 {
-    set_iteration(eng, 0);
+    set_iteration(PSION_SEARCH(eng), 0);
     uint8_t level = GAME->level;
     if (level & 0x80)
         return;                         /* a level of its own */
@@ -69,7 +69,7 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
         if (!(left & 0x8000))
             break;
         /* Behind the schedule: count it again. */
-        time_used(eng);
+        time_used(PSION_SEARCH(eng));
         level = GAME->level;
         moves_played = GAME->ply >> 1;
     }
@@ -83,14 +83,14 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
     uint16_t cap = (uint16_t)(2 * per_move);
     if (normal > cap)
         normal = cap;
-    set_time_normal(eng, normal);
+    set_time_normal(PSION_SEARCH(eng), normal);
     /* The most: the uncapped normal time times (the moves to go + 3) / 4,
      * at most three times the normal time; plus one. */
     uint16_t most = (uint16_t)((uint16_t)(uncapped * (uint16_t)(to_go + 3)) >> 2);
     uint16_t most_cap = (uint16_t)(3 * normal);
     if (most > most_cap)
         most = most_cap;
-    set_time_most(eng, (uint16_t)(most + 1));
+    set_time_most(PSION_SEARCH(eng), (uint16_t)(most + 1));
     /* Three quarters of the normal time (plus one) for the last move
      * before the control, and for a recapture: the move tried first a
      * capture on the square of the opponent's last move, which was not a
@@ -103,7 +103,7 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
             return;
     }
     normal = STATE->time_normal;
-    set_time_normal(eng, (uint16_t)(normal - (normal >> 2) + 1));
+    set_time_normal(PSION_SEARCH(eng), (uint16_t)(normal - (normal >> 2) + 1));
 }
 
 /* 0F46: the step of the next iteration (5A67), from the time used so far
@@ -150,7 +150,7 @@ int psion_next_iteration(struct psion_engine *eng)
         if (next >= 0x1B)
             next = 0x1B;
     }
-    set_iteration(eng, next);
+    set_iteration(PSION_SEARCH(eng), next);
     VARS->budget = (uint8_t)(data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
     STATE->last_score = (uint16_t)(SCORE);
     return 1;
@@ -163,13 +163,13 @@ void psion_iteration_window(struct psion_engine *eng)
 {
     if (STATE->step & 0x03) {
         uint16_t score = SCORE;
-        set_window_high(eng, (uint16_t)-(uint16_t)(score + 0x14));
+        set_window_high(PSION_SEARCH(eng), (uint16_t)-(uint16_t)(score + 0x14));
         uint16_t low = (uint16_t)(score - 0x14);
-        set_window_low(eng, low);
+        set_window_low(PSION_SEARCH(eng), low);
         SCORE = low;
     } else {
-        set_window_high(eng, 0);
-        set_window_low(eng, 0xF000);
+        set_window_high(PSION_SEARCH(eng), 0);
+        set_window_low(PSION_SEARCH(eng), 0xF000);
         SCORE = 0xF000;
     }
 }

@@ -161,7 +161,7 @@ static uint16_t capture_checker(struct psion_position *eng, int sq)
 /* 2211: a pawn on `at` that can take the checking pawn (on `checker`)
  * en passant, if it moved two squares (its target is the byte at
  * entry+1); `dir` the side's pawn direction. */
-static uint16_t en_passant_reply(struct psion_engine *eng, int at, int checker, int dir, uint16_t entry)
+static uint16_t en_passant_reply(struct psion_searcher *eng, int at, int checker, int dir, uint16_t entry)
 {
     uint8_t code = CELL(at).piece;
     if ((code & 0x38) != 0x28)
@@ -221,7 +221,7 @@ static uint16_t block(struct psion_position *eng, int at, int dir)
 
 /* 21BA: can a piece be put between the king and the checking piece (on
  * the move's target, entry+2)? */
-static uint16_t interpose(struct psion_engine *eng, uint16_t entry)
+static uint16_t interpose(struct psion_searcher *eng, uint16_t entry)
 {
     int king = king_sq(PSION_POS(eng));
     int checker = 0xEE & ENTRY(entry)->target;
@@ -244,15 +244,15 @@ static uint16_t interpose(struct psion_engine *eng, uint16_t entry)
      * en passant. */
     if ((CELL(at).piece & 0x28) != 0x28)
         return 0;
-    uint16_t move = en_passant_reply(eng, at + 2, at, dir, entry);
+    uint16_t move = en_passant_reply(PSION_SEARCH(eng), at + 2, at, dir, entry);
     if (move)
         return move;
-    return en_passant_reply(eng, at - 2, at, dir, entry);
+    return en_passant_reply(PSION_SEARCH(eng), at - 2, at, dir, entry);
 }
 
 /* 206B: after the move at `entry`, which gives check, a reply of the
  * side in check, or 0. */
-uint16_t check_reply(struct psion_engine *eng, uint16_t entry)
+uint16_t check_reply(struct psion_searcher *eng, uint16_t entry)
 {
     /* The king of the side to move next (Lang's mov ax,[67DE] keeps its
      * high byte for the white king's square). */
@@ -272,11 +272,11 @@ uint16_t check_reply(struct psion_engine *eng, uint16_t entry)
             return move;
         if ((move = king_escape(PSION_POS(eng))) != 0)
             return move;
-        return interpose(eng, entry);
+        return interpose(PSION_SEARCH(eng), entry);
     }
     if ((move = king_escape(PSION_POS(eng))) != 0)
         return move;
-    if ((move = interpose(eng, entry)) != 0)
+    if ((move = interpose(PSION_SEARCH(eng), entry)) != 0)
         return move;
     return capture_checker(PSION_POS(eng), 0xEE & ENTRY(entry)->target);
 }

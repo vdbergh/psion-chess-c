@@ -26,7 +26,7 @@
 #include "psion_vars.h"
 
 /* The killer, for a quiet move. */
-static void killer(struct psion_engine *eng, uint16_t ply, uint16_t entry)
+static void killer(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
 {
     if ((ENTRY(entry)->flags & 0x03) == 0)
         KILLER(ply) = entry_move(entry);
@@ -37,9 +37,9 @@ static void killer(struct psion_engine *eng, uint16_t ply, uint16_t entry)
 static int deep(uint16_t ply) { return !((uint8_t)((uint8_t)ply - 0x11) & 0x80); }
 
 /* 15CE */
-void store_line(struct psion_engine *eng, uint16_t ply, uint16_t entry)
+void store_line(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
 {
-    killer(eng, ply, entry);
+    killer(PSION_SEARCH(eng), ply, entry);
     if (deep(ply))
         return;
     /* The move, then the next ply's line (9 words on). */
@@ -55,9 +55,9 @@ void store_line(struct psion_engine *eng, uint16_t ply, uint16_t entry)
 }
 
 /* 15FF */
-void store_move(struct psion_engine *eng, uint16_t ply, uint16_t entry)
+void store_move(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
 {
-    killer(eng, ply, entry);
+    killer(PSION_SEARCH(eng), ply, entry);
     if (deep(ply))
         return;
     LINE(ply)[0] = entry_move(entry);

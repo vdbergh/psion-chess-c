@@ -164,7 +164,7 @@ static enum input promotion_prompt(struct psion_engine *eng, uint16_t first, uin
 {
     prompt.first = first;
     prompt.search_time = STATE->search_time;
-    unselect(eng);
+    unselect(PSION_SEARCH(eng));
     clear_text(eng);
     int to = square_index((uint8_t)move);
     int from = square_index((uint8_t)(move >> 8));
@@ -221,7 +221,7 @@ static enum input enter(struct psion_engine *eng, uint8_t key, struct key *r)
         if (to == (uint8_t)(m >> 8)) {
             /* 05D2: the square of another piece that can move: that
              * one is chosen instead (or none, if it is the same). */
-            unselect(eng);
+            unselect(PSION_SEARCH(eng));
             if (to != from)
                 VARS->chosen = (uint8_t)(to + 1);
             *r = key_of(0);
@@ -269,14 +269,14 @@ static enum input input(struct psion_engine *eng, uint8_t key, struct key *r)
  * E_25D4 after its ret, or where it jumps. */
 
 /* 2706, '2': two-player mode (Psion makes no move of its own). */
-static enum label two_player(struct psion_engine *eng)
+static enum label two_player(struct psion_searcher *eng)
 {
     GAME->two_player = 0x80;
     return E_25D4;
 }
 
 /* 273B, 'C': Psion moves for the side to move. */
-static enum label compute(struct psion_engine *eng)
+static enum label compute(struct psion_searcher *eng)
 {
     GAME->two_player = 0;
     GAME->shown = 0xFF;
@@ -284,7 +284,7 @@ static enum label compute(struct psion_engine *eng)
 }
 
 /* 038C, the end of 036F and 0378. */
-static enum label level_shown(struct psion_engine *eng)
+static enum label level_shown(struct psion_searcher *eng)
 {
     if (GAME->ply)
         GAME->shown = 0x81;
@@ -292,14 +292,14 @@ static enum label level_shown(struct psion_engine *eng)
 }
 
 /* 036F, 'E': easy mode (no pondering) on or off. */
-static enum label easy(struct psion_engine *eng)
+static enum label easy(struct psion_searcher *eng)
 {
     GAME->easy = (uint8_t)(~GAME->easy);
-    return level_shown(eng);
+    return level_shown(PSION_SEARCH(eng));
 }
 
 /* 0378, 'L': the next level. */
-static enum label next_level(struct psion_engine *eng)
+static enum label next_level(struct psion_searcher *eng)
 {
     uint8_t level = GAME->level;
     if (level & 0x80) {
@@ -312,15 +312,15 @@ static enum label next_level(struct psion_engine *eng)
             level = 0x80;
     }
     GAME->level = level;
-    time_used(eng);
-    return level_shown(eng);
+    time_used(PSION_SEARCH(eng));
+    return level_shown(PSION_SEARCH(eng));
 }
 
 /* 270E, F3: set-up mode. */
 static enum label setup_mode(struct psion_engine *eng)
 {
     clear_line(eng);
-    unselect(eng);
+    unselect(PSION_SEARCH(eng));
     GAME->shown = 2;
     COUNTS->style = STATE->side;
     COUNTS->changed = 0;
@@ -347,7 +347,7 @@ static enum label setup_clear(struct psion_engine *eng)
 }
 
 /* 266F, 'C' in set-up mode: the other colour. */
-static enum label setup_colour(struct psion_engine *eng)
+static enum label setup_colour(struct psion_searcher *eng)
 {
     COUNTS->style = (uint8_t)(~COUNTS->style);
     GAME->user = (uint8_t)(~GAME->user);
@@ -393,7 +393,7 @@ static enum label illegal_position(struct psion_engine *eng)
 }
 
 /* The move made last (5A6E) cleared. */
-static void no_last_move(struct psion_engine *eng)
+static void no_last_move(struct psion_searcher *eng)
 {
     set_emove(&STATE->last, 0);
     STATE->last.target = STATE->last.flags = 0;
@@ -414,16 +414,16 @@ static enum label setup_done(struct psion_engine *eng)
     GAME->ply = (colour & 0x80) ? 0x15 : 0x14;
     if (!setup_board(eng))
         return illegal_position(eng);
-    no_last_move(eng);
-    gives_check(eng, 0x5A6E);
+    no_last_move(PSION_SEARCH(eng));
+    gives_check(PSION_SEARCH(eng), 0x5A6E);
     if (STATE->last.flags & 0x80)
         return illegal_position(eng);      /* the side not to move in check */
     HIST(HISTORY_FIRST) = 0;
-    no_last_move(eng);
+    no_last_move(PSION_SEARCH(eng));
     STATE->side = (uint8_t)(~STATE->side);
-    gives_check(eng, 0x5A6E);
+    gives_check(PSION_SEARCH(eng), 0x5A6E);
     STATE->side = (uint8_t)(~STATE->side);
-    time_used(eng);
+    time_used(PSION_SEARCH(eng));
     return E_23FA;
 }
 
@@ -458,13 +458,13 @@ static enum label take_back(struct psion_engine *eng)
     GAME->ply = (uint16_t)(GAME->start_ply);
     STATE->side = (uint8_t)(GAME->start_side);
     STATE->reversible = 0;
-    no_last_move(eng);
+    no_last_move(PSION_SEARCH(eng));
     if (!setup_board(eng))
         return illegal_position(eng);
     STATE->side = (uint8_t)(~STATE->side);
-    gives_check(eng, 0x5A6E);
+    gives_check(PSION_SEARCH(eng), 0x5A6E);
     STATE->side = (uint8_t)(~STATE->side);
-    unselect(eng);
+    unselect(PSION_SEARCH(eng));
     if (moves) {
         for (;;) {
             /* 280C: the next move of the game, in the game loop's entry
@@ -477,10 +477,10 @@ static enum label take_back(struct psion_engine *eng)
             set_emove(&STATE->entry, move);
             set_einfo(&STATE->entry, 0);
             uint16_t tried;
-            make_move(eng, 0x5A80, move, &tried);
-            gives_check(eng, 0x5A80);
+            make_move(PSION_SEARCH(eng), 0x5A80, move, &tried);
+            gives_check(PSION_SEARCH(eng), 0x5A80);
             int last_one = GAME->history_end + 1 == STATE->takeback_end;
-            next_ply(eng, 0x5A80);
+            next_ply(PSION_SEARCH(eng), 0x5A80);
             replayed(eng, 0x5A80);
             if (last_one)
                 break;
@@ -502,14 +502,14 @@ static enum label take_back(struct psion_engine *eng)
 static enum label handler(struct psion_engine *eng, uint16_t at, uint8_t key)
 {
     switch (at) {
-    case 0x2706: return two_player(eng);
-    case 0x273B: return compute(eng);
-    case 0x036F: return easy(eng);
-    case 0x0378: return next_level(eng);
+    case 0x2706: return two_player(PSION_SEARCH(eng));
+    case 0x273B: return compute(PSION_SEARCH(eng));
+    case 0x036F: return easy(PSION_SEARCH(eng));
+    case 0x0378: return next_level(PSION_SEARCH(eng));
     case 0x278D: return take_back(eng);
     case 0x270E: return setup_mode(eng);
     case 0x2654: return setup_clear(eng);
-    case 0x266F: return setup_colour(eng);
+    case 0x266F: return setup_colour(PSION_SEARCH(eng));
     case 0x267A: return setup_done(eng);
     case 0x2621: return setup_piece(eng, key);
     }
@@ -570,7 +570,7 @@ L23B5:
     /* A game: the tables at 5ABA.., the evaluation's, level 3. */
     for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
         set_cell(PSION_POS(eng), sq, 0xFFFF);           /* the board, all off */
-    piece_values_plain(eng);
+    piece_values_plain(PSION_SEARCH(eng));
     GAME->level = 3;
     square_tables(PSION_POS(eng));
     if (!new_board(eng))
@@ -579,12 +579,12 @@ L23D1:
     /* A new game: the start position. */
     if (!new_board(eng))
         goto L26E0;
-    time_used(eng);
+    time_used(PSION_SEARCH(eng));
     GAME->shown = (uint8_t)(GAME->analysis | GAME->two_player);
-    set_ply_word(eng, 2);
+    set_ply_word(PSION_SEARCH(eng), 2);
     LIST_BASE(2) = 0x9074;
-    set_ml16(eng, 0x9074, 0);
-    set_ml16(eng, 0x9076, 0);
+    set_ml16(PSION_SEARCH(eng), 0x9074, 0);
+    set_ml16(PSION_SEARCH(eng), 0x9076, 0);
     GAME->user = 0;
 L23FA:
     search_start(eng);
@@ -596,13 +596,13 @@ L240B:
     /* A move has been played. */
     clear_line(eng);
 L240E:
-    unselect(eng);
+    unselect(PSION_SEARCH(eng));
     LINE(2)[1] = 0;
     VARS->shown_line[0] = 0;
     psion_kept[KEPT_MARK] = 0xFFFF;
 L241D:
     stack_reset(eng);
-    if (repeated_twice(eng)) {
+    if (repeated_twice(PSION_SEARCH(eng))) {
         /* A draw by repetition (or the 50 moves). */
         al = 0xFF;
         goto L2498;
@@ -630,10 +630,10 @@ L244D:
         /* The list's 1FCh bytes below the move to 7C7C (the move list
          * kept for the next search). */
         for (unsigned k = 0; k < 0x1FC; k += 2)
-            psion_kept[2 + k / 2] = ml16(eng, (uint16_t)(si - 0x1FC + k));
+            psion_kept[2 + k / 2] = ml16(PSION_SEARCH(eng), (uint16_t)(si - 0x1FC + k));
         uint16_t tried;
-        make_move(eng, si, entry_move(si), &tried);
-        HIST(next_ply(eng, si)) = 0;
+        make_move(PSION_SEARCH(eng), si, entry_move(si), &tried);
+        HIST(next_ply(PSION_SEARCH(eng), si)) = 0;
         record_move(eng, si, entry_move(si));
     }
     goto L241D;
@@ -656,7 +656,7 @@ L2498:
     /* The game is over. */
     STATE->mode = al;
     STATE->own_search = 0;
-    unselect(eng);
+    unselect(PSION_SEARCH(eng));
     goto L2591;
 L24A6:
     GAME->user = (uint8_t)(~GAME->user);
@@ -670,7 +670,7 @@ L24AD:
         STATE->own_search = 0;
         show_status(eng);
         LIST_BASE(2) = USER_LIST_TOP;
-        uint16_t list = gen_moves_except(eng, 0, 0);
+        uint16_t list = gen_moves_except(PSION_SEARCH(eng), 0, 0);
         LIST_BASE(2) = 0x9074;
         uint16_t end = GAME->history_end;
         uint16_t kept = HIST(end);
@@ -678,9 +678,9 @@ L24AD:
          * ply). */
         PLY_ROUTINE(2) = 0x1633;
         uint16_t best;
-        if (!root_scores(eng, list, &best))
+        if (!root_scores(PSION_SEARCH(eng), list, &best))
             psion_fault(0x24CF, "the root list returned elsewhere");
-        set_search_time(eng, 0);
+        set_search_time(PSION_SEARCH(eng), 0);
         VARS->clock_on = 1;
         HIST(end) = kept;
         if (best == 0)
@@ -704,7 +704,7 @@ L24AD:
         book_move(eng, list);
         hint = entry_move(list - 4);
     L254F:
-        set_ml16(eng, USER_HINT, hint);
+        set_ml16(PSION_SEARCH(eng), USER_HINT, hint);
     }
     goto L2597;
 L26E0:
@@ -728,11 +728,11 @@ L2606:
     {
         uint16_t si = typed;
         uint16_t tried;
-        make_move(eng, si, entry_move(si), &tried);
-        move_typed(eng);
+        make_move(PSION_SEARCH(eng), si, entry_move(si), &tried);
+        move_typed(PSION_SEARCH(eng));
         struct eval ev;
-        evaluation(eng, si, &ev);
-        HIST(next_ply(eng, si)) = 0;
+        evaluation(PSION_SEARCH(eng), si, &ev);
+        HIST(next_ply(PSION_SEARCH(eng), si)) = 0;
         record_move(eng, si, entry_move(si));
     }
     goto L240B;
@@ -781,7 +781,7 @@ static int key(struct psion_engine *eng, uint8_t k)
         if (k != RB(0x405A) && key_at_once(eng, k))
             return state = loop(eng, E_NEW);
         GAME_BOARD(prompt.to) = prompt.piece;
-        set_search_time(eng, prompt.search_time);
+        set_search_time(PSION_SEARCH(eng), prompt.search_time);
         uint16_t at = 0x035F;
         uint8_t letter;
         do {
@@ -975,7 +975,7 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
         show_board(eng);
     }
     /* 'C' (273B). */
-    state = loop(eng, compute(eng));
+    state = loop(eng, compute(PSION_SEARCH(eng)));
     if (state != PSION_GAME_SEARCH)
         return -1;
     psion_found = search_driver(eng, &psion_entry);
@@ -1055,7 +1055,7 @@ void psion_game_clock_tick(struct psion_engine *eng)
 {
     if (!VARS->clock_on)
         return;
-    set_search_time(eng, (uint16_t)(STATE->search_time + 1));
+    set_search_time(PSION_SEARCH(eng), (uint16_t)(STATE->search_time + 1));
     if ((STATE->own_search & 0x80) && STATE->search_time == STATE->time_most &&
         !(STATE->step & 0x80) && GAME->level != 0x0D)
         STATE->time_up = 1;

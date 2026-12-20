@@ -51,22 +51,22 @@ void show_board(struct psion_engine *eng)
     DISPLAY->redraw = 0;
 }
 
-void show_line(struct psion_engine *eng, uint16_t score)
+void show_line(struct psion_searcher *eng, uint16_t score)
 {
     if (!GAME->level)
         return;
     VARS->shown_score = (uint16_t)(score);
     for (unsigned k = 0; k < 8; k++)
         VARS->shown_line[k] = LINE(2)[k];  /* the root's line (70A2) */
-    line_shown(eng);
+    line_shown(PSION_SEARCH(eng));
     if (GAME->analysis && VARS->shown_score && VARS->shown_line[0])
         psion_fault(0x046C, "the analysis display is not supported");
 }
 
-void show_search_line(struct psion_engine *eng)
+void show_search_line(struct psion_searcher *eng)
 {
     if (STATE->own_search & 0x80)
-        show_line(eng, SCORE);
+        show_line(PSION_SEARCH(eng), SCORE);
 }
 
 static void clear_text_line(struct psion_engine *eng)
@@ -139,14 +139,14 @@ void show_thinking(struct psion_engine *eng)
     show_status(eng);
 }
 
-void unselect(struct psion_engine *eng)
+void unselect(struct psion_searcher *eng)
 {
     VARS->chosen = 0;
 }
 
-void move_typed(struct psion_engine *eng)
+void move_typed(struct psion_searcher *eng)
 {
-    unselect(eng);
+    unselect(PSION_SEARCH(eng));
     uint16_t t = GAME->time_default;
     uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE->search_time);
     a >>= 3;
@@ -163,7 +163,7 @@ void record_move(struct psion_engine *eng, uint16_t entry, uint16_t move)
     uint8_t m = STATE->own_search;
     if (m && !(m & 0x80)) {
         for (int k = 0; k < 0x40; k++)
-            GAME_BOARD(k) = ml8(eng, (uint16_t)(USER_BOARD + k));
+            GAME_BOARD(k) = ml8(PSION_SEARCH(eng), (uint16_t)(USER_BOARD + k));
     } else {
         copy_board(PSION_POS(eng), psion_o_game_board);
     }

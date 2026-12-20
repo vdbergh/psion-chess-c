@@ -26,7 +26,7 @@
 #include "psion_vars.h"
 
 /* 1166: returns where it ended in the table (DI). */
-static int keep_line_at(struct psion_engine *eng, uint16_t entry)
+static int keep_line_at(struct psion_searcher *eng, uint16_t entry)
 {
     uint16_t d = (uint16_t)(LIST_BASE(2) - entry - 8);
     if (d & 0x8000)
@@ -45,16 +45,16 @@ static int keep_line_at(struct psion_engine *eng, uint16_t entry)
     return row + 1;
 }
 
-void keep_line(struct psion_engine *eng, uint16_t entry)
+void keep_line(struct psion_searcher *eng, uint16_t entry)
 {
-    keep_line_at(eng, entry);
+    keep_line_at(PSION_SEARCH(eng), entry);
 }
 
 /* 1192: the line of the root move in the table's row (up to 5 moves,
  * ending in 0) as the killers of plies 2 to 6 (7002..): the next
  * iteration tries them first (Lang's move ordering, psion-uci's
  * docs/search-internals.md). */
-static void copy_line(struct psion_engine *eng, int row)
+static void copy_line(struct psion_searcher *eng, int row)
 {
     for (int k = 0; k < 5; k++) {
         uint16_t w = ROOTS(6 * row + 1 + k);
@@ -65,7 +65,7 @@ static void copy_line(struct psion_engine *eng, int row)
 }
 
 /* 11A6 */
-int best_first(struct psion_engine *eng, uint16_t entry)
+int best_first(struct psion_searcher *eng, uint16_t entry)
 {
     if (STATE->step & 0x03) {
         ENTRY(entry)->flags &= 0xFB;
@@ -102,7 +102,7 @@ int best_first(struct psion_engine *eng, uint16_t entry)
      * on from the end, backwards. */
     uint16_t at = (uint16_t)(entry + 4);
     for (;;) {
-        uint16_t w = ml16(eng, at);
+        uint16_t w = ml16(PSION_SEARCH(eng), at);
         at = (uint16_t)(at + 2);
         if (w == 0)
             break;
@@ -111,21 +111,21 @@ int best_first(struct psion_engine *eng, uint16_t entry)
     uint16_t to = (uint16_t)(at - 4), from = (uint16_t)(entry + 2);
     uint16_t w;
     do {
-        set_ml16(eng, to, ml16(eng, from));
+        set_ml16(PSION_SEARCH(eng), to, ml16(PSION_SEARCH(eng), from));
         to = (uint16_t)(to - 2);
         from = (uint16_t)(from - 2);
-        w = ml16(eng, from);
+        w = ml16(PSION_SEARCH(eng), from);
         from = (uint16_t)(from - 2);
-        set_ml16(eng, to, w);
+        set_ml16(PSION_SEARCH(eng), to, w);
         to = (uint16_t)(to - 2);
     } while (w != 0);
     return 1;
 }
 
 /* 1213 */
-void keep_lines(struct psion_engine *eng, uint16_t entry)
+void keep_lines(struct psion_searcher *eng, uint16_t entry)
 {
-    copy_line(eng, keep_line_at(eng, entry));
+    copy_line(PSION_SEARCH(eng), keep_line_at(PSION_SEARCH(eng), entry));
     uint16_t h = GAME->history_end;
     if (HIST(h) & 0x10) {
         uint8_t side = STATE->side;

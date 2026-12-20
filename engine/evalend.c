@@ -201,7 +201,7 @@ static int attacked_by(struct psion_position *eng, int black, int sq, uint8_t *s
  * attacked at all, and 8 more against it if by more than the sliders'
  * x-rays (the bits 15h of the count) or by more than one piece; else
  * 0708 notes the check and the checking piece's slot. */
-static uint16_t king_safety(struct psion_engine *eng, uint16_t score)
+static uint16_t king_safety(struct psion_searcher *eng, uint16_t score)
 {
     uint8_t side = STATE->side;
     score = (uint16_t)((int16_t)score >> (side & 3));
@@ -323,7 +323,7 @@ static uint16_t seventh_rank(struct psion_position *eng, uint16_t score, uint8_t
  * 5A52..: for each of the 5 groups, the sides' pawns), through the tables
  * at 6A00..6D00. The result is kept at 5A60 while the pawns do not change
  * (5A61 clear); the score gets it, and the material balance (5A42). */
-static uint16_t pawn_structure(struct psion_engine *eng, uint16_t score)
+static uint16_t pawn_structure(struct psion_searcher *eng, uint16_t score)
 {
     uint8_t side = STATE->side;
     if (side & 0x80)
@@ -388,7 +388,7 @@ static uint16_t pawn_structure(struct psion_engine *eng, uint16_t score)
  * (the count without it). Each recapture costs the score 1, an
  * undefended piece 714A. Returns 1 with the threat (what the piece
  * loses), or 0 if it loses nothing. */
-static int exchange(struct psion_engine *eng, uint8_t value, uint16_t attackers, uint16_t defenders,
+static int exchange(struct psion_searcher *eng, uint8_t value, uint16_t attackers, uint16_t defenders,
                     uint16_t *score, uint8_t *threat)
 {
     uint8_t att = (uint8_t)attackers, att2 = (uint8_t)(attackers >> 8);
@@ -496,7 +496,7 @@ static uint16_t take_rays(struct psion_position *eng, int black, int sq)
  * cleared on the way; the attack tables (ATTACKS) are the second wave.
  * A captured piece's square is -46h (5ABA), whose RAYS are between the
  * guards and the sliders' table. */
-static uint16_t exchanges(struct psion_engine *eng, uint16_t score, int black)
+static uint16_t exchanges(struct psion_searcher *eng, uint16_t score, int black)
 {
     const struct pieces *list = PIECES(black);
     for (int n = POSV->first[black];; n++) {
@@ -517,7 +517,7 @@ static uint16_t exchanges(struct psion_engine *eng, uint16_t score, int black)
         uint16_t def = take_rays(PSION_POS(eng), black, sq);
         def = (uint16_t)(def + att_word(PSION_POS(eng), black, sq));
         uint8_t threat = value;
-        if (def == 0 || exchange(eng, value, att, def, &score, &threat))
+        if (def == 0 || exchange(PSION_SEARCH(eng), value, att, def, &score, &threat))
             record_threat(PSION_POS(eng), threat, (uint8_t)sq);
     }
 }
@@ -531,7 +531,7 @@ static uint16_t exchanges(struct psion_engine *eng, uint16_t score, int black)
  * registers for the search: BP the score, DI the score with the
  * threats, CX the score before them, BX 704C + the ply and DX the bound
  * below it. */
-static void score(struct psion_engine *eng, struct eval *e, uint16_t bp)
+static void score(struct psion_searcher *eng, struct eval *e, uint16_t bp)
 {
     uint16_t mine = (uint16_t)(SCRATCH->mine[0] | SCRATCH->mine[1] << 8);
     uint16_t theirs = (uint16_t)(SCRATCH->theirs[0] | SCRATCH->theirs[1] << 8);
@@ -590,14 +590,14 @@ done:
 }
 
 /* 2A3B: the black king's handler, which finishes the evaluation. */
-void eval_finish(struct psion_engine *eng, struct eval *e)
+void eval_finish(struct psion_searcher *eng, struct eval *e)
 {
-    uint16_t score_so_far = king_safety(eng, e->score);
+    uint16_t score_so_far = king_safety(PSION_SEARCH(eng), e->score);
     work_list(PSION_POS(eng), e);
-    score_so_far = pawn_structure(eng, score_so_far);
-    score_so_far = exchanges(eng, score_so_far, 0);
+    score_so_far = pawn_structure(PSION_SEARCH(eng), score_so_far);
+    score_so_far = exchanges(PSION_SEARCH(eng), score_so_far, 0);
     /* 2B50: the other side. */
     SCRATCH->mark ^= 0x10;
-    score_so_far = exchanges(eng, (uint16_t)-score_so_far, 1);
-    score(eng, e, score_so_far);
+    score_so_far = exchanges(PSION_SEARCH(eng), (uint16_t)-score_so_far, 1);
+    score(PSION_SEARCH(eng), e, score_so_far);
 }

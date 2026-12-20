@@ -853,6 +853,23 @@ check, and are not in the source.
        them the evaluation tables' helpers (`eval8()` and the others,
        which take either through `PSION_POS`), the pawn and king
        tables' set-up and the square tables.
+
+       The search next (2026-12-20): `struct psion_searcher` holds the
+       position and what the search uses besides it (the state, the
+       search's and the game's variables, the history, the move lists,
+       the bounds, the undo stack, the frames, the analysis's
+       handlers); the engine holds it and the rest (the display and
+       text, the book, the game's board and start position, the
+       interface's bytes, the game loop's own). `psion_place()` takes
+       any of the three parts, and reaches only that part's regions: a
+       constant address beyond them is an error when compiling. All
+       internal functions were narrowed tentatively, the compiler
+       widening back those that needed more: 85 take the position, 128
+       the search, and the engine is left to the game loop, the
+       display, the book, set-up, the search's driver
+       (`iteration_search()`, `search_driver()`) and the public calls.
+       The makes are the same, `make validate` passes, and the speed is
+       the same (1.90 against 1.87M nodes per second).
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

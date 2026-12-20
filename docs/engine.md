@@ -165,6 +165,36 @@ only the parts it uses, and an entry goes from this list when it is
 gone. Sizes in bytes, as built (v4.3, 64-bit
 Linux).
 
+The engine holds the search (`struct psion_searcher`), which holds the
+position (`struct psion_position`), and a function takes the smallest
+of the three that has what it uses:
+
+- **The position:** the board and the attack counts, the piece lists,
+  the position's variables, the evaluation's tables and scratch, the
+  count of zero writes. The attack tables and tests, the sliders'
+  scans, the pawn and king tables' set-up, the square tables and the
+  board's helpers take it (85 functions).
+- **The search:** besides the position, the state, the per-ply
+  routines, the search's variables, the game's variables and history,
+  the move lists (the user's too), the kept list, the bounds, the
+  sorted list, the root moves, the undo stack, the search's frames
+  and the analysis's handlers. Make and unmake, the generator, the
+  evaluation, the plies' search, the quiescence, the sub-searches, the
+  repetitions and the time schedule take it (128 functions).
+- **The engine:** besides the search, the display and the text line,
+  the book and its path, the game's board and start position, the
+  interface's bytes and the game loop's own. The game loop, the
+  display, the book, set-up, the search's driver and the public calls
+  (`psion_game_*`) take it.
+
+The member macros (`POSV`, `STATE`, `psion_o_lists` and the others)
+take any of the three that holds the member (`PSION_POS()`,
+`PSION_SEARCH()`, by `_Generic`), and so does `psion_place()`, which
+reaches only the regions of the part it is given: a constant address
+beyond them does not compile. The engine is built with
+`-Werror=incompatible-pointer-types`, so that a function cannot pass
+its part where a larger one is wanted.
+
 **Psion's variables** (members of the same names without `psion_`,
 filled from the image by `psion_engine_load()`):
 

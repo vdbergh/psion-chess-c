@@ -182,12 +182,12 @@ void setup_castled_black(struct psion_position *eng, int king, uint8_t side)
 }
 
 /* 3C5A, 3C62: the king's table at 6600 (engine/tables.c, 3958). */
-void setup_king_table_a(struct psion_engine *eng)
+void setup_king_table_a(struct psion_searcher *eng)
 {
-    setup_piece_table(eng, 0x0921, 0x08D1, 0x6600, 0x64, 0);
+    setup_piece_table(PSION_SEARCH(eng), 0x0921, 0x08D1, 0x6600, 0x64, 0);
 }
 
-void setup_king_table_b(struct psion_engine *eng)
+void setup_king_table_b(struct psion_searcher *eng)
 {
-    setup_piece_table(eng, 0x08D1, 0x0909, 0x6600, 0x64, 0);
+    setup_piece_table(PSION_SEARCH(eng), 0x08D1, 0x0909, 0x6600, 0x64, 0);
 }

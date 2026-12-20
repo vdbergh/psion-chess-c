@@ -189,7 +189,7 @@ int attacked_square(struct psion_position *eng, uint16_t sq, struct walk *w)
 
 /* 1B1D for the game loop: whether the move at `entry` gives check, into
  * its entry. */
-void gives_check(struct psion_engine *eng, uint16_t entry)
+void gives_check(struct psion_searcher *eng, uint16_t entry)
 {
     uint16_t king = PIECES(1)->at[15];
     if (STATE->side & 0x80)

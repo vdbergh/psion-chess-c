@@ -50,7 +50,7 @@ void game_board_clear(struct psion_engine *eng, uint8_t sq)
 
 /* 28D2: one ply deeper after the move at `entry` (see above). Returns the
  * history's new end (7264). */
-uint16_t next_ply(struct psion_engine *eng, uint16_t entry)
+uint16_t next_ply(struct psion_searcher *eng, uint16_t entry)
 {
     uint16_t info = entry_info(entry);
     set_emove(&STATE->last, entry_move(entry));

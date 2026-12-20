@@ -40,7 +40,7 @@
  * (scores are biased by 8000h). The results are those of the normal end
  * (2CCB: BX 704C + the ply, DX the bound below it, CX and DI the score;
  * the move's flags 0), and the adapter is told (psion_notice). */
-static void king_captured(struct psion_engine *eng, struct eval *e, int black_king)
+static void king_captured(struct psion_searcher *eng, struct eval *e, int black_king)
 {
     psion_notice("a king was captured in the search (Psion 2.13 allows a king "
                  "next to the other king); scored as lost for its side");
@@ -56,7 +56,7 @@ static void king_captured(struct psion_engine *eng, struct eval *e, int black_ki
 
 /* 2974: evaluate the position after the move whose entry in the move
  * list is `entry`. */
-void evaluation(struct psion_engine *eng, uint16_t entry, struct eval *e)
+void evaluation(struct psion_searcher *eng, uint16_t entry, struct eval *e)
 {
     /* The threats (702..707) and the flags (708, from the move's first
      * byte) cleared. */
@@ -76,7 +76,7 @@ void evaluation(struct psion_engine *eng, uint16_t entry, struct eval *e)
         if (n == 16) {
             /* The side's king is gone, and Lang's walk runs past its
              * list. */
-            king_captured(eng, e, black);
+            king_captured(PSION_SEARCH(eng), e, black);
             return;
         }
         uint16_t handler = PIECES(black)->eval[n];
@@ -94,7 +94,7 @@ void evaluation(struct psion_engine *eng, uint16_t entry, struct eval *e)
         case 0x2F77: scan_slider(PSION_POS(eng), e, n, 1, QUEEN); break;
         case 0x2F7C: scan_slider(PSION_POS(eng), e, n, 1, ROOK); break;
         case 0x2A3B:
-            eval_finish(eng, e);
+            eval_finish(PSION_SEARCH(eng), e);
             return;
         default:
             psion_fault(handler, "evaluation: unknown handler");

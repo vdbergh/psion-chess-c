@@ -108,17 +108,17 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
     uint16_t w0 = entry_move(list), w1 = entry_info(list);
     uint16_t to = list, from = (uint16_t)(list + 4);
     for (;;) {
-        uint16_t w = ml16(eng, from);
+        uint16_t w = ml16(PSION_SEARCH(eng), from);
         from = (uint16_t)(from + 2);
         if (!w)
             break;
-        set_ml16(eng, to, w);
-        set_ml16(eng, (uint16_t)(to + 2), ml16(eng, from));
+        set_ml16(PSION_SEARCH(eng), to, w);
+        set_ml16(PSION_SEARCH(eng), (uint16_t)(to + 2), ml16(PSION_SEARCH(eng), from));
         to = (uint16_t)(to + 4);
         from = (uint16_t)(from + 2);
     }
-    set_ml16(eng, to, w0);
-    set_ml16(eng, (uint16_t)(to + 2), w1);
+    set_ml16(PSION_SEARCH(eng), to, w0);
+    set_ml16(PSION_SEARCH(eng), (uint16_t)(to + 2), w1);
     BOOK_VARS->choice = 4;
     /* At random (714E), by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);

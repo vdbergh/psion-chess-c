@@ -41,7 +41,7 @@
  * same side to move (the parity of the history index against parity's:
  * in Lang's code bit 1 of the history's addresses),
  * else the walk goes on. Returns 1 for a repetition (*pos at it). */
-static int repeats_from(struct psion_engine *eng, uint16_t *pos, uint8_t parity)
+static int repeats_from(struct psion_searcher *eng, uint16_t *pos, uint8_t parity)
 {
     uint16_t piece[4];
 restart:
@@ -87,7 +87,7 @@ int psion_repeats(struct psion_engine *eng)
 {
     uint16_t pos = (uint16_t)(GAME->history_end + PLY2 / 2);
     POSV->parity = (uint8_t)pos;
-    return repeats_from(eng, &pos, (uint8_t)pos);
+    return repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos);
 }
 
 /* 4186: the next random number (714E). */
@@ -103,13 +103,13 @@ void psion_random_next(struct psion_engine *eng)
 /* 41A1: whether the game is drawn: 100 plies without an irreversible
  * move, or the position at the history's end repeated twice before
  * (with the same side to move). */
-int repeated_twice(struct psion_engine *eng)
+int repeated_twice(struct psion_searcher *eng)
 {
     if (STATE->reversible >= 0x64)
         return 1;
     uint16_t pos = GAME->history_end;
     POSV->parity = (uint8_t)pos;
-    if (!repeats_from(eng, &pos, (uint8_t)pos))
+    if (!repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos))
         return 0;
-    return repeats_from(eng, &pos, POSV->parity);
+    return repeats_from(PSION_SEARCH(eng), &pos, POSV->parity);
 }

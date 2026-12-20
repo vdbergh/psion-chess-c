@@ -39,7 +39,7 @@ static void add8(struct psion_position *eng, uint16_t a, uint8_t v) { set_eval8(
 /* 3679..36FC: the material of the position. Returns the material (the
  * sum of the values by the table at 0846, a minor piece 3), and in
  * *kinds 7058's word. */
-static uint8_t count_material(struct psion_engine *eng, uint16_t *kinds)
+static uint8_t count_material(struct psion_searcher *eng, uint16_t *kinds)
 {
     int sq = 0;
     uint16_t minors = 0xFFFF;           /* white's low byte, black's high */
@@ -149,7 +149,7 @@ static void open_files(struct psion_position *eng, uint8_t files, int black)
 /* 3FE8: each pawn on the board: its neighbours (3DA7) or, with
  * `passed`, whether it is passed (3E00); then 400C: the open files by
  * the pawn masks (5A52..5A5D: white's in the low bytes). */
-static void each_pawn(struct psion_engine *eng, int passed)
+static void each_pawn(struct psion_searcher *eng, int passed)
 {
     int sq = -2;
     uint8_t code = 0;
@@ -170,7 +170,7 @@ static void each_pawn(struct psion_engine *eng, int passed)
         }
         if ((code & 0x28) == 0x28) {
             if (passed)
-                setup_passed_pawn(eng, sq, code & 0x80);
+                setup_passed_pawn(PSION_SEARCH(eng), sq, code & 0x80);
             else
                 setup_pawn_neighbours(PSION_POS(eng), sq, code & 0x80);
         }
@@ -188,7 +188,7 @@ static void each_pawn(struct psion_engine *eng, int passed)
  * 66EC/66E4 (black: 661C/6614, less), the lists themselves (3B27, and
  * 3B22 when its score is the better), and 5A62/5A64: the larger score
  * less 8 (at least 0), plus 4 (negated for black). */
-static void king_not_castled(struct psion_engine *eng, int black)
+static void king_not_castled(struct psion_searcher *eng, int black)
 {
     uint8_t side = black ? 0xE0 : 0;
     uint8_t b = setup_king_score_b(PSION_POS(eng), side);
@@ -235,20 +235,20 @@ static void corners(struct psion_position *eng)
 
 /* 398F: the kings' and pawns' tables of the opening and the middle
  * game. */
-static void kings_and_pawns(struct psion_engine *eng)
+static void kings_and_pawns(struct psion_searcher *eng)
 {
     STATE->king_white = 1;
     STATE->king_black = 0xFFFF;
-    setup_piece_table(eng, 0x0901, 0x08F9, 0x6600, 0x64, 0);
+    setup_piece_table(PSION_SEARCH(eng), 0x0901, 0x08F9, 0x6600, 0x64, 0);
     int wk = SQUARE_OF(0, 15), bk = SQUARE_OF(1, 15);
     if (CELL(wk).piece & 0x04)
         setup_castled_white(PSION_POS(eng), wk);
     else
-        king_not_castled(eng, 0);
+        king_not_castled(PSION_SEARCH(eng), 0);
     if (CELL(bk).piece & 0x04)
         setup_castled_black(PSION_POS(eng), bk, 0xE0);
     else
-        king_not_castled(eng, 1);
+        king_not_castled(PSION_SEARCH(eng), 1);
     setup_file_tables(PSION_POS(eng));
     /* 3A38: both kings moved, on different wings: the pawn storms (the
      * lists at 0834 or 083D: pairs of squares, 2 or 3 (5A72 bit 6) less
@@ -268,7 +268,7 @@ static void kings_and_pawns(struct psion_engine *eng)
     } else {
         corners(PSION_POS(eng));
     }
-    each_pawn(eng, 0);                       /* 3AC2 */
+    each_pawn(PSION_SEARCH(eng), 0);                       /* 3AC2 */
 }
 
 /* 3C70: the ending without pawns: the kings' tables at 6600 (white) and
@@ -276,7 +276,7 @@ static void kings_and_pawns(struct psion_engine *eng)
  * of the values for the side behind; about even, 3C5A. Then the losing
  * king's square, and with a minor piece and the king (material 6)
  * against the bare king, the corner of the piece's colour. */
-static void ending(struct psion_engine *eng, uint8_t material)
+static void ending(struct psion_searcher *eng, uint8_t material)
 {
     uint8_t bal = (uint8_t)(COUNTS->balance + 0x80);
     uint16_t table;
@@ -284,7 +284,7 @@ static void ending(struct psion_engine *eng, uint8_t material)
     if (bal > 0x83) {
         table = 0x6600;
     } else if (bal > 0x7C) {
-        setup_king_table_a(eng);           /* 3C59 */
+        setup_king_table_a(PSION_SEARCH(eng));           /* 3C59 */
         return;
     } else {
         table = 0x6610;
@@ -336,34 +336,34 @@ static void ending(struct psion_engine *eng, uint8_t material)
 
 /* 3F77: the pawns' files (3F9D) for both sides, then 3DA7 for each
  * pawn. */
-static void pawn_files(struct psion_engine *eng)
+static void pawn_files(struct psion_searcher *eng)
 {
     setup_pawn_file(PSION_POS(eng), SQUARE_OF(0, 15) - 0x20, 0x6200, 0x03);
     setup_pawn_file(PSION_POS(eng), SQUARE_OF(1, 15) + 0x20, 0x6210, 0xFD);
-    each_pawn(eng, 0);
+    each_pawn(PSION_SEARCH(eng), 0);
 }
 
 /* 3679: the evaluation set up for the search: its tables by the
  * material and the phase of the game. */
-void setup_evaluation(struct psion_engine *eng)
+void setup_evaluation(struct psion_searcher *eng)
 {
     uint16_t kinds;
-    uint8_t material = count_material(eng, &kinds);
+    uint8_t material = count_material(PSION_SEARCH(eng), &kinds);
     STATE->side = (uint8_t)(STATE->side & 0x80);
     if (material > 0x33) {
         /* the opening */
-        setup_opening_tables(eng);
+        setup_opening_tables(PSION_SEARCH(eng));
         setup_square_tables(PSION_POS(eng), 0x08D9);
-        kings_and_pawns(eng);
+        kings_and_pawns(PSION_SEARCH(eng));
         return;
     }
     VARS->phase++;
     STATE->side = (uint8_t)(STATE->side | 0x40);
     if (material > 0x27 && (material > 0x2C || (kinds & 0x8000))) {
         /* the middle game */
-        setup_opening_tables(eng);
+        setup_opening_tables(PSION_SEARCH(eng));
         setup_square_tables(PSION_POS(eng), 0x08E1);
-        kings_and_pawns(eng);
+        kings_and_pawns(PSION_SEARCH(eng));
         return;
     }
     /* 372D */
@@ -372,10 +372,10 @@ void setup_evaluation(struct psion_engine *eng)
     STATE->king_white = 0;
     STATE->king_black = 0;
     if (material > 0x23) {
-        setup_piece_tables(eng, 0x08A1, 0x0899);
-        setup_king_table_b(eng);
+        setup_piece_tables(PSION_SEARCH(eng), 0x08A1, 0x0899);
+        setup_king_table_b(PSION_SEARCH(eng));
         setup_square_tables_bits(PSION_POS(eng), 0x08E9, 0x03, 0x01);
-        pawn_files(eng);
+        pawn_files(PSION_SEARCH(eng));
         setup_file_tables_at(PSION_POS(eng), 5, 0x0939, 0x0939, 0x0950);        /* 4113 */
         return;
     }
@@ -385,16 +385,16 @@ void setup_evaluation(struct psion_engine *eng)
         STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
     if (kinds & 0x2000) {
         /* with pawns */
-        setup_piece_tables(eng, 0x08D1, 0x08D1);
+        setup_piece_tables(PSION_SEARCH(eng), 0x08D1, 0x08D1);
         setup_square_tables_bits(PSION_POS(eng), 0x08F1, 0x04, 0x02);
-        setup_king_table_a(eng);
-        each_pawn(eng, 1);                   /* 3FE5: the passed pawns */
+        setup_king_table_a(PSION_SEARCH(eng));
+        each_pawn(PSION_SEARCH(eng), 1);                   /* 3FE5: the passed pawns */
         setup_file_tables_at(PSION_POS(eng), 6, 0x0941, 0x0941, 0x0948);        /* 4107 */
         return;
     }
     /* without pawns */
     VARS->phase = 0;
     STATE->side = (uint8_t)((uint8_t)(STATE->side + 1));
-    setup_piece_values(eng);
-    ending(eng, material);
+    setup_piece_values(PSION_SEARCH(eng));
+    ending(PSION_SEARCH(eng), material);
 }

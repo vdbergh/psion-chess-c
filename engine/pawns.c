@@ -131,7 +131,7 @@ static int enemy_pawn(struct psion_position *eng, uint8_t code, uint8_t side)
 static int on_rows(int sq) { return sq >= 0 && sq < 0x100; }
 
 /* 3E00: the passed pawn on the square sq. */
-void setup_passed_pawn(struct psion_engine *eng, int sq, int black)
+void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
 {
     int step = black ? 0x20 : -0x20;
     uint8_t side = black ? 0x80 : 0x00;

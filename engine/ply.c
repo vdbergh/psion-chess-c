@@ -31,7 +31,7 @@
  * its line, the line of the next ply empty. Returns what Lang's code
  * leaves in BP (the search keeps it): minus the score, or the move, or
  * below the ply 11h the ply. */
-uint16_t new_bound(struct psion_engine *eng, uint16_t score, uint16_t bound_p2, uint16_t entry)
+uint16_t new_bound(struct psion_searcher *eng, uint16_t score, uint16_t bound_p2, uint16_t entry)
 {
     uint16_t v = (uint16_t)-score;
     if (v <= BOUND(bound_p2))
@@ -57,7 +57,7 @@ uint16_t new_bound(struct psion_engine *eng, uint16_t score, uint16_t bound_p2, 
  * at 0416 for the step's low bits, the plies beyond them 1633 (the
  * evaluation), and three more words. Else that many /2 plies of 163A,
  * then 1706 and 1754 (5A66: 2, or 0 without them). */
-void ply_schedule(struct psion_engine *eng)
+void ply_schedule(struct psion_searcher *eng)
 {
     uint8_t step = STATE->step;
     unsigned p2 = 2;                    /* from the root's (5A94) */
@@ -105,7 +105,7 @@ static int arrive(struct psion_position *eng, int to, uint8_t dl, uint8_t piece)
 }
 
 /* 1A72: the piece from `from` to `to`, by the table. */
-static int by_table(struct psion_engine *eng, int from, int to, uint8_t piece, uint16_t move)
+static int by_table(struct psion_searcher *eng, int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     uint16_t t = (uint16_t)(0x055D + to - from);
@@ -163,7 +163,7 @@ static int by_table(struct psion_engine *eng, int from, int to, uint8_t piece, u
 
 /* 19AE: castling: the squares between empty and not attacked by the
  * other side, the rook in place and unmoved. */
-static int castling(struct psion_engine *eng, int from, int to, uint8_t piece, uint16_t move)
+static int castling(struct psion_searcher *eng, int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     if (dh & 0x10)
@@ -198,12 +198,12 @@ static int castling(struct psion_engine *eng, int from, int to, uint8_t piece, u
 }
 
 /* 1A0F: a special move: castling, or a pawn's double step. */
-static int special(struct psion_engine *eng, int from, uint8_t piece, uint16_t move)
+static int special(struct psion_searcher *eng, int from, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     int to = dl & 0xEE;
     if ((piece & 0x3E) == 0)
-        return castling(eng, from, to, piece, move);
+        return castling(PSION_SEARCH(eng), from, to, piece, move);
     if ((piece & 0x28) != 0x28)
         return 0;
     if ((uint8_t)(0x40 + dh) & 0x80)
@@ -213,7 +213,7 @@ static int special(struct psion_engine *eng, int from, uint8_t piece, uint16_t m
     if (!psion_parity[code])
         return 0;
     if (code != 0)
-        return by_table(eng, from, to, piece, move);
+        return by_table(PSION_SEARCH(eng), from, to, piece, move);
     if (to != two)
         return 0;
     if (dh & 0x10)
@@ -224,7 +224,7 @@ static int special(struct psion_engine *eng, int from, uint8_t piece, uint16_t m
     return dl == (uint8_t)to;
 }
 
-int move_possible(struct psion_engine *eng, uint16_t move)
+int move_possible(struct psion_searcher *eng, uint16_t move)
 {
     uint8_t dh = (uint8_t)(move >> 8);
     int from = dh & 0xEE;
@@ -234,6 +234,6 @@ int move_possible(struct psion_engine *eng, uint16_t move)
     if ((STATE->side ^ piece) & 0x80)
         return 0;
     if ((uint8_t)from != dh)
-        return special(eng, from, piece, move);
-    return by_table(eng, from, (uint8_t)move & 0xEE, piece, move);
+        return special(PSION_SEARCH(eng), from, piece, move);
+    return by_table(PSION_SEARCH(eng), from, (uint8_t)move & 0xEE, piece, move);
 }
