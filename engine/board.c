@@ -32,7 +32,7 @@ struct lists {
 
 /* 3483: the pieces of the kinds `kind` (the bits 38h of their code) put
  * on the search board and in their lists. 0 if one cannot be. */
-static int put_pieces(uint8_t kind, struct lists *l)
+static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
 {
     for (int i = 0; ; i++) {
         uint8_t piece = GAME_BOARD(i);
@@ -46,13 +46,13 @@ static int put_pieces(uint8_t kind, struct lists *l)
         /* The square: 0..63 to the 0x88 offset (rank * 20h + file * 2). */
         int square = ((i << 2) & 0xE0) + ((i << 1) & 0x0E);
         uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
-        set_piece(square, code);
+        set_piece(eng, square, code);
         /* Its slot in the list of its colour: one lower each. */
         int black = (code & 0x80) != 0;
         int n = --POSV->first[black];
         if (n < 0)
             return 0;                   /* more than 16 */
-        set_slot(square, SLOT_BYTE(black, n));
+        set_slot(eng, square, SLOT_BYTE(black, n));
         /* The slot's four words: the square, and from the kind's entry
          * in the table at 073E (8 bytes each), three words. */
         struct pieces *list = PIECES(black);
@@ -63,48 +63,48 @@ static int put_pieces(uint8_t kind, struct lists *l)
         uint16_t attacks = data16((uint16_t)(entry + 4));
         list->flags[n] = attacks;
         /* The piece's value on its square, from the kind's table. */
-        uint16_t value = eval16((uint16_t)((square & 0xFF) + data16((uint16_t)(entry + 6))));
+        uint16_t value = eval16(eng, (uint16_t)((square & 0xFF) + data16((uint16_t)(entry + 6))));
         if (!value)
             return 0;
         l->material = (uint16_t)(l->material + value);
         /* Its attacks (AH of the last word: the kind for 1F16). */
         if (attacks >> 8)
-            psion_attacks_add((uint8_t)square, (uint8_t)(attacks >> 8));
+            psion_attacks_add(eng, (uint8_t)square, (uint8_t)(attacks >> 8));
     }
 }
 
-int setup_board(void)
+int setup_board(struct psion_engine *eng)
 {
     /* The search board's squares, the attack tables, the pawns' masks
      * (word by word, as Lang's rep stosw: the analysis counts the writes
      * of 0 to the search board, see adapter/nodes.cpp). */
     for (int row = 0; row < 8; row++)
         for (int file = 0; file < 8; file++)
-            set_cell(row * 0x20 + file * 2, 0);
-    clear_attack_tables();
+            set_cell(eng, row * 0x20 + file * 2, 0);
+    clear_attack_tables(eng);
     for (int k = 2; k < 0x10; k++)
         POSV->pawn_files[k] = 0;
     POSV->pawn_score = POSV->last_file = 0;     /* 5A60, 5A61 with them */
     struct lists l = { 0x8000 };
     POSV->first[0] = POSV->first[1] = 16;
     /* The kings first: one each. */
-    if (!put_pieces(0x00, &l))
+    if (!put_pieces(eng, 0x00, &l))
         return 0;
     if (POSV->first[0] != 15 || POSV->first[1] != 15)
         return 0;
-    if (!put_pieces(0x10, &l) || !put_pieces(0x08, &l) ||
-        !put_pieces(0x18, &l))
+    if (!put_pieces(eng, 0x10, &l) || !put_pieces(eng, 0x08, &l) ||
+        !put_pieces(eng, 0x18, &l))
         return 0;
     /* The ends of the lists without the pawns. */
     POSV->head[0] = POSV->first[0];
     POSV->head[1] = POSV->first[1];
-    if (!put_pieces(0x20, &l) || !put_pieces(0x28, &l))
+    if (!put_pieces(eng, 0x20, &l) || !put_pieces(eng, 0x28, &l))
         return 0;
     POSV->balance = l.material;
     return 1;
 }
 
-int new_board(void)
+int new_board(struct psion_engine *eng)
 {
     GAME->ply = 0;
     /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
@@ -123,5 +123,5 @@ int new_board(void)
         GAME_BOARD(0x30 + k) = 0x2C;
     for (int k = 0; k < 8; k++)
         GAME_BOARD(0x38 + k) = data8((uint16_t)(0x0736 + k));
-    return setup_board();
+    return setup_board(eng);
 }

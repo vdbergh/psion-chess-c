@@ -13,6 +13,7 @@
 #include "psionmem.h"
 
 static struct psion_io_events ev;
+struct psion_engine *psion_io_engine;
 
 static void poll_hook(unsigned long poll)
 {
@@ -43,17 +44,21 @@ int psion_io_start(const struct psion_io_events *events)
     if (events)
         ev = *events;
     psion_load_memory();
-    psion_engine_load(psion_image);
+    if (!psion_io_engine)
+        psion_io_engine = psion_engine_new();
+    if (!psion_io_engine)
+        return 0;
+    psion_engine_load(psion_io_engine, psion_image);
     host_poll_hook = poll_hook;
     host_make_hook = make_hook;
     host_move_hook = move_hook;
     host_message_hook = message_hook;
-    return psion_game_start() == PSION_GAME_INPUT;
+    return psion_game_start(psion_io_engine) == PSION_GAME_INPUT;
 }
 
 void psion_io_clock_tick(void)
 {
-    psion_game_clock_tick();
+    psion_game_clock_tick(psion_io_engine);
 }
 
 /* The messages: length-prefixed texts in the block of Chess7.ovl at

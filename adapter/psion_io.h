@@ -10,6 +10,9 @@
 extern "C" {
 #endif
 
+/* The engine (psion_io_start() makes and loads it). */
+extern struct psion_engine *psion_io_engine;
+
 /* What the controller is told while the engine runs. All are optional. */
 struct psion_io_events {
     /* A keyboard poll by the search (0632): the place to stop it, with

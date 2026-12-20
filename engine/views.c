@@ -11,6 +11,7 @@
 #include "psion_vars.h"
 #include <string.h>
 #include <stddef.h>
+#include <stdlib.h>
 
 /* The regions of Lang's data segment that are loaded from the image,
  * and the objects they go to. */
@@ -47,18 +48,25 @@ static const struct region {
 #undef R
 };
 
-static struct psion_engine engine;
-struct psion_engine *const psion_e = &engine;
+struct psion_engine *psion_engine_new(void)
+{
+    return calloc(1, sizeof(struct psion_engine));
+}
+
+void psion_engine_free(struct psion_engine *eng)
+{
+    free(eng);
+}
 
 #define NREGIONS (sizeof regions / sizeof regions[0])
 
 
 /* The bytes of Psion's interface the game loop reads (psion_ui8()). */
-#define ui_letters (psion_e->ui_letters)
-#define ui_tables (psion_e->ui_tables)
-#define ui_keys (psion_e->ui_keys)
+#define ui_letters (eng->ui_letters)
+#define ui_tables (eng->ui_tables)
+#define ui_keys (eng->ui_keys)
 
-uint8_t psion_ui8(uint16_t a)
+uint8_t psion_ui8(struct psion_engine *eng, uint16_t a)
 {
     if (IN(a, 0x0358, 0x036F))
         return ui_letters[a - 0x0358];
@@ -73,11 +81,11 @@ uint8_t psion_ui8(uint16_t a)
  * The image's bytes are copied as they are: the regions of word fields
  * are all 0 in it (or, the sub-search's stop word, FFFFh), so that the
  * byte order does not matter; the others are bytes. */
-void psion_engine_load(const uint8_t *image)
+void psion_engine_load(struct psion_engine *eng, const uint8_t *image)
 {
     for (unsigned k = 0; k < NREGIONS; k++) {
         const struct region *r = &regions[k];
-        memcpy((uint8_t *)psion_e + r->off, image + r->lo, (unsigned)(r->hi - r->lo + 1));
+        memcpy((uint8_t *)eng + r->off, image + r->lo, (unsigned)(r->hi - r->lo + 1));
     }
     memcpy(ui_letters, image + 0x0358, sizeof ui_letters);
     memcpy(ui_tables, image + 0x0682, sizeof ui_tables);

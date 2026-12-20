@@ -45,53 +45,53 @@ struct gen {
     uint8_t dh;         /* DH as Lang's code leaves it */
 };
 
-static void push(struct gen *g, uint16_t v)
+static void push(struct psion_engine *eng, struct gen *g, uint16_t v)
 {
     g->list -= 2;
-    set_ml16(g->list, v);
+    set_ml16(eng, g->list, v);
 }
 
-static void add(struct gen *g, uint16_t info, uint16_t move)
+static void add(struct psion_engine *eng, struct gen *g, uint16_t info, uint16_t move)
 {
-    push(g, info);
-    push(g, move);
+    push(eng, g, info);
+    push(eng, g, move);
 }
 
 /* A capture is generated unless it is one of the moves to leave out. A
  * quiet move is checked only against the first (as in Lang's code). */
-static int wanted(struct gen *g, uint16_t move)
+static int wanted(struct psion_engine *eng, struct gen *g, uint16_t move)
 {
     return move != g->skip1 && move != SCRATCH->skip;
 }
 
 /* A call from code that runs on the move list's stack: the return
  * address goes into the list, and the helper pops it again. */
-static void call_on_list(struct gen *g, uint16_t ret)
+static void call_on_list(struct psion_engine *eng, struct gen *g, uint16_t ret)
 {
-    push(g, ret);
-    (void)ml16(g->list);
+    push(eng, g, ret);
+    (void)ml16(eng, g->list);
     g->list += 2;
 }
 
 /* 312D: an en-passant capture by the pawn at bx. */
-static void en_passant(struct gen *g, int s)
+static void en_passant(struct psion_engine *eng, struct gen *g, int s)
 {
     uint16_t to = (uint8_t)(ENTRY(V_LAST_MOVE)->to + g->side);
     uint16_t move = (uint16_t)((((uint8_t)s) << 8 | to) + 1);
-    if (wanted(g, move))
-        add(g, 0, move);
+    if (wanted(eng, g, move))
+        add(eng, g, 0, move);
 }
 
 /* 32E0: the four promotions of a pawn's move (from-square + 0, 1, 10h,
  * 11h), the first with 20h in the high byte of its info word. */
-static void promotions(struct gen *g, uint16_t move, uint8_t cl)
+static void promotions(struct psion_engine *eng, struct gen *g, uint16_t move, uint8_t cl)
 {
     static const uint8_t step[4] = { 0x00, 0x01, 0x0F, 0x01 };
     uint16_t info = 0x2000 | cl;
     for (int i = 0; i < 4; i++) {
         move = (uint16_t)((uint8_t)((move >> 8) + step[i]) << 8 | (uint8_t)move);
-        if (wanted(g, move))
-            add(g, info, move);
+        if (wanted(eng, g, move))
+            add(eng, g, info, move);
         info = 0;
     }
 }
@@ -99,7 +99,7 @@ static void promotions(struct gen *g, uint16_t move, uint8_t cl)
 /* 3146, 314B, 3153: a sliding piece. dirs points at its direction steps
  * (0717..071B), first the step itself, then the differences to the next
  * one, ending in 0. Each step is used in both directions. */
-static void slider(struct gen *g, int black, int n, uint16_t dirs, uint8_t step)
+static void slider(struct psion_engine *eng, struct gen *g, int black, int n, uint16_t dirs, uint8_t step)
 {
     int s = SQUARE_OF(black, n);
     uint8_t fsq = (uint8_t)s;
@@ -115,15 +115,15 @@ static void slider(struct gen *g, int black, int n, uint16_t dirs, uint8_t step)
                     break;
                 uint16_t move = (uint16_t)(fsq << 8 | (uint8_t)s);
                 if (move != g->skip1)
-                    add(g, g->side, move);
+                    add(eng, g, g->side, move);
             }
             if (!BORDER(dh)) {
                 dh ^= g->side;
                 if (!(dh & 0x80)) {
                     dh = 0;
                     uint16_t move = (uint16_t)((fsq << 8 | (uint8_t)s) + 1);
-                    if (wanted(g, move))
-                        add(g, g->side, move);
+                    if (wanted(eng, g, move))
+                        add(eng, g, g->side, move);
                 }
             }
             /* Back to the piece's square (Lang's sub bx,cx; mov bl,ah:
@@ -139,7 +139,7 @@ static void slider(struct gen *g, int black, int n, uint16_t dirs, uint8_t step)
 
 /* 31C8: a leaper. From the square 42h before it, the steps at 071E..
  * (ending in 0) lead to its targets in turn. */
-static void leaper(struct gen *g, int black, int n)
+static void leaper(struct psion_engine *eng, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(black, n);
     uint8_t fsq = (uint8_t)s;
@@ -150,13 +150,13 @@ static void leaper(struct gen *g, int black, int n)
         if (dh == 0) {
             uint16_t move = (uint16_t)(fsq << 8 | (uint8_t)s);
             if (move != g->skip1)
-                add(g, g->side, move);
+                add(eng, g, g->side, move);
         } else if (!BORDER(dh)) {
             dh ^= g->side;
             if (!(dh & 0x80)) {
                 uint16_t move = (uint16_t)((fsq << 8 | (uint8_t)s) + 1);
-                if (wanted(g, move))
-                    add(g, g->side, move);
+                if (wanted(eng, g, move))
+                    add(eng, g, g->side, move);
             }
         }
         uint8_t d = data8(++dirs);
@@ -170,7 +170,7 @@ static void leaper(struct gen *g, int black, int n)
 
 /* The pawn's captures (3236..3271): one square to each side of the
  * square ahead, bx. */
-static void pawn_captures(struct gen *g, uint8_t fsq, int s)
+static void pawn_captures(struct psion_engine *eng, struct gen *g, uint8_t fsq, int s)
 {
     s += 2;
     for (int i = 0; i < 2; i++) {
@@ -183,14 +183,14 @@ static void pawn_captures(struct gen *g, uint8_t fsq, int s)
         if (cl & 0x80)
             continue;
         uint16_t move = (uint16_t)((fsq << 8 | (uint8_t)s) + 1);
-        if (wanted(g, move))
-            add(g, cl, move);
+        if (wanted(eng, g, move))
+            add(eng, g, cl, move);
     }
 }
 
 /* The capture-promotions of a pawn whose way ahead is blocked on the
  * seventh rank (32A2..32C5), through the helper at 32DC. */
-static void pawn_capture_promotions(struct gen *g, uint8_t fsq, int s)
+static void pawn_capture_promotions(struct psion_engine *eng, struct gen *g, uint8_t fsq, int s)
 {
     static const uint16_t ret[2] = { 0x32B3, 0x32C5 };
     s += 2;
@@ -203,15 +203,15 @@ static void pawn_capture_promotions(struct gen *g, uint8_t fsq, int s)
         cl ^= g->side;
         if (cl & 0x80)
             continue;
-        call_on_list(g, ret[i]);
-        promotions(g, (uint16_t)((fsq << 8 | (uint8_t)s) + 1), cl);
+        call_on_list(eng, g, ret[i]);
+        promotions(eng, g, (uint16_t)((fsq << 8 | (uint8_t)s) + 1), cl);
     }
 }
 
 /* 3213: a pawn. dx is its step ahead (20h or -20h, from the side). On
  * the ranks where (from-square & C0h) has even parity, the second and
  * seventh, a pawn can make a double step or a promotion. */
-static void pawn(struct gen *g, int black, int n)
+static void pawn(struct psion_engine *eng, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(black, n);
     uint8_t fsq = (uint8_t)s;
@@ -225,8 +225,8 @@ static void pawn(struct gen *g, int black, int n)
         /* An ordinary step; a promotion if the target is on the last
          * rank (even parity of its C0h bits). */
         if (cl == 0 && move != g->skip1)
-            add(g, EVEN((uint8_t)s & 0xC0) ? 0x2000 : 0, move);
-        pawn_captures(g, fsq, s);
+            add(eng, g, EVEN((uint8_t)s & 0xC0) ? 0x2000 : 0, move);
+        pawn_captures(eng, g, fsq, s);
         return;
     }
     if (cl == 0) {
@@ -235,36 +235,36 @@ static void pawn(struct gen *g, int black, int n)
         if (cl2 == 0) {
             /* The step, and the double step (from-square + 1). */
             if (move != g->skip1)
-                add(g, 0, move);
+                add(eng, g, 0, move);
             uint16_t dbl = (uint16_t)((uint8_t)(fsq + 1) << 8 | (uint8_t)s2);
             if (dbl != g->skip1)
-                add(g, 0, dbl);
-            pawn_captures(g, fsq, s);
+                add(eng, g, 0, dbl);
+            pawn_captures(eng, g, fsq, s);
         } else if (!BORDER(cl2)) {
             /* The square two ahead is taken: only the step. */
             if (move != g->skip1)
-                add(g, cl2, move);
-            pawn_captures(g, fsq, s);
+                add(eng, g, cl2, move);
+            pawn_captures(eng, g, fsq, s);
         } else {
             /* The step reaches the last rank: the promotions, then the
              * capture-promotions. */
-            promotions(g, move, cl2);
-            pawn_capture_promotions(g, fsq, s);
+            promotions(eng, g, move, cl2);
+            pawn_capture_promotions(eng, g, fsq, s);
         }
         return;
     }
     /* The square ahead is taken. */
     uint8_t beyond = CELL(s + dx).piece;
     if (beyond == 0 || !BORDER(beyond))
-        pawn_captures(g, fsq, s);
+        pawn_captures(eng, g, fsq, s);
     else
-        pawn_capture_promotions(g, fsq, s);
+        pawn_capture_promotions(eng, g, fsq, s);
 }
 
 /* 3320, 3325: the king, last in the list (3320 black's, 3325 white's).
  * Its steps to squares the opponent attacks are left out. Returns CX as
  * Lang's code leaves it. */
-static uint16_t king(struct gen *g, int black, int n)
+static uint16_t king(struct psion_engine *eng, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(black, n);
     int opp = !black;                   /* the opponent's attack table */
@@ -275,18 +275,18 @@ static uint16_t king(struct gen *g, int black, int n)
     if (!(CELL(s).piece & 0x04) && !(STATE->last.flags & 0x80)) {
         uint8_t al = CELL(s + 2).piece | CELL(s + 4).piece;
         if (al == 0 && (al = CELL(s + 6).piece) != 0 && !(al & 0x04)
-                && (cx = att_word(opp, s + 2) | att_word(opp, s + 4)) == 0) {
+                && (cx = att_word(eng, opp, s + 2) | att_word(eng, opp, s + 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0x104);
             if (ax != g->skip1)
-                add(g, cx, ax);
+                add(eng, g, cx, ax);
             ax = (uint16_t)(ax - 0x100);
         }
         al = CELL(s - 2).piece | CELL(s - 4).piece | CELL(s - 6).piece;
         if (al == 0 && (al = CELL(s - 8).piece) != 0 && !(al & 0x04)
-                && (cx = att_word(opp, s - 2) | att_word(opp, s - 4)) == 0) {
+                && (cx = att_word(eng, opp, s - 2) | att_word(eng, opp, s - 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0xFC);
             if (ax != g->skip1)
-                add(g, cx, ax);
+                add(eng, g, cx, ax);
             ax = (uint16_t)(ax - 0x100);
         }
     }
@@ -300,22 +300,22 @@ static uint16_t king(struct gen *g, int black, int n)
         s += cx;
         cx = CELL(s).piece;
         if (cx == 0) {
-            cx = att_word(opp, s);
+            cx = att_word(eng, opp, s);
             if (cx == 0) {
                 ax = (uint16_t)((ax & 0xFF00) | (uint8_t)s);
                 if (ax != g->skip1)
-                    add(g, cx, ax);
+                    add(eng, g, cx, ax);
             } else {
                 cx = 0;
             }
         } else if (!BORDER(cx)) {
             cx = (uint8_t)(cx ^ g->side);
             if (!(cx & 0x80)) {
-                cx = att_word(opp, s);
+                cx = att_word(eng, opp, s);
                 if (cx == 0) {
                     ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 1);
-                    if (wanted(g, ax))
-                        add(g, cx, ax);
+                    if (wanted(eng, g, ax))
+                        add(eng, g, cx, ax);
                 }
                 cx = 0;
             }
@@ -331,7 +331,7 @@ static uint16_t king(struct gen *g, int black, int n)
  * AX; skip2 kept at 6FC). Returns the top of the list (SI). (Lang's code
  * pushes where the next ply's base goes and keeps its SP at 6FE while SP
  * walks the list.) */
-static uint16_t generate(uint16_t skip1, uint16_t skip2)
+static uint16_t generate(struct psion_engine *eng, uint16_t skip1, uint16_t skip2)
 {
     struct gen g;
     g.skip1 = skip1;
@@ -364,8 +364,8 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2)
                 if (p == 0 || BORDER(p) || !((p ^ g.side) & 0x80)
                         || (p & 0x28) != 0x28)
                     continue;
-                call_on_list(&g, ret[i]);
-                en_passant(&g, s);
+                call_on_list(eng, &g, ret[i]);
+                en_passant(eng, &g, s);
             }
         }
     }
@@ -388,25 +388,25 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2)
         case 0x30DA:            /* an empty slot (a captured piece) */
             continue;
         case 0x3146:
-            slider(&g, black, n, 0x0719, 0x1E);
+            slider(eng, &g, black, n, 0x0719, 0x1E);
             continue;
         case 0x314B:
-            slider(&g, black, n, 0x071B, 0x20);
+            slider(eng, &g, black, n, 0x071B, 0x20);
             continue;
         case 0x3153:
-            slider(&g, black, n, 0x0717, 0x1E);
+            slider(eng, &g, black, n, 0x0717, 0x1E);
             continue;
         case 0x31C8:
-            leaper(&g, black, n);
+            leaper(eng, &g, black, n);
             continue;
         case 0x3213:
-            pawn(&g, black, n);
+            pawn(eng, &g, black, n);
             continue;
         case 0x3320:
         case 0x3325:
             if ((handler == 0x3320) != black)
                 psion_fault(handler, "move generator: the other side's king");
-            cx = king(&g, black, n);
+            cx = king(eng, &g, black, n);
             break;
         default:
             psion_fault(handler, "move generator: unknown handler");
@@ -416,18 +416,18 @@ static uint16_t generate(uint16_t skip1, uint16_t skip2)
     }
 
     /* The end of the list, and where the next ply's list starts. */
-    push(&g, cx);
-    push(&g, cx);
+    push(eng, &g, cx);
+    push(eng, &g, cx);
     uint16_t end = g.list;
     int next = PLY2 + 2;                /* the next ply's base */
     LIST_BASE(next) = end;
     uint16_t si = LIST_BASE(next - 2);
-    set_ml16(si + 2, cx);
+    set_ml16(eng, si + 2, cx);
     return si;
 }
 
-uint16_t gen_moves_except(uint16_t skip1, uint16_t skip2)
+uint16_t gen_moves_except(struct psion_engine *eng, uint16_t skip1, uint16_t skip2)
 {
-    return generate(skip1, skip2);
+    return generate(eng, skip1, skip2);
 }
 

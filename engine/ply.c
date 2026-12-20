@@ -31,7 +31,7 @@
  * its line, the line of the next ply empty. Returns what Lang's code
  * leaves in BP (the search keeps it): minus the score, or the move, or
  * below the ply 11h the ply. */
-uint16_t new_bound(uint16_t score, uint16_t bound_p2, uint16_t entry)
+uint16_t new_bound(struct psion_engine *eng, uint16_t score, uint16_t bound_p2, uint16_t entry)
 {
     uint16_t v = (uint16_t)-score;
     if (v <= BOUND(bound_p2))
@@ -57,7 +57,7 @@ uint16_t new_bound(uint16_t score, uint16_t bound_p2, uint16_t entry)
  * at 0416 for the step's low bits, the plies beyond them 1633 (the
  * evaluation), and three more words. Else that many /2 plies of 163A,
  * then 1706 and 1754 (5A66: 2, or 0 without them). */
-void ply_schedule(void)
+void ply_schedule(struct psion_engine *eng)
 {
     uint8_t step = STATE->step;
     unsigned p2 = 2;                    /* from the root's (5A94) */
@@ -94,7 +94,7 @@ void ply_schedule(void)
 
 /* 1B07, 1B16: at the square `to`: empty and the move's to square as it
  * is (no capture), or an enemy piece and a capture. */
-static int arrive(int to, uint8_t dl, uint8_t piece)
+static int arrive(struct psion_engine *eng, int to, uint8_t dl, uint8_t piece)
 {
     uint8_t there = CELL(to).piece;
     if (there == 0)
@@ -105,7 +105,7 @@ static int arrive(int to, uint8_t dl, uint8_t piece)
 }
 
 /* 1A72: the piece from `from` to `to`, by the table. */
-static int by_table(int from, int to, uint8_t piece, uint16_t move)
+static int by_table(struct psion_engine *eng, int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     uint16_t t = (uint16_t)(0x055D + to - from);
@@ -118,7 +118,7 @@ static int by_table(int from, int to, uint8_t piece, uint16_t move)
         int step = (int8_t)data8((uint16_t)(t - 1));
         for (int at = from + step;; at += step) {
             if (at == to)
-                return arrive(to, dl, piece);
+                return arrive(eng, to, dl, piece);
             if (CELL(at).piece != 0)
                 return 0;
         }
@@ -130,12 +130,12 @@ static int by_table(int from, int to, uint8_t piece, uint16_t move)
             /* 1AE6: a knight: no step between the squares */
             if (data8((uint16_t)(t - 1)) != 0)
                 return 0;
-            return arrive(to, dl, piece);
+            return arrive(eng, to, dl, piece);
         }
         /* 1AF5: the king: to a square the other side does not attack. */
-        if (att_word(!(piece & 0x80), to) != 0)
+        if (att_word(eng, !(piece & 0x80), to) != 0)
             return 0;
-        return arrive(to, dl, piece);
+        return arrive(eng, to, dl, piece);
     }
     /* 1A89: a pawn: forwards for its side. */
     if (!((data8((uint16_t)(t - 1)) ^ piece) & 0x80))
@@ -163,7 +163,7 @@ static int by_table(int from, int to, uint8_t piece, uint16_t move)
 
 /* 19AE: castling: the squares between empty and not attacked by the
  * other side, the rook in place and unmoved. */
-static int castling(int from, int to, uint8_t piece, uint16_t move)
+static int castling(struct psion_engine *eng, int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     if (dh & 0x10)
@@ -173,7 +173,7 @@ static int castling(int from, int to, uint8_t piece, uint16_t move)
     if (STATE->last.flags & 0x80)
         return 0;               /* in check */
     int other = !(piece & 0x80);
-#define FREE(sq) ((cell_word(sq) | att_word(other, sq)) == 0)
+#define FREE(sq) ((cell_word(eng, sq) | att_word(eng, other, sq)) == 0)
     int rook;
     if (dl < dh) {
         /* the queen's side */
@@ -181,7 +181,7 @@ static int castling(int from, int to, uint8_t piece, uint16_t move)
             return 0;
         if (!FREE(from - 4))
             return 0;
-        if (cell_word(from - 6) != 0)
+        if (cell_word(eng, from - 6) != 0)
             return 0;
         rook = from - 8;
     } else {
@@ -198,12 +198,12 @@ static int castling(int from, int to, uint8_t piece, uint16_t move)
 }
 
 /* 1A0F: a special move: castling, or a pawn's double step. */
-static int special(int from, uint8_t piece, uint16_t move)
+static int special(struct psion_engine *eng, int from, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
     int to = dl & 0xEE;
     if ((piece & 0x3E) == 0)
-        return castling(from, to, piece, move);
+        return castling(eng, from, to, piece, move);
     if ((piece & 0x28) != 0x28)
         return 0;
     if ((uint8_t)(0x40 + dh) & 0x80)
@@ -213,7 +213,7 @@ static int special(int from, uint8_t piece, uint16_t move)
     if (!psion_parity[code])
         return 0;
     if (code != 0)
-        return by_table(from, to, piece, move);
+        return by_table(eng, from, to, piece, move);
     if (to != two)
         return 0;
     if (dh & 0x10)
@@ -224,7 +224,7 @@ static int special(int from, uint8_t piece, uint16_t move)
     return dl == (uint8_t)to;
 }
 
-int move_possible(uint16_t move)
+int move_possible(struct psion_engine *eng, uint16_t move)
 {
     uint8_t dh = (uint8_t)(move >> 8);
     int from = dh & 0xEE;
@@ -234,6 +234,6 @@ int move_possible(uint16_t move)
     if ((STATE->side ^ piece) & 0x80)
         return 0;
     if ((uint8_t)from != dh)
-        return special(from, piece, move);
-    return by_table(from, (uint8_t)move & 0xEE, piece, move);
+        return special(eng, from, piece, move);
+    return by_table(eng, from, (uint8_t)move & 0xEE, piece, move);
 }

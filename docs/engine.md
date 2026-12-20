@@ -42,6 +42,11 @@ from Psion's files by `tools/gendata.py`).
 
 `psion_engine.h` is the only contact with the adapter (`adapter/`):
 
+- **The engine** is a `struct psion_engine`, opaque to the adapter,
+  made by `psion_engine_new()` and passed as the first argument of
+  every call (`eng`). The engine has no global data of its own, so
+  there can be any number of them (phase 11 of the
+  [plan](porting/plan.md)); the adapter makes one (`psion_io_engine`).
 - **Loading:** `psion_engine_load()` takes the image of Psion's data
   segment as its start-up leaves it, which the adapter builds from
   Psion's files (`adapter/psionmem.c`); the engine copies its data out
@@ -151,12 +156,13 @@ others.
 ### The globals
 
 All of the engine's data is in one structure, `struct psion_engine`
-(end of `psion_vars.h`, 26.6 KB), of which there is one instance
-(`views.c`), reached through the constant pointer `psion_e`: one engine
-per process. The old names below are macros over that pointer (step 2
-of phase 11 of the [plan](porting/plan.md)); the next step replaces
-them by arguments to the functions that use them, and an entry goes
-from this list when it is gone. Sizes in bytes, as built (v4.3, 64-bit
+(end of `psion_vars.h`, 26.6 KB), made by `psion_engine_new()` and
+passed to every function that uses it, directly or through a callee,
+as its first argument `eng` (phase 11 of the
+[plan](porting/plan.md)). The old names below are macros over that
+argument, through accessors; the rest of phase 11 gives each function
+only the parts it uses, and an entry goes from this list when it is
+gone. Sizes in bytes, as built (v4.3, 64-bit
 Linux).
 
 **Psion's variables** (members of the same names without `psion_`,

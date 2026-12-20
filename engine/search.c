@@ -35,16 +35,16 @@
  * and the move's entry each, the best first, ten at most; the word at
  * 03DC above it (place -1) stops the sort. */
 #define SUB_MOVES    10
-static uint16_t *sorted_word(int k)
+static uint16_t *sorted_word(struct psion_engine *eng, int k)
 {
     if (k < 0 || k >= 2 + 2 * SUB_MOVES)
         psion_fault((uint16_t)(0x03DC + 2 * k), "past the sub-search's list");
     return &psion_sorted[k];
 }
-#define SORTED_SCORE(s) (*sorted_word(2 + 2 * (s)))
-#define SORTED_ENTRY(s) (*sorted_word(3 + 2 * (s)))
+#define SORTED_SCORE(s) (*sorted_word(eng, 2 + 2 * (s)))
+#define SORTED_ENTRY(s) (*sorted_word(eng, 3 + 2 * (s)))
 
-static enum ply_decision ply_step(uint16_t at, uint16_t entry,
+static enum ply_decision ply_step(struct psion_engine *eng, uint16_t at, uint16_t entry,
                                   struct ply_eval *p);
 
 /* 0D92: the moves of the ply, its list down from `list`, each made and
@@ -55,7 +55,7 @@ static enum ply_decision ply_step(uint16_t at, uint16_t entry,
  * else the best score sent deeper (0: none). */
 enum { SUB_DONE, SUB_CUTOFF };
 
-static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
+static int subsearch(struct psion_engine *eng, uint16_t list, uint16_t *best, uint16_t *cut)
 {
     int end = 0;                        /* the end of the sorted list */
     uint16_t at = list;
@@ -65,15 +65,15 @@ static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
         uint16_t move = entry_move(at), tried;
         if (move == 0)
             break;
-        if (make_move(at, move, &tried) == 0) {
+        if (make_move(eng, at, move, &tried) == 0) {
             set_entry_move(at, 1);        /* 0DA7: illegal */
             continue;
         }
         struct ply_eval p;
-        enum ply_decision d = ply_step(PLY_ROUTINE(PLY2), at, &p);
+        enum ply_decision d = ply_step(eng, PLY_ROUTINE(PLY2), at, &p);
         if (d == PLY_MATE_ROOT || d == PLY_MATE)
             psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
-        unmake_move();
+        unmake_move(eng);
         if (d == PLY_DONE) {
             set_entry_move(at, 1);        /* 0DA2: done with it */
             continue;
@@ -172,10 +172,10 @@ static int subsearch(uint16_t list, uint16_t *best, uint16_t *cut)
  * scored by the sub-search (with 1633 the root's routine); *best the
  * best score (0: no legal move). 0 for a cutoff (which Lang's code takes
  * as one of the search's). */
-int root_scores(uint16_t list, uint16_t *best)
+int root_scores(struct psion_engine *eng, uint16_t list, uint16_t *best)
 {
     uint16_t cut;
-    return subsearch(list, best, &cut) != SUB_CUTOFF;
+    return subsearch(eng, list, best, &cut) != SUB_CUTOFF;
 }
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
@@ -196,10 +196,10 @@ static void xchg(uint16_t *a, uint16_t *b)
  * each ply below the root, what going down saved: the depth budget
  * (714C), the place in the parent's move list, and the parent's move
  * being searched (5A6E, 5A70). */
-#define frames (psion_e->frames)
-#define nframes (psion_e->nframes)
+#define frames (eng->frames)
+#define nframes (eng->nframes)
 
-void psion_search_reset(void)
+void psion_search_reset(struct psion_engine *eng)
 {
     nframes = 0;
 }
@@ -207,7 +207,7 @@ void psion_search_reset(void)
 /* 1470, 14DA: back up a ply: the frame restored, the parent's move
  * unmade (and the side to move changed back by the caller). Returns the
  * place in the parent's move list. */
-static uint16_t pop_frame(uint16_t at)
+static uint16_t pop_frame(struct psion_engine *eng, uint16_t at)
 {
     if (nframes <= 0)
         psion_fault(at, "search: no frame to back up to");
@@ -217,7 +217,7 @@ static uint16_t pop_frame(uint16_t at)
     STATE->last.flags = (uint8_t)(f->move[1] >> 8);
     VARS->budget = (uint8_t)f->budget;
     VARS->unused_714d = (uint8_t)(f->budget >> 8);
-    unmake_move();
+    unmake_move(eng);
     return f->next;
 }
 
@@ -228,7 +228,7 @@ static uint16_t pop_frame(uint16_t at)
  * mate: the bound and the line (17BC); the search unmakes the move and
  * goes on at 14BA (at the root) or at 1470 (below). Else 17BC, the new
  * bound, and the move is done. */
-static enum ply_decision ply_1799(struct ply_eval *p)
+static enum ply_decision ply_1799(struct psion_engine *eng, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
     if (p->score <= p->bound)
@@ -236,24 +236,24 @@ static enum ply_decision ply_1799(struct ply_eval *p)
     if ((ENTRY(p->entry)->flags & 0xC0) == 0x80) {
         /* A check (not a capture): has the other side a reply? */
         STATE->side = (uint8_t)((uint8_t)~STATE->side);
-        uint16_t reply = check_reply(p->entry);
+        uint16_t reply = check_reply(eng, p->entry);
         STATE->side = (uint8_t)((uint8_t)~STATE->side);
         if (!reply) {
             /* 173B: no reply: mate. The bound from the ply (17BC
              * negates it: the mate's score). */
             uint16_t ply = PLY2;
-            p->score = new_bound(ply, p->bound_p2, p->entry);
+            p->score = new_bound(eng, ply, p->bound_p2, p->entry);
             return (uint8_t)ply == 2 ? PLY_MATE_ROOT : PLY_MATE;
         }
     }
-    p->score = new_bound(p->score, p->bound_p2, p->entry);
+    p->score = new_bound(eng, p->score, p->bound_p2, p->entry);
     return PLY_DONE;
 }
 
 /* 175D, 177B: by the depth budget (714C): one less after the move, two
  * for a check or a special move (as going down, 12E3), and 4 more at
  * 175D: while it lasts 1799, else the quiescence (1824). */
-static enum ply_decision ply_budget(struct ply_eval *p, int add4)
+static enum ply_decision ply_budget(struct psion_engine *eng, struct ply_eval *p, int add4)
 {
     uint8_t flags = ENTRY(p->entry)->flags;
     uint8_t budget = VARS->budget;
@@ -262,17 +262,17 @@ static enum ply_decision ply_budget(struct ply_eval *p, int add4)
     if (add4)
         budget = (uint8_t)(budget + 4);
     if (!(budget & 0x80))
-        return ply_1799(p);
+        return ply_1799(eng, p);
     enum ply_decision d;
-    ply_decide(0x1824, p, &d);
+    ply_decide(eng, 0x1824, p, &d);
     return d;
 }
 
 /* The evaluation after the move at `entry` (2974), its results into p. */
-static void evaluate_move(uint16_t entry, struct ply_eval *p)
+static void evaluate_move(struct psion_engine *eng, uint16_t entry, struct ply_eval *p)
 {
     struct eval e;
-    evaluation(entry, &e);
+    evaluation(eng, entry, &e);
     p->entry = entry;
     p->score = e.score;
     p->before = e.before;
@@ -284,27 +284,27 @@ static void evaluate_move(uint16_t entry, struct ply_eval *p)
 /* The ply's routine `at` (the word at 5A92 + ply, or 3 more: the
  * evaluation done, in p) after the move at `entry`: its decision, and
  * the score as it leaves it in p. */
-static enum ply_decision ply_step(uint16_t at, uint16_t entry,
+static enum ply_decision ply_step(struct psion_engine *eng, uint16_t at, uint16_t entry,
                                   struct ply_eval *p)
 {
     switch (at) {
     case 0x1633: case 0x1821: case 0x186D: case 0x1895: case 0x18DA:
     case 0x18FC: case 0x1919: case 0x1934: case 0x175A: case 0x1778:
     case 0x1796:
-        evaluate_move(entry, p);
+        evaluate_move(eng, entry, p);
         at = (uint16_t)(at + 3);
         break;
     }
     switch (at) {
     case 0x175D:
-        return ply_budget(p, 1);
+        return ply_budget(eng, p, 1);
     case 0x177B:
-        return ply_budget(p, 0);
+        return ply_budget(eng, p, 0);
     case 0x1799:
-        return ply_1799(p);
+        return ply_1799(eng, p);
     }
     enum ply_decision d;
-    if (!ply_decide(at, p, &d))
+    if (!ply_decide(eng, at, p, &d))
         /* The routines of the iterations of the even steps (1706..1757,
          * 163A), which the UCI program's levels never use: they have a
          * move loop of their own, with Lang's frames on the machine
@@ -324,7 +324,7 @@ enum { TRY_RECAPTURE = 1, TRY_KILLER = 2, TRY_MOVES = 3 };
  * time has reached 11/8 of the normal time for the move, the root's score
  * is not at the window's lower bound (failing low) and is less than 12
  * below the score the iteration started from. */
-static int root_time_up(void)
+static int root_time_up(struct psion_engine *eng)
 {
     if (STATE->step & 0x80)
         return 0;
@@ -349,7 +349,7 @@ static int root_time_up(void)
  * difference: the directions, and the step before it), the moving piece
  * (the board at 5B00, at the from square) able to move along it, and for
  * a slider the squares between empty. */
-static int matters_under_threat(uint16_t move, uint16_t entry)
+static int matters_under_threat(struct psion_engine *eng, uint16_t move, uint16_t entry)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (to & 0x01)
@@ -403,7 +403,7 @@ static int matters_under_threat(uint16_t move, uint16_t entry)
  * *failed its entry). */
 enum iteration { ITERATION_DONE, ITERATION_FAILED_HIGH };
 
-static enum iteration iteration_search(uint16_t at, uint16_t *failed)
+static enum iteration iteration_search(struct psion_engine *eng, uint16_t at, uint16_t *failed)
 {
     enum ply_decision decision = PLY_DONE;
     struct ply_eval eval = { 0, 0, 0, 0, 0, 0 };
@@ -412,7 +412,7 @@ static enum iteration iteration_search(uint16_t at, uint16_t *failed)
     goto L_1267;
 L_1247:
     /* A repetition (41B5): the move unmade, scored as a draw (143B). */
-    tried = unmake_move();
+    tried = unmake_move(eng);
     ply = PLY2;
     goto L_143B;
 L_1255:
@@ -421,7 +421,7 @@ L_1255:
      * (704C + ply) is negative. */
     if (!(BOUND(PLY2 + 2) & 0x8000))
         goto L_1276;
-    tried = unmake_move();
+    tried = unmake_move(eng);
 L_1264:
     at = (uint16_t)(at - 4);
 L_1267: {
@@ -430,14 +430,14 @@ L_1267: {
     uint16_t move = entry_move(at);
     if (move == 0)
         goto L_1469;
-    made = make_move(at, move, &tried);
+    made = make_move(eng, at, move, &tried);
     if (made == 0)
         goto L_1264;
     if (made & 0x8000)
         goto L_1255;
 }
 L_1276:
-    if (psion_repeats())
+    if (psion_repeats(eng))
         goto L_1247;
     ply = PLY2;
     if (lo(ply) != 2)
@@ -445,18 +445,18 @@ L_1276:
     /* At the root: the move not marked; whether the time is up (the
      * calls of 0AFD there are a bare ret). */
     ENTRY(at)->flags = ENTRY(at)->flags & 0xFB;
-    if (!root_time_up())
+    if (!root_time_up(eng))
         goto L_12D6;
-    tried = unmake_move();
+    tried = unmake_move(eng);
     return ITERATION_DONE;              /* the time is up */
 L_12CC:
     /* A mate in fewer plies found already (12E3; ply the one below):
      * the move unmade, back up a ply. */
-    tried = unmake_move();
+    tried = unmake_move(eng);
     ply = with_lo(ply, (uint8_t)(lo(ply) - 4));
     goto L_14D2;
 L_12D6:
-    keep_lines(at);
+    keep_lines(eng, at);
     ply = 2;
 L_12D9:
     /* The ply's bounds: the one two plies up (704A + ply) as the next
@@ -493,7 +493,7 @@ L_12E3: {
         VARS->budget = (uint8_t)((uint8_t)(VARS->budget - (((flags & 0x8000) || (move & 1)) ? 2 : 1)));
     /* 131C: the new ply: its list below the parent's (7078 + ply: its
      * start, 14h below), empty. */
-    set_ply((uint8_t)next);
+    set_ply(eng, (uint8_t)next);
     uint16_t list = (uint16_t)(LIST_BASE(next) - 4);
     LIST_BASE(next + 2) = (uint16_t)(list - 0x14);
     set_entry_move(list - 4, 0);
@@ -516,11 +516,11 @@ L_1350: {
     /* The parent's move gives check: a reply (206B, from 5A6E) first;
      * none: the ply is done (mate). */
     ENTRY(at)->flags = TRY_MOVES;
-    uint16_t reply = check_reply(V_LAST_MOVE);
+    uint16_t reply = check_reply(eng, V_LAST_MOVE);
     if (!reply)
         goto L_1470;
     set_entry_move(at, reply);
-    made = make_move(at, reply, &tried);
+    made = make_move(eng, at, reply, &tried);
     goto L_13C5;
 }
 L_1368:
@@ -531,13 +531,13 @@ L_136C: {
      * unless it was the move tried before. */
     uint16_t sq = STATE->last.target & 0xEE;
     struct walk w = { 0 };
-    if (!attacked_square(sq, &w))
+    if (!attacked_square(eng, sq, &w))
         goto L_13EB;
     uint16_t move = (uint16_t)(w.slot << 8 | (uint8_t)(sq + 1));
     if (move == tried)
         goto L_13EB;
     set_entry_move(at, move);
-    made = make_move(at, move, &tried);
+    made = make_move(eng, at, move, &tried);
     if (made != 0)
         goto L_13C5;
 }
@@ -567,10 +567,10 @@ L_13AC: {
     uint16_t killer = KILLER(PLY2);
     if (killer == tried)
         goto L_13EB;
-    if (!move_possible(killer))
+    if (!move_possible(eng, killer))
         goto L_1399;
     set_entry_move(at, killer);
-    made = make_move(at, killer, &tried);
+    made = make_move(eng, at, killer, &tried);
     if (made == 0)
         goto L_138C;
 }
@@ -581,7 +581,7 @@ L_13C5:
         goto L_1511;
     {
         struct ply_eval p;
-        decision = ply_step(PLY_ROUTINE(PLY2), at, &p);
+        decision = ply_step(eng, PLY_ROUTINE(PLY2), at, &p);
     }
     if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
         goto L_mate;
@@ -591,7 +591,7 @@ L_13C5:
         goto L_14C7;
     goto L_1276;
 L_13E6:
-    tried = unmake_move();
+    tried = unmake_move(eng);
     goto L_138C;
 L_13EB: {
     /* The ply's moves: generated (30B4) but for the two tried before
@@ -605,11 +605,11 @@ L_13EB: {
         if (!(skip2 & 0x01))
             xchg(&skip1, &skip2);
     }
-    at = gen_moves_except(skip1, skip2);
+    at = gen_moves_except(eng, skip1, skip2);
     if (PLY2 > STATE->sorted_plies)
         goto L_14FE;
     uint16_t best, cut;
-    if (subsearch(at, &best, &cut) == SUB_CUTOFF) {
+    if (subsearch(eng, at, &best, &cut) == SUB_CUTOFF) {
         at = cut;
         goto L_14CA;
     }
@@ -651,8 +651,8 @@ L_1444:
     goto L_14A4;
 L_145C:
     /* Back at the root: the iteration is done. */
-    keep_line(at);
-    set_ply(2);
+    keep_line(eng, at);
+    set_ply(eng, 2);
     return ITERATION_DONE;
 L_1466:
     *failed = at;
@@ -666,10 +666,10 @@ L_1469:
 L_1470:
     /* The ply's moves are done: back up (from the root: the iteration
      * is done). */
-    set_ply((uint8_t)(PLY2 - 2));
+    set_ply(eng, (uint8_t)(PLY2 - 2));
     if (PLY2 == 0)
         goto L_145C;
-    at = pop_frame(0x1487);
+    at = pop_frame(eng, 0x1487);
     STATE->side = (uint8_t)(STATE->side ^ 0x80);
     if (STATE->time_up)
         goto L_1470;                    /* MOVE-NOW: all the way up */
@@ -689,31 +689,31 @@ L_14A4: {
     if (score <= BOUND(ply + 2))
         goto L_14EF;
     BOUND(ply + 2) = score;
-    store_line(ply, at);
+    store_line(eng, ply, at);
     if (lo(ply) != 2)
         goto L_14EF;
 }
 L_14BA:
     /* A new best root move: shown (0AEF), first in the list (11A6). */
-    show_search_line();
-    if (best_first(at))
+    show_search_line(eng);
+    if (best_first(eng, at))
         goto L_145C;
     ply = 2;
     goto L_14EF;
 L_14C7:
-    tried = unmake_move();
+    tried = unmake_move(eng);
 L_14CA:
     /* A cutoff: the move kept (15FF, the killer), back up a ply (from
      * the root: a fail high, 1466). */
     ply = PLY2;
 L_14CD:
-    store_move(ply, at);
+    store_move(eng, ply, at);
     ply = with_lo(ply, (uint8_t)(lo(ply) - 2));
 L_14D2:
     if (lo(ply) == 0)
         goto L_1466;
-    set_ply(lo(ply));
-    at = pop_frame(0x14E7);
+    set_ply(eng, lo(ply));
+    at = pop_frame(eng, 0x14E7);
     STATE->side = (uint8_t)(STATE->side ^ 0x80);
     ply = PLY2;
 L_14EF:
@@ -723,7 +723,7 @@ L_14EF:
         goto L_14FE;
     goto L_1264;
 L_14FB:
-    tried = unmake_move();
+    tried = unmake_move(eng);
 L_14FE: {
     /* Beyond the step's plies: the moves one by one, from the list down
      * (to a 0), made (1C5C), under threat only those that may matter. */
@@ -731,9 +731,9 @@ L_14FE: {
     uint16_t move = entry_move(at);
     if (move == 0)
         goto L_1469;
-    if ((STATE->last.flags & 0x04) && !matters_under_threat(move, at))
+    if ((STATE->last.flags & 0x04) && !matters_under_threat(eng, move, at))
         goto L_14FE;
-    made = make_move(at, move, &tried);
+    made = make_move(eng, at, move, &tried);
 }
 L_1511:
     /* The move made (0 illegal, negative a move back): the ply's routine
@@ -743,7 +743,7 @@ L_1511:
         goto L_14FE;
     if (made & 0x8000)
         goto L_1530;
-    decision = ply_step(PLY_ROUTINE(PLY2), at, &eval);
+    decision = ply_step(eng, PLY_ROUTINE(PLY2), at, &eval);
 L_1520:
     if (decision == PLY_MATE_ROOT || decision == PLY_MATE)
         goto L_mate;
@@ -760,7 +760,7 @@ L_1520:
 L_mate:
     /* A mate (1799, 173B): the move unmade; at the root a new best
      * move, else the ply is done (the list from the move before). */
-    tried = unmake_move();
+    tried = unmake_move(eng);
     if (decision == PLY_MATE_ROOT)
         goto L_14BA;
     at = (uint16_t)(at - 4);
@@ -771,9 +771,9 @@ L_1530:
      * even taken as even, 8000h) and the ply's routine at its entry + 3. */
     if (BOUND(PLY2 + 2) & 0x8000)
         goto L_14FB;
-    if (psion_repeats())
+    if (psion_repeats(eng))
         goto L_1247;
-    evaluate_move(at, &eval);
+    evaluate_move(eng, at, &eval);
     if (eval.score & 0x8000) {
         eval.score = 0x8000;
         eval.before = 0x8000;
@@ -781,7 +781,7 @@ L_1530:
     /* (Lang's DI, the routine's "score with the threats", is the table's
      * address here.) */
     eval.threats = (uint16_t)(ROUTINES_AT + PLY2);      /* Lang's DI */
-    decision = ply_step((uint16_t)(PLY_ROUTINE(PLY2) + 3), at, &eval);
+    decision = ply_step(eng, (uint16_t)(PLY_ROUTINE(PLY2) + 3), at, &eval);
     goto L_1520;
 }
 
@@ -793,16 +793,16 @@ L_1530:
  * the clock or the result says stop. Returns 1 (10DE: AX = 1, ZF clear)
  * with *entry the move's entry (SI), or 0 (ZF set): no legal move (0D8C),
  * or after an iteration of the even steps (10E7). */
-int search_driver(uint16_t *entry)
+int search_driver(struct psion_engine *eng, uint16_t *entry)
 {
     uint16_t si;                        /* Lang's SI: the list's top, then
                                            the move chosen */
     uint16_t root;                      /* the root's first move */
     uint16_t score;                     /* the root's score */
     nframes = 0;
-    setup_evaluation();
+    setup_evaluation(eng);
     if (!(STATE->own_search & 0x80)) {
-        si = gen_moves_except(0, 0);
+        si = gen_moves_except(eng, 0, 0);
         goto L_103B;
     }
     /* With the adapter's search (5A6B bit 7): the moves generated; when
@@ -810,20 +810,20 @@ int search_driver(uint16_t *entry)
      * (over the 200h bytes below the list's end) and its first move
      * evaluated. */
     VARS->shown_line[0] = 0;
-    if (!setup_board())
+    if (!setup_board(eng))
         psion_fault(0x100C, "the position cannot be set up");
-    si = gen_moves_except(0, 0);
+    si = gen_moves_except(eng, 0, 0);
     if (psion_kept[KEPT_MARK] == 0xFFFF)
         goto L_103B;
     {
         const uint16_t list = si;
         for (unsigned k = 0; k < 0x200; k += 2)
-            set_ml16((uint16_t)(list - 0x200 + k), psion_kept[k / 2]);
+            set_ml16(eng, (uint16_t)(list - 0x200 + k), psion_kept[k / 2]);
         uint16_t first = (uint16_t)(list - 4), tried;
         struct ply_eval e;
-        make_move(first, entry_move(first), &tried);
-        evaluate_move(first, &e);
-        unmake_move();
+        make_move(eng, first, entry_move(first), &tried);
+        evaluate_move(eng, first, &e);
+        unmake_move(eng);
         score = e.score;
         goto L_1041;
     }
@@ -831,7 +831,7 @@ L_103B: {
         /* 0D8C: 0D92 for the root */
         PLY_ROUTINE(2) = 0x1633;
         uint16_t best, cut;
-        if (subsearch(si, &best, &cut) == SUB_CUTOFF)
+        if (subsearch(eng, si, &best, &cut) == SUB_CUTOFF)
             psion_fault(0x103E, "a cutoff at the root");
         if (best == 0)
             return 0;                   /* no legal move */
@@ -843,12 +843,12 @@ L_1041:
     SCORE = score;
     STATE->last_score = (uint16_t)(score);
     STATE->time_up = 0;
-    set_search_time(0);
+    set_search_time(eng, 0);
     VARS->pondered = 0;
     LINE(2)[0] = 0;
     LINE(2)[1] = 0;
     {
-        int book = book_move(si);
+        int book = book_move(eng, si);
         root = (uint16_t)(si - 4);
         si = root;
         if (book)
@@ -860,25 +860,25 @@ L_1041:
         ROOTS(6 * k) = entry_move(root - 4 * k);
         ROOTS(6 * k + 1) = 0;
     }
-    psion_time_for_move(root);
+    psion_time_for_move(eng, root);
 L_107E:
     /* The next iteration: its step (0F46; none: the end), the per-ply
      * table (195B), the window (0FD8). */
-    if (!psion_next_iteration())
+    if (!psion_next_iteration(eng))
         goto L_10C7;
-    ply_schedule();
-    psion_iteration_window();
+    ply_schedule(eng);
+    psion_iteration_window(eng);
 L_1089:
     {
         uint16_t failed;
-        enum iteration res = iteration_search(root, &failed);
+        enum iteration res = iteration_search(eng, root, &failed);
         si = root;
         if (res == ITERATION_FAILED_HIGH) {
             /* A root move failed high (from 1466): it goes first, and
              * the iteration is searched again with the window from the
              * new score. (The call of 0AFD at 1163 is a bare ret.) */
-            best_first(failed);
-            set_window_high(0);
+            best_first(eng, failed);
+            set_window_high(eng, 0);
             SCORE = VARS->window_low;
             goto L_1089;
         }
@@ -900,7 +900,7 @@ L_1089:
         if (STATE->time_up)
             goto L_10C7;
         if (VARS->window_low == score) {
-            set_window_low(0);
+            set_window_low(eng, 0);
             SCORE = 0;
             goto L_1089;
         }
@@ -941,16 +941,16 @@ L_10EF:
     {
         uint16_t at = root;
         for (;;) {
-            psion_random_next();
+            psion_random_next(eng);
             uint16_t move = entry_move(at), tried;
             if (move == 0) {
                 at = (uint16_t)(at + 4);
                 break;
             }
             struct ply_eval e;
-            make_move(at, move, &tried);
-            evaluate_move(at, &e);
-            unmake_move();
+            make_move(eng, at, move, &tried);
+            evaluate_move(eng, at, &e);
+            unmake_move(eng);
             uint8_t bits = GAME->easy ? 3 : 1;
             if (!((uint16_t)(e.score + (GAME->easy ? 14 : 6)) & 0x8000))
                 goto L_1141;            /* the best (SI the root) */
@@ -959,7 +959,7 @@ L_10EF:
             at = (uint16_t)(at - 4);
         }
         /* 1134: the move chosen goes first. */
-        best_first(at);
+        best_first(eng, at);
         LINE(2)[1] = 0;
         VARS->shown_line[0] = 0;
         si = at;

@@ -809,6 +809,18 @@ check, and are not in the source.
        now that one object (26.6 KB) and the pointer; the makes are the
        same, `make validate` passes, and the speed is the same. Passing
        the pointer from the entry points is the start of step 3.
+    3. Begun (2026-12-20) in two halves, the mechanical one first: every
+       engine function that uses the engine's data, directly or through
+       a callee (316 of 351, found from the preprocessed code and the
+       calls), takes `struct psion_engine *eng` as its first argument,
+       and the public calls too; the adapter makes the engine
+       (`psion_engine_new()`, `psion_io_engine`). The macros of step 2
+       now go through `eng`, and the count of zero writes
+       (`psion_board_zeros`, in `support/` until then) is in the
+       structure too: the engine and `support/` have no writable
+       global left. The makes and the speed are the same, and
+       `make validate` passes. The second half, giving each function
+       only the parts it uses, is next.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

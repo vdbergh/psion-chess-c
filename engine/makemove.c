@@ -52,40 +52,40 @@ struct left {
  * Unmake takes the block off. The game loop leaves the moves of the game
  * made, and starts again with an empty stack (mov sp,947C): then the
  * blocks are dropped too (psion_stack_reset). */
-#define undo (psion_e->undo)
-#define nundo (psion_e->nundo)
-#define blocks (psion_e->blocks)
-#define nblocks (psion_e->nblocks)
+#define undo (eng->undo)
+#define nundo (eng->nundo)
+#define blocks (eng->blocks)
+#define nblocks (eng->nblocks)
 
-static void upush(uint16_t v)
+static void upush(struct psion_engine *eng, uint16_t v)
 {
     if (nundo >= UNDO_WORDS)
         psion_fault(0x1C5C, "undo stack full");
     undo[nundo++] = v;
 }
 
-static uint16_t upop(void)
+static uint16_t upop(struct psion_engine *eng)
 {
     if (nundo <= 0)
         psion_fault(0x1FB8, "undo stack empty");
     return undo[--nundo];
 }
 
-void psion_stack_reset(void)
+void psion_stack_reset(struct psion_engine *eng)
 {
     nundo = 0;
     nblocks = 0;
-    psion_search_reset();
+    psion_search_reset(eng);
 }
 
-static void begin_block(void)
+static void begin_block(struct psion_engine *eng)
 {
     if (nblocks >= UNDO_BLOCKS)
         psion_fault(0x1C5C, "too many undo blocks");
     blocks[nblocks++] = nundo;
 }
 
-static void end_block(void)
+static void end_block(struct psion_engine *eng)
 {
     if (nblocks <= 0)
         psion_fault(0x1FB8, "no undo block");
@@ -113,13 +113,13 @@ static uint16_t piece_info(uint16_t code, int k)
  * the address, restored, the pieces' lists and attacks with them, to the
  * saved balance (a non-zero word). BX is left as the last record left
  * it. */
-static void unmake_records(struct left *l)
+static void unmake_records(struct psion_engine *eng, struct left *l)
 {
     uint16_t bx;
     for (;;) {
-        int sq = (int16_t)upop();       /* the square */
-        uint16_t old = upop();          /* its old contents */
-        set_cell(sq, old);
+        int sq = (int16_t)upop(eng);       /* the square */
+        uint16_t old = upop(eng);          /* its old contents */
+        set_cell(eng, sq, old);
         struct pieces *p = SLOT_LIST(old);
         int n = SLOT_N(old);
         uint16_t list = PIECE_LIST(old);
@@ -133,13 +133,13 @@ static void unmake_records(struct left *l)
             p->gen[n] = piece_info(old, 1);
             uint8_t kind = (uint8_t)(piece_info(old, 2) >> 8);
             if (kind)
-                bx = psion_attacks_add((uint8_t)sq, kind);
+                bx = psion_attacks_add(eng, (uint8_t)sq, kind);
         } else {
             /* The piece that moved goes back, off the square it went to
              * (with what it became there). */
             uint8_t to = (uint8_t)was;
-            uint16_t became = cell_word(to);
-            set_cell(to, 0);
+            uint16_t became = cell_word(eng, to);
+            set_cell(eng, to, 0);
             if ((uint8_t)became != (uint8_t)old && (old & 0x04)) {
                 /* 201D: a promotion taken back: the new piece's attacks
                  * off, the pawn's handlers and kind again, and the end of
@@ -148,7 +148,7 @@ static void unmake_records(struct left *l)
                  * piece's slot, past the pawns. */
                 uint8_t kind = (uint8_t)(p->flags[n] >> 8);
                 if (kind)
-                    psion_attacks_remove(to, kind);
+                    psion_attacks_remove(eng, to, kind);
                 uint16_t pawn = piece_info(old, 2);
                 p->eval[n] = piece_info(old, 0);
                 p->gen[n] = piece_info(old, 1);
@@ -161,19 +161,19 @@ static void unmake_records(struct left *l)
                     while (m < 16 && p->flags[m] == pawn);
                     POSV->head[side] = (int16_t)m;
                 }
-                bx = psion_attacks_add((uint8_t)sq, (uint8_t)(pawn >> 8));
+                bx = psion_attacks_add(eng, (uint8_t)sq, (uint8_t)(pawn >> 8));
             } else {
                 uint8_t kind = (uint8_t)(p->flags[n] >> 8);
                 if (kind) {
-                    psion_attacks_remove(to, kind);
-                    bx = psion_attacks_add((uint8_t)sq, kind);
+                    psion_attacks_remove(eng, to, kind);
+                    bx = psion_attacks_add(eng, (uint8_t)sq, kind);
                 }
             }
         }
-        uint16_t w = upop();            /* 2011 */
+        uint16_t w = upop(eng);            /* 2011 */
         if (w != 0) {
             POSV->balance = w;           /* the balance */
-            end_block();
+            end_block(eng);
             l->bx = bx;
             return;
         }
@@ -188,13 +188,13 @@ static uint16_t not_legal(struct left *l, uint16_t bx)
     return 0;
 }
 
-static uint16_t play(uint16_t entry, uint16_t move, struct left *l);
+static uint16_t play(struct psion_engine *eng, uint16_t entry, uint16_t move, struct left *l);
 
 /* 1C22: in check (5A71): the move must move the king, take the checker
  * (5A70: its square, bit 0 for a double check), take it en passant, or
  * block its line to the king. Not in a double check (bit 6 of 5A71:
  * the moves that matter), the entry is marked (bit 5). */
-static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
+static uint16_t answer_check(struct psion_engine *eng, uint16_t entry, uint16_t move, struct left *l)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (!(STATE->last.flags & 0x40))
@@ -202,7 +202,7 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
     int from_sq = from & 0xEE;
     uint8_t piece = CELL(from_sq).piece;
     if ((piece & 0x3A) == 0)
-        return play(entry, move, l);            /* the king moves */
+        return play(eng, entry, move, l);            /* the king moves */
     uint8_t checker = STATE->last.target;
     if (checker & 0x01)
         return not_legal(l, (uint16_t)(BOARD_AT + from_sq));  /* a double check */
@@ -212,11 +212,11 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
     if ((uint8_t)to_sq != to) {
         /* a capture (or a special move) */
         if (checker == (uint8_t)to_sq)
-            return play(entry, move, l);        /* it takes the checker */
+            return play(eng, entry, move, l);        /* it takes the checker */
         if (CELL(to_sq).piece != 0)
             return not_legal(l, to_at);
         if (checker == (uint8_t)emove(&STATE->last))
-            return play(entry, move, l);        /* en passant of the checker */
+            return play(eng, entry, move, l);        /* en passant of the checker */
         return not_legal(l, to_at);
     }
     /* 1BEE: does the move block the checker's line to the king? (The
@@ -232,16 +232,16 @@ static uint16_t answer_check(uint16_t entry, uint16_t move, struct left *l)
         return not_legal(l, d);
     for (int sq = (int16_t)king + step;; sq += step) {
         if (sq == to_sq)
-            return play(entry, move, l);
+            return play(eng, entry, move, l);
         if (CELL(sq).piece != 0)
             return not_legal(l, to_at);
     }
 }
 
 /* 1E1B: illegal: take it back (0). */
-static uint16_t take_back(uint16_t entry, struct left *l)
+static uint16_t take_back(struct psion_engine *eng, uint16_t entry, struct left *l)
 {
-    unmake_records(l);
+    unmake_records(eng, l);
     return 0;
 }
 
@@ -253,15 +253,15 @@ static uint16_t take_back(uint16_t entry, struct left *l)
 static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
 
 /* The piece's value at a square: in its table's page, from its start. */
-static uint16_t value_at(uint16_t e, uint8_t sq)
+static uint16_t value_at(struct psion_engine *eng, uint16_t e, uint8_t sq)
 {
     uint16_t table = data16((uint16_t)(e + 6));
-    return eval16((uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
+    return eval16(eng, (uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
 }
 
 static uint16_t swap_bytes(uint16_t w) { return (uint16_t)(w << 8 | w >> 8); }
 
-static void add_balance(uint16_t v) { POSV->balance = (uint16_t)(POSV->balance + v); }
+static void add_balance(struct psion_engine *eng, uint16_t v) { POSV->balance = (uint16_t)(POSV->balance + v); }
 
 /* 1C63: make the move in DX (its entry at SI). For each square it
  * changes, the old contents and the address go on the undo stack, after
@@ -269,37 +269,37 @@ static void add_balance(uint16_t v) { POSV->balance = (uint16_t)(POSV->balance +
  * back the side's move two plies before) FF02h if the other side's move
  * in between can be taken back too; 0 (the move taken back) if it leaves
  * the king attacked. */
-static uint16_t play(uint16_t entry, uint16_t move, struct left *l)
+static uint16_t play(struct psion_engine *eng, uint16_t entry, uint16_t move, struct left *l)
 {
     /* move: DH from, DL to, bits 11h special */
     uint16_t piece_move = move & 0xEEEE;
     uint16_t left = 0;                  /* what stays on the from square */
-    begin_block();
-    upush(POSV->balance);
+    begin_block(eng);
+    upush(eng, POSV->balance);
     if (move & 0x11) {
         /* A capture (or a special move): the captured piece off its
          * square (en passant: beside the to square), off its list
          * (5ABA, no handlers), its value and its attacks. */
         ENTRY(entry)->flags |= 0x20;
         int sq = move & 0xEE;
-        uint16_t captured = cell_word(sq);
+        uint16_t captured = cell_word(eng, sq);
         if (captured == 0) {
             sq = (uint8_t)(((move >> 8) & 0xE0) + (move & 0x0E));
-            captured = cell_word(sq);
-            set_cell(sq, 0);
+            captured = cell_word(eng, sq);
+            set_cell(eng, sq, 0);
         }
-        upush(captured);
-        upush((uint16_t)sq);
+        upush(eng, captured);
+        upush(eng, (uint16_t)sq);
         struct pieces *p = SLOT_LIST(captured);
         int n = SLOT_N(captured);
         p->at[n] = CAPTURED;            /* off the board: the first guard */
         p->eval[n] = 0x2989;
         p->gen[n] = 0x30DA;
         uint16_t e = PIECE_ENTRY(captured);
-        add_balance((uint16_t)-value_at(e, (uint8_t)sq));
-        upush(0);
+        add_balance(eng, (uint16_t)-value_at(eng, e, (uint8_t)sq));
+        upush(eng, 0);
         if (entry_kind(e))
-            psion_attacks_remove((uint8_t)sq, entry_kind(e));
+            psion_attacks_remove(eng, (uint8_t)sq, entry_kind(e));
     }
     uint16_t e;
     uint8_t kind;
@@ -308,10 +308,10 @@ move_piece: {
         /* 1CCD: the piece from its square to the new one, its code
          * marked as moved (bit 2; bit 6 by parity). */
         uint8_t f = (uint8_t)(piece_move >> 8), t = (uint8_t)piece_move;
-        uint16_t piece = cell_word(f);
-        set_cell(f, left);
-        upush(piece);
-        upush(f);
+        uint16_t piece = cell_word(eng, f);
+        set_cell(eng, f, left);
+        upush(eng, piece);
+        upush(eng, f);
         struct pieces *p = SLOT_LIST(piece);
         int n = SLOT_N(piece);
         p->at[n] = (uint16_t)((p->at[n] & 0xFF00) | t);
@@ -319,17 +319,17 @@ move_piece: {
         if (psion_parity[c])
             c ^= 0x40;
         uint16_t code = (uint16_t)((piece & 0xFF00) | c);
-        set_cell(t, code);
+        set_cell(eng, t, code);
         e = PIECE_ENTRY(code);
-        uint16_t v_to = value_at(e, t);
+        uint16_t v_to = value_at(eng, e, t);
         if (v_to == 0) {
             /* 1D01: a promotion (no value for the pawn there): the
              * pawn's value and attacks off; the new piece's (by the
              * entry's bits 11h: a queen, a rook, a bishop, a knight)
              * code, handlers, value, and the end of the side's piece
              * list (5A48, 5A4A). */
-            add_balance((uint16_t)-value_at(e, f));
-            psion_attacks_remove(f, entry_kind(e));
+            add_balance(eng, (uint16_t)-value_at(eng, e, f));
+            psion_attacks_remove(eng, f, entry_kind(e));
             uint8_t promo = ENTRY(entry)->from & 0x11;
             uint16_t ne = (uint16_t)(e + 6 - 0x18);
             uint8_t newcode = 0x57;
@@ -341,7 +341,7 @@ move_piece: {
                     ne = (uint16_t)(ne - 0x10);
                     if (promo == 0x11) {
                         ne = (uint16_t)(ne + 0x18);
-                        psion_attacks_add((uint8_t)p->at[n], data8((uint16_t)(ne - 1)));
+                        psion_attacks_add(eng, (uint8_t)p->at[n], data8((uint16_t)(ne - 1)));
                         newcode = 0x64;
                     }
                 }
@@ -355,8 +355,8 @@ move_piece: {
             }
             if (n < POSV->head[side])
                 POSV->head[side] = (int16_t)n;
-            set_piece(sq, newcode);
-            add_balance(eval16((uint16_t)(data16(ne) + sq)));
+            set_piece(eng, sq, newcode);
+            add_balance(eng, eval16(eng, (uint16_t)(data16(ne) + sq)));
             p->flags[n] = data16((uint16_t)(ne - 2));
             p->gen[n] = data16((uint16_t)(ne - 4));
             p->eval[n] = data16((uint16_t)(ne - 6));
@@ -364,13 +364,13 @@ move_piece: {
         }
         /* 1D7A: an ordinary move: the balance by the piece's values, its
          * attacks moved. */
-        diff = (uint16_t)(v_to - value_at(e, f));
-        add_balance(diff);
+        diff = (uint16_t)(v_to - value_at(eng, e, f));
+        add_balance(eng, diff);
         kind = entry_kind(e);
         if (!kind)
             goto king_line;
-        psion_attacks_remove(f, kind);
-        psion_attacks_add(t, kind);
+        psion_attacks_remove(eng, f, kind);
+        psion_attacks_add(eng, t, kind);
     }
     switch (kind & 0x03) {
     case 1: {
@@ -410,7 +410,7 @@ king_line: {
             /* Another side's piece first, a slider of the line's kind. */
             if (!psion_parity[c] && ((side ^ c) & 0x80) &&
                 (c & 0x12 & data8((uint16_t)(line + 1))))
-                return take_back(entry, l);
+                return take_back(eng, entry, l);
         }
     }
 legal: {
@@ -425,7 +425,7 @@ legal: {
             uint16_t between = HIST(hist - 2);
             if (!(between & 0x1111)) {
                 STATE->side = (uint8_t)((uint8_t)~STATE->side);
-                int back_too = move_possible(swap_bytes(between));
+                int back_too = move_possible(eng, swap_bytes(between));
                 STATE->side = (uint8_t)((uint8_t)~STATE->side);
                 STATE->move_back = 0x02;
                 return back_too ? 0xFF02 : 0x0002;
@@ -445,12 +445,12 @@ king: {
         l->bx = to_at;
         struct walk w = { 0 };
         int other = black ? 0 : 1;
-        int attacked = attacked_by_list(other, POSV->head[other], (uint16_t)to_sq, &w);
+        int attacked = attacked_by_list(eng, other, POSV->head[other], (uint16_t)to_sq, &w);
         if (attacked)
-            return take_back(entry, l);
+            return take_back(eng, entry, l);
         uint16_t v = black ? STATE->king_black : STATE->king_white;
         if (!(move & 0x0100)) {
-            add_balance((uint16_t)-v);
+            add_balance(eng, (uint16_t)-v);
             goto legal;
         }
         /* (Lang's square for 1B4B, the one the king passes, in BX; the
@@ -458,25 +458,25 @@ king: {
         uint8_t c = 0x80 & CELL(to_sq).piece;
         l->bx = (uint16_t)((move & 0x08) ? to_at - 2 : to_at + 2);
         w = (struct walk){ 0 };
-        attacked = attacked_by_side((uint16_t)((move & 0x08) ? to_sq - 2 : to_sq + 2), c != 0, &w);
+        attacked = attacked_by_side(eng, (uint16_t)((move & 0x08) ? to_sq - 2 : to_sq + 2), c != 0, &w);
         if (attacked)
-            return take_back(entry, l);
+            return take_back(eng, entry, l);
         piece_move = (uint16_t)(move + ((move & 0x08) ? 0x04FE : 0xF702));
         left = 0;
-        upush(0);
+        upush(eng, 0);
         goto move_piece;
     }
 }
 
 /* 1C5C */
-static uint16_t make_any(uint16_t entry, uint16_t move, struct left *l)
+static uint16_t make_any(struct psion_engine *eng, uint16_t entry, uint16_t move, struct left *l)
 {
     if (STATE->last.flags & 0x80)
-        return answer_check(entry, move, l);  /* in check */
-    return play(entry, move, l);
+        return answer_check(eng, entry, move, l);  /* in check */
+    return play(eng, entry, move, l);
 }
 
-uint16_t make_move(uint16_t entry, uint16_t move, uint16_t *bx)
+uint16_t make_move(struct psion_engine *eng, uint16_t entry, uint16_t move, uint16_t *bx)
 {
 #ifdef PSION_TRACE
     /* The host's hook at each make (the adapter's stop, the record of
@@ -484,16 +484,16 @@ uint16_t make_move(uint16_t entry, uint16_t move, uint16_t *bx)
     psion_trace_make(move);
 #endif
     struct left l = { 0 };
-    uint16_t bp = make_any(entry, move, &l);
+    uint16_t bp = make_any(eng, entry, move, &l);
     *bx = l.bx;
     return bp;
 }
 
 /* 1FB8 */
-uint16_t unmake_move(void)
+uint16_t unmake_move(struct psion_engine *eng)
 {
     struct left l = { 0 };
-    unmake_records(&l);
+    unmake_records(eng, &l);
     return l.bx;
 }
 

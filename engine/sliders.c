@@ -63,7 +63,7 @@ static void count(struct scan *s)
     s->bp = (uint16_t)(s->black ? s->bp - 1 : s->bp + 1);
 }
 
-static void add_attack(struct scan *s, int xray)
+static void add_attack(struct psion_engine *eng, struct scan *s, int xray)
 {
     struct ray *r = &RAYS(s->black, s->sq);
     if (xray)
@@ -74,7 +74,7 @@ static void add_attack(struct scan *s, int xray)
 
 /* The square after bx in direction d that is not empty; counts the empty
  * ones if `counting`. Returns its contents (AL). */
-static uint8_t next_piece(struct scan *s, int d, int counting)
+static uint8_t next_piece(struct psion_engine *eng, struct scan *s, int d, int counting)
 {
     uint8_t al;
     for (;;) {
@@ -88,7 +88,7 @@ static uint8_t next_piece(struct scan *s, int d, int counting)
 }
 
 /* One half-line from the piece's square, in direction d. */
-static void half_line(struct scan *s, int d)
+static void half_line(struct psion_engine *eng, struct scan *s, int d)
 {
     uint8_t al, ah;
     s->ax = 0;
@@ -96,11 +96,11 @@ static void half_line(struct scan *s, int d)
     al = CELL(s->sq).piece;
     if (al == 0) {
         count(s);
-        al = next_piece(s, d, 1);
+        al = next_piece(eng, s, d, 1);
     }
     if (EVEN(al))
         return;                         /* the border */
-    add_attack(s, 0);
+    add_attack(eng, s, 0);
     if (own(s, al))
         goto xray;
 
@@ -112,15 +112,15 @@ static void half_line(struct scan *s, int d)
         /* X-ray through it (2EA2). */
         al = 0;
         count(s);
-        al = next_piece(s, d, 1);
+        al = next_piece(eng, s, d, 1);
         s->ax = (uint16_t)(ah << 8 | al);
         if (EVEN(al))
             return;
         if (own(s, al)) {
-            add_attack(s, 1);
+            add_attack(eng, s, 1);
             goto xray;
         }
-        add_attack(s, 1);
+        add_attack(eng, s, 1);
         if (al & s->dl)
             goto xray_on;
         if (!(al & 1))
@@ -128,13 +128,13 @@ static void half_line(struct scan *s, int d)
         goto item;
     }
     /* What is behind it (2E80). */
-    al = next_piece(s, d, 0);
+    al = next_piece(eng, s, d, 0);
     s->ax = (uint16_t)(ah << 8 | al);
     if (EVEN(al) || own(s, al))
         return;
     if (ah == s->king) {
         /* The first piece is the king: a skewer. */
-        add_attack(s, 0);
+        add_attack(eng, s, 0);
         goto bonus;
     }
     /* ror al,1 twice: bits 0 and 1 of the piece behind. */
@@ -160,17 +160,17 @@ xray:
 xray_on:
         s->ax = 0;
         count(s);
-        al = next_piece(s, d, 1);
+        al = next_piece(eng, s, d, 1);
         s->ax = al;
         if (EVEN(al))
             return;
-        add_attack(s, 1);
+        add_attack(eng, s, 1);
     }
 }
 
 /* The common part: the lines in turn, as the step in CX, the types to
  * x-ray through in DL and the attack weight in DH say. */
-static void scan(struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
+static void scan(struct psion_engine *eng, struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
                  int save_bp, uint16_t handler)
 {
     struct scan s;
@@ -194,8 +194,8 @@ static void scan(struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
     s.di = SQUARE_OF(black, n);
 
     for (;;) {
-        half_line(&s, (int16_t)s.cx);
-        half_line(&s, -(int16_t)s.cx);
+        half_line(eng, &s, (int16_t)s.cx);
+        half_line(eng, &s, -(int16_t)s.cx);
         uint8_t cl = (uint8_t)(s.cx - 4);
         s.cx = (uint16_t)((s.cx & 0xFF00) | cl);
         if (EVEN(cl))
@@ -220,17 +220,17 @@ static void scan(struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
     e->score = s.bp;
 }
 
-void scan_slider(struct eval *e, int n, int black, enum slider kind)
+void scan_slider(struct psion_engine *eng, struct eval *e, int n, int black, enum slider kind)
 {
     switch (kind) {
     case BISHOP:
-        scan(e, n, black, 0x0110, 0x22, 0, black ? 0x2F6F : 0x2E2E);
+        scan(eng, e, n, black, 0x0110, 0x22, 0, black ? 0x2F6F : 0x2E2E);
         break;
     case QUEEN:
-        scan(e, n, black, 0x0402, 0x02, 1, black ? 0x2F77 : 0x2E36);
+        scan(eng, e, n, black, 0x0402, 0x02, 1, black ? 0x2F77 : 0x2E36);
         break;
     case ROOK:
-        scan(e, n, black, 0x1002, 0x02, 1, black ? 0x2F7C : 0x2E3B);
+        scan(eng, e, n, black, 0x1002, 0x02, 1, black ? 0x2F7C : 0x2E3B);
         break;
     }
 }

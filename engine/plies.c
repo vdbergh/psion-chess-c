@@ -37,11 +37,11 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-static uint8_t move_flags(const struct ply_eval *p) { return ENTRY(p->entry)->flags; }
+static uint8_t move_flags(struct psion_engine *eng, const struct ply_eval *p) { return ENTRY(p->entry)->flags; }
 
-static void mark(const struct ply_eval *p)
+static void mark(struct psion_engine *eng, const struct ply_eval *p)
 {
-    ENTRY(p->entry)->flags = (uint8_t)(move_flags(p) | 0x04);
+    ENTRY(p->entry)->flags = (uint8_t)(move_flags(eng, p) | 0x04);
 }
 
 /* ja: a above b, unsigned */
@@ -50,98 +50,98 @@ static int above(uint16_t a, uint16_t b) { return a > b; }
 /* 1926, 194E: within the margin of the ply's own bound, with the score or
  * the score before the threats (of); then done unless the move has any of
  * the flags in mask. */
-static enum ply_decision within_bound(const struct ply_eval *p, uint16_t margin,
+static enum ply_decision within_bound(struct psion_engine *eng, const struct ply_eval *p, uint16_t margin,
                                       uint16_t of, uint8_t mask)
 {
     if (above((uint16_t)(margin + of), BOUND(p->bound_p2)))
         return PLY_DEEPER;
-    return (move_flags(p) & mask) ? PLY_DEEPER : PLY_DONE;
+    return (move_flags(eng, p) & mask) ? PLY_DEEPER : PLY_DONE;
 }
 
 /* 1937: a margin of 96: with the score for a capture (bit 6), else with
  * the score before the threats. */
-static enum ply_decision margin_96(struct ply_eval *p)
+static enum ply_decision margin_96(struct psion_engine *eng, struct ply_eval *p)
 {
-    if (move_flags(p) & 0x40)
-        return within_bound(p, 0x60, p->score, 0xB8);
-    return within_bound(p, 0x60, p->before, 0xB8);
+    if (move_flags(eng, p) & 0x40)
+        return within_bound(eng, p, 0x60, p->score, 0xB8);
+    return within_bound(eng, p, 0x60, p->before, 0xB8);
 }
 
 /* 191C: a margin of 44. */
-static enum ply_decision margin_44(struct ply_eval *p)
+static enum ply_decision margin_44(struct psion_engine *eng, struct ply_eval *p)
 {
-    if (move_flags(p) & 0x40)
-        return within_bound(p, 0x2C, p->score, 0xA8);
-    return within_bound(p, 0x2C, p->before, 0xB8);
+    if (move_flags(eng, p) & 0x40)
+        return within_bound(eng, p, 0x2C, p->score, 0xA8);
+    return within_bound(eng, p, 0x2C, p->before, 0xB8);
 }
 
 /* 18FF: a margin of 23 (for a capture), else of 64. */
-static enum ply_decision margin_23(struct ply_eval *p)
+static enum ply_decision margin_23(struct psion_engine *eng, struct ply_eval *p)
 {
-    if (move_flags(p) & 0x40)
-        return within_bound(p, 0x17, p->score, 0xA8);
-    return within_bound(p, 0x40, p->score, 0xA8);
+    if (move_flags(eng, p) & 0x40)
+        return within_bound(eng, p, 0x17, p->score, 0xA8);
+    return within_bound(eng, p, 0x40, p->score, 0xA8);
 }
 
 /* 18C8 (with_bit3), 18CC: by the threats (5A71): a threat of bit 3, or of
  * 20h with the move having it too, goes deeper, marked; else a cutoff. */
-static enum ply_decision by_threats(struct ply_eval *p, uint8_t threat, int with_bit3)
+static enum ply_decision by_threats(struct psion_engine *eng, struct ply_eval *p, uint8_t threat, int with_bit3)
 {
     if (with_bit3 && (threat & 0x08)) {
-        mark(p);
+        mark(eng, p);
         return PLY_DEEPER;
     }
     uint8_t t = threat & 0x60;
-    if (t == 0x20 && (move_flags(p) & t)) {
-        mark(p);
+    if (t == 0x20 && (move_flags(eng, p) & t)) {
+        mark(eng, p);
         return PLY_DEEPER;
     }
     return PLY_CUTOFF;
 }
 
 /* 18DD: a margin of 8 against the bound below, and 20 more. */
-static enum ply_decision margin_8(struct ply_eval *p)
+static enum ply_decision margin_8(struct psion_engine *eng, struct ply_eval *p)
 {
     if (above((uint16_t)(8 - p->score), p->bound))
-        return margin_96(p);
+        return margin_96(eng, p);
     uint8_t threat = STATE->last.flags;
     if ((threat & 0xB8) == 0)
         return PLY_CUTOFF;
     if (threat & 0x80)
-        return margin_96(p);
+        return margin_96(eng, p);
     if ((uint16_t)(8 - p->score - p->bound + 0x14) & 0x8000)
-        mark(p);
+        mark(eng, p);
     return PLY_DEEPER;
 }
 
 /* 1898: a margin of 5 (3 without threats of A8h) against the bound below,
  * then of 60 for a check by both (C0h); then (18B9) a margin of 10 less
  * the score before the threats marks the move; then 18FF. */
-static enum ply_decision margin_5(struct ply_eval *p)
+static enum ply_decision margin_5(struct psion_engine *eng, struct ply_eval *p)
 {
     uint8_t threat = STATE->last.flags;
     uint16_t m = (threat & 0xA8) ? 5 : 3;
     if (!above((uint16_t)(m - p->score), p->bound)) {
         if (!(threat & 0x80))
-            return by_threats(p, threat, 1);
+            return by_threats(eng, p, threat, 1);
         if ((threat & 0xC0) == 0xC0 && !above((uint16_t)(0x3C - p->score), p->bound))
-            return by_threats(p, threat, 1);
+            return by_threats(eng, p, threat, 1);
     }
     if (!above((uint16_t)(0x0A - p->before), p->bound))
-        mark(p);
-    return margin_23(p);
+        mark(eng, p);
+    return margin_23(eng, p);
 }
 
 /* 17F6: after the search of a move (here from 186D, with value 0Ch):
  * marked and deeper within the bound below; else by the move's flags and
  * the ply's own bound. */
-static enum ply_decision after_move(struct ply_eval *p, uint16_t value)
+static enum ply_decision after_move(struct psion_engine *eng, struct ply_eval *p, uint16_t value)
 {
     if (!above((uint16_t)(value - p->before), p->bound)) {
-        mark(p);
+        mark(eng, p);
         return PLY_DEEPER;
     }
-    uint8_t flags = move_flags(p);
+    uint8_t flags = move_flags(eng, p);
     if (flags & 0x80)
         return PLY_DEEPER;
     uint16_t best = above(p->before, p->threats) ? p->before : p->threats;
@@ -155,28 +155,28 @@ static enum ply_decision after_move(struct ply_eval *p, uint16_t value)
 
 /* 1870: the quiescence with the extensions: beyond the bound below,
  * 17F6; else by the threats. */
-static enum ply_decision quiescence_checks(struct ply_eval *p)
+static enum ply_decision quiescence_checks(struct psion_engine *eng, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
     if (above(p->score, p->bound))
-        return after_move(p, 0x0C);
+        return after_move(eng, p, 0x0C);
     uint8_t threat = STATE->last.flags;
     if ((threat & 0x88) == 0)
-        return by_threats(p, threat, 0);
-    if (!(threat & 0x40) || (move_flags(p) & 0x40)) {
-        mark(p);
+        return by_threats(eng, p, threat, 0);
+    if (!(threat & 0x40) || (move_flags(eng, p) & 0x40)) {
+        mark(eng, p);
         return PLY_DEEPER;
     }
-    return by_threats(p, threat, 1);
+    return by_threats(eng, p, threat, 1);
 }
 
 /* 1824: the quiescence of captures. */
-static enum ply_decision quiescence(struct ply_eval *p)
+static enum ply_decision quiescence(struct psion_engine *eng, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
     if (above(p->score, p->bound)) {
         /* 184D: a score beyond the bound below. */
-        uint8_t flags = move_flags(p);
+        uint8_t flags = move_flags(eng, p);
         if (flags & 0x80)
             return PLY_DEEPER;
         p->score = (uint16_t)-p->score;
@@ -195,13 +195,13 @@ static enum ply_decision quiescence(struct ply_eval *p)
         return PLY_CUTOFF;
     if (threat & 0x80) {
         if (threat & 0x40)
-            mark(p);
+            mark(eng, p);
         return PLY_DEEPER;
     }
     if (threat == 0x40)
         return PLY_CUTOFF;
     if (threat > 0x40 || threat == 0x10)
-        mark(p);
+        mark(eng, p);
     return PLY_DEEPER;
 }
 
@@ -213,17 +213,17 @@ static enum ply_decision deeper(struct ply_eval *p)
 
 /* The routine at its entry + 3 (the evaluation done): its decision on
  * p (the score as it leaves it), or 0 if `at` is not one of these. */
-int ply_decide(uint16_t at, struct ply_eval *p, enum ply_decision *d)
+int ply_decide(struct psion_engine *eng, uint16_t at, struct ply_eval *p, enum ply_decision *d)
 {
     switch (at) {
     case 0x1636: *d = deeper(p); return 1;
-    case 0x1824: *d = quiescence(p); return 1;
-    case 0x1870: *d = quiescence_checks(p); return 1;
-    case 0x1898: *d = margin_5(p); return 1;
-    case 0x18DD: *d = margin_8(p); return 1;
-    case 0x18FF: *d = margin_23(p); return 1;
-    case 0x191C: *d = margin_44(p); return 1;
-    case 0x1937: *d = margin_96(p); return 1;
+    case 0x1824: *d = quiescence(eng, p); return 1;
+    case 0x1870: *d = quiescence_checks(eng, p); return 1;
+    case 0x1898: *d = margin_5(eng, p); return 1;
+    case 0x18DD: *d = margin_8(eng, p); return 1;
+    case 0x18FF: *d = margin_23(eng, p); return 1;
+    case 0x191C: *d = margin_44(eng, p); return 1;
+    case 0x1937: *d = margin_96(eng, p); return 1;
     }
     return 0;
 }

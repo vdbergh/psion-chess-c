@@ -2,6 +2,7 @@
 
 #include "../engine/psion_engine.h"
 #include "nodes.h"
+#include "psion_io.h"
 
 /*
  * Node counter.
@@ -209,7 +210,7 @@ namespace psion {
         on_time_target, on_time_limit, on_search_time};
 
     void Nodes_Start() {
-        psion_set_analysis(&analysis);
+        psion_set_analysis(psion_io_engine, &analysis);
     }
 
     bool Nodes_TakePv(MemoryPv &pv) {
@@ -274,11 +275,11 @@ namespace psion {
     }
 
     unsigned long long Nodes_Count() {
-        return psion_board_zero_writes() / 2;
+        return psion_board_zero_writes(psion_io_engine) / 2;
     }
 
     unsigned long long Nodes_Writes() {
-        return psion_board_zero_writes();
+        return psion_board_zero_writes(psion_io_engine);
     }
 
 } // namespace psion

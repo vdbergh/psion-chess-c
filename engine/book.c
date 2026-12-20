@@ -62,7 +62,7 @@ static uint8_t origin(uint8_t square, const uint16_t *line, int at)
  * else 2 if for each move of the game the piece on its to-square came
  * from the same square through the game and through the book (AL FFh);
  * else 0. */
-static int same_path(void)
+static int same_path(struct psion_engine *eng)
 {
     int at = GAME->history_end;
     for (;;) {
@@ -85,7 +85,7 @@ static int same_path(void)
 /* 4313..4370: the candidate at `entry`: its move put last in the list of
  * legal moves (if there), and the choice. `played`: AL as Lang's code
  * leaves it (0 or FFh, from same_path()). */
-static void candidate(uint16_t entry, uint8_t played)
+static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
 {
     uint16_t book = data16(entry);
     uint8_t flags = played;
@@ -97,7 +97,7 @@ static void candidate(uint16_t entry, uint8_t played)
         list = (uint16_t)(list - 4);
         uint16_t m = entry_move(list) & 0xEEEE;
         if (!m) {
-            psion_random_next();
+            psion_random_next(eng);
             return;
         }
         if (m == move)
@@ -108,17 +108,17 @@ static void candidate(uint16_t entry, uint8_t played)
     uint16_t w0 = entry_move(list), w1 = entry_info(list);
     uint16_t to = list, from = (uint16_t)(list + 4);
     for (;;) {
-        uint16_t w = ml16(from);
+        uint16_t w = ml16(eng, from);
         from = (uint16_t)(from + 2);
         if (!w)
             break;
-        set_ml16(to, w);
-        set_ml16((uint16_t)(to + 2), ml16(from));
+        set_ml16(eng, to, w);
+        set_ml16(eng, (uint16_t)(to + 2), ml16(eng, from));
         to = (uint16_t)(to + 4);
         from = (uint16_t)(from + 2);
     }
-    set_ml16(to, w0);
-    set_ml16((uint16_t)(to + 2), w1);
+    set_ml16(eng, to, w0);
+    set_ml16(eng, (uint16_t)(to + 2), w1);
     BOOK_VARS->choice = 4;
     /* At random (714E), by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);
@@ -127,10 +127,10 @@ static void candidate(uint16_t entry, uint8_t played)
     d &= (uint8_t)VARS->random;
     if (d && !(d & 4) && (d & 3))
         BOOK_VARS->choice = 0xFF;
-    psion_random_next();
+    psion_random_next(eng);
 }
 
-int book_move(uint16_t list_end)
+int book_move(struct psion_engine *eng, uint16_t list_end)
 {
     BOOK_VARS->choice = 0;
     if (GAME->ply > 0x18 || GAME->start_ply != 0)
@@ -182,9 +182,9 @@ entry:
             /* 42CD: a candidate. */
             if (m & 0x0001)
                 goto next;
-            int same = same_path();
+            int same = same_path(eng);
             if (same)
-                candidate(at, same == 1 ? 0x00 : 0xFF);
+                candidate(eng, at, same == 1 ? 0x00 : 0xFF);
             goto next;
         }
         if (m & 0x0100)
