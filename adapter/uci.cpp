@@ -251,10 +251,6 @@ namespace psion {
     static bool illegal_position_seen = false; // "ILLEGAL POSITION"
 
     static bool two_player_mode() { return psion_game_two_player_on() != 0; }
-    static bool in_setup_mode() {
-        return status_message == MSG_SETUP_WHITE ||
-               status_message == MSG_SETUP_BLACK;
-    }
     static void set_level(unsigned char level) { psion_game_set_level(level); }
 
     static bool game_over_shown() {
@@ -1039,57 +1035,11 @@ namespace psion {
         return (7 - rank) * 8 + file;
     }
 
-    // Psion's set-up mode: F3, then the keys from SetupKeys() (the cursor
-    // keys only move the cursor, which the port keeps itself), then F3
-    // again to leave it. Returns false if Psion refuses the position.
-    static bool set_up(const StartPosition &target) {
-        say("Setting up the position\n");
-        illegal_position_seen = false;
-        psion_game_setup_mode();
-        if (!in_setup_mode()) {
-            say("Not in set-up mode\n");
-            return false;
-        }
-        bool colour_white = status_message == MSG_SETUP_WHITE;
-        std::string keys = SetupKeys(target, colour_white);
-        // The cursor starts on a2 (White) or a7 (see SetupKeys()).
-        int file = 0, rank = colour_white ? 1 : 6;
-        for (size_t i = 0; i < keys.size(); i++) {
-            char k = keys[i];
-            switch (k) {
-            case 'U': rank = std::min(rank + 1, 7); break;
-            case 'D': rank = std::max(rank - 1, 0); break;
-            case 'L': file = std::max(file - 1, 0); break;
-            case 'R': file = std::min(file + 1, 7); break;
-            case 'c': psion_game_setup_colour(); break;
-            case 'e': psion_game_setup_clear(); break;
-            default:
-                psion_game_setup_put(cursor_square(file, rank),
-                                     (uint8_t)toupper((unsigned char)k));
-                break;
-            }
-        }
-        psion_game_setup_mode();
-        if (illegal_position_seen || in_setup_mode()) {
-            return false;
-        }
-        game_state.start = target;
-        game_state.moves.clear();
-        return true;
-    }
-
     static void setup_failed() {
         say("Set-up failed\n");
         uci_send("info string Cannot set up the position\n");
         uci.unsupported = true;
         psion_game_new(); // leaves set-up mode: a new game
-        game_state.start = StandardStart();
-        game_state.moves.clear();
-    }
-
-    // A new game: '$'.
-    static void new_game() {
-        psion_game_new();
         game_state.start = StandardStart();
         game_state.moves.clear();
     }
@@ -1129,45 +1079,90 @@ namespace psion {
         uci.unsupported = true;
     }
 
+    // The set-up of a position as SetupKeys() types it (chess.cpp): from
+    // a new game, the squares whose piece is the start position's keep it
+    // (and a king or rook its castling rights), unless the castling is
+    // "-" (an empty board first) or a rook has lost its right.
+    static void setup_squares(const StartPosition &start,
+                              struct psion_setup &s) {
+        static const char *initial = "RNBQKBNR"
+                                     "PPPPPPPP"
+                                     "........"
+                                     "........"
+                                     "........"
+                                     "........"
+                                     "pppppppp"
+                                     "rnbqkbnr"; // a1..h1, ..., a8..h8
+        for (int f = 0; f < 8; f++) {
+            for (int r = 0; r < 8; r++) {
+                int k = cursor_square(f, r);
+                char c = start.board[f][r];
+                s.piece[k] = c == '.' ? 0 : c;
+                s.keep[k] = start.castling != "-" &&
+                            c == initial[r * 8 + f];
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            int r = i < 2 ? 0 : 7, f = i % 2 == 0 ? 7 : 0;
+            if (start.castling.find("KQkq"[i]) == std::string::npos) {
+                s.keep[cursor_square(f, r)] = 0;
+            }
+        }
+        s.white = start.white;
+    }
+
     // Sets Psion's game to the position the GUI asked for, from scratch
-    // (phase 10 of docs/porting/plan.md): a new game, the set-up of a FEN,
-    // 2-player mode, and the moves, entered as psion-uci enters them.
-    // Psion's takeback replays the game from the start too, so the pieces
+    // (phase 10 of docs/porting/plan.md), before each search and for each
+    // new position: psion_game_set_position() starts a new game, sets up
+    // a FEN, switches two-player mode on and plays the moves. Psion's
+    // takeback plays the game again from its start too, so the pieces
     // have the slots they had when psion-uci took moves back to get there.
     static void set_position() {
         if (!uci.has_target || uci.unsupported) {
             return;
         }
-        new_game();
-        if (!uci.target_start.standard) {
-            if (!two_player_check()) {
-                cannot_set_up("Psion does not switch to 2-player mode");
-                return;
-            }
-            if (!set_up(uci.target_start)) {
-                setup_failed();
-                return;
-            }
+        game_state.start = StandardStart();
+        game_state.moves.clear();
+        struct psion_setup setup;
+        bool fen = !uci.target_start.standard;
+        if (fen) {
+            setup_squares(uci.target_start, setup);
         }
-        if (!two_player_check()) {
-            cannot_set_up("Psion does not switch to 2-player mode");
-            return;
-        }
+        std::vector<struct psion_move> moves;
         for (size_t i = 0; i < uci.target.size(); i++) {
             const std::string &m = uci.target[i];
+            struct psion_move pm;
+            pm.from = (uint8_t)cursor_square(m[0] - 'a', m[1] - '1');
+            pm.to = (uint8_t)cursor_square(m[2] - 'a', m[3] - '1');
+            pm.promotion = m.size() == 5
+                               ? (uint8_t)toupper((unsigned char)m[4])
+                               : 0;
+            moves.push_back(pm);
+        }
+        if (fen) {
+            // The moves are recorded as they are played (ev_move).
+            game_state.start = uci.target_start;
+        }
+        int played = psion_game_set_position(fen ? &setup : 0, moves.data(),
+                                             (int)moves.size());
+        if (played < 0) {
+            game_state.start = StandardStart();
+            game_state.moves.clear();
+            setup_failed();
+            return;
+        }
+        if ((size_t)played < moves.size()) {
+            const std::string &m = uci.target[played];
             if (game_over_shown()) {
                 uci_send("info string Psion does not accept %s: game over "
                          "(Psion shows %s)\n",
                          m.c_str(), game_over_result().c_str());
-                uci.unsupported = true;
-                return;
-            }
-            if (!send_move(m)) {
+            } else {
                 uci_send("info string Psion does not accept %s\n",
                          m.c_str());
-                uci.unsupported = true;
-                return;
             }
+            uci.unsupported = true;
+            return;
         }
         // A check of the board: Psion's against the game's.
         Board psion_board, game_board;

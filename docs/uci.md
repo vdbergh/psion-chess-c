@@ -40,7 +40,7 @@ time. The port keeps the keys but replaces the rest:
   key (its input loop, set-up mode, the end of a game, the promotion
   prompt), the loop returns to the adapter, and so it does at the call
   of the search (`244A`) and at its return (`244D`).
-- **The keys** are the ones psion-uci presses, given as calls at the
+- **The keys** that remain are the ones psion-uci presses, given as calls at the
   places where Psion waits for them (`psion_game_...()` in
   `engine/psion_engine.h`): `$`, `2`, `C`, `E`, `L`, `T`, F3, and in
   set-up mode `E`, `C`, `0` and the piece letters. A key goes through
@@ -48,27 +48,34 @@ time. The port keeps the keys but replaces the rest:
   cursor keys only move the cursor, which Psion's code keeps in the byte
   `0352` (0 = a8 .. 63 = h1): `psion_game_enter()` and
   `psion_game_setup_put()` take the square.
-- **A move** is entered as psion-uci does:
-  1. F3 F3 (set-up mode in and out), which puts the cursor back and
-     goes through the game loop again;
-  2. Enter on the from-square;
-  3. Enter on the to-square;
-  4. at the promotion prompt, the piece letter.
-- **A position from a FEN**: set-up mode (F3), then the keys of
-  `SetupKeys()` from `chess.cpp` (`E`, `C`, `0` and the piece letters,
-  the cursor kept by the adapter), then F3 again. So the piece indices
-  are the same as in psion-uci (see "Piece indices after a FEN" in
-  psion-uci's `search-internals.md`).
 - **The game** is set from scratch for each new position and before
-  each search (`set_position()`, since phase 10 of the
-  [plan](porting/plan.md)): a new game (`$`), the set-up of a FEN,
-  2-player mode, and the moves. psion-uci instead brings Psion's game
-  to the GUI's by takebacks, new games and moves; since Psion's
-  takeback plays the game again from its start (`278D`), the pieces
-  have the same slots either way, and the searches the same makes.
+  each search (since phase 10 of the [plan](porting/plan.md)), by
+  `psion_game_set_position()` (`engine/game.c`), without keys: what a
+  new game (`$`), two-player mode (`2`), set-up mode and the moves typed
+  do in Lang's code, without the cursor and the screen.
+  - A FEN is put on the game's board as set-up mode puts it: from a new
+    game, the squares that keep the start position's piece keep its
+    code, and so a king or rook its castling rights; the others get a
+    piece's code as its letter gives it (`2621`). The adapter chooses
+    the squares as `SetupKeys()` in `chess.cpp` types them for
+    psion-uci (`setup_squares()`). Then `267A`, F3's end of set-up mode,
+    builds the pieces' lists from the board, so the piece indices are
+    those of psion-uci (see "Piece indices after a FEN" in psion-uci's
+    `search-internals.md`).
+  - Each move is looked up in the user's list as Enter on its squares
+    finds it (`0599`; a promotion's piece as the prompt takes it,
+    `075C`) and played as a move typed (`2606`).
+
+  psion-uci instead brings Psion's game to the GUI's by takebacks, new
+  games and moves, each with F3 F3 first. Since Psion's takeback plays
+  the game again from its start (`278D`), the pieces have the same
+  slots either way, and the searches the same makes (`make validate`).
   The adapter follows the game through the engine's recording of each
   move (`0C26`), not through the board, and after setting up a
-  position checks Psion's search board against the game.
+  position checks Psion's search board against the game. The other
+  keys (`C`, `E`, `L`, MOVE-NOW) still go through the game loop, and
+  so do the moves of the interactive mode (F3 F3, Enter, Enter, as
+  psion-uci).
 - **The screen** is not drawn. Psion's messages come from its message
   stub (`35C0`, message number in AL): YOUR MOVE, THINKING, CHECKMATE,
   STALEMATE, DRAW, SET-UP POSITION WHITE/BLACK, PROMOTE TO, ILLEGAL
@@ -150,9 +157,10 @@ Differences from psion-uci that a GUI can see:
   a position. With `Keep State` the port adds the time the adapter
   waited to it, so its book choices are random too, though not the
   same as psion-uci's. With `Keep State`, the random number also
-  counts the keys of the set-up, which are not psion-uci's since the
-  game is set from scratch; so are the writes of 0000 behind the node
-  count, which can then differ from psion-uci's by one.
+  counts the passes of the input loop, which are not psion-uci's since
+  the game is set from scratch without keys; so are the writes of 0000
+  behind the node count, which can then differ from psion-uci's by
+  one.
 
 ## A bug in Psion 2.13: a captured king
 

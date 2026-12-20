@@ -697,6 +697,18 @@ check, and are not in the source.
        choice changed, and some node counts by one (the writes of
        0000 between the searches), so `tests/equiv.expected` was
        written again. A game of 300 plies is set up in about 4 ms.
+
+       Then the engine (2026-12-20): `psion_game_set_position(setup,
+       moves, n)` in `engine/game.c` does it without keys: a new game,
+       two-player mode, a FEN put on the game's board as set-up mode
+       would (the squares that keep the start position's piece keep
+       their castling rights) and ended as F3 does (`267A`), and each
+       move looked up in the user's list and played as typed (`2606`),
+       without psion-uci's F3 F3 before it. `make validate` passes and
+       `make equiv` has the same makes (with `Keep State` the random
+       number again sees other passes of the input loop, so
+       `tests/equiv.expected` was written again). A game of 300 plies
+       now takes about 2 ms. Step 1 is done.
     2. **The search as a function.** `psion_search(limits, callbacks)`
        returns the move and does not play it. MOVE-NOW becomes a stop
        flag; the `info` lines and the polls are callbacks.

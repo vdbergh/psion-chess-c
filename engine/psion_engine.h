@@ -51,6 +51,26 @@ int psion_game_setup_mode(void);
 int psion_game_setup_clear(void);
 int psion_game_setup_colour(void);
 int psion_game_setup_put(int square, uint8_t piece);
+/* A game set from scratch, as the keys of psion-uci would set it (a new
+ * game, two-player mode, set-up mode, the moves typed), without them:
+ * from the start position, or with `setup` the position set up from a
+ * new game. A square (0 = a8, 7 = h8, ..., 63 = h1) that keeps the start
+ * position's piece keeps its castling rights; the others get the piece
+ * of `piece` (a FEN letter, 0 for none) as set-up mode puts it. Then the
+ * moves, as typed. Returns the moves played (fewer if one is not legal
+ * or the game is over), or -1 if Psion does not take the position. In
+ * two-player mode after it, at PSION_GAME_INPUT or PSION_GAME_OVER. */
+struct psion_setup {
+    char piece[64];
+    uint8_t keep[64];
+    int white;                      /* White to move */
+};
+struct psion_move {
+    uint8_t from, to;               /* 0 = a8, ..., 63 = h1 */
+    uint8_t promotion;              /* 'Q', 'R', 'B', 'N', or 0 */
+};
+int psion_game_set_position(const struct psion_setup *setup,
+                            const struct psion_move *moves, int n);
 /* From PSION_GAME_SEARCH: the search (0FFD), to PSION_GAME_SEARCHED;
  * then Psion plays its move. */
 int psion_game_search(void);

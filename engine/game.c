@@ -864,6 +864,112 @@ int psion_game_setup_put(int square, uint8_t piece)
     return key(piece);
 }
 
+/* The entry of a move in the user's list, as Enter on its squares finds
+ * it (0599) and the promotion prompt (075C): the move from `from` to `to`
+ * (squares of the word board); for a promotion the piece's key letter
+ * (0 or 'Q' for a queen). 0 if there is none. */
+static uint16_t user_entry(uint8_t from, uint8_t to, uint8_t piece)
+{
+    uint16_t move = (uint16_t)((from << 8 | to) & 0xEEEE);
+    uint16_t first = 0;
+    int promotion = 0;
+    for (uint16_t at = USER_LIST_TOP;;) {
+        at = (uint16_t)(at - 4);
+        uint16_t m = (uint16_t)(0xEEEE & entry_move(at));
+        if (!m)
+            break;
+        if (m == move) {
+            if (first) {
+                promotion = 1;
+                break;
+            }
+            first = at;
+        }
+    }
+    if (!promotion)
+        return first;
+    /* The letters at 0360 (a queen's is not among them: the bits after
+     * the table's end are the queen's). */
+    uint16_t at = 0x035F;
+    uint8_t letter;
+    do {
+        at++;
+        letter = RB(at);
+    } while (letter && piece != letter);
+    uint8_t bits = RB(at + 4);
+    uint16_t entry = first;
+    uint16_t m = entry_move(entry);
+    m = (uint16_t)((m & 0x00FF) | (((m >> 8) & 0xEE) | bits) << 8);
+    while (m != entry_move(entry)) {
+        entry = (uint16_t)(entry - 4);
+        if (!entry_move(entry))
+            return 0;
+    }
+    return entry;
+}
+
+int psion_game_set_position(const struct psion_setup *setup,
+                            const struct psion_move *moves, int n)
+{
+    if (state == PSION_GAME_SEARCH || state == PSION_GAME_SEARCHED)
+        psion_fault(0x23D1, "a new game during a search");
+    /* '$' (0861, 08DC): a new game. */
+    key_at_once(RB(0x403C));
+    state = loop(E_NEW);
+    /* '2' (2706): two-player mode. */
+    GAME->two_player = 0x80;
+    state = loop(E_25D4);
+    if (setup) {
+        /* F3 (270E), the pieces as set-up mode puts them (2621: the
+         * letter's code with the colour being set up, its parity bit),
+         * the colour to move, F3 again (267A). */
+        setup_mode();
+        for (int k = 0; k < 0x40; k++) {
+            if (setup->keep[k])
+                continue;
+            uint8_t piece = 0;
+            char c = setup->piece[k];
+            if (c) {
+                uint8_t key = (uint8_t)(c & ~0x20);   /* upper case */
+                uint8_t colour = (c & 0x20) ? 0x80 : 0;
+                uint16_t at = 0x06DE;
+                for (;; at++) {
+                    uint8_t letter = RB(at);
+                    if (!letter)
+                        return -1;
+                    if (key == letter)
+                        break;
+                }
+                piece = (uint8_t)(colour + RB(at + 7));
+                if (psion_parity[piece])
+                    piece |= 0x40;
+            }
+            GAME_BOARD(k) = piece;
+        }
+        /* Changed (265E) if a key was typed for a square. */
+        COUNTS->changed = 0;
+        for (int k = 0; k < 0x40; k++)
+            if (!setup->keep[k])
+                COUNTS->changed = 3;
+        COUNTS->style = setup->white ? 0 : 0xFF;
+        state = loop(setup_done());
+        if (state == PSION_GAME_SETUP)
+            return -1;                  /* ILLEGAL POSITION (26E0) */
+    }
+    for (int i = 0; i < n; i++) {
+        if (state != PSION_GAME_INPUT)
+            return i;
+        uint16_t entry = user_entry(index_square(moves[i].from),
+                                    index_square(moves[i].to),
+                                    moves[i].promotion);
+        if (!entry)
+            return i;
+        typed = entry;
+        state = loop(E_2606);
+    }
+    return n;
+}
+
 int psion_game_search(void)
 {
     if (state != PSION_GAME_SEARCH)
