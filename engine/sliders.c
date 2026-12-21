@@ -100,7 +100,7 @@ static void bonus(struct psion_position *pos, struct scan *s)
 static void add_pin(struct scan *s, uint8_t pinned)
 {
     if (s->e->nitems >= EVAL_ITEMS)
-        psion_fault(0x2EC7, "evaluation: too many pins");
+        psion_fault("evaluation: too many pins");
     s->e->items[s->e->nitems++] = (uint16_t)(pinned << 8 | (uint8_t)s->cx);
 }
 

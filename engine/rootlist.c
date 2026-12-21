@@ -28,7 +28,7 @@ static int keep_line_at(struct psion_searcher *sr, uint16_t entry)
     if (d > 0xA4)
         return 0;                       /* beyond the table */
     if (d & 3)
-        psion_fault(entry, "not a root move's entry");
+        psion_fault("not a root move's entry");
     int row = d / 4;
     uint16_t w = LINE(sr, 4)[0];
     if (w == 0)

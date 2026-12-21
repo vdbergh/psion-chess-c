@@ -55,7 +55,6 @@ void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
     SCRATCH(sr)->mine[0] = SCRATCH(sr)->mine[1] = 0;
     SCRATCH(sr)->theirs[0] = SCRATCH(sr)->theirs[1] = 0;
     SCRATCH(sr)->threat_sq = 1;
-    SCRATCH(sr)->unused_0707 = 0;
     SCRATCH(sr)->mark = ENTRY(sr, entry)->to & 0xEE;
     SCRATCH(sr)->marks = 0;
     /* The pieces: white's from its head, then black's. */
@@ -70,23 +69,23 @@ void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
         }
         uint16_t handler = PIECES(sr, black)->eval[n];
         switch (handler) {
-        case 0x2989:
+        case EVAL_NOTHING:
             break;
-        case 0x298C:
+        case EVAL_WHITE_KING:
             black = 1;
             n = POSV(sr)->head[1] - 1;
             break;
-        case 0x2E2E: scan_slider(PSION_POS(sr), e, n, 0, BISHOP); break;
-        case 0x2E36: scan_slider(PSION_POS(sr), e, n, 0, QUEEN); break;
-        case 0x2E3B: scan_slider(PSION_POS(sr), e, n, 0, ROOK); break;
-        case 0x2F6F: scan_slider(PSION_POS(sr), e, n, 1, BISHOP); break;
-        case 0x2F77: scan_slider(PSION_POS(sr), e, n, 1, QUEEN); break;
-        case 0x2F7C: scan_slider(PSION_POS(sr), e, n, 1, ROOK); break;
-        case 0x2A3B:
+        case EVAL_WHITE_BISHOP: scan_slider(PSION_POS(sr), e, n, 0, BISHOP); break;
+        case EVAL_WHITE_QUEEN: scan_slider(PSION_POS(sr), e, n, 0, QUEEN); break;
+        case EVAL_WHITE_ROOK: scan_slider(PSION_POS(sr), e, n, 0, ROOK); break;
+        case EVAL_BLACK_BISHOP: scan_slider(PSION_POS(sr), e, n, 1, BISHOP); break;
+        case EVAL_BLACK_QUEEN: scan_slider(PSION_POS(sr), e, n, 1, QUEEN); break;
+        case EVAL_BLACK_ROOK: scan_slider(PSION_POS(sr), e, n, 1, ROOK); break;
+        case EVAL_BLACK_KING:
             eval_finish(sr, e);
             return;
         default:
-            psion_fault(handler, "evaluation: unknown handler");
+            psion_fault("evaluation: unknown handler");
             return;
         }
     }

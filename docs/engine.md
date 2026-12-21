@@ -31,7 +31,7 @@ which his code uses to tell piece codes apart, and the node count).
 | The evaluation | `evaluate.c`, `sliders.c`, `evalend.c` |
 | The set-up before a search | `setup.c`, `tables.c`, `kings.c`, `pawns.c`, `board.c` |
 | The opening book | `book.c` |
-| The data | `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `views.c`, `data.c` |
+| The data | `names.h`, `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `views.c`, `data.c` |
 
 The routines the files call of each other are declared by subsystem:
 
@@ -104,10 +104,8 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
   0 are the node count, as psion-uci counts nodes.
 - **The piece lists** (`PIECES(side)`): 16 slots a side, the king's the
   last. A slot holds its evaluation handler, its move generator's
-  handler (both Lang's code addresses, used as the names of the cases),
-  its square (`SQUARE_OF()`: Lang's board address less `5B00`, so that
-  the low byte and the differences are his; `CAPTURED` for a captured
-  piece) and its flags (the high byte the kind of attack, the low byte
+  handler (`enum eval_handler` and `enum gen_handler` in `names.h`), its
+  square (`SQUARE_OF()`; `CAPTURED` for a captured piece) and its flags (the high byte the kind of attack, the low byte
   the value). `POSV(eng)->first` and `POSV(eng)->head` are each side's first slot
   in use and first slot after the pawns, by number.
 - **The attack counts** (`ATTACKS(side, sq)`): per side and square, two
@@ -127,9 +125,9 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
   to-square and the flags (check, a move back, searched deeper, the
   ply's phase). Read and written with `entry_move()`, `entry_info()`,
   `ENTRY()`.
-- **The move lists:** the search's lists grow down from `9074`, a ply's
+- **The move lists:** the search's lists grow down from their top, a ply's
   below its parent's; `LIST_BASE(p2)` is each ply's start. An entry is
-  reached by its handle, Lang's address: the lists keep his layout,
+  reached by its handle, a 16-bit number: the lists keep Lang's layout,
   because his code relies on it (a ply's list starts where its parent's
   ends, and the search writes just above that start), and so does their
   capacity (bug 3 in [bugs.md](bugs.md)). The user's list has a
@@ -155,10 +153,11 @@ the ply, the history's end).
 ### The evaluation's tables
 
 Built before each search (`setup.c`): 0x88 tables by square of each
-kind of piece and of the kings (`6100..66FF`), and bytes by rank, file
-and file masks (`6800..6DFF`). They are reached by Lang's addresses
-(`eval8()`, `eval16()`): his data (the kinds' rows at `073E`) holds
-their addresses as their names.
+kind of piece and of the kings (`KNIGHTS` to `KINGS`; the value of a
+side's piece on a square is at `AT(KNIGHTS, WHITE, SQ('f', 3))`), and
+tables by an attack count or by a byte of file bits (`LEAST_VALUE` to
+`FILES_AWAY`). They are reached by these handles (`eval8()`,
+`eval16()`), because Lang's data holds them; `names.h` names them.
 
 ### Byte order
 
@@ -206,48 +205,33 @@ for the engine, `sr` for the search, `pos` for the position. The
 accessors (`POSV(pos)`, `STATE(sr)`, `CELL(pos, sq)`,
 `psion_o_lists(sr)` and the others) take the part as their first
 argument, any of the three that holds the member (`PSION_POS()`,
-`PSION_SEARCH()`, by `_Generic`), and so does `psion_place()`, which
-reaches only the regions of the part it is given: a constant address
-beyond them does not compile. The engine is built with
+`PSION_SEARCH()`, by `_Generic`). The engine is built with
 `-Werror=incompatible-pointer-types`, so that a function cannot pass
 its part where a larger one is wanted.
 
-Lang's state (`STATE`, 5A62..5A85) and game variables (`GAME`,
-7256..7269) mixed the position's fields (`struct pos_state`) and the
-game loop's with the search's: the position's are in that part, the
-loop's are gone, and the two structures keep their places as `unused_`
-fields, so that Lang's addresses of the others (the move made last at
-5A6E) hold.
-
 **Psion's variables** (members of the same names without `psion_`):
 
-| Object | Size | Lang's addresses | What it holds |
-|---|---|---|---|
-| `psion_posv` (`POSV`) | 32 | 5A42..5A61 | the position's variables |
-| `psion_state` (`STATE`) | 36 | 5A62..5A85 | the search's state |
-| `psion_routines` | 40 | 5A92..5AB9 | the per-ply routines |
-| `psion_o_board` | 1,606 | 5ABA..60FF | the board, the attack counts |
-| `psion_o_tables` | 3,328 | 6100..6DFF | the evaluation's tables |
-| `psion_pieces` (`PIECES`) | 256 | 6700..67FF | the piece lists |
-| `psion_roots` (`ROOTS`) | 508 | 6E00..6FFB | the root moves' table |
-| `psion_search` (`SEARCH`) | 356 | 6FFE..7161 | the search's variables |
-| `psion_bounds` (`BOUND`) | 44 | 704A..7075 | the bounds of the plies 3 and on |
-| `psion_o_start_position` | 64 | 7216..7255 | the game's start position |
-| `psion_game` (`GAME`) | 20 | 7256..7269 | the game's variables |
-| `psion_history` (`HIST`) | 2,190 | 7272..7AFF | the history |
-| `psion_o_lists` | 5,496 | 7B00..9077 | the search's move lists |
-| `psion_user_lists` | 3,894 | 9100..A035 | the user's move list |
-| `psion_book_path` | 64 | 8878..88B7 | the book's path |
-| `psion_book` | 4 | 2640..2643 | the book's choice, the list's end |
-| `psion_o_game_board` | 66 | 5A00..5A41 | the game's board |
-| `psion_sorted` | 44 | 03DC..0407 | the sub-search's sorted list |
-| `psion_scratch` | 14 | 06FC..0709 | the generator's and the evaluation's scratch |
-
-**Lang's addresses** still pick the object for the code that computes
-them (`psion_place()`, `ENTRY()`), by comparing with each region's
-range: chosen by the compiler for a constant address. The 64 KB table
-that mapped every address to its region (`psion_region_of`,
-`psion_region_delta`) is gone since phase 11.
+| Object | What it holds |
+|---|---|
+| `psion_posv` (`POSV`) | the position's variables |
+| `psion_state` (`STATE`) | the search's state |
+| `psion_routines` | the per-ply routines |
+| `psion_o_board` | the board, the attack counts |
+| `psion_o_tables` | the evaluation's tables |
+| `psion_pieces` (`PIECES`) | the piece lists |
+| `psion_roots` (`ROOTS`) | the root moves' table |
+| `psion_search` (`SEARCH`) | the search's variables |
+| `psion_bounds` (`BOUND`) | the bounds of the plies 3 and on |
+| `psion_o_start_position` | the game's start position |
+| `psion_game` (`GAME`) | the game's variables |
+| `psion_history` (`HIST`) | the history |
+| `psion_o_lists` | the search's move lists |
+| `psion_user_lists` | the user's move list |
+| `psion_book_path` | the book's path |
+| `psion_book` | the book's choice, the list's end |
+| `psion_o_game_board` | the game's board |
+| `psion_sorted` | the sub-search's sorted list |
+| `psion_scratch` | the generator's and the evaluation's scratch |
 
 **Once static to a file** (now members too, with macros of the old
 names in their files):
@@ -262,7 +246,7 @@ names in their files):
 **Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
 data) and small tables in `attacks.c`, `movegen.c` and `setup.c`.
 
-In all about 30 KB written at run time (95 KB until the map of addresses went in phase 11).
+In all about 30 KB written at run time.
 
 ## The game
 
@@ -416,15 +400,22 @@ pawn structure (by the pawns' masks), the exchanges on attacked pieces
 and the score for the side to move with the largest threats. The
 results go to the ply's routine (`struct eval`).
 
-## Lang's addresses left
+## The numbers of Lang's data
 
-On purpose, where they are the data's own numbering:
+His data (`data.c`) refers to his tables, his piece handlers and his
+per-ply routines by their addresses. `names.h` gives these numbers
+names; the code uses only the names. Besides them, some 16-bit numbers
+keep the values of his addresses:
 
-- the move entries' handles and `LIST_BASE`, and the user's list's
-  handles (his addresses + `2400h`);
-- the evaluation's tables (his data names them by address);
-- the values of BX after make and unmake (compared with moves);
-- the addresses of his constant data (`data8()`, `V_LEVEL_TIMES`).
+- the handles of the moves' entries (`LIST_BASE`, `SEARCH_LIST_TOP`,
+  `USER_LIST_TOP`, `LAST_MOVE`);
+- what make and unmake leave behind for the search, which compares it
+  with moves (`struct left` in `makemove.c`);
+- the walk of the attack test, which can go past a piece list
+  (`SLOT_AT()`, `at_word()`).
+
+Where everything is in his program is in
+[porting/addresses.md](porting/addresses.md).
 
 ## Lang's bugs
 

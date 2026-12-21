@@ -33,8 +33,6 @@
 #include "game.h"
 #include "vars_engine.h"
 
-#define BOOK 0x095C
-
 /* The square followed back through the moves before index `at` of
  * a line of moves (the history, or the book's path: a word each, to-square low, from-square high) to the start mark FFFFh:
  * a move from the square gives its to-square. */
@@ -182,7 +180,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
         return 0;
     BOOK_VARS(eng)->list_end = list_end;
     BOOK_PATH(eng, 0) = 0xFFFF;
-    struct book_walk w = { .at = BOOK, .depth = 0 };
+    struct book_walk w = { .at = DATA_BOOK, .depth = 0 };
     do {
         /* Down from the entry while its moves were played. */
         uint16_t m = data16(w.at);
@@ -191,7 +189,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
             if (!was_played(eng, m & 0xEEEE))
                 break;
             if (w.depth >= (int)(sizeof w.up / sizeof w.up[0]))
-                psion_fault(0x42CA, "book too deep");
+                psion_fault("book too deep");
             w.up[w.depth++] = w.at;
             w.at = (uint16_t)(w.at + 2);
             m = data16(w.at);

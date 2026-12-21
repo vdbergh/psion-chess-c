@@ -67,7 +67,7 @@ static void call_on_list(struct psion_searcher *sr, struct gen *g, uint16_t ret)
 /* An en-passant capture by the pawn at bx. */
 static void en_passant(struct psion_searcher *sr, struct gen *g, int s)
 {
-    uint16_t to = (uint8_t)(ENTRY(sr, V_LAST_MOVE)->to + g->side);
+    uint16_t to = (uint8_t)(ENTRY(sr, LAST_MOVE)->to + g->side);
     uint16_t move = (uint16_t)((((uint8_t)s) << 8 | to) + 1);
     if (wanted(PSION_POS(sr), g, move))
         add(sr, g, 0, move);
@@ -133,7 +133,7 @@ static void leaper(struct psion_searcher *sr, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(sr, black, n);
     uint8_t fsq = (uint8_t)s;
-    uint16_t dirs = 0x071D;
+    uint16_t dirs = DATA_KNIGHT_STEPS - 1;
     s -= 0x42;
     uint8_t dh = CELL(sr, s).piece;
     for (;;) {
@@ -282,7 +282,7 @@ static uint16_t king(struct psion_searcher *sr, struct gen *g, int black, int n)
 
     /* The king's steps: from the square 22h before it, the steps (ending in
      * 0). A target the opponent attacks is left out. */
-    uint16_t dirs = 0x0725;
+    uint16_t dirs = DATA_KING_STEPS - 1;
     s -= 0x22;
     cx = 0;
     for (;;) {
@@ -338,8 +338,8 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
 
     /* En passant, if the last move was a double step and exactly one of bits
      * 6 and 7 of its target is set: the pawns to each side of its target. */
-    if (ENTRY(sr, V_LAST_MOVE)->from & 1) {
-        uint8_t last = ENTRY(sr, V_LAST_MOVE)->to;
+    if (ENTRY(sr, LAST_MOVE)->from & 1) {
+        uint8_t last = ENTRY(sr, LAST_MOVE)->to;
         if (!EVEN(last & 0xC0)) {
             int s = (uint8_t)(0x02 + last);
             static const uint16_t ret[2] = { 0x3110, 0x312A };
@@ -371,31 +371,31 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
         }
         uint16_t handler = PIECES(sr, black)->gen[n];
         switch (handler) {
-        case 0x30DA:            /* an empty slot (a captured piece) */
+        case GEN_NOTHING:            /* an empty slot (a captured piece) */
             continue;
-        case 0x3146:
-            slider(sr, &g, black, n, 0x0719, 0x1E);
+        case GEN_QUEEN:
+            slider(sr, &g, black, n, DATA_QUEEN_STEPS, 0x1E);
             continue;
-        case 0x314B:
-            slider(sr, &g, black, n, 0x071B, 0x20);
+        case GEN_ROOK:
+            slider(sr, &g, black, n, DATA_ROOK_STEPS, 0x20);
             continue;
-        case 0x3153:
-            slider(sr, &g, black, n, 0x0717, 0x1E);
+        case GEN_BISHOP:
+            slider(sr, &g, black, n, DATA_BISHOP_STEPS, 0x1E);
             continue;
-        case 0x31C8:
+        case GEN_KNIGHT:
             leaper(sr, &g, black, n);
             continue;
-        case 0x3213:
+        case GEN_PAWN:
             pawn(sr, &g, black, n);
             continue;
-        case 0x3320:
-        case 0x3325:
-            if ((handler == 0x3320) != black)
-                psion_fault(handler, "move generator: the other side's king");
+        case GEN_BLACK_KING:
+        case GEN_WHITE_KING:
+            if ((handler == GEN_BLACK_KING) != black)
+                psion_fault("move generator: the other side's king");
             cx = king(sr, &g, black, n);
             break;
         default:
-            psion_fault(handler, "move generator: unknown handler");
+            psion_fault("move generator: unknown handler");
             continue;
         }
         break;

@@ -30,7 +30,7 @@ Lang's code: 0D8C..0E83, 0FFD..1165, 1244..15CD, 1731..17BB.
 |---|---|---|
 | `subsearch` | 0D92 | 0DAA the next move, made; 0DA7 illegal; 0DA2 done with it; 0D99 the caller's cutoff; 0DE7 the worse ones down; 0E07 the end of the move list; 0E80 none went deeper; 0E17 the sorted list's moves in place of their scores and entries, each marked 1 in the move list; 0E25 the move list's top ten places freed; 0E4B; 0E64 the end of the list |
 | `root_scores` | 0D8C |  |
-| `ply_1799` | 1799 (175A, 1778, 1796) | 1754; 173B no reply |
+| `judge_by_bound` | 1799 (175A, 1778, 1796) | 1754; 173B no reply |
 | `ply_budget` | 175D, 177B |  |
 | `evaluate_move` | 2974 |  |
 | `root_time_up` | 127F..12C5 |  |
@@ -251,7 +251,7 @@ Lang's code: 361C..3678, 377D..398E.
 | `piece_values` | 3621 |  |
 | `piece_values_plain` | 361C |  |
 | `setup_piece_table` | 3958 |  |
-| `piece_table_castling` | 3942 |  |
+| `bishop_table` | 3942 |  |
 | `setup_piece_tables` | 390A, 3911 |  |
 | `pawn_bonus` | 384B, 385A |  |
 | `setup_opening_tables` | 377D | 37D5 the pieces on their squares |

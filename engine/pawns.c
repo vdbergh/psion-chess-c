@@ -61,10 +61,10 @@ void setup_pawn_pairs(struct psion_position *pos, uint16_t list, uint8_t king)
             return;
     }
 
-    add8(pos, (uint16_t)(0x6300 + (uint8_t)pair), 0x0A);
-    add8(pos, (uint16_t)(0x6310 + (uint8_t)pair), (uint8_t)-0x0A);
-    add8(pos, (uint16_t)(0x6300 + (pair >> 8)), 0x0A);
-    add8(pos, (uint16_t)(0x6310 + (pair >> 8)), (uint8_t)-0x0A);
+    add8(pos, AT(BISHOPS, WHITE, (uint8_t)pair), 0x0A);
+    add8(pos, AT(BISHOPS, BLACK, (uint8_t)pair), (uint8_t)-0x0A);
+    add8(pos, AT(BISHOPS, WHITE, (pair >> 8)), 0x0A);
+    add8(pos, AT(BISHOPS, BLACK, (pair >> 8)), (uint8_t)-0x0A);
 }
 
 /* The pawn on the square sq: 1 more (less for black) around it in its side's
@@ -72,8 +72,8 @@ void setup_pawn_pairs(struct psion_position *pos, uint16_t list, uint8_t king)
  * are empty or hold pawns. */
 void setup_pawn_neighbours(struct psion_position *pos, int sq, int black)
 {
-    uint16_t own = black ? 0x65F0 : 0x6620;
-    uint16_t side = black ? 0x6210 : 0x6200;
+    uint16_t own = black ? AT(KINGS, BLACK, -0x20) : AT(KINGS, WHITE, 0x20);
+    uint16_t side = AT(PAWNS, black, 0);
     uint8_t v = black ? 0xFF : 0x01;
     add8(pos, (uint16_t)(own + sq), v);
     if (!piece(CELL(pos, sq - 2).piece)) {
@@ -163,26 +163,26 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
         /* The pawn's square, and the squares behind it. */
         at = sq;
         if (!(CELL(sr, sq).piece & 0x80)) {
-            add8(PSION_POS(sr), (uint16_t)(0x6200 + sq), (uint8_t)-v);
+            add8(PSION_POS(sr), AT(PAWNS, WHITE, sq), (uint8_t)-v);
             if (!(kinds & 0x40))
                 front -= 0x20;
             for (;;) {
                 at += 0x20;
                 if (!on_rows(at))
                     break;
-                add8(PSION_POS(sr), (uint16_t)(0x6400 + at), 3);
-                add8(PSION_POS(sr), (uint16_t)(0x6410 + at), (uint8_t)-2);
+                add8(PSION_POS(sr), AT(ROOKS, WHITE, at), 3);
+                add8(PSION_POS(sr), AT(ROOKS, BLACK, at), (uint8_t)-2);
             }
         } else {
-            add8(PSION_POS(sr), (uint16_t)(0x6210 + sq), v);
+            add8(PSION_POS(sr), AT(PAWNS, BLACK, sq), v);
             if (!(kinds & 0x40))
                 front += 0x20;
             for (;;) {
                 at -= 0x20;
                 if (!on_rows(at))
                     break;
-                add8(PSION_POS(sr), (uint16_t)(0x6410 + at), (uint8_t)-3);
-                add8(PSION_POS(sr), (uint16_t)(0x6400 + at), 2);
+                add8(PSION_POS(sr), AT(ROOKS, BLACK, at), (uint8_t)-3);
+                add8(PSION_POS(sr), AT(ROOKS, WHITE, at), 2);
             }
         }
     }
@@ -190,43 +190,43 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
     if (!(CELL(sr, sq).piece & 0x80)) {
         if (CELL(sr, sq + 0x40).piece != 0xFF) {
             if (CELL(sr, sq + 2).piece != 0xFF) {
-                add8(PSION_POS(sr), (uint16_t)(0x6202 + sq), 1);
-                if (eval8(sr, (uint16_t)(0x61E2 + sq)))
-                    add8(PSION_POS(sr), (uint16_t)(0x61E2 + sq), 2);
+                add8(PSION_POS(sr), AT(PAWNS, WHITE, sq + 0x02), 1);
+                if (eval8(sr, AT(PAWNS, WHITE, sq - 0x1E)))
+                    add8(PSION_POS(sr), AT(PAWNS, WHITE, sq - 0x1E), 2);
             }
             if (CELL(sr, sq - 2).piece != 0xFF) {
-                add8(PSION_POS(sr), (uint16_t)(0x61FE + sq), 1);
-                if (eval8(sr, (uint16_t)(0x61DE + sq)))
-                    add8(PSION_POS(sr), (uint16_t)(0x61DE + sq), 2);
+                add8(PSION_POS(sr), AT(PAWNS, WHITE, sq - 0x02), 1);
+                if (eval8(sr, AT(PAWNS, WHITE, sq - 0x22)))
+                    add8(PSION_POS(sr), AT(PAWNS, WHITE, sq - 0x22), 2);
             }
         }
-        add8(PSION_POS(sr), (uint16_t)(0x65E0 + sq), (uint8_t)-weight);
+        add8(PSION_POS(sr), AT(KINGS, WHITE, sq - 0x20), (uint8_t)-weight);
     } else {
         if (CELL(sr, sq - 0x40).piece != 0xFF) {
             if (CELL(sr, sq + 2).piece != 0xFF) {
-                add8(PSION_POS(sr), (uint16_t)(0x6212 + sq), (uint8_t)-1);
-                if (eval8(sr, (uint16_t)(0x6232 + sq)))
-                    add8(PSION_POS(sr), (uint16_t)(0x6232 + sq), (uint8_t)-2);
+                add8(PSION_POS(sr), AT(PAWNS, BLACK, sq + 0x02), (uint8_t)-1);
+                if (eval8(sr, AT(PAWNS, BLACK, sq + 0x22)))
+                    add8(PSION_POS(sr), AT(PAWNS, BLACK, sq + 0x22), (uint8_t)-2);
             }
             if (CELL(sr, sq - 2).piece != 0xFF) {
-                add8(PSION_POS(sr), (uint16_t)(0x620E + sq), (uint8_t)-1);
-                if (eval8(sr, (uint16_t)(0x622E + sq)))
-                    add8(PSION_POS(sr), (uint16_t)(0x622E + sq), (uint8_t)-2);
+                add8(PSION_POS(sr), AT(PAWNS, BLACK, sq - 0x02), (uint8_t)-1);
+                if (eval8(sr, AT(PAWNS, BLACK, sq + 0x1E)))
+                    add8(PSION_POS(sr), AT(PAWNS, BLACK, sq + 0x1E), (uint8_t)-2);
             }
         }
-        add8(PSION_POS(sr), (uint16_t)(0x6630 + sq), weight);
+        add8(PSION_POS(sr), AT(KINGS, BLACK, sq + 0x20), weight);
     }
     /* Around the square in front; one more for the last of the passed pawns. */
     COUNTS(sr)->pawns = (uint8_t)((uint8_t)(COUNTS(sr)->pawns - 1));
     if (COUNTS(sr)->pawns == 0)
         weight = (uint8_t)(weight + 1);
-    uint16_t steps = 0x0876;
+    uint16_t steps = DATA_AROUND;
     int d = 0;
     do {
         int a = front + d;
         if (CELL(sr, a).piece != 0xFF) {
-            add8(PSION_POS(sr), (uint16_t)(0x6600 + a), weight);
-            add8(PSION_POS(sr), (uint16_t)(0x6610 + a), (uint8_t)-weight);
+            add8(PSION_POS(sr), AT(KINGS, WHITE, a), weight);
+            add8(PSION_POS(sr), AT(KINGS, BLACK, a), (uint8_t)-weight);
         }
         d = (int8_t)data8(steps++);
     } while (d != 0);
@@ -317,16 +317,16 @@ void setup_file_tables_at(struct psion_position *pos, uint8_t first, uint16_t wh
             if (!bits)
                 break;
         }
-        set_eval8(pos, (uint16_t)(0x6C00 + c), sum);
+        set_eval8(pos, (uint16_t)(FILES_PASSED + c), sum);
     }
-    file_groups(pos, 0x6B00, white, gaps);
-    file_groups(pos, 0x6A00, black, gaps);
+    file_groups(pos, FILES_WHITE, white, gaps);
+    file_groups(pos, FILES_BLACK, black, gaps);
 }
 
 /* By the kings' wings (bit 3 of their squares). */
 void setup_file_tables(struct psion_position *pos)
 {
-    uint16_t white = (SQUARE_OF(pos, 0, 15) & 0x08) ? 0x0929 : 0x0931;
-    uint16_t black = (SQUARE_OF(pos, 1, 15) & 0x08) ? 0x0929 : 0x0931;
-    setup_file_tables_at(pos, 4, white, black, 0x0950);
+    uint16_t white = (SQUARE_OF(pos, 0, 15) & 0x08) ? DATA_FILES_KINGSIDE : DATA_FILES_QUEENSIDE;
+    uint16_t black = (SQUARE_OF(pos, 1, 15) & 0x08) ? DATA_FILES_KINGSIDE : DATA_FILES_QUEENSIDE;
+    setup_file_tables_at(pos, 4, white, black, DATA_GAPS);
 }

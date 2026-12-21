@@ -47,14 +47,14 @@ struct left {
 static void upush(struct psion_searcher *sr, uint16_t v)
 {
     if (sr->nundo >= UNDO_WORDS)
-        psion_fault(0x1C5C, "undo stack full");
+        psion_fault("undo stack full");
     sr->undo[sr->nundo++] = v;
 }
 
 static uint16_t upop(struct psion_searcher *sr)
 {
     if (sr->nundo <= 0)
-        psion_fault(0x1FB8, "undo stack empty");
+        psion_fault("undo stack empty");
     return sr->undo[--sr->nundo];
 }
 
@@ -67,14 +67,14 @@ void psion_stack_reset(struct psion_engine *eng)
 static void begin_block(struct psion_searcher *sr)
 {
     if (sr->nblocks >= UNDO_BLOCKS)
-        psion_fault(0x1C5C, "too many undo blocks");
+        psion_fault("too many undo blocks");
     sr->blocks[sr->nblocks++] = sr->nundo;
 }
 
 static void end_block(struct psion_searcher *sr)
 {
     if (sr->nblocks <= 0)
-        psion_fault(0x1FB8, "no undo block");
+        psion_fault("no undo block");
     sr->nundo = sr->blocks[--sr->nblocks];
 }
 
@@ -86,11 +86,11 @@ static void end_block(struct psion_searcher *sr)
  * a value of struct left: in Lang's code the address of the slot's square. */
 #define SLOT_LIST(eng, code) PIECES(eng, ((code) >> 15) & 1)
 #define SLOT_N(code) (((code) >> 9) & 0x0F)
-#define PIECE_LIST(code) ((uint16_t)(0x6700 | (uint8_t)(0x40 + ((code) >> 8))))
+#define PIECE_LIST(code) ((uint16_t)(PIECES_AT | (uint8_t)(0x40 + ((code) >> 8))))
 
 static uint16_t piece_info(uint16_t code, int k)
 {
-    return data16((uint16_t)(0x073E + (code & 0xB8) + 2 * k));
+    return data16((uint16_t)(DATA_PIECES + (code & 0xB8) + 2 * k));
 }
 
 /* The undo records: for each square the old contents and the square,
@@ -204,10 +204,10 @@ static uint16_t answer_check(struct psion_searcher *sr, uint16_t entry, uint16_t
     if (!(piece & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(sr, 0)->at[15]);
     uint16_t d = (uint16_t)(to_sq - king);
-    int8_t step = (int8_t)data8((uint16_t)(0x055C + d));
+    int8_t step = (int8_t)data8((uint16_t)(DATA_LINE_STEP + d));
     if (step == 0)
         return not_legal(l, d);
-    if ((uint8_t)step != data8((uint16_t)(0x055C + (uint16_t)(checker - king))))
+    if ((uint8_t)step != data8((uint16_t)(DATA_LINE_STEP + (uint16_t)(checker - king))))
         return not_legal(l, d);
     for (int sq = (int16_t)king + step;; sq += step) {
         if (sq == to_sq)
@@ -227,7 +227,7 @@ static uint16_t take_back(struct psion_searcher *sr, struct left *l)
 /* A piece code's entry in the pieces' table (8 bytes: the evaluation and
  * move-generation handlers, the kind word, and its values: the table and the
  * side's half). */
-#define PIECE_ENTRY(code) ((uint16_t)(0x073E + ((code) & 0xB8)))
+#define PIECE_ENTRY(code) ((uint16_t)(DATA_PIECES + ((code) & 0xB8)))
 
 static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
 
@@ -260,8 +260,8 @@ static void capture(struct psion_searcher *sr, uint16_t entry, uint16_t move)
     struct pieces *p = SLOT_LIST(sr, captured);
     int n = SLOT_N(captured);
     p->at[n] = CAPTURED;                /* off the board: the first guard */
-    p->eval[n] = 0x2989;
-    p->gen[n] = 0x30DA;
+    p->eval[n] = EVAL_NOTHING;
+    p->gen[n] = GEN_NOTHING;
     uint16_t e = PIECE_ENTRY(captured);
     add_balance(PSION_POS(sr), (uint16_t)-value_at(PSION_POS(sr), e, (uint8_t)sq));
     upush(sr, 0);
@@ -370,7 +370,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
 {
     uint8_t side = PSTATE(sr)->side;
     uint8_t king = (uint8_t)PIECES(sr, (side & 0x80) != 0)->at[15];
-    uint16_t line = (uint16_t)(0x055C + ((move >> 8) & 0xEE) - king);
+    uint16_t line = (uint16_t)(DATA_LINE_STEP + ((move >> 8) & 0xEE) - king);
     int8_t step = (int8_t)data8(line);
     l->bx = (uint16_t)(side << 8);
     if (step == 0)

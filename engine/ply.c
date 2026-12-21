@@ -52,12 +52,12 @@ void ply_schedule(struct psion_searcher *sr)
     uint8_t plies = step & 0x1C;
     if (step & 0x03) {
         STATE(sr)->sorted_plies = (uint8_t)(plies);
-        uint16_t row = (uint16_t)(0x0416 + ((step & 0x03) << 4));
+        uint16_t row = (uint16_t)(DATA_STEP_PLIES + ((step & 0x03) << 4));
         uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
         for (int k = 0; k < 16; k++, p2 += 2) {
             uint16_t w = data16(from);
             from = (uint16_t)(from + 2);
-            PLY_ROUTINE(sr, p2) = from <= row ? 0x1633 : w;
+            PLY_ROUTINE(sr, p2) = from <= row ? ROUTINE_DEEPER : w;
         }
         for (int k = 0; k < 3; k++, p2 += 2, from = (uint16_t)(from + 2))
             PLY_ROUTINE(sr, p2) = data16(from);
@@ -65,10 +65,10 @@ void ply_schedule(struct psion_searcher *sr)
     }
 
     for (int k = 0; k < plies / 2; k++, p2 += 2)
-        PLY_ROUTINE(sr, p2) = 0x163A;
+        PLY_ROUTINE(sr, p2) = ROUTINE_EVEN_DEEPER;
     STATE(sr)->sorted_plies = (uint8_t)(plies ? 2 : 0);
-    PLY_ROUTINE(sr, p2) = 0x1706;
-    PLY_ROUTINE(sr, p2 + 2) = 0x1754;
+    PLY_ROUTINE(sr, p2) = ROUTINE_EVEN_LAST;
+    PLY_ROUTINE(sr, p2 + 2) = ROUTINE_EVEN_BEYOND;
 }
 
 /* Whether the move (from-square high, to-square low, with the bits 11h for
@@ -93,7 +93,7 @@ static int arrive(struct psion_position *pos, int to, uint8_t dl, uint8_t piece)
 static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
-    uint16_t t = (uint16_t)(0x055D + to - from);
+    uint16_t t = (uint16_t)(DATA_LINE_KINDS + to - from);
     uint8_t kinds = data8(t);
     uint8_t sliding = piece & 0x12;
     if (sliding) {

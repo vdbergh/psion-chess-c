@@ -133,7 +133,7 @@ void psion_host_poll(void);
 /* The engine cannot go on: Lang's code would go astray here (a list or
  * an address outside its data, a case it does not handle). Does not
  * return. */
-__attribute__((noreturn)) void psion_fault(uint16_t ip, const char *what);
+__attribute__((noreturn)) void psion_fault(const char *what);
 
 /* The engine met a case that Lang's code does not handle, and went on in
  * a way of its own (e.g. a king captured in the search: see

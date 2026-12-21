@@ -37,7 +37,7 @@
 static uint16_t *sorted_word(struct psion_searcher *sr, int k)
 {
     if (k < 0 || k >= 2 + 2 * SUB_MOVES)
-        psion_fault((uint16_t)(0x03DC + 2 * k), "past the sub-search's list");
+        psion_fault("past the sub-search's list");
     return &psion_sorted(sr)[k];
 }
 #define SORTED_SCORE(eng, s) (*sorted_word(PSION_SEARCH(eng), 2 + 2 * (s)))
@@ -70,7 +70,7 @@ static int subsearch(struct psion_searcher *sr, uint16_t list, uint16_t *best, u
         struct ply_eval p;
         enum ply_decision d = ply_step(sr, PLY_ROUTINE(sr, PLY2(sr)), at, &p);
         if (d == PLY_MATE_ROOT || d == PLY_MATE)
-            psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
+            psion_fault("sub-search: a mate exit of the ply's routine");
         unmake_move(sr);
         if (d == PLY_DONE) {
             set_entry_move(sr, at, 1);        /* done with it */
@@ -179,7 +179,7 @@ int root_scores(struct psion_searcher *sr, uint16_t list, uint16_t *best)
  * below is a cutoff; else, for a check by a piece that cannot be taken,
  * whether the side in check has a reply: if not, a mate: the bound and the
  * line. Else the new bound, and the move is done. */
-static enum ply_decision ply_1799(struct psion_searcher *sr, struct ply_eval *p)
+static enum ply_decision judge_by_bound(struct psion_searcher *sr, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
     if (p->score <= p->bound)
@@ -214,9 +214,9 @@ static enum ply_decision ply_budget(struct psion_searcher *sr, struct ply_eval *
     if (add4)
         budget = (uint8_t)(budget + 4);
     if (!(budget & 0x80))
-        return ply_1799(sr, p);
+        return judge_by_bound(sr, p);
     enum ply_decision d;
-    ply_decide(sr, 0x1824, p, &d);
+    ply_decide(sr, ROUTINE_QUIESCENCE, p, &d);
     return d;
 }
 
@@ -233,33 +233,32 @@ static void evaluate_move(struct psion_searcher *sr, uint16_t entry, struct ply_
     p->bound_p2 = e.bound_p2;
 }
 
-/* The ply's routine `at` after the move at `entry` (or 3 more: the evaluation
- * done, in p): its decision, and the score as it leaves it in p. */
-static enum ply_decision ply_step(struct psion_searcher *sr, uint16_t at, uint16_t entry,
-                                  struct ply_eval *p)
+/* The ply's routine on the move evaluated (p): its decision, and the score as
+ * it leaves it in p. */
+static enum ply_decision ply_judge(struct psion_searcher *sr, uint16_t routine, struct ply_eval *p)
 {
-    switch (at) {
-    case 0x1633: case 0x1821: case 0x186D: case 0x1895: case 0x18DA:
-    case 0x18FC: case 0x1919: case 0x1934: case 0x175A: case 0x1778:
-    case 0x1796:
-        evaluate_move(sr, entry, p);
-        at = (uint16_t)(at + 3);
-        break;
-    }
-    switch (at) {
-    case 0x175D:
+    switch (routine) {
+    case ROUTINE_BUDGET_4:
         return ply_budget(sr, p, 1);
-    case 0x177B:
+    case ROUTINE_BUDGET:
         return ply_budget(sr, p, 0);
-    case 0x1799:
-        return ply_1799(sr, p);
+    case ROUTINE_BOUND:
+        return judge_by_bound(sr, p);
     }
     enum ply_decision d;
-    if (!ply_decide(sr, at, p, &d))
+    if (!ply_decide(sr, routine, p, &d))
         /* The routines of the iterations of the even steps, which the UCI
          * program's levels never use: they have a move loop of their own. */
-        psion_fault(at, "search: the even steps' per-ply routines are not supported");
+        psion_fault("search: the even steps' per-ply routines are not supported");
     return d;
+}
+
+/* The same after the move at `entry`, evaluated into p. */
+static enum ply_decision ply_step(struct psion_searcher *sr, uint16_t routine, uint16_t entry,
+                                  struct ply_eval *p)
+{
+    evaluate_move(sr, entry, p);
+    return ply_judge(sr, routine, p);
 }
 
 /* At the root, before each move: whether the search stops for the time. Only
@@ -297,7 +296,7 @@ static int matters_under_threat(struct psion_searcher *sr, uint16_t move, uint16
     if (ENTRY(sr, entry)->flags & 0x20)
         return 1;
     uint8_t king = (uint8_t)SQUARE_OF(sr, !(PSTATE(sr)->side & 0x80), 15);
-    uint16_t line = (uint16_t)(0x055D + king - to);
+    uint16_t line = (uint16_t)(DATA_LINE_KINDS + king - to);
     uint8_t dirs = data8(line);
     if (dirs == 0)
         return 0;
@@ -440,7 +439,7 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
         return MOVE_CUTOFF;
     }
     if (next > MAX_PLY2)
-        psion_fault(0x12F4, "search: too many plies");
+        psion_fault("search: too many plies");
     PSTATE(sr)->side = (uint8_t)(PSTATE(sr)->side ^ 0x80);
     STATE(sr)->move_back = 0;
     /* What the way back needs: the depth budget, the move
@@ -536,9 +535,8 @@ static enum move_end judge_move(struct psion_engine *eng, uint16_t entry, uint16
     uint16_t routine = PLY_ROUTINE(eng, PLY2(eng));
     struct ply_eval eval;
     if (made & 0x8000) {
-        /* A move back: a draw if it repeats a position; else
-         * evaluated (a score at or above even taken as even, 8000h) and
-         * the ply's routine at its entry + 3. */
+        /* A move back: a draw if it repeats a position; else evaluated (a
+         * score at or above even taken as even, 8000h). */
         if (skips_move_back(eng)) {
             unmake_move(PSION_SEARCH(eng));
             return MOVE_NEXT;
@@ -550,12 +548,13 @@ static enum move_end judge_move(struct psion_engine *eng, uint16_t entry, uint16
             eval.score = 0x8000;
             eval.before = 0x8000;
         }
-        /* (A quirk of Lang's code: "the score with the threats" is an address
-         * here.) */
-        eval.threats = (uint16_t)(ROUTINES_AT + PLY2(eng));
-        routine = (uint16_t)(routine + 3);
+        /* (A quirk of Lang's code: "the score with the threats" is the
+         * address of the ply's routine here.) */
+        eval.threats = (uint16_t)(0x5A92 + PLY2(eng));
+    } else {
+        evaluate_move(PSION_SEARCH(eng), entry, &eval);
     }
-    enum ply_decision decision = ply_step(PSION_SEARCH(eng), routine, entry, &eval);
+    enum ply_decision decision = ply_judge(PSION_SEARCH(eng), routine, &eval);
     if (decision != PLY_DEEPER)
         return move_decided(eng, entry, decision);
     BOUND(eng, eval.bound_p2 + 2) = eval.bound;
@@ -620,7 +619,7 @@ static int make_first(struct psion_searcher *sr, uint16_t entry, enum first_move
     *next = MOVES;
     if (first == REPLY) {
         /* The parent's move gives check: a reply. */
-        move = check_reply(sr, V_LAST_MOVE);
+        move = check_reply(sr, LAST_MOVE);
         if (!move)
             return 0;
     } else if (first == TRY_RECAPTURE) {
@@ -888,13 +887,13 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     if (STATE(sr)->own_search & 0x80) {
         VARS(sr)->shown_line[0] = 0;
         if (!setup_board(eng))
-            psion_fault(0x100C, "the position cannot be set up");
+            psion_fault("the position cannot be set up");
     }
     uint16_t list = gen_moves_except(sr, 0, 0);
-    PLY_ROUTINE(sr, 2) = 0x1633;        /* every move goes deeper */
+    PLY_ROUTINE(sr, 2) = ROUTINE_DEEPER;        /* every move goes deeper */
     uint16_t best;
     if (!root_scores(sr, list, &best))
-        psion_fault(0x103E, "a cutoff at the root");
+        psion_fault("a cutoff at the root");
     if (best == 0)
         return 0;                       /* no legal move */
     /* The root's score as the iteration's start; the clock and

@@ -40,7 +40,7 @@ static int king_sq(struct psion_position *pos)
  * that move along it, by their difference. */
 static uint16_t line_of(int from, int to)
 {
-    return (uint16_t)(0x055C + (uint16_t)(from - to));
+    return (uint16_t)(DATA_LINE_STEP + (uint16_t)(from - to));
 }
 
 /* A walk of the attack test from scratch, with the code attacked_by_side()
@@ -92,7 +92,7 @@ static uint16_t king_escape(struct psion_position *pos)
     set_cell(pos, king, 0);          /* the king off its square */
     uint8_t cl = (uint8_t)piece;
     int black = (cl & 0x80) != 0;
-    uint16_t steps = 0x067A;
+    uint16_t steps = DATA_KING_ESCAPES;
     int8_t step = 2;
     for (;;) {
         int to = king + step;

@@ -38,9 +38,9 @@ void psion_notice(const char *what)
         host_notice_hook(what);
 }
 
-void psion_fault(uint16_t ip, const char *what)
+void psion_fault(const char *what)
 {
-    fprintf(stderr, "engine fault at %04X: %s\n", ip, what);
+    fprintf(stderr, "engine fault: %s\n", what);
     /* Not exit(): the UCI program's input thread may hold the lock on
      * stdin, which exit() waits for (as in quit_now() in uci.cpp). */
     fflush(stdout);

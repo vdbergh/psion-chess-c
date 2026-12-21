@@ -58,12 +58,12 @@ static void new_game(struct psion_engine *eng)
         HIST(eng, HISTORY_FIRST) = 0;
     eng->drawn = 0;
     if (!new_board(eng))
-        psion_fault(0x23D1, "the start position not set up");
+        psion_fault("the start position not set up");
     time_used(PSION_SEARCH(eng));
     set_ply_word(PSION_SEARCH(eng), 2);
-    LIST_BASE(eng, 2) = 0x9074;
-    set_ml16(PSION_SEARCH(eng), 0x9074, 0);
-    set_ml16(PSION_SEARCH(eng), 0x9076, 0);
+    LIST_BASE(eng, 2) = SEARCH_LIST_TOP;
+    set_ml16(PSION_SEARCH(eng), SEARCH_LIST_TOP, 0);
+    set_ml16(PSION_SEARCH(eng), SEARCH_LIST_TOP + 2, 0);
 
     search_start(eng);
     PSTATE(eng)->reversible = 0;
@@ -125,13 +125,13 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
     if (!setup_board(eng))
         return 0;
     no_last_move(PSION_SEARCH(eng));
-    gives_check(PSION_SEARCH(eng), 0x5A6E);
+    gives_check(PSION_SEARCH(eng), LAST_MOVE);
     if (STATE(eng)->last.flags & 0x80)
         return 0;                       /* the side not to move in check */
     HIST(eng, HISTORY_FIRST) = 0;
     no_last_move(PSION_SEARCH(eng));
     PSTATE(eng)->side = (uint8_t)(~PSTATE(eng)->side);
-    gives_check(PSION_SEARCH(eng), 0x5A6E);
+    gives_check(PSION_SEARCH(eng), LAST_MOVE);
     PSTATE(eng)->side = (uint8_t)(~PSTATE(eng)->side);
     time_used(PSION_SEARCH(eng));
     search_start(eng);
@@ -146,7 +146,7 @@ static uint16_t user_moves(struct psion_engine *eng)
 {
     LIST_BASE(eng, 2) = USER_LIST_TOP;
     uint16_t list = gen_moves_except(PSION_SEARCH(eng), 0, 0);
-    LIST_BASE(eng, 2) = 0x9074;
+    LIST_BASE(eng, 2) = SEARCH_LIST_TOP;
     return list;
 }
 
@@ -163,10 +163,10 @@ static void users_turn(struct psion_engine *eng)
     uint16_t end = GAME(eng)->history_end;
     uint16_t kept = HIST(eng, end);
     /* The root moves scored: at the root every move goes deeper. */
-    PLY_ROUTINE(eng, 2) = 0x1633;
+    PLY_ROUTINE(eng, 2) = ROUTINE_DEEPER;
     uint16_t best;
     if (!root_scores(PSION_SEARCH(eng), list, &best))
-        psion_fault(0x24CF, "the root list returned elsewhere");
+        psion_fault("the root list returned elsewhere");
     set_search_time(PSION_SEARCH(eng), 0);
     HIST(eng, end) = kept;
     if (best == 0)
@@ -237,7 +237,7 @@ static void play(struct psion_engine *eng, uint16_t entry, int users)
 void psion_game_start(struct psion_engine *eng)
 {
     if (psion_engine_data_offset != 0x0360)
-        psion_fault(0x23B5, "engine/data.c does not start at 0360");
+        psion_fault("engine/data.c does not start at 0360");
     /* The board, all off; the evaluation's tables; level 3. */
     for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
         set_cell(PSION_POS(eng), sq, 0xFFFF);
@@ -245,7 +245,7 @@ void psion_game_start(struct psion_engine *eng)
     GAME(eng)->level = 3;
     square_tables(PSION_POS(eng));
     if (!new_board(eng))
-        psion_fault(0x23B5, "the start position not set up");
+        psion_fault("the start position not set up");
     new_game(eng);
     /* As psion-uci has it (for Keep State): the user's turn, and the
      * key for two-player mode, after which the input loop counts too. */

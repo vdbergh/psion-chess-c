@@ -1,11 +1,8 @@
 /* The engine's data, by name (1 of 3): the position's (struct
- * psion_position), and what the three parts share: Psion's variables,
- * once in its 64 KB data segment, as C objects, and where the code still
- * reaches data by Lang's addresses (the board, the evaluation's tables,
- * the piece lists), psion_place() and the helpers below say where it
- * lives. vars_searcher.h adds the search's part, vars_engine.h the
- * engine's; each includes the one before, so that a file sees only the
- * part it works on (docs/engine.md, "The data").
+ * psion_position), and what the three parts share. vars_searcher.h adds the
+ * search's part, vars_engine.h the engine's; each includes the one before,
+ * so that a file sees only the part it works on (docs/engine.md, "The
+ * data").
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -14,6 +11,7 @@
 #define PSION_VARS_POSITION_H
 
 #include "psion_engine.h"
+#include "names.h"
 #include <string.h>
 
 /* The engine's data, in three nested parts: the engine (vars_engine.h) holds
@@ -24,9 +22,6 @@
  * (both _Generic, completed in each header as its part's type is defined; a
  * part beyond those included is a compile error). */
 #define PSION_ACCESS static inline __attribute__((always_inline))
-#define VIEW_CHECK(type, field, at, base) \
-    _Static_assert(__builtin_offsetof(type, field) == (at) - (base), \
-                   #type "." #field " at " #at)
 
 /* The piece lists (see PIECES below). */
 struct pieces {
@@ -47,44 +42,34 @@ struct pos_state {
 #define PSTATE(eng) (&psion_pstate(eng))
 
 /* The position's variables. */
-struct __attribute__((may_alias)) pos_vars {
+struct pos_vars {
     uint16_t balance;       /* material and position, 8000h biased */
     int16_t first[2];       /* the first slot in use, by side (white, black) */
     int16_t head[2];        /* the first slot without the pawns, by side */
     uint16_t king_at;       /* the king's square (escape.c) */
     uint8_t parity;         /* the repetition test's parity (repeat.c; written
                                before each use) */
-    uint8_t unused;
     uint8_t pawn_files[16]; /* a byte of file bits per rank and
                                side (the pawns' masks) */
     uint8_t pawn_score;     /* the pawn structure's score */
     uint8_t last_file;      /* the last file bit */
 };
-VIEW_CHECK(struct pos_vars, first, 0x5A44, 0x5A42);
-VIEW_CHECK(struct pos_vars, head, 0x5A48, 0x5A42);
-VIEW_CHECK(struct pos_vars, king_at, 0x5A4C, 0x5A42);
-VIEW_CHECK(struct pos_vars, pawn_files, 0x5A50, 0x5A42);
-VIEW_CHECK(struct pos_vars, pawn_score, 0x5A60, 0x5A42);
-_Static_assert(sizeof(struct pos_vars) == 0x20, "pos_vars");
 #define POSV(eng) (&psion_posv(eng))
 
 /* The move generator's and the evaluation's scratch. */
 struct scratch {
     uint16_t skip;          /* the generator's second move left out */
-    uint16_t unused_06fe;   /* not used here */
     uint16_t slider;        /* the sliders' saved score (sliders.c) */
     uint8_t mine[2];        /* the two largest threats to the side
                                to move */
     uint8_t theirs[2];      /* the two largest to the other side */
     uint8_t threat_sq;      /* the square of the largest */
-    uint8_t unused_0707;
     uint8_t mark;           /* the moved piece's to-square, or the
                                checking piece's slot; bit 4 the other
                                side's turn in the exchanges */
     uint8_t marks;          /* the evaluation's flags for the entry
                                (80h check, 40h, 18h, 10h) */
 };
-_Static_assert(sizeof(struct scratch) == 0x0E, "scratch");
 #define SCRATCH(eng) (&psion_scratch(eng))
 
 /* The position (see PSION_POS above). */
@@ -116,12 +101,9 @@ PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) 
 #define psion_pieces(eng) (psion_pieces_(PSION_POS(eng)))
 #define psion_scratch(eng) (*psion_scratch_(PSION_POS(eng)))
 
-/* Lang's addresses still named: his data's time per move for each level
- * and depth budget for each step, and the entry of the move made last
- * (in the state: ENTRY(V_LAST_MOVE)). */
-#define V_LEVEL_TIMES     0x0417  /* bytes: each level's time per move */
-#define V_STEP_DEPTH      0x0408  /* bytes: the depth budget for each step */
-#define V_LAST_MOVE       0x5A6E  /* the move made last (its entry) */
+/* The handle of the move made last (its entry, in the search's state:
+ * ENTRY(LAST_MOVE)). */
+#define LAST_MOVE 0x5A6E
 
 /* The engine's data in C objects (docs/porting/data.md): structures with
  * named fields, and byte arrays for the regions still reached by handles (the
@@ -131,46 +113,13 @@ PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) 
  * two bytes, low first (struct entry, struct cell, struct att, and ml16(),
  * eval16() over the byte arrays); a word kept as a uint16_t is only read as
  * that word. */
-/* Where Lang's address `a` lives, for the data still reached by his
- * addresses: in the object of its region (engine/views.c), laid out as
- * his. Anything else is a fault. With a constant address the choice is
- * made by the compiler. */
-#define PLACE(obj, base, a) ((obj) + (uint16_t)((uint16_t)(a) - (base)))
-#define IN(a, lo, hi) ((uint16_t)((uint16_t)(a) - (lo)) <= (hi) - (lo))
-#define BOARD_PLACE(eng, a) PLACE(psion_o_board(eng), 0x5ABA, a)
-/* The regions of psion_place(), in its order (the first that holds an
- * address wins): the object, its base address, the region's range; the
- * position's here, the rest of the search's and of the engine's in
- * their headers. */
-#define PSION_REGIONS_POSITION(eng, X) \
-    X(psion_o_board(eng), 0x5ABA, 0x5ABA, 0x60FF) \
-    X((uint8_t *)psion_pieces(eng), 0x6700, 0x6700, 0x67FF) \
-    X(psion_o_tables(eng), 0x6100, 0x6100, 0x6DFF) \
-    X((uint8_t *)&psion_posv(eng), 0x5A42, 0x5A42, 0x5A61)
-
-__attribute__((noreturn)) void psion_place_fault(uint16_t a);
-
-/* The region's object, by comparing with each region in turn: chosen by the
- * compiler for a constant address. */
-void psion_place_beyond(void) __attribute__((error("an address beyond the part of the engine given")));
-#define PSION_PLACE_X(obj, base, lo, hi) \
-    if (IN(a, lo, hi)) return PLACE(obj, base, a);
-static inline __attribute__((always_inline)) uint8_t *psion_place_position_(struct psion_position *pos, uint16_t a)
-{
-    PSION_REGIONS_POSITION(pos, PSION_PLACE_X)
-    if (__builtin_constant_p(a))
-        psion_place_beyond();
-    psion_place_fault(a);
-}
-#define psion_place(x, a) (_Generic((x), struct psion_position *: psion_place_position_)((x), (a)))
-#define VIEW(eng, type, at) ((type *)(void *)psion_place(eng, (uint16_t)(at)))
 
 /* Lang's constant data (engine/data.c): the tables and the book, by the
  * offsets of his data segment. Only for the parts the engine never writes. */
-#define LANG_DATA_OFFSET 0x0360
+#define DATA_START 0x0360       /* the offset of its first byte */
 static inline uint8_t data8(uint16_t a)
 {
-    return psion_engine_data[(uint16_t)(a - LANG_DATA_OFFSET)];
+    return psion_engine_data[(uint16_t)(a - DATA_START)];
 }
 static inline uint16_t data16(uint16_t a)
 {
@@ -187,7 +136,7 @@ static inline uint16_t data16(uint16_t a)
  * the macros an engine or a position (PSION_POS). */
 static inline uint8_t *eval_at_(struct psion_position *pos, uint16_t a)
 {
-    return psion_o_tables(pos) + (uint16_t)(a - 0x6100);
+    return psion_o_tables(pos) + (uint16_t)(a - KNIGHTS);
 }
 static inline uint8_t eval8_(struct psion_position *pos, uint16_t a) { return *eval_at_(pos, a); }
 static inline uint16_t eval16_(struct psion_position *pos, uint16_t a)
@@ -219,27 +168,32 @@ static inline void set_eval16_(struct psion_position *pos, uint16_t a, uint16_t 
 struct cell {
     uint8_t piece, slot;    /* as a word (cell_word()), the piece low */
 };
-#define BOARD_AT 0x5B00
+#define BOARD_AT 0x5B00 /* a8, where the code still computes with a 16-bit
+                           board address (square_add(), at_word(), struct
+                           left): the low byte 0 */
 #define GUARD 0x46      /* the guard rows: squares -46h..-1, 100h..145h */
-#define CELL(eng, s) (*(struct cell *)(void *)BOARD_PLACE(eng, BOARD_AT + (s)))
+/* The byte at a square's place in the position's object, for what is beyond
+ * the board too: the sliders' attacks 180h from it, the attack counts 300h. */
+#define AT_SQUARE(eng, s) (psion_o_board(eng) + (uint16_t)(GUARD + (s)))
+#define CELL(eng, s) (*(struct cell *)(void *)AT_SQUARE(eng, s))
 static inline uint16_t cell_word(struct psion_position *pos, int s)
 {
     return (uint16_t)(CELL(pos, s).piece | CELL(pos, s).slot << 8);
 }
 static inline void set_cell(struct psion_position *pos, int s, uint16_t v)
 {
-    PSION_ZERO(pos, (uint16_t)(BOARD_AT + s), v);
+    PSION_ZERO(pos, s, v);
     CELL(pos, s).piece = (uint8_t)v;
     CELL(pos, s).slot = (uint8_t)(v >> 8);
 }
 static inline void set_piece(struct psion_position *pos, int s, uint8_t v)
 {
-    PSION_ZERO(pos, (uint16_t)(BOARD_AT + s), v);
+    PSION_ZERO(pos, s, v);
     CELL(pos, s).piece = v;
 }
 static inline void set_slot(struct psion_position *pos, int s, uint8_t v)
 {
-    PSION_ZERO(pos, (uint16_t)(BOARD_AT + s + 1), v);
+    PSION_ZERO(pos, s + 1, v);
     CELL(pos, s).slot = v;
 }
 
@@ -253,36 +207,32 @@ static inline void set_slot(struct psion_position *pos, int s, uint8_t v)
                                            first guard */
 /* A slot's byte on the board. */
 #define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
-/* Lang's address of a slot's square word: where the
- * attack test's walk of a list stands (it can go past the list's end). */
-#define SLOT_AT(black, n) ((uint16_t)(((black) ? 0x67C0 : 0x6740) + 2 * (n)))
-/* A slot's square word by its address, as
- * Lang's code walks the lists. A walk can run past a list's end when a
- * king has been captured (engine/evaluate.c), and reads on as Lang's. */
+/* Where the attack test's walk of a list stands: a slot's square word, by a
+ * number as in Lang's code (his address of it). A walk can run past a list's
+ * end when a king has been captured (engine/evaluate.c), and reads on in what
+ * his memory has there: the piece lists' other words, or the evaluation's
+ * tables around them. */
+#define PIECES_AT 0x6700
+#define PIECES_SIZE 0x100
+#define SLOT_AT(black, n) ((uint16_t)(PIECES_AT + ((black) ? 0xC0 : 0x40) + 2 * (n)))
+static inline uint8_t past_list(struct psion_position *pos, uint16_t a)
+{
+    if ((uint16_t)(a - PIECES_AT) < PIECES_SIZE)
+        return ((const uint8_t *)psion_pieces(pos))[a - PIECES_AT];
+    if ((uint16_t)(a - KNIGHTS) >= sizeof pos->o_tables)
+        psion_fault("attack test: beyond the piece lists");
+    return *eval_at_(pos, a);
+}
 static inline uint16_t at_word(struct psion_position *pos, uint16_t a)
 {
-    if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
+    if ((uint16_t)(a - SLOT_AT(0, 0)) < 0x20 || (uint16_t)(a - SLOT_AT(1, 0)) < 0x20)
         return PIECES(pos, (a & 0x80) != 0)->at[(a >> 1) & 0x0F];
-    /* Past a list's end: another word, which Lang's code takes as a
-     * board address (BOARD_AT + the square). */
+    /* Another word, which Lang's code takes as a board address. */
     uint16_t w;
-    if (IN(a, 0x6700, 0x67FE) && !(a & 1))
-        w = ((const uint16_t *)psion_pieces(pos))[(a - 0x6700) / 2];
-    else {
-        /* The piece lists' other bytes, or the evaluation's tables
-         * around them: the only regions a walk reaches. */
-        const uint8_t *p;
-        if (IN(a, 0x6700, 0x67FE))
-            p = (const uint8_t *)psion_pieces(pos) + (a - 0x6700);
-        else if (a == 0x67FF)           /* a byte of each */
-            return (uint16_t)((((const uint8_t *)psion_pieces(pos))[0xFF] |
-                               psion_o_tables(pos)[0x6800 - 0x6100] << 8) - BOARD_AT);
-        else if (IN(a, 0x6100, 0x6DFE))
-            p = psion_o_tables(pos) + (a - 0x6100);
-        else
-            psion_place_fault(a);
-        w = (uint16_t)(p[0] | p[1] << 8);
-    }
+    if ((uint16_t)(a - PIECES_AT) < PIECES_SIZE && !(a & 1))
+        w = ((const uint16_t *)psion_pieces(pos))[(a - PIECES_AT) / 2];
+    else
+        w = (uint16_t)(past_list(pos, a) | past_list(pos, (uint16_t)(a + 1)) << 8);
     return (uint16_t)(w - BOARD_AT);
 }
 
@@ -291,7 +241,7 @@ static inline uint16_t at_word(struct psion_position *pos, uint16_t a)
 struct att {
     uint8_t near, steps;    /* as a word (att_word()), near low */
 };
-#define ATTACKS(eng, black, s) (*(struct att *)(void *)BOARD_PLACE(eng, ((black) ? 0x5F80 : 0x5E00) + (s)))
+#define ATTACKS(eng, black, s) (*(struct att *)(void *)AT_SQUARE(eng, ((black) ? 0x480 : 0x300) + (s)))
 static inline uint16_t att_word(struct psion_position *pos, int black, int s)
 {
     return (uint16_t)(ATTACKS(pos, black, s).near | ATTACKS(pos, black, s).steps << 8);
@@ -303,8 +253,8 @@ static inline uint16_t att_word(struct psion_position *pos, int black, int s)
 static inline uint8_t board_byte(struct psion_position *pos, int s)
 {
     if (s < -GUARD || s > 0x5FF)
-        psion_fault((uint16_t)(BOARD_AT + s), "a square off the position");
-    return *BOARD_PLACE(pos, BOARD_AT + s);
+        psion_fault("a square off the position");
+    return *AT_SQUARE(pos, s);
 }
 
 /* A square plus a step, as Lang's 16-bit addition of the board
@@ -318,13 +268,13 @@ static inline int square_add(int s, uint16_t step)
  * guards between them), cleared. */
 static inline void clear_attack_tables(struct psion_position *pos)
 {
-    memset(BOARD_PLACE(pos, 0x5C80), 0, 0x400);
+    memset(AT_SQUARE(pos, 0x180), 0, 0x400);
 }
 
 /* The sliders' attacks, written by the evaluation, by the attacked square:
  * the first piece a slider meets on a line, and the pieces behind it
  * (x-rays). */
 struct __attribute__((may_alias)) ray { uint8_t first, xray; };
-#define RAYS(eng, black, s) (*(struct ray *)(void *)BOARD_PLACE(eng, ((black) ? 0x5C90 : 0x5C80) + (s)))
+#define RAYS(eng, black, s) (*(struct ray *)(void *)AT_SQUARE(eng, ((black) ? 0x190 : 0x180) + (s)))
 
 #endif

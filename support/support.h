@@ -18,12 +18,12 @@ extern "C" {
 /* Parity of a byte: 1 if the number of set bits is even (PF). */
 extern const uint8_t psion_parity[256];
 
-/* The writes of 0 by the engine to the search board (its squares, at
- * Lang's addresses 5B00..5BFF): the analysis counts nodes by them, two
+/* The writes of 0 by the engine to the search board (its squares, by their int
+ * offset from a8, s): the analysis counts nodes by them, two
  * per node (make lifts the piece from its square, unmake clears the
  * square it went to), as psion-uci does. The count, psion_board_zeros,
  * is the position's (engine/vars_position.h). */
-#define PSION_ZERO(eng, a, v) do { if (!(v) && (uint16_t)((a) - 0x5B00) < 0x100) \
+#define PSION_ZERO(eng, s, v) do { if (!(v) && (uint16_t)(s) < 0x100) \
     psion_board_zeros(eng)++; } while (0)
 
 #ifdef __cplusplus

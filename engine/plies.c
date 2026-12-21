@@ -214,14 +214,14 @@ static enum ply_decision deeper(struct ply_eval *p)
 int ply_decide(struct psion_searcher *sr, uint16_t at, struct ply_eval *p, enum ply_decision *d)
 {
     switch (at) {
-    case 0x1636: *d = deeper(p); return 1;
-    case 0x1824: *d = quiescence(sr, p); return 1;
-    case 0x1870: *d = quiescence_checks(sr, p); return 1;
-    case 0x1898: *d = margin_5(sr, p); return 1;
-    case 0x18DD: *d = margin_8(sr, p); return 1;
-    case 0x18FF: *d = margin_23(sr, p); return 1;
-    case 0x191C: *d = margin_44(sr, p); return 1;
-    case 0x1937: *d = margin_96(sr, p); return 1;
+    case ROUTINE_DEEPER: *d = deeper(p); return 1;
+    case ROUTINE_QUIESCENCE: *d = quiescence(sr, p); return 1;
+    case ROUTINE_QUIESCENCE_CHECKS: *d = quiescence_checks(sr, p); return 1;
+    case ROUTINE_MARGIN_5: *d = margin_5(sr, p); return 1;
+    case ROUTINE_MARGIN_8: *d = margin_8(sr, p); return 1;
+    case ROUTINE_MARGIN_23: *d = margin_23(sr, p); return 1;
+    case ROUTINE_MARGIN_44: *d = margin_44(sr, p); return 1;
+    case ROUTINE_MARGIN_96: *d = margin_96(sr, p); return 1;
     }
     return 0;
 }

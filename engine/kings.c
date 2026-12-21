@@ -29,15 +29,15 @@ static void list_into_table(struct psion_position *pos, uint16_t list, uint8_t s
     do {
         uint8_t sq = data8(list++);
         if (side & 0x80)
-            add8(pos, (uint16_t)((0x6200 | (uint8_t)(sq ^ side)) + 0x10), (uint8_t)-v);
+            add8(pos, AT(PAWNS, BLACK, (uint8_t)(sq ^ side)), (uint8_t)-v);
         else
-            add8(pos, (uint16_t)(0x6200 | sq), v);
+            add8(pos, AT(PAWNS, WHITE, sq), v);
         v = data8(list++);
     } while (v != 0);
 }
 
-void setup_king_list_a(struct psion_position *pos, uint8_t side) { list_into_table(pos, 0x087F, side); }
-void setup_king_list_b(struct psion_position *pos, uint8_t side) { list_into_table(pos, 0x088C, side); }
+void setup_king_list_a(struct psion_position *pos, uint8_t side) { list_into_table(pos, DATA_SHELTER_QUEENSIDE, side); }
+void setup_king_list_b(struct psion_position *pos, uint8_t side) { list_into_table(pos, DATA_SHELTER_KINGSIDE, side); }
 
 /* What the list scores for the side's pawns in place, less 9 (pairs: a value
  * and a square, or a square whose pawn gives one less, then a second value
@@ -63,8 +63,8 @@ static uint8_t list_score(struct psion_position *pos, uint16_t list, uint8_t sid
     return (uint8_t)(score - 9);
 }
 
-uint8_t setup_king_score_a(struct psion_position *pos, uint8_t side) { return list_score(pos, 0x087F, side); }
-uint8_t setup_king_score_b(struct psion_position *pos, uint8_t side) { return list_score(pos, 0x088C, side); }
+uint8_t setup_king_score_a(struct psion_position *pos, uint8_t side) { return list_score(pos, DATA_SHELTER_QUEENSIDE, side); }
+uint8_t setup_king_score_b(struct psion_position *pos, uint8_t side) { return list_score(pos, DATA_SHELTER_KINGSIDE, side); }
 
 /* The file from the square s by the step: 2 (less for white, more for black)
  * in the tables t1 and t2 at each square, 1 after a pawn, until a piece (or a
@@ -89,25 +89,25 @@ static void file_ahead(struct psion_position *pos, int s, int step, uint16_t t1,
 static void shelter_pawn(struct psion_position *pos, int s, int black)
 {
     if (black) {
-        add8(pos, (uint16_t)(0x6500 + s), 2);
-        add8(pos, (uint16_t)(0x6300 + s), 2);
-        add8(pos, (uint16_t)(0x6100 + s), 2);
-        add8(pos, (uint16_t)(0x6400 + s), 2);
-        add8(pos, (uint16_t)(0x6120 + s), 2);
-        add8(pos, (uint16_t)(0x6140 + s), 1);
-        file_ahead(pos, s, 0x20, 0x6400, 0x6500, 1);
-        file_ahead(pos, s, 0x22, 0x6300, 0x6500, 1);
-        file_ahead(pos, s, 0x1E, 0x6300, 0x6500, 1);
+        add8(pos, AT(QUEENS, WHITE, s), 2);
+        add8(pos, AT(BISHOPS, WHITE, s), 2);
+        add8(pos, AT(KNIGHTS, WHITE, s), 2);
+        add8(pos, AT(ROOKS, WHITE, s), 2);
+        add8(pos, AT(KNIGHTS, WHITE, s + 0x20), 2);
+        add8(pos, AT(KNIGHTS, WHITE, s + 0x40), 1);
+        file_ahead(pos, s, 0x20, ROOKS, QUEENS, 1);
+        file_ahead(pos, s, 0x22, BISHOPS, QUEENS, 1);
+        file_ahead(pos, s, 0x1E, BISHOPS, QUEENS, 1);
     } else {
-        add8(pos, (uint16_t)(0x6510 + s), (uint8_t)-2);
-        add8(pos, (uint16_t)(0x6310 + s), (uint8_t)-2);
-        add8(pos, (uint16_t)(0x6110 + s), (uint8_t)-2);
-        add8(pos, (uint16_t)(0x6410 + s), (uint8_t)-2);
-        add8(pos, (uint16_t)(0x60F0 + s), (uint8_t)-2);
-        add8(pos, (uint16_t)(0x60D0 + s), (uint8_t)-1);
-        file_ahead(pos, s, -0x20, 0x6410, 0x6510, 0);
-        file_ahead(pos, s, -0x22, 0x6310, 0x6510, 0);
-        file_ahead(pos, s, -0x1E, 0x6310, 0x6510, 0);
+        add8(pos, AT(QUEENS, BLACK, s), (uint8_t)-2);
+        add8(pos, AT(BISHOPS, BLACK, s), (uint8_t)-2);
+        add8(pos, AT(KNIGHTS, BLACK, s), (uint8_t)-2);
+        add8(pos, AT(ROOKS, BLACK, s), (uint8_t)-2);
+        add8(pos, AT(KNIGHTS, BLACK, s - 0x20), (uint8_t)-2);
+        add8(pos, AT(KNIGHTS, BLACK, s - 0x40), (uint8_t)-1);
+        file_ahead(pos, s, -0x20, ROOKS + BLACK_HALF, QUEENS + BLACK_HALF, 0);
+        file_ahead(pos, s, -0x22, BISHOPS + BLACK_HALF, QUEENS + BLACK_HALF, 0);
+        file_ahead(pos, s, -0x1E, BISHOPS + BLACK_HALF, QUEENS + BLACK_HALF, 0);
     }
 }
 
@@ -123,17 +123,17 @@ static void shelter(struct psion_position *pos, int first, uint16_t corner, int 
 void setup_castled_white(struct psion_position *pos, int king)
 {
     if (!(king & 0x08)) {
-        shelter(pos, 0xC0, 0x6196, 0);
+        shelter(pos, SQ('a', 2), AT(KNIGHTS, BLACK, SQ('d', 4)), 0);
         setup_king_list_a(pos, 0);
         return;
     }
-    shelter(pos, 0xCA, 0x6198, 0);
-    if (!pawn_at(pos, 0xCC)) {
-        add8(pos, 0x62CE, 2);
-        add8(pos, 0x62CA, 2);
-        add8(pos, 0x63CC, 1);
-        add8(pos, 0x61AA, 1);
-        add8(pos, 0x62BA, (uint8_t)-2);
+    shelter(pos, SQ('f', 2), AT(KNIGHTS, BLACK, SQ('e', 4)), 0);
+    if (!pawn_at(pos, SQ('g', 2))) {
+        add8(pos, AT(PAWNS, WHITE, SQ('h', 2)), 2);
+        add8(pos, AT(PAWNS, WHITE, SQ('f', 2)), 2);
+        add8(pos, AT(BISHOPS, WHITE, SQ('g', 2)), 1);
+        add8(pos, AT(KNIGHTS, WHITE, SQ('f', 3)), 1);
+        add8(pos, AT(PAWNS, BLACK, SQ('f', 3)), (uint8_t)-2);
     }
     setup_king_list_b(pos, 0);
 }
@@ -141,17 +141,17 @@ void setup_castled_white(struct psion_position *pos, int king)
 void setup_castled_black(struct psion_position *pos, int king, uint8_t side)
 {
     if (!(king & 0x08)) {
-        shelter(pos, 0x20, 0x6166, 1);
+        shelter(pos, SQ('a', 7), AT(KNIGHTS, WHITE, SQ('d', 5)), 1);
         setup_king_list_a(pos, side);
         return;
     }
-    shelter(pos, 0x2A, 0x6168, 1);
-    if (!pawn_at(pos, 0x2C)) {
-        add8(pos, 0x623E, (uint8_t)-2);
-        add8(pos, 0x623A, (uint8_t)-2);
-        add8(pos, 0x633C, (uint8_t)-1);
-        add8(pos, 0x615A, (uint8_t)-1);
-        add8(pos, 0x624A, 2);
+    shelter(pos, SQ('f', 7), AT(KNIGHTS, WHITE, SQ('e', 5)), 1);
+    if (!pawn_at(pos, SQ('g', 7))) {
+        add8(pos, AT(PAWNS, BLACK, SQ('h', 7)), (uint8_t)-2);
+        add8(pos, AT(PAWNS, BLACK, SQ('f', 7)), (uint8_t)-2);
+        add8(pos, AT(BISHOPS, BLACK, SQ('g', 7)), (uint8_t)-1);
+        add8(pos, AT(KNIGHTS, BLACK, SQ('f', 6)), (uint8_t)-1);
+        add8(pos, AT(PAWNS, WHITE, SQ('f', 6)), 2);
     }
     setup_king_list_b(pos, side);
 }
@@ -160,10 +160,10 @@ void setup_castled_black(struct psion_position *pos, int king, uint8_t side)
  * game. */
 void setup_king_table_a(struct psion_searcher *sr)
 {
-    setup_piece_table(sr, 0x0921, 0x08D1, 0x6600, 0x64, 0);
+    setup_piece_table(sr, DATA_KING_FILES_ENDING, DATA_CENTRE, KINGS, 0x64, 0);
 }
 
 void setup_king_table_b(struct psion_searcher *sr)
 {
-    setup_piece_table(sr, 0x08D1, 0x0909, 0x6600, 0x64, 0);
+    setup_piece_table(sr, DATA_CENTRE, DATA_KING_RANKS_LATE, KINGS, 0x64, 0);
 }

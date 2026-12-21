@@ -1,6 +1,6 @@
 /* The engine's data, by name (3 of 3): the engine's part (struct
- * psion_engine), which holds the search (vars_searcher.h): the game
- * loop's, the display's and the book's, the game's board.
+ * psion_engine), which holds the search (vars_searcher.h): the book's
+ * variables, the game's board.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -14,7 +14,6 @@
  * walk ended) and the end of the list of legal moves it chooses from. */
 struct book_vars {
     uint8_t choice;
-    uint8_t unused_2641;
     uint16_t list_end;
 };
 #define BOOK_VARS(eng) (&psion_book(eng))
@@ -52,21 +51,6 @@ PSION_ACCESS uint8_t *psion_o_start_position_(struct psion_engine *eng) { return
 #define psion_o_game_board(eng) (psion_o_game_board_(eng))
 #define psion_o_start_position(eng) (psion_o_start_position_(eng))
 
-#define PSION_REGIONS_ENGINE(eng, X) \
-    X(psion_o_game_board(eng), 0x5A00, 0x5A00, 0x5A41) \
-    X(psion_o_start_position(eng), 0x7216, 0x7216, 0x7255)
-static inline __attribute__((always_inline)) uint8_t *psion_place_engine_(struct psion_engine *eng, uint16_t a)
-{
-    PSION_REGIONS_SEARCHER(eng, PSION_PLACE_X)
-    PSION_REGIONS_POSITION(eng, PSION_PLACE_X)
-    PSION_REGIONS_ENGINE(eng, PSION_PLACE_X)
-    psion_place_fault(a);
-}
-#undef psion_place
-#define psion_place(x, a) (_Generic((x), struct psion_engine *: psion_place_engine_, \
-                                         struct psion_searcher *: psion_place_searcher_, \
-                                         struct psion_position *: psion_place_position_)((x), (a)))
-
 /* The game's board: a byte a square, 0 = a8 .. 63 = h1, then the end mark
  * (FFh). */
 #define GAME_BOARD(eng, i) (psion_o_game_board(eng)[i])
@@ -76,7 +60,7 @@ static inline __attribute__((always_inline)) uint8_t *psion_place_engine_(struct
 static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
 {
     if (j >= BOOK_PATH_WORDS)
-        psion_fault((uint16_t)(0x8878 + 2 * j), "past the book's path");
+        psion_fault("past the book's path");
     return &psion_book_path(eng)[j];
 }
 #define BOOK_PATH(eng, j) (*path_word(eng, j))

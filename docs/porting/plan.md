@@ -1109,7 +1109,20 @@ check, and are not in the source.
     kept from the translation, are collected in
     [addresses.md](addresses.md) (`make check` checks that its functions
     exist) and gone from the comments, which say what the code does. The
-    object code did not change.
+    object code did not change. *Done (2026-12-21).*
+
+    The numbers left in the code have names (`engine/names.h`: the
+    constant tables, the evaluation's tables, the piece handlers, the
+    per-ply routines), and squares are written `SQ('f', 3)`. The choice
+    of an object by its address (`psion_place()`), its checks and the
+    `unused_` fields that kept Lang's layout are gone, and
+    `psion_fault()` gives a text only.
+
+    Checked: `make equiv`, also with `Keep State` off, and 1,680 random
+    searches at depths 4 to 6 (70 million makes), the same make by make;
+    `make integration`, `make validate`, 811 searches stopped at random
+    times, and a build with the address and undefined-behaviour
+    sanitizers. The speed is about the same.
 
 ## After phase 8
 

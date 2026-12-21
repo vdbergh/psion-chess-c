@@ -47,7 +47,7 @@ static uint16_t value_rows(struct psion_searcher *sr, uint16_t *at, uint16_t v, 
  * the pawns' last ranks, cleared. */
 static uint16_t piece_values(struct psion_searcher *sr, uint16_t *dx)
 {
-    uint16_t at = 0x6100, si = 0x082E, v = 0x48;
+    uint16_t at = KNIGHTS, si = DATA_PIECE_VALUES, v = 0x48;
     do {
         v = value_rows(sr, &at, v, dx);
         v = (uint16_t)((v & 0xFF00) | data8(si++));
@@ -55,8 +55,8 @@ static uint16_t piece_values(struct psion_searcher *sr, uint16_t *dx)
     PSTATE(sr)->king_white = 0;
     PSTATE(sr)->king_black = 0;
     for (int k = 0; k < 16; k++) {
-        set_eval16(sr, (uint16_t)(0x6200 + 2 * k), 0);
-        set_eval16(sr, (uint16_t)(0x62E0 + 2 * k), 0);
+        set_eval16(sr, AT(PAWNS, WHITE, 2 * k), 0);
+        set_eval16(sr, AT(PAWNS, WHITE, 0xE0 + 2 * k), 0);
     }
     return si;
 }
@@ -81,7 +81,7 @@ void piece_values_plain(struct psion_searcher *sr)
 void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base, uint8_t dh)
 {
     if ((uint8_t)table != 0)
-        psion_fault(0x3958, "set-up: a table not at a page");
+        psion_fault("set-up: a table not at a page");
     uint8_t style = COUNTS(sr)->style;
     uint8_t dl = (uint8_t)(base + style);
     dh = (uint8_t)(dh - 2 * style);
@@ -95,15 +95,15 @@ void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks,
     }
 }
 
-/* The bishops' values: with a pair of bishops, white's 2 more, black's 2
- * more. */
-static void piece_table_castling(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base)
+/* The bishops' values: with a pair of bishops (or, a quirk, none), white's 2
+ * more, black's 2 more. */
+static void bishop_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base)
 {
     uint16_t dx = base;
-    uint16_t rights = COUNTS(sr)->minors;
-    if ((uint8_t)rights)
+    uint16_t bishops = COUNTS(sr)->minors;
+    if ((uint8_t)bishops)
         dx = (uint16_t)(dx + 0xFE02);
-    if (rights >> 8)
+    if (bishops >> 8)
         dx = (uint16_t)(dx + 0x0200);
     setup_piece_table(sr, rows, ranks, table, (uint8_t)dx, (uint8_t)(dx >> 8));
 }
@@ -111,10 +111,10 @@ static void piece_table_castling(struct psion_searcher *sr, uint16_t rows, uint1
 /* The knights', bishops', rooks' and queens' tables. */
 void setup_piece_tables(struct psion_searcher *sr, uint16_t rows, uint16_t ranks)
 {
-    setup_piece_table(sr, rows, ranks, 0x6100, 0x47, 0);
-    piece_table_castling(sr, 0x08B9, 0x08C1, 0x6300, 0x48);
-    setup_piece_table(sr, 0x08A9, 0x08B1, 0x6400, 0x7C, 0);
-    setup_piece_table(sr, 0x08B9, 0x08C9, 0x6500, 0xDD, 0);
+    setup_piece_table(sr, rows, ranks, KNIGHTS, 0x47, 0);
+    bishop_table(sr, DATA_FILES_BISHOP, DATA_RANKS_BISHOP, BISHOPS, 0x48);
+    setup_piece_table(sr, DATA_FILES_ROOK, DATA_RANKS_ROOK, ROOKS, 0x7C, 0);
+    setup_piece_table(sr, DATA_FILES_BISHOP, DATA_RANKS_QUEEN, QUEENS, 0xDD, 0);
 }
 
 /* A centre pawn on its first square s: the bishop in front of it is worth v
@@ -122,13 +122,13 @@ void setup_piece_tables(struct psion_searcher *sr, uint16_t rows, uint16_t ranks
 static void pawn_bonus(struct psion_position *pos, int s, uint8_t v)
 {
     if ((CELL(pos, s).piece & 0x28) == 0x28)
-        add8(pos, (uint16_t)(0x6330 + s), v);
+        add8(pos, AT(BISHOPS, BLACK, s + 0x20), v);
 }
 
 static void pawn_malus(struct psion_position *pos, int s, uint8_t v)
 {
     if ((CELL(pos, s).piece & 0x28) == 0x28)
-        add8(pos, (uint16_t)(0x62E0 + s), (uint8_t)-v);
+        add8(pos, AT(BISHOPS, WHITE, s - 0x20), (uint8_t)-v);
 }
 
 /* The bits all set in the piece on the square s. */
@@ -136,59 +136,59 @@ static int has(struct psion_position *pos, int s, uint8_t bits) { return (CELL(p
 
 void setup_opening_tables(struct psion_searcher *sr)
 {
-    setup_piece_tables(sr, 0x08A1, 0x0899);
+    setup_piece_tables(sr, DATA_FILES_MINOR, DATA_RANKS_MINOR);
     uint16_t early = (uint16_t)(0x15 - GAME(sr)->ply);
     if (!(early & 0x8000)) {
         /* The opening: the knights and bishops out, the centre pawns. */
         VARS(sr)->phase = 0;
-        add8(PSION_POS(sr), 0x616C, (uint8_t)-2);
-        add8(PSION_POS(sr), 0x6162, (uint8_t)-2);
-        add8(PSION_POS(sr), 0x619C, 2);
-        add8(PSION_POS(sr), 0x6192, 2);
-        add8(PSION_POS(sr), 0x6362, (uint8_t)-1);
-        add8(PSION_POS(sr), 0x6392, 1);
-        add8(PSION_POS(sr), 0x638E, 1);
-        add8(PSION_POS(sr), 0x637E, (uint8_t)-1);
+        add8(PSION_POS(sr), AT(KNIGHTS, WHITE, SQ('g', 5)), (uint8_t)-2);
+        add8(PSION_POS(sr), AT(KNIGHTS, WHITE, SQ('b', 5)), (uint8_t)-2);
+        add8(PSION_POS(sr), AT(KNIGHTS, BLACK, SQ('g', 4)), 2);
+        add8(PSION_POS(sr), AT(KNIGHTS, BLACK, SQ('b', 4)), 2);
+        add8(PSION_POS(sr), AT(BISHOPS, WHITE, SQ('b', 5)), (uint8_t)-1);
+        add8(PSION_POS(sr), AT(BISHOPS, BLACK, SQ('b', 4)), 1);
+        add8(PSION_POS(sr), AT(BISHOPS, WHITE, SQ('h', 4)), 1);
+        add8(PSION_POS(sr), AT(BISHOPS, BLACK, SQ('h', 5)), (uint8_t)-1);
         early >>= 1;
-        if (has(PSION_POS(sr), 0xE6, 0x13)) {
-            add8(PSION_POS(sr), 0x61AA, 2);
-            add8(PSION_POS(sr), 0x65E6, (uint8_t)early);
+        if (has(PSION_POS(sr), SQ('d', 1), 0x13)) {
+            add8(PSION_POS(sr), AT(KNIGHTS, WHITE, SQ('f', 3)), 2);
+            add8(PSION_POS(sr), AT(QUEENS, WHITE, SQ('d', 1)), (uint8_t)early);
         }
-        if (has(PSION_POS(sr), 0x06, 0x13)) {
-            add8(PSION_POS(sr), 0x615A, (uint8_t)-2);
-            add8(PSION_POS(sr), 0x6516, (uint8_t)-(uint8_t)early);
+        if (has(PSION_POS(sr), SQ('d', 8), 0x13)) {
+            add8(PSION_POS(sr), AT(KNIGHTS, BLACK, SQ('f', 6)), (uint8_t)-2);
+            add8(PSION_POS(sr), AT(QUEENS, BLACK, SQ('d', 8)), (uint8_t)-(uint8_t)early);
         }
     }
     /* The pieces on their squares. */
-    if (has(PSION_POS(sr), 0xE4, 0x18)) {
-        add8(PSION_POS(sr), 0x65C6, (uint8_t)-3);
-        add8(PSION_POS(sr), 0x61C6, (uint8_t)-3);
+    if (has(PSION_POS(sr), SQ('c', 1), 0x18)) {
+        add8(PSION_POS(sr), AT(QUEENS, WHITE, SQ('d', 2)), (uint8_t)-3);
+        add8(PSION_POS(sr), AT(KNIGHTS, WHITE, SQ('d', 2)), (uint8_t)-3);
     }
-    if (has(PSION_POS(sr), 0xEA, 0x18)) {
-        add8(PSION_POS(sr), 0x65C8, (uint8_t)-3);
-        add8(PSION_POS(sr), 0x61C8, (uint8_t)-3);
+    if (has(PSION_POS(sr), SQ('f', 1), 0x18)) {
+        add8(PSION_POS(sr), AT(QUEENS, WHITE, SQ('e', 2)), (uint8_t)-3);
+        add8(PSION_POS(sr), AT(KNIGHTS, WHITE, SQ('e', 2)), (uint8_t)-3);
     }
-    if (has(PSION_POS(sr), 0x04, 0x18)) {
-        add8(PSION_POS(sr), 0x6536, 3);
-        add8(PSION_POS(sr), 0x6136, 3);
+    if (has(PSION_POS(sr), SQ('c', 8), 0x18)) {
+        add8(PSION_POS(sr), AT(QUEENS, BLACK, SQ('d', 7)), 3);
+        add8(PSION_POS(sr), AT(KNIGHTS, BLACK, SQ('d', 7)), 3);
     }
-    if (has(PSION_POS(sr), 0x0A, 0x18)) {
-        add8(PSION_POS(sr), 0x6538, 3);
-        add8(PSION_POS(sr), 0x6138, 3);
+    if (has(PSION_POS(sr), SQ('f', 8), 0x18)) {
+        add8(PSION_POS(sr), AT(QUEENS, BLACK, SQ('e', 7)), 3);
+        add8(PSION_POS(sr), AT(KNIGHTS, BLACK, SQ('e', 7)), 3);
     }
-    add8(PSION_POS(sr), 0x63C2, 3);
-    add8(PSION_POS(sr), 0x63CC, 3);
-    add8(PSION_POS(sr), 0x6332, (uint8_t)-3);
-    add8(PSION_POS(sr), 0x633C, (uint8_t)-3);
+    add8(PSION_POS(sr), AT(BISHOPS, WHITE, SQ('b', 2)), 3);
+    add8(PSION_POS(sr), AT(BISHOPS, WHITE, SQ('g', 2)), 3);
+    add8(PSION_POS(sr), AT(BISHOPS, BLACK, SQ('b', 7)), (uint8_t)-3);
+    add8(PSION_POS(sr), AT(BISHOPS, BLACK, SQ('g', 7)), (uint8_t)-3);
     /* The pawns. */
-    pawn_malus(PSION_POS(sr), 0xC6, 2);
-    pawn_malus(PSION_POS(sr), 0xC8, 2);
-    pawn_bonus(PSION_POS(sr), 0x26, 2);
-    add8(PSION_POS(sr), 0x64E0, 1);
-    add8(PSION_POS(sr), 0x64EE, 1);
-    add8(PSION_POS(sr), 0x6410, (uint8_t)-1);
-    add8(PSION_POS(sr), 0x641E, (uint8_t)-1);
-    pawn_bonus(PSION_POS(sr), 0x28, 2);
+    pawn_malus(PSION_POS(sr), SQ('d', 2), 2);
+    pawn_malus(PSION_POS(sr), SQ('e', 2), 2);
+    pawn_bonus(PSION_POS(sr), SQ('d', 7), 2);
+    add8(PSION_POS(sr), AT(ROOKS, WHITE, SQ('a', 1)), 1);
+    add8(PSION_POS(sr), AT(ROOKS, WHITE, SQ('h', 1)), 1);
+    add8(PSION_POS(sr), AT(ROOKS, BLACK, SQ('a', 8)), (uint8_t)-1);
+    add8(PSION_POS(sr), AT(ROOKS, BLACK, SQ('h', 8)), (uint8_t)-1);
+    pawn_bonus(PSION_POS(sr), SQ('e', 7), 2);
 }
 
 /* The pawns' values from `rows`: a signed byte a rank, as eight words, and
@@ -198,8 +198,8 @@ static void square_table(struct psion_position *pos, uint16_t rows)
     for (int k = 0; k < 8; k++) {
         uint16_t v = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(rows + k));
         for (int j = 0; j < 8; j++) {
-            set_eval16(pos, (uint16_t)(0x6200 + 0x20 * k + 2 * j), v);
-            set_eval16(pos, (uint16_t)(0x62F0 - 0x20 * k + 2 * j), (uint16_t)-v);
+            set_eval16(pos, AT(PAWNS, WHITE, 0x20 * k + 2 * j), v);
+            set_eval16(pos, AT(PAWNS, BLACK, 0xE0 - 0x20 * k + 2 * j), (uint16_t)-v);
         }
     }
 }
@@ -210,14 +210,14 @@ void setup_square_tables(struct psion_position *pos, uint16_t rows)
 {
     square_table(pos, rows);
     for (int black = 0; black < 2; black++) {
-        uint16_t si = 0x084C;
+        uint16_t si = DATA_CENTRE_PAWNS;
         uint8_t v = data8(si++);
         do {
             uint8_t sq = data8(si++);
             if (black)
-                add8(pos, (uint16_t)(0x6200 | (uint8_t)(sq ^ 0xF0)), (uint8_t)-v);
+                add8(pos, AT(PAWNS, WHITE, (uint8_t)(sq ^ 0xF0)), (uint8_t)-v);
             else
-                add8(pos, (uint16_t)(0x6200 | sq), v);
+                add8(pos, AT(PAWNS, WHITE, sq), v);
             v = data8(si++);
         } while (v != 0);
     }
@@ -247,11 +247,11 @@ void setup_square_tables_bits(struct psion_position *pos, uint16_t rows, uint8_t
     square_table(pos, rows);
     const uint8_t *files = POSV(pos)->pawn_files;
     uint8_t bits = files[3];
-    rows_by_bits(pos, 0x6240, bits, dl);
+    rows_by_bits(pos, AT(PAWNS, WHITE, SQ('a', 6)), bits, dl);
     bits |= files[5];
-    rows_by_bits(pos, 0x6260, bits, dh);
+    rows_by_bits(pos, AT(PAWNS, WHITE, SQ('a', 5)), bits, dh);
     bits = files[0x0C];
-    rows_by_bits(pos, 0x62B0, bits, (uint8_t)-dl);
+    rows_by_bits(pos, AT(PAWNS, BLACK, SQ('a', 3)), bits, (uint8_t)-dl);
     bits |= files[0x0A];
-    rows_by_bits(pos, 0x6290, bits, (uint8_t)-dh);
+    rows_by_bits(pos, AT(PAWNS, BLACK, SQ('a', 4)), bits, (uint8_t)-dh);
 }

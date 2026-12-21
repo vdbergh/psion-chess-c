@@ -143,25 +143,25 @@ static void work_list(struct psion_position *pos, struct eval *e)
         if (!dup) {
             int at = item >> 8;
             uint8_t pin = (uint8_t)item;
-            uint16_t row = (uint16_t)((CELL(pos, at).piece & 0xB8) + 0x077E);
+            uint16_t row = (uint16_t)((CELL(pos, at).piece & 0xB8) + DATA_PINS);
             uint16_t table = data16(row), steps = data16((uint16_t)(row + 2));
             uint16_t handler = data16((uint16_t)(row + 4));
             uint16_t weight = data16((uint16_t)(row + 6));
-            if (table != 0x180 && table != 0x190)
-                psion_fault(table, "evaluation: not a sliders' table");
-            int black = table == 0x190;
+            if (table != PIN_WHITE_RAYS && table != PIN_BLACK_RAYS)
+                psion_fault("evaluation: not a sliders' table");
+            int black = table == PIN_BLACK_RAYS;
             switch (handler) {
-            case 0x2993:
+            case PIN_SLIDER:
                 unpin_slider(pos, at, black, steps, weight, pin);
                 break;
-            case 0x29C4:
+            case PIN_KNIGHT:
                 unpin_knight(pos, at, black, steps, weight);
                 break;
-            case 0x29DF:
+            case PIN_PAWN:
                 unpin_pawn(pos, at, black, steps, weight, pin);
                 break;
             default:
-                psion_fault(handler, "evaluation: unknown item handler");
+                psion_fault("evaluation: unknown item handler");
             }
         }
     }
@@ -254,7 +254,7 @@ static uint16_t seventh_rank(struct psion_position *pos, uint16_t score, uint8_t
             uint8_t v;
             for (;; n++) {
                 if (n > 15)
-                    psion_fault(SLOT_AT(black, n), "evaluation: past the piece list");
+                    psion_fault("evaluation: past the piece list");
                 if (list->at[n] & 0x11)
                     continue;
                 v = (uint8_t)list->flags[n];
@@ -334,16 +334,16 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
             uint8_t acc_and = a, acc_or = a, isol = 0xFF, both = black7;
             lo_mask = black7;
             for (int i = 0; i < 5; i++) {
-                isol &= eval8(sr, (uint16_t)(0x6D00 + a));
+                isol &= eval8(sr, (uint16_t)(FILES_AWAY + a));
                 a = files[p];
                 lo_mask |= a;
-                acc_and &= eval8(sr, (uint16_t)(0x6D00 + a));
+                acc_and &= eval8(sr, (uint16_t)(FILES_AWAY + a));
                 both |= (uint8_t)(files[p++] & isol);
                 a = files[p++];
                 acc_and |= a;
                 acc_or |= a;
             }
-            value = (uint8_t)(eval8(sr, (uint16_t)(0x6C00 + both)) - eval8(sr, (uint16_t)(0x6C00 + acc_and)));
+            value = (uint8_t)(eval8(sr, (uint16_t)(FILES_PASSED + both)) - eval8(sr, (uint16_t)(FILES_PASSED + acc_and)));
             hi_mask = acc_or;
         } else {
             /* No pawn can promote soon: the masks or'ed. */
@@ -356,7 +356,7 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
             value = 0;
         }
 
-        value = (uint8_t)(value + eval8(sr, (uint16_t)(0x6B00 + lo_mask)) - eval8(sr, (uint16_t)(0x6A00 + hi_mask)));
+        value = (uint8_t)(value + eval8(sr, (uint16_t)(FILES_WHITE + lo_mask)) - eval8(sr, (uint16_t)(FILES_BLACK + hi_mask)));
         POSV(sr)->pawn_score = value;
     }
     score = (uint16_t)(score + (int16_t)(int8_t)value);
@@ -387,11 +387,11 @@ static int exchange(struct psion_searcher *sr, uint8_t value, uint16_t attackers
         *score = (uint16_t)(*score - 1);
     }
     /* The least attacker takes, and may be taken back. */
-    loss = (uint8_t)(loss - eval8(sr, (uint16_t)(0x6800 + att)));
+    loss = (uint8_t)(loss - eval8(sr, (uint16_t)(LEAST_VALUE + att)));
     if (!(loss & 0x80))
         least = loss;
     for (;;) {
-        att = eval8(sr, (uint16_t)(0x6900 + att));
+        att = eval8(sr, (uint16_t)(LEAST_OFF + att));
         if (att == 0) {
             att = att2;
             att2 = 0;
@@ -400,13 +400,13 @@ static int exchange(struct psion_searcher *sr, uint8_t value, uint16_t attackers
         }
         *score = (uint16_t)(*score - 1);
         /* The least defender takes back, and is taken. */
-        loss = (uint8_t)(loss + eval8(sr, (uint16_t)(0x6800 + def)));
+        loss = (uint8_t)(loss + eval8(sr, (uint16_t)(LEAST_VALUE + def)));
         if ((uint8_t)(loss - most) & 0x80) {
             if ((uint8_t)(loss - least) & 0x80)
                 break;
             most = loss;
         }
-        def = eval8(sr, (uint16_t)(0x6900 + def));
+        def = eval8(sr, (uint16_t)(LEAST_OFF + def));
         if (def == 0) {
             def = def2;
             def2 = 0;
@@ -417,7 +417,7 @@ static int exchange(struct psion_searcher *sr, uint8_t value, uint16_t attackers
             *score = (uint16_t)(*score - 1);
         }
         /* The next attacker is taken back. */
-        loss = (uint8_t)(loss - eval8(sr, (uint16_t)(0x6800 + att)));
+        loss = (uint8_t)(loss - eval8(sr, (uint16_t)(LEAST_VALUE + att)));
         if ((uint8_t)(loss - least) & 0x80)
             continue;
         if (!((uint8_t)(loss - most) & 0x80)) {
@@ -480,7 +480,7 @@ static uint16_t exchanges(struct psion_searcher *sr, uint16_t score, int black)
     const struct pieces *list = PIECES(sr, black);
     for (int n = POSV(sr)->first[black];; n++) {
         if (n > 15)
-            psion_fault(SLOT_AT(black, n), "evaluation: past the piece list");
+            psion_fault("evaluation: past the piece list");
         int sq = SQUARE_OF(sr, black, n);
         uint16_t att = take_rays(PSION_POS(sr), !black, sq);
         att = (uint16_t)(att + att_word(PSION_POS(sr), !black, sq));

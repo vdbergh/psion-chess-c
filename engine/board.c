@@ -52,7 +52,7 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         /* The slot's four words: the square, and from the kind's entry in the
          * pieces' table three words. */
         struct pieces *list = PIECES(eng, black);
-        uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
+        uint16_t entry = (uint16_t)(DATA_PIECES + (code & 0xB8));
         list->at[n] = (uint16_t)square;
         list->eval[n] = data16(entry);
         list->gen[n] = data16((uint16_t)(entry + 2));
@@ -110,7 +110,7 @@ int new_board(struct psion_engine *eng)
     PSTATE(eng)->side = PSTATE(eng)->reversible = 0;
     /* The back ranks from the data, the pawns between. */
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(eng, k) = data8((uint16_t)(0x072E + k));
+        GAME_BOARD(eng, k) = data8((uint16_t)(DATA_BACK_RANK_BLACK + k));
     for (int k = 0; k < 8; k++)
         GAME_BOARD(eng, 0x08 + k) = 0xAC;
     for (int k = 0; k < 0x20; k++)
@@ -118,6 +118,6 @@ int new_board(struct psion_engine *eng)
     for (int k = 0; k < 8; k++)
         GAME_BOARD(eng, 0x30 + k) = 0x2C;
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(eng, 0x38 + k) = data8((uint16_t)(0x0736 + k));
+        GAME_BOARD(eng, 0x38 + k) = data8((uint16_t)(DATA_BACK_RANK_WHITE + k));
     return setup_board(eng);
 }

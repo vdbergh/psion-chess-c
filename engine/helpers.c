@@ -52,19 +52,19 @@ void square_tables(struct psion_position *pos)
 {
     for (unsigned n = 0;; ) {
         uint8_t bl = (uint8_t)n;
-        set_eval8(pos, (uint16_t)(0x6D00 + n), (uint8_t)~((uint8_t)(bl << 1) | bl | (uint8_t)(bl >> 1)));
+        set_eval8(pos, (uint16_t)(FILES_AWAY + n), (uint8_t)~((uint8_t)(bl << 1) | bl | (uint8_t)(bl >> 1)));
         n++;
         if (n == 0x100)
             return;
         bl = (uint8_t)n;
 
-        uint16_t si = 0x06EC;
+        uint16_t si = DATA_EXCHANGES;
         if ((bl & 0xC0) == 0xC0)
             si = (uint16_t)(si + 3);
         while (!(data8(si) & bl))
             si = (uint16_t)(si + 3);
-        set_eval8(pos, (uint16_t)(0x6900 + bl), (uint8_t)(bl - data8((uint16_t)(si + 1))));
-        set_eval8(pos, (uint16_t)(0x6800 + bl), data8((uint16_t)(si + 2)));
+        set_eval8(pos, (uint16_t)(LEAST_OFF + bl), (uint8_t)(bl - data8((uint16_t)(si + 1))));
+        set_eval8(pos, (uint16_t)(LEAST_VALUE + bl), data8((uint16_t)(si + 2)));
     }
 }
 
