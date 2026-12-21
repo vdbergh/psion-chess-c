@@ -946,6 +946,101 @@ check, and are not in the source.
     evaluation can cost some percent unless it stays in a register. So
     the speed is measured after each step, not only at the end.
 
+12. **A readable game loop.** Planned 2026-12-21, not started.
+    `game.c`'s loop (`loop()`, about 210 lines) is Lang's code between
+    searches as a state machine: one function entered at one of 14
+    labels (`enum label`: `E_23FA`, `E_2606`, ...), with gotos between
+    22 labels named by his addresses (`L240B`, `L24AD`, ...), and
+    returning where his code waits: for a key (`PSION_GAME_INPUT`,
+    `_SETUP`, `_OVER`, `_PROMOTION`) or before the search
+    (`PSION_GAME_SEARCH`). Around it, about 180 lines turn keys into
+    what his loop did with them (`input()`, `enter()`, the key tables
+    at 0682.. read from the image, `dispatch()`, `handler()`, `struct
+    key` with his zero and sign flags). The state machine was needed
+    while the adapter drove the engine by keys, as psion-uci drives
+    Psion. Since phase 10 the UCI path no longer does: a position is
+    set directly and `psion_game_think()` only passes through the loop
+    to Psion's turn. The keys are left to the interactive mode (F3 F3,
+    Enter, Enter, the promotion prompt, `C`, `2`) and the loop to the
+    interactive mode and the `Keep State` replay (which goes through it
+    so that the user's moves are scored after each move, as psion-uci's
+    are).
+
+    1. **Names.** The labels and the entry points get names that say
+       what happens there, with Lang's address in a comment: `L23B5`
+       `start`, `L23D1` `new_game`, `L23FA` `position_set`, `L2405`
+       `board_copied`, `L240B` `move_played`, `L240E` `turn_begins`,
+       `L241D` `next_turn`, `L244D` `psion_moved`, `L247A`
+       `psion_has_no_move`, `L248E` `user_has_no_move`, `L2490`
+       `mate_or_stalemate`, `L2498` `game_over`, `L24A6`
+       `other_side`, `L24AD` `users_turn`, `L254F` `hint_chosen`,
+       `L26E0` `illegal_position`, `L2591`/`L2594` `status_shown`,
+       `L2597` `wait_for_key`, `L25ED` `wait_in_setup`, `L2606`
+       `user_moved`, `L25D4` `after_command`; `enum label` the same
+       (`E_USER_MOVED` ...); `struct key`'s flags as what they mean
+       (no key, a move or a piece, a command). A comment at the top of
+       `loop()` draws its flow (the turn: Psion's → search → its move;
+       the user's → the legal moves, the hint → a key → the move). No
+       code changes: the compiled code must be the same, byte for
+       byte, which checks it.
+    2. **Functions instead of labels.** The loop cut at its labels into
+       functions, each a stretch of Lang's code that ends in a return
+       or in a call of the next: `move_played()` (240B..241D: the line
+       cleared, the repetition test, whose turn), `psion_moved()`
+       (244D), `game_over()` (2498), `users_turn()` (24AD..254F: the
+       user's list, the scores, the hint or the book's move),
+       `wait_for_key()` (2591..25ED), `user_moved()` (2606). Its back
+       edges (a move played, then the next turn) become calls, and
+       none loops: each call chain ends at a wait or at the search, a
+       few calls deep. The interface stays (the states, the keys), so
+       this is checked as before: `make validate` and the comparison
+       make by make with the previous build.
+    3. **No state machine: the adapter holds the loop.** The engine
+       offers operations, each straight code, and the adapter decides
+       what comes next, as a UCI engine's own loop does:
+       - `psion_game_new()` and `psion_game_set_position()` (as now);
+       - `psion_game_think(&move)`: at Psion's turn, the search, the
+         move not played (as now, without going through the loop);
+       - `psion_game_play(move)`: a move played, Psion's (244D: with
+         the list kept for its next search) or the user's (2606: with
+         the default time per move and the evaluation), then
+         `move_played()`: whether the game is over (a draw, or no legal
+         move: mate or stalemate) and whose turn it is;
+       - `psion_game_end()` (as now), the level and easy mode (as now).
+
+       What waits is the adapter: its interactive mode becomes a loop
+       of its own (read a move, play it, think, play Psion's, print
+       it), over the same calls as UCI. Gone are the keys and all that
+       serves them: `input()`, `enter()`, the promotion prompt (a
+       move comes with its piece), set-up mode by keys (a FEN comes
+       through `psion_game_set_position()`), `dispatch()`, the key
+       handlers but the ones the operations keep (the takeback,
+       `278D`, if the interactive mode is to have it), the states
+       `PSION_GAME_INPUT` .. `_PROMOTION`, the cursor, and the
+       interface's bytes in the image (`psion_ui8()`, the key letters
+       and tables: what is left of phase 11's step 4). Psion's
+       messages (`psion_host_message()`) go too: the adapter learns
+       an illegal move or the game's end from the calls' results.
+
+       `Keep State` stays: its replay plays each move with the user's
+       turn before it (`users_turn()`: the scores that leave the
+       killers and the random number as psion-uci's do), and counts
+       the random number up as often as the input loop does now.
+       `make validate` (which compares with psion-uci make by make)
+       and `tests/equiv.expected` must not change; if the random
+       number's count cannot be kept, the book choices that change are
+       checked and explained, as in phase 10.
+    4. **The docs.** `docs/engine.md`'s game loop and `docs/uci.md`'s
+       interactive mode, as the code then is.
+
+    Steps 1 and 2 change nothing outside `game.c`. Step 3 is the
+    architectural change: the engine's interface loses the keys and
+    the states, and the adapter's interactive mode is rewritten. Each
+    step is checked as phase 10's were (`make validate`, the
+    comparison make by make with `Keep State` off, the interactive
+    mode by hand), and the speed of setting a position and of a search
+    is measured after step 3.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this
