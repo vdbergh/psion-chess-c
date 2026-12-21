@@ -135,6 +135,10 @@ struct search_vars {
 #define UNDO_BLOCKS 512
 
 /* The search (see PSION_SEARCH above). */
+/* The search's move lists' handles (below). */
+#define LISTS_START 0x5B00              /* the search's lists' first handle */
+#define SEARCH_LIST_TOP 0x9074          /* the first ply's list's start */
+
 struct psion_searcher {
     struct psion_position pos;
     struct state state;
@@ -143,7 +147,7 @@ struct psion_searcher {
     struct game_vars game;
     uint8_t user_lists[0xF36];
     uint16_t history[HISTORY_WORDS];
-    uint8_t o_lists[0x1578] __attribute__((aligned(16)));
+    uint8_t o_lists[SEARCH_LIST_TOP + 4 - LISTS_START] __attribute__((aligned(16)));
     uint16_t bounds[22];
     uint16_t sorted[0x16];
     uint16_t roots[0xFE];
@@ -192,7 +196,6 @@ PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *sr) { return sr->root
 
 /* An entry by its handle: in the search's lists, the user's, or the state's
  * (the move made last). */
-#define LISTS_START 0x7B00              /* the search's lists' first handle */
 #define USER_LISTS_START 0x9100         /* the user's list's */
 static inline __attribute__((always_inline)) struct entry *entry_place(struct psion_searcher *sr, uint16_t a)
 {
@@ -226,13 +229,12 @@ static inline uint16_t *hist_word(struct psion_searcher *sr, unsigned i)
 /* The move lists, reached by handles (a move's entry by the handle of its
  * first byte):
  * - the search's lists, one ply's below the other's (the next ply's list
- *   starts where the ply's ends; each writes above its start), in a buffer as
- *   large as Lang's, so that they fault where his would run into the history
- *   (bug 3, docs/bugs.md);
+ *   starts where the ply's ends; each writes above its start), in a buffer
+ *   with room for 3,422 entries, where Lang's has 1,373 before it runs into
+ *   the history (bug 3, docs/bugs.md); beyond it they fault;
  * - the user's list, in a buffer of its own. It has room for 972 entries,
  *   more than 16 pieces can have moves; Lang's has 76 before it runs into the
  *   history's far end (bug 4, docs/bugs.md). */
-#define SEARCH_LIST_TOP 0x9074          /* the first ply's list's start */
 #define USER_LIST_TOP 0xA032            /* the user's list's start */
 static inline uint8_t *ml_at(struct psion_searcher *sr, uint16_t a)
 {

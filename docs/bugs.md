@@ -112,7 +112,7 @@ a safety net.
 **Priority:** low; since v4.1 it costs at most a few nodes on rare
 occasions.
 
-## 3. Nothing bounds the move lists
+## 3. Nothing bounds the move lists (fixed in the port)
 
 **Seen:** in the code, while planning phase 8's move lists (2026-12-16);
 not in a game.
@@ -140,7 +140,14 @@ other change), or, keeping his size, a clean end before the buffer's end
 (the generator refusing a list that would not fit, as a cutoff). The
 first is simpler and changes no search that fits in Lang's buffer.
 
-**Priority:** low; never seen.
+**The fix** (2026-12-21): the first. The search's lists have a buffer
+with room for 3,422 entries (handles from `5B00` up, where Lang's stop
+at `7B00`; `LISTS_START`, `engine/vars_searcher.h`), 180 a ply for the
+19 plies of the deepest search, which deep plies with their captures
+and checks never come near. No search that fits in Lang's buffer
+changes (`make equiv` and 280 random searches at depth 5 the same make
+by make), so there is no switch for it, as for bug 4. Beyond the
+buffer the port still faults.
 
 ## 4. The user's move list has room for 76 entries (fixed in the port)
 
