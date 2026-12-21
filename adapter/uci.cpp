@@ -562,14 +562,14 @@ namespace psion {
 
     const unsigned long BOOK_MOVE_NODES = 200;
 
-    // MOVE-NOW: a stop at the next poll of the search, and level 11, so that
-    // a search that does not poll ends too (as psion-uci does).
+    // MOVE-NOW: a stop at the next poll of the search, or within 1024
+    // makes for a search that does not poll (search_makes()). psion-uci
+    // also sets level 11 for that; here it is not needed.
     static void press_move_now(unsigned int now) {
         (void)now;
         uci.below_window = Nodes_BelowWindow(uci.below_alpha);
         uci.below_depth = IterationDepth(Nodes_Iteration());
         uci.stop_pending = true;
-        set_level(LEVEL_11);
         uci.movenow_sent = true;
     }
 
@@ -1293,8 +1293,7 @@ namespace psion {
         }
     }
 
-    // Every 1024 makes: for a search that does not poll (psion-uci's
-    // reason for level 11 at MOVE-NOW), MOVE-NOW by memory, as the key does.
+    // Every 1024 makes: MOVE-NOW for a search that does not poll.
     static void search_makes() {
         search_step();
         if (uci.stop_pending && uci.movenow_sent) {

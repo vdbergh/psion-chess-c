@@ -106,8 +106,8 @@ screen:
   - it sends the `info` lines;
   - it decides on MOVE-NOW, which it gives at that poll with
     `psion_game_move_now()` (what the key `M` did there, `0662`: time
-    up), with level 11 as psion-uci
-    does.
+    up); for a search that does not poll, within 1,024 makes. psion-uci
+    sets level 11 for that too, which the port does not need.
 - **Psion's clock**: once per Psion's second (1.044 s divided by the
   clock factor, 300 by default as in psion-uci), the adapter calls the
   clock routine `0B7B`, as the timer interrupt would.
