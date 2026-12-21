@@ -79,7 +79,7 @@ are linked together at the end (see
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
 | `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
-| `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
+| `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [addresses](docs/porting/addresses.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
 
 `adapter/chess.cpp` and `chess.h` are psion-uci's, unchanged, and
 `tests/unit/test_chess.cpp` is psion-uci's, less the tests of its file

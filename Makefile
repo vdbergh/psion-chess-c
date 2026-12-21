@@ -114,6 +114,7 @@ $(BUILD)/test_chess$(EXE): tests/unit/test_chess.cpp adapter/chess.cpp \
 
 check: $(BUILD)/test_chess$(EXE)
 	cd tests/unit && $(RUN) ../../$(BUILD)/test_chess$(EXE)
+	python3 tools/check_addresses.py
 
 integration: psion$(EXE)
 	python3 -I tests/uci_test.py "$(strip $(RUN) $(abspath psion$(EXE)))"
