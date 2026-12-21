@@ -46,53 +46,53 @@ PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng);
 PSION_ACCESS struct psion_searcher *psion_search_self_(struct psion_searcher *sr) { return sr; }
 #define PSION_SEARCH(x) (_Generic((x), struct psion_engine *: psion_search_of_, \
                                         struct psion_searcher *: psion_search_self_)(x))
-PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *eng);
-PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *eng);
+PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *pos);
+PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *pos);
 #define psion_pstate(eng) (*psion_pstate_(PSION_POS(eng)))
 PSION_ACCESS struct loop_vars *psion_loopv_(struct psion_engine *eng);
 #define psion_loopv(eng) (*psion_loopv_(eng))
 #define psion_posv(eng) (*psion_posv_(PSION_POS(eng)))
-PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *eng);
+PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *pos);
 #define psion_board_zeros(eng) (*psion_board_zeros_(PSION_POS(eng)))
-PSION_ACCESS struct state *psion_state_(struct psion_searcher *eng);
+PSION_ACCESS struct state *psion_state_(struct psion_searcher *sr);
 #define psion_state(eng) (*psion_state_(PSION_SEARCH(eng)))
-PSION_ACCESS uint16_t *psion_routines_(struct psion_searcher *eng);
+PSION_ACCESS uint16_t *psion_routines_(struct psion_searcher *sr);
 #define psion_routines(eng) (psion_routines_(PSION_SEARCH(eng)))
-PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *eng);
+PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *pos);
 #define psion_o_board(eng) (psion_o_board_(PSION_POS(eng)))
-PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *eng);
+PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *pos);
 #define psion_o_tables(eng) (psion_o_tables_(PSION_POS(eng)))
-PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *eng);
+PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *pos);
 #define psion_pieces(eng) (psion_pieces_(PSION_POS(eng)))
-PSION_ACCESS struct search_vars *psion_search_(struct psion_searcher *eng);
+PSION_ACCESS struct search_vars *psion_search_(struct psion_searcher *sr);
 #define psion_search(eng) (*psion_search_(PSION_SEARCH(eng)))
-PSION_ACCESS struct game_vars *psion_game_(struct psion_searcher *eng);
+PSION_ACCESS struct game_vars *psion_game_(struct psion_searcher *sr);
 #define psion_game(eng) (*psion_game_(PSION_SEARCH(eng)))
-PSION_ACCESS uint8_t *psion_user_lists_(struct psion_searcher *eng);
+PSION_ACCESS uint8_t *psion_user_lists_(struct psion_searcher *sr);
 #define psion_user_lists(eng) (psion_user_lists_(PSION_SEARCH(eng)))
-PSION_ACCESS uint16_t *psion_kept_(struct psion_searcher *eng);
+PSION_ACCESS uint16_t *psion_kept_(struct psion_searcher *sr);
 #define psion_kept(eng) (psion_kept_(PSION_SEARCH(eng)))
-PSION_ACCESS uint16_t *psion_history_(struct psion_searcher *eng);
+PSION_ACCESS uint16_t *psion_history_(struct psion_searcher *sr);
 #define psion_history(eng) (psion_history_(PSION_SEARCH(eng)))
-PSION_ACCESS uint8_t *psion_o_lists_(struct psion_searcher *eng);
+PSION_ACCESS uint8_t *psion_o_lists_(struct psion_searcher *sr);
 #define psion_o_lists(eng) (psion_o_lists_(PSION_SEARCH(eng)))
 PSION_ACCESS uint16_t *psion_book_path_(struct psion_engine *eng);
 #define psion_book_path(eng) (psion_book_path_(eng))
-PSION_ACCESS uint16_t *psion_bounds_(struct psion_searcher *eng);
+PSION_ACCESS uint16_t *psion_bounds_(struct psion_searcher *sr);
 #define psion_bounds(eng) (psion_bounds_(PSION_SEARCH(eng)))
 PSION_ACCESS struct display_vars *psion_display_(struct psion_engine *eng);
 #define psion_display(eng) (*psion_display_(eng))
 PSION_ACCESS uint8_t *psion_text_(struct psion_engine *eng);
 #define psion_text(eng) (psion_text_(eng))
-PSION_ACCESS uint16_t *psion_sorted_(struct psion_searcher *eng);
+PSION_ACCESS uint16_t *psion_sorted_(struct psion_searcher *sr);
 #define psion_sorted(eng) (psion_sorted_(PSION_SEARCH(eng)))
-PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *eng);
+PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *pos);
 #define psion_scratch(eng) (*psion_scratch_(PSION_POS(eng)))
 PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng);
 #define psion_book(eng) (*psion_book_(eng))
 PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng);
 #define psion_o_game_board(eng) (psion_o_game_board_(eng))
-PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *eng);
+PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *sr);
 #define psion_roots(eng) (psion_roots_(PSION_SEARCH(eng)))
 PSION_ACCESS uint8_t *psion_text_in_use_(struct psion_engine *eng);
 #define psion_text_in_use(eng) (*psion_text_in_use_(eng))
@@ -160,17 +160,17 @@ __attribute__((noreturn)) void psion_place_fault(uint16_t a);
 void psion_place_beyond(void) __attribute__((error("an address beyond the part of the engine given")));
 #define PSION_PLACE_X(obj, base, lo, hi) \
     if (IN(a, lo, hi)) return PLACE(obj, base, a);
-static inline __attribute__((always_inline)) uint8_t *psion_place_position_(struct psion_position *eng, uint16_t a)
+static inline __attribute__((always_inline)) uint8_t *psion_place_position_(struct psion_position *pos, uint16_t a)
 {
-    PSION_REGIONS_POSITION(eng, PSION_PLACE_X)
+    PSION_REGIONS_POSITION(pos, PSION_PLACE_X)
     if (__builtin_constant_p(a))
         psion_place_beyond();
     psion_place_fault(a);
 }
-static inline __attribute__((always_inline)) uint8_t *psion_place_searcher_(struct psion_searcher *eng, uint16_t a)
+static inline __attribute__((always_inline)) uint8_t *psion_place_searcher_(struct psion_searcher *sr, uint16_t a)
 {
-    PSION_REGIONS_SEARCHER(eng, PSION_PLACE_X)
-    PSION_REGIONS_POSITION(eng, PSION_PLACE_X)
+    PSION_REGIONS_SEARCHER(sr, PSION_PLACE_X)
+    PSION_REGIONS_POSITION(sr, PSION_PLACE_X)
     if (__builtin_constant_p(a))
         psion_place_beyond();
     psion_place_fault(a);
@@ -214,16 +214,16 @@ static inline void set_einfo(struct entry *e, uint16_t v) { e->target = (uint8_t
 /* An entry by its address: in the search's lists (7B00..9077), the
  * user's (9100..9277), or the state's two (5A6E, the move made last;
  * 5A80, the game loop's). */
-static inline __attribute__((always_inline)) struct entry *entry_place(struct psion_searcher *eng, uint16_t a)
+static inline __attribute__((always_inline)) struct entry *entry_place(struct psion_searcher *sr, uint16_t a)
 {
     if (__builtin_constant_p(a))
-        return VIEW(eng, struct entry, a);
+        return VIEW(sr, struct entry, a);
     if (__builtin_expect(IN(a, 0x7B00, 0x9077), 1))
-        return (struct entry *)(void *)PLACE(psion_o_lists(eng), 0x7B00, a);
+        return (struct entry *)(void *)PLACE(psion_o_lists(sr), 0x7B00, a);
     if (IN(a, 0x9100, 0x9277))
-        return (struct entry *)(void *)PLACE(psion_user_lists(eng), 0x9100, a);
+        return (struct entry *)(void *)PLACE(psion_user_lists(sr), 0x9100, a);
     if (IN(a, 0x5A62, 0x5A85))
-        return (struct entry *)(void *)PLACE((uint8_t *)&psion_state(eng), 0x5A62, a);
+        return (struct entry *)(void *)PLACE((uint8_t *)&psion_state(sr), 0x5A62, a);
     psion_place_fault(a);
 }
 #define ENTRY(eng, a) entry_place(PSION_SEARCH(eng), (uint16_t)(a))
@@ -407,20 +407,20 @@ VIEW_CHECK(struct counts, kinds, 0x7059, 0x7050);
  * the position's.) */
 /* They are the position's: the helpers take the position, and through
  * the macros an engine or a position (PSION_POS). */
-static inline uint8_t *eval_at_(struct psion_position *eng, uint16_t a)
+static inline uint8_t *eval_at_(struct psion_position *pos, uint16_t a)
 {
-    return psion_o_tables(eng) + (uint16_t)(a - 0x6100);
+    return psion_o_tables(pos) + (uint16_t)(a - 0x6100);
 }
-static inline uint8_t eval8_(struct psion_position *eng, uint16_t a) { return *eval_at_(eng, a); }
-static inline uint16_t eval16_(struct psion_position *eng, uint16_t a)
+static inline uint8_t eval8_(struct psion_position *pos, uint16_t a) { return *eval_at_(pos, a); }
+static inline uint16_t eval16_(struct psion_position *pos, uint16_t a)
 {
-    return (uint16_t)(eval8_(eng, a) | eval8_(eng, (uint16_t)(a + 1)) << 8);
+    return (uint16_t)(eval8_(pos, a) | eval8_(pos, (uint16_t)(a + 1)) << 8);
 }
-static inline void set_eval8_(struct psion_position *eng, uint16_t a, uint8_t v) { *eval_at_(eng, a) = v; }
-static inline void set_eval16_(struct psion_position *eng, uint16_t a, uint16_t v)
+static inline void set_eval8_(struct psion_position *pos, uint16_t a, uint8_t v) { *eval_at_(pos, a) = v; }
+static inline void set_eval16_(struct psion_position *pos, uint16_t a, uint16_t v)
 {
-    set_eval8_(eng, a, (uint8_t)v);
-    set_eval8_(eng, (uint16_t)(a + 1), (uint8_t)(v >> 8));
+    set_eval8_(pos, a, (uint8_t)v);
+    set_eval8_(pos, (uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
 #define eval_at(x, a) eval_at_(PSION_POS(x), a)
 #define eval8(x, a) eval8_(PSION_POS(x), a)
@@ -435,11 +435,11 @@ static inline void set_eval16_(struct psion_position *eng, uint16_t a, uint16_t 
  * its path (book.c). */
 #define HISTORY_WORDS 0x447
 #define HISTORY_FIRST 2                 /* the first move's index */
-static inline uint16_t *hist_word(struct psion_searcher *eng, unsigned i)
+static inline uint16_t *hist_word(struct psion_searcher *sr, unsigned i)
 {
     if (i >= HISTORY_WORDS)
         psion_fault((uint16_t)(0x7272 + 2 * i), "past the history");
-    return &psion_history(eng)[i];
+    return &psion_history(sr)[i];
 }
 #define HIST(eng, i) (*hist_word(PSION_SEARCH(eng), i))
 
@@ -466,25 +466,25 @@ struct cell {
 #define BOARD_AT 0x5B00
 #define GUARD 0x46      /* the guard rows: squares -46h..-1, 100h..145h */
 #define CELL(eng, s) (*(struct cell *)(void *)BOARD_PLACE(eng, BOARD_AT + (s)))
-static inline uint16_t cell_word(struct psion_position *eng, int s)
+static inline uint16_t cell_word(struct psion_position *pos, int s)
 {
-    return (uint16_t)(CELL(eng, s).piece | CELL(eng, s).slot << 8);
+    return (uint16_t)(CELL(pos, s).piece | CELL(pos, s).slot << 8);
 }
-static inline void set_cell(struct psion_position *eng, int s, uint16_t v)
+static inline void set_cell(struct psion_position *pos, int s, uint16_t v)
 {
-    PSION_ZERO(eng, (uint16_t)(BOARD_AT + s), v);
-    CELL(eng, s).piece = (uint8_t)v;
-    CELL(eng, s).slot = (uint8_t)(v >> 8);
+    PSION_ZERO(pos, (uint16_t)(BOARD_AT + s), v);
+    CELL(pos, s).piece = (uint8_t)v;
+    CELL(pos, s).slot = (uint8_t)(v >> 8);
 }
-static inline void set_piece(struct psion_position *eng, int s, uint8_t v)
+static inline void set_piece(struct psion_position *pos, int s, uint8_t v)
 {
-    PSION_ZERO(eng, (uint16_t)(BOARD_AT + s), v);
-    CELL(eng, s).piece = v;
+    PSION_ZERO(pos, (uint16_t)(BOARD_AT + s), v);
+    CELL(pos, s).piece = v;
 }
-static inline void set_slot(struct psion_position *eng, int s, uint8_t v)
+static inline void set_slot(struct psion_position *pos, int s, uint8_t v)
 {
-    PSION_ZERO(eng, (uint16_t)(BOARD_AT + s + 1), v);
-    CELL(eng, s).slot = v;
+    PSION_ZERO(pos, (uint16_t)(BOARD_AT + s + 1), v);
+    CELL(pos, s).slot = v;
 }
 
 /* The piece lists (6700 white, 6780 black): 16 slots a side, the king's
@@ -503,26 +503,26 @@ static inline void set_slot(struct psion_position *eng, int s, uint8_t v)
 /* A slot's square word by its address (6740..675F, 67C0..67DF), as
  * Lang's code walks the lists. A walk can run past a list's end when a
  * king has been captured (engine/evaluate.c), and reads on as Lang's. */
-static inline uint16_t at_word(struct psion_position *eng, uint16_t a)
+static inline uint16_t at_word(struct psion_position *pos, uint16_t a)
 {
     if ((uint16_t)(a - 0x6740) < 0x20 || (uint16_t)(a - 0x67C0) < 0x20)
-        return PIECES(eng, (a & 0x80) != 0)->at[(a >> 1) & 0x0F];
+        return PIECES(pos, (a & 0x80) != 0)->at[(a >> 1) & 0x0F];
     /* Past a list's end: another word, which Lang's code takes as a
      * board address (BOARD_AT + the square). */
     uint16_t w;
     if (IN(a, 0x6700, 0x67FE) && !(a & 1))
-        w = ((const uint16_t *)psion_pieces(eng))[(a - 0x6700) / 2];
+        w = ((const uint16_t *)psion_pieces(pos))[(a - 0x6700) / 2];
     else {
         /* The piece lists' other bytes, or the evaluation's tables
          * around them (6100..6DFF): the only regions a walk reaches. */
         const uint8_t *p;
         if (IN(a, 0x6700, 0x67FE))
-            p = (const uint8_t *)psion_pieces(eng) + (a - 0x6700);
+            p = (const uint8_t *)psion_pieces(pos) + (a - 0x6700);
         else if (a == 0x67FF)           /* a byte of each */
-            return (uint16_t)((((const uint8_t *)psion_pieces(eng))[0xFF] |
-                               psion_o_tables(eng)[0x6800 - 0x6100] << 8) - BOARD_AT);
+            return (uint16_t)((((const uint8_t *)psion_pieces(pos))[0xFF] |
+                               psion_o_tables(pos)[0x6800 - 0x6100] << 8) - BOARD_AT);
         else if (IN(a, 0x6100, 0x6DFE))
-            p = psion_o_tables(eng) + (a - 0x6100);
+            p = psion_o_tables(pos) + (a - 0x6100);
         else
             psion_place_fault(a);
         w = (uint16_t)(p[0] | p[1] << 8);
@@ -537,9 +537,9 @@ struct att {
     uint8_t near, steps;    /* as a word (att_word()), near low */
 };
 #define ATTACKS(eng, black, s) (*(struct att *)(void *)BOARD_PLACE(eng, ((black) ? 0x5F80 : 0x5E00) + (s)))
-static inline uint16_t att_word(struct psion_position *eng, int black, int s)
+static inline uint16_t att_word(struct psion_position *pos, int black, int s)
 {
-    return (uint16_t)(ATTACKS(eng, black, s).near | ATTACKS(eng, black, s).steps << 8);
+    return (uint16_t)(ATTACKS(pos, black, s).near | ATTACKS(pos, black, s).steps << 8);
 }
 
 /* The position's variables (5A42..5A61). */
@@ -591,39 +591,39 @@ _Static_assert(sizeof(struct pos_vars) == 0x20, "pos_vars");
 #define USER_LIST_TOP (0x7C32 + USER_LISTS)     /* the user's list's start */
 #define USER_HINT (0x7C34 + USER_LISTS)         /* the hint */
 #define USER_BOARD (0x7C38 + USER_LISTS)        /* the board kept (64 bytes) */
-static inline uint8_t *ml_at(struct psion_searcher *eng, uint16_t a)
+static inline uint8_t *ml_at(struct psion_searcher *sr, uint16_t a)
 {
     if ((uint16_t)(a - 0x7B00) <= 0x9077 - 0x7B00)
-        return LISTS_PLACE(eng, a);
+        return LISTS_PLACE(sr, a);
     if ((uint16_t)(a - (0x7B00 + USER_LISTS)) < 0x178)
-        return psion_user_lists(eng) + (a - (0x7B00 + USER_LISTS));
+        return psion_user_lists(sr) + (a - (0x7B00 + USER_LISTS));
     psion_fault(a, "not an address of the move lists");
 }
 /* The list kept between searches: words, its mark (FFFFh: none) at
  * KEPT_MARK (Lang's 7E74). */
 #define KEPT_WORDS 0x100
 #define KEPT_MARK 0xFE
-static inline uint8_t ml8(struct psion_searcher *eng, uint16_t a) { return *ml_at(PSION_SEARCH(eng), a); }
-static inline uint16_t ml16(struct psion_searcher *eng, uint16_t a)
+static inline uint8_t ml8(struct psion_searcher *sr, uint16_t a) { return *ml_at(sr, a); }
+static inline uint16_t ml16(struct psion_searcher *sr, uint16_t a)
 {
-    return (uint16_t)(ml8(PSION_SEARCH(eng), a) | ml8(PSION_SEARCH(eng), (uint16_t)(a + 1)) << 8);
+    return (uint16_t)(ml8(sr, a) | ml8(sr, (uint16_t)(a + 1)) << 8);
 }
-static inline void set_ml8(struct psion_searcher *eng, uint16_t a, uint8_t v) { *ml_at(PSION_SEARCH(eng), a) = v; }
-static inline void set_ml16(struct psion_searcher *eng, uint16_t a, uint16_t v)
+static inline void set_ml8(struct psion_searcher *sr, uint16_t a, uint8_t v) { *ml_at(sr, a) = v; }
+static inline void set_ml16(struct psion_searcher *sr, uint16_t a, uint16_t v)
 {
-    *ml_at(PSION_SEARCH(eng), a) = (uint8_t)v;
-    *ml_at(PSION_SEARCH(eng), (uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+    *ml_at(sr, a) = (uint8_t)v;
+    *ml_at(sr, (uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
 
 /* The byte at square s's place in the position, for a walk that may go
  * past the board's guards (the board object reaches from -46h to 5FFh:
  * the guards, then the sliders' and the attack tables); a fault beyond. */
-static inline uint8_t board_byte(struct psion_position *eng, int s)
+static inline uint8_t board_byte(struct psion_position *pos, int s)
 {
     if (s < -GUARD || s > 0x5FF)
         psion_fault((uint16_t)(BOARD_AT + s), "a square off the position");
-    return *BOARD_PLACE(eng, BOARD_AT + s);
+    return *BOARD_PLACE(pos, BOARD_AT + s);
 }
 
 /* A square plus a step, as Lang's 16-bit addition of the board
@@ -635,9 +635,9 @@ static inline int square_add(int s, uint16_t step)
 
 /* The sliders' and the attack tables (5C80..607F, with the gap and
  * guards between them), cleared. */
-static inline void clear_attack_tables(struct psion_position *eng)
+static inline void clear_attack_tables(struct psion_position *pos)
 {
-    memset(BOARD_PLACE(eng, 0x5C80), 0, 0x400);
+    memset(BOARD_PLACE(pos, 0x5C80), 0, 0x400);
 }
 
 /* The sliders' attacks, written by the evaluation (5C80 white, 5C90
@@ -678,9 +678,9 @@ _Static_assert(sizeof(struct search_vars) == 0x7162 - 0x6FFE, "search_vars");
 #define VARS(eng) (&SEARCH(eng)->vars)
 
 #define PLY2(eng)           ((uint8_t)SEARCH(eng)->plies.w[0])   /* the ply counter */
-static inline void set_ply2(struct psion_searcher *eng, uint8_t p2)
+static inline void set_ply2(struct psion_searcher *sr, uint8_t p2)
 {
-    SEARCH(eng)->plies.w[0] = (uint16_t)((SEARCH(eng)->plies.w[0] & 0xFF00) | p2);
+    SEARCH(sr)->plies.w[0] = (uint16_t)((SEARCH(sr)->plies.w[0] & 0xFF00) | p2);
 }
 /* The move generator's and the evaluation's scratch (06FC..0709). */
 struct scratch {
@@ -730,11 +730,11 @@ struct book_vars {
 /* The root moves' table (6E00..6FFB): a row of 6 words for each root
  * move (2Ah rows), its move and the line found for it (5 words). */
 #define ROOT_ROWS 0x2A
-static inline uint16_t *root_word(struct psion_searcher *eng, int k)
+static inline uint16_t *root_word(struct psion_searcher *sr, int k)
 {
     if (k < 0 || k >= 0xFE)
         psion_fault((uint16_t)(0x6E00 + 2 * k), "past the root moves' table");
-    return &psion_roots(eng)[k];
+    return &psion_roots(sr)[k];
 }
 #define ROOTS(eng, k) (*root_word(PSION_SEARCH(eng), k))
 
@@ -796,16 +796,16 @@ static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
  * the code that still computes his addresses outside a view: the game's
  * board and start position, the root moves' table, the search's scratch,
  * the display's state. */
-static inline uint8_t mem8(struct psion_searcher *eng, uint16_t a) { return *psion_place(eng, a); }
-static inline uint16_t mem16(struct psion_searcher *eng, uint16_t a)
+static inline uint8_t mem8(struct psion_searcher *sr, uint16_t a) { return *psion_place(sr, a); }
+static inline uint16_t mem16(struct psion_searcher *sr, uint16_t a)
 {
-    return (uint16_t)(*psion_place(eng, a) | *psion_place(eng, (uint16_t)(a + 1)) << 8);
+    return (uint16_t)(*psion_place(sr, a) | *psion_place(sr, (uint16_t)(a + 1)) << 8);
 }
-static inline void set_mem8(struct psion_searcher *eng, uint16_t a, uint8_t v) { *psion_place(eng, a) = v; }
-static inline void set_mem16(struct psion_searcher *eng, uint16_t a, uint16_t v)
+static inline void set_mem8(struct psion_searcher *sr, uint16_t a, uint8_t v) { *psion_place(sr, a) = v; }
+static inline void set_mem16(struct psion_searcher *sr, uint16_t a, uint16_t v)
 {
-    *psion_place(eng, a) = (uint8_t)v;
-    *psion_place(eng, (uint16_t)(a + 1)) = (uint8_t)(v >> 8);
+    *psion_place(sr, a) = (uint8_t)v;
+    *psion_place(sr, (uint16_t)(a + 1)) = (uint8_t)(v >> 8);
 }
 
 
@@ -885,34 +885,34 @@ struct psion_engine {
     int found;
     struct prompt prompt;
 };
-PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *eng) { return &eng->board_zeros; }
+PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *pos) { return &pos->board_zeros; }
 PSION_ACCESS struct psion_position *psion_pos_of_(struct psion_engine *eng) { return &eng->sr.pos; }
 PSION_ACCESS struct psion_position *psion_pos_of_search_(struct psion_searcher *sr) { return &sr->pos; }
 PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng) { return &eng->sr; }
 
-PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *eng) { return &eng->posv; }
-PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *eng) { return &eng->pstate; }
+PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *pos) { return &pos->posv; }
+PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *pos) { return &pos->pstate; }
 PSION_ACCESS struct loop_vars *psion_loopv_(struct psion_engine *eng) { return &eng->loopv; }
-PSION_ACCESS struct state *psion_state_(struct psion_searcher *eng) { return &eng->state; }
-PSION_ACCESS uint16_t *psion_routines_(struct psion_searcher *eng) { return eng->routines; }
-PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *eng) { return eng->o_board; }
-PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *eng) { return eng->o_tables; }
-PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *eng) { return eng->pieces; }
-PSION_ACCESS struct search_vars *psion_search_(struct psion_searcher *eng) { return &eng->search; }
-PSION_ACCESS struct game_vars *psion_game_(struct psion_searcher *eng) { return &eng->game; }
-PSION_ACCESS uint8_t *psion_user_lists_(struct psion_searcher *eng) { return eng->user_lists; }
-PSION_ACCESS uint16_t *psion_kept_(struct psion_searcher *eng) { return eng->kept; }
-PSION_ACCESS uint16_t *psion_history_(struct psion_searcher *eng) { return eng->history; }
-PSION_ACCESS uint8_t *psion_o_lists_(struct psion_searcher *eng) { return eng->o_lists; }
+PSION_ACCESS struct state *psion_state_(struct psion_searcher *sr) { return &sr->state; }
+PSION_ACCESS uint16_t *psion_routines_(struct psion_searcher *sr) { return sr->routines; }
+PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *pos) { return pos->o_board; }
+PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *pos) { return pos->o_tables; }
+PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *pos) { return pos->pieces; }
+PSION_ACCESS struct search_vars *psion_search_(struct psion_searcher *sr) { return &sr->search; }
+PSION_ACCESS struct game_vars *psion_game_(struct psion_searcher *sr) { return &sr->game; }
+PSION_ACCESS uint8_t *psion_user_lists_(struct psion_searcher *sr) { return sr->user_lists; }
+PSION_ACCESS uint16_t *psion_kept_(struct psion_searcher *sr) { return sr->kept; }
+PSION_ACCESS uint16_t *psion_history_(struct psion_searcher *sr) { return sr->history; }
+PSION_ACCESS uint8_t *psion_o_lists_(struct psion_searcher *sr) { return sr->o_lists; }
 PSION_ACCESS uint16_t *psion_book_path_(struct psion_engine *eng) { return eng->book_path; }
-PSION_ACCESS uint16_t *psion_bounds_(struct psion_searcher *eng) { return eng->bounds; }
+PSION_ACCESS uint16_t *psion_bounds_(struct psion_searcher *sr) { return sr->bounds; }
 PSION_ACCESS struct display_vars *psion_display_(struct psion_engine *eng) { return &eng->display; }
 PSION_ACCESS uint8_t *psion_text_(struct psion_engine *eng) { return eng->text; }
-PSION_ACCESS uint16_t *psion_sorted_(struct psion_searcher *eng) { return eng->sorted; }
-PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *eng) { return &eng->scratch; }
+PSION_ACCESS uint16_t *psion_sorted_(struct psion_searcher *sr) { return sr->sorted; }
+PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *pos) { return &pos->scratch; }
 PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng) { return &eng->book; }
 PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng) { return eng->o_game_board; }
-PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *eng) { return eng->roots; }
+PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *sr) { return sr->roots; }
 PSION_ACCESS uint8_t *psion_text_in_use_(struct psion_engine *eng) { return &eng->text_in_use; }
 PSION_ACCESS uint8_t *psion_o_start_position_(struct psion_engine *eng) { return eng->o_start_position; }
 

@@ -907,6 +907,8 @@ check, and are not in the source.
        rewrite left the preprocessed source of every file the same
        (before the aliases went); the makes and the speed are the same,
        `make validate` passes.
+       Then each function's part is named by its type (`pos`, `sr`,
+       `eng`), so that `CELL(pos, sq)` says which part it reads.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

@@ -26,10 +26,10 @@
 #include "psion_vars.h"
 
 /* The killer, for a quiet move. */
-static void killer(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
+static void killer(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
-    if ((ENTRY(eng, entry)->flags & 0x03) == 0)
-        KILLER(eng, ply) = entry_move(eng, entry);
+    if ((ENTRY(sr, entry)->flags & 0x03) == 0)
+        KILLER(sr, ply) = entry_move(sr, entry);
 }
 
 /* From the ply 11h on (the sign of ply - 11h, a byte): the killer
@@ -37,14 +37,14 @@ static void killer(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
 static int deep(uint16_t ply) { return !((uint8_t)((uint8_t)ply - 0x11) & 0x80); }
 
 /* 15CE */
-void store_line(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
+void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
-    killer(PSION_SEARCH(eng), ply, entry);
+    killer(sr, ply, entry);
     if (deep(ply))
         return;
     /* The move, then the next ply's line (9 words on). */
-    uint16_t *at = LINE(eng, ply);
-    *at++ = entry_move(eng, entry);
+    uint16_t *at = LINE(sr, ply);
+    *at++ = entry_move(sr, entry);
     if ((uint8_t)ply == 0x10)
         return;
     uint16_t w;
@@ -55,11 +55,11 @@ void store_line(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
 }
 
 /* 15FF */
-void store_move(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
+void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
-    killer(PSION_SEARCH(eng), ply, entry);
+    killer(sr, ply, entry);
     if (deep(ply))
         return;
-    LINE(eng, ply)[0] = entry_move(eng, entry);
+    LINE(sr, ply)[0] = entry_move(sr, entry);
 }
 

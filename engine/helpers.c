@@ -50,30 +50,30 @@ void game_board_clear(struct psion_engine *eng, uint8_t sq)
 
 /* 28D2: one ply deeper after the move at `entry` (see above). Returns the
  * history's new end (7264). */
-uint16_t next_ply(struct psion_searcher *eng, uint16_t entry)
+uint16_t next_ply(struct psion_searcher *sr, uint16_t entry)
 {
-    uint16_t info = entry_info(eng, entry);
-    set_emove(&STATE(eng)->last, entry_move(eng, entry));
-    STATE(eng)->last.target = (uint8_t)info;
-    STATE(eng)->last.flags = (uint8_t)(info >> 8);
-    PSTATE(eng)->side = (uint8_t)(PSTATE(eng)->side ^ 0x80);
-    GAME(eng)->ply = (uint16_t)(GAME(eng)->ply + 1);
-    PSTATE(eng)->reversible = (uint8_t)(PSTATE(eng)->reversible + 1);
-    uint16_t end = GAME(eng)->history_end;
-    if (HIST(eng, end) & 0x1111)
-        PSTATE(eng)->reversible = 0;
+    uint16_t info = entry_info(sr, entry);
+    set_emove(&STATE(sr)->last, entry_move(sr, entry));
+    STATE(sr)->last.target = (uint8_t)info;
+    STATE(sr)->last.flags = (uint8_t)(info >> 8);
+    PSTATE(sr)->side = (uint8_t)(PSTATE(sr)->side ^ 0x80);
+    GAME(sr)->ply = (uint16_t)(GAME(sr)->ply + 1);
+    PSTATE(sr)->reversible = (uint8_t)(PSTATE(sr)->reversible + 1);
+    uint16_t end = GAME(sr)->history_end;
+    if (HIST(sr, end) & 0x1111)
+        PSTATE(sr)->reversible = 0;
     end = (uint16_t)(end + 1);
-    GAME(eng)->history_end = end;
+    GAME(sr)->history_end = end;
     return end;
 }
 
 /* 28FC (see above). */
-void square_tables(struct psion_position *eng)
+void square_tables(struct psion_position *pos)
 {
     for (unsigned n = 0;; ) {
         /* 2923 */
         uint8_t bl = (uint8_t)n;
-        set_eval8(eng, (uint16_t)(0x6D00 + n), (uint8_t)~((uint8_t)(bl << 1) | bl | (uint8_t)(bl >> 1)));
+        set_eval8(pos, (uint16_t)(0x6D00 + n), (uint8_t)~((uint8_t)(bl << 1) | bl | (uint8_t)(bl >> 1)));
         n++;
         if (n == 0x100)
             return;
@@ -84,17 +84,17 @@ void square_tables(struct psion_position *eng)
             si = (uint16_t)(si + 3);
         while (!(data8(si) & bl))
             si = (uint16_t)(si + 3);
-        set_eval8(eng, (uint16_t)(0x6900 + bl), (uint8_t)(bl - data8((uint16_t)(si + 1))));
-        set_eval8(eng, (uint16_t)(0x6800 + bl), data8((uint16_t)(si + 2)));
+        set_eval8(pos, (uint16_t)(0x6900 + bl), (uint8_t)(bl - data8((uint16_t)(si + 1))));
+        set_eval8(pos, (uint16_t)(0x6800 + bl), data8((uint16_t)(si + 2)));
     }
 }
 
 /* 2956: the board's pieces, rank by rank (64 bytes), to dst. */
-void copy_board(struct psion_position *eng, uint8_t *dst)
+void copy_board(struct psion_position *pos, uint8_t *dst)
 {
     for (int row = 0; row < 8; row++)
         for (int file = 0; file < 8; file++)
-            *dst++ = CELL(eng, row * 0x20 + file * 2).piece;
+            *dst++ = CELL(pos, row * 0x20 + file * 2).piece;
 }
 
 /* 2937 (see above). */

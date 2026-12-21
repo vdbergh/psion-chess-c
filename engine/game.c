@@ -388,10 +388,10 @@ static enum label illegal_position(struct psion_engine *eng)
 }
 
 /* The move made last (5A6E) cleared. */
-static void no_last_move(struct psion_searcher *eng)
+static void no_last_move(struct psion_searcher *sr)
 {
-    set_emove(&STATE(eng)->last, 0);
-    STATE(eng)->last.target = STATE(eng)->last.flags = 0;
+    set_emove(&STATE(sr)->last, 0);
+    STATE(sr)->last.target = STATE(sr)->last.flags = 0;
 }
 
 /* 267A, F3 (or Esc) in set-up mode: back to the game, with the position

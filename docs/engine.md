@@ -189,8 +189,10 @@ of the three that has what it uses:
   display, the book, set-up, the search's driver and the public calls
   (`psion_game_*`) take it.
 
-The accessors (`POSV(eng)`, `STATE(eng)`, `CELL(eng, sq)`,
-`psion_o_lists(eng)` and the others) take the part as their first
+A function's part is its first argument, named by its type: `eng`
+for the engine, `sr` for the search, `pos` for the position. The
+accessors (`POSV(pos)`, `STATE(sr)`, `CELL(pos, sq)`,
+`psion_o_lists(sr)` and the others) take the part as their first
 argument, any of the three that holds the member (`PSION_POS()`,
 `PSION_SEARCH()`, by `_Generic`), and so does `psion_place()`, which
 reaches only the regions of the part it is given: a constant address

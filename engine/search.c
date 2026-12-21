@@ -35,16 +35,16 @@
  * and the move's entry each, the best first, ten at most; the word at
  * 03DC above it (place -1) stops the sort. */
 #define SUB_MOVES    10
-static uint16_t *sorted_word(struct psion_searcher *eng, int k)
+static uint16_t *sorted_word(struct psion_searcher *sr, int k)
 {
     if (k < 0 || k >= 2 + 2 * SUB_MOVES)
         psion_fault((uint16_t)(0x03DC + 2 * k), "past the sub-search's list");
-    return &psion_sorted(eng)[k];
+    return &psion_sorted(sr)[k];
 }
 #define SORTED_SCORE(eng, s) (*sorted_word(PSION_SEARCH(eng), 2 + 2 * (s)))
 #define SORTED_ENTRY(eng, s) (*sorted_word(PSION_SEARCH(eng), 3 + 2 * (s)))
 
-static enum ply_decision ply_step(struct psion_searcher *eng, uint16_t at, uint16_t entry,
+static enum ply_decision ply_step(struct psion_searcher *sr, uint16_t at, uint16_t entry,
                                   struct ply_eval *p);
 
 /* 0D92: the moves of the ply, its list down from `list`, each made and
@@ -55,27 +55,27 @@ static enum ply_decision ply_step(struct psion_searcher *eng, uint16_t at, uint1
  * else the best score sent deeper (0: none). */
 enum { SUB_DONE, SUB_CUTOFF };
 
-static int subsearch(struct psion_searcher *eng, uint16_t list, uint16_t *best, uint16_t *cut)
+static int subsearch(struct psion_searcher *sr, uint16_t list, uint16_t *best, uint16_t *cut)
 {
     int end = 0;                        /* the end of the sorted list */
     uint16_t at = list;
     for (;;) {
         /* 0DAA: the next move, made */
         at = (uint16_t)(at - 4);
-        uint16_t move = entry_move(eng, at), tried;
+        uint16_t move = entry_move(sr, at), tried;
         if (move == 0)
             break;
-        if (make_move(PSION_SEARCH(eng), at, move, &tried) == 0) {
-            set_entry_move(eng, at, 1);        /* 0DA7: illegal */
+        if (make_move(sr, at, move, &tried) == 0) {
+            set_entry_move(sr, at, 1);        /* 0DA7: illegal */
             continue;
         }
         struct ply_eval p;
-        enum ply_decision d = ply_step(PSION_SEARCH(eng), PLY_ROUTINE(eng, PLY2(eng)), at, &p);
+        enum ply_decision d = ply_step(sr, PLY_ROUTINE(sr, PLY2(sr)), at, &p);
         if (d == PLY_MATE_ROOT || d == PLY_MATE)
             psion_fault(0x0DC0, "sub-search: a mate exit of the ply's routine");
-        unmake_move(PSION_SEARCH(eng));
+        unmake_move(sr);
         if (d == PLY_DONE) {
-            set_entry_move(eng, at, 1);        /* 0DA2: done with it */
+            set_entry_move(sr, at, 1);        /* 0DA2: done with it */
             continue;
         }
         if (d == PLY_CUTOFF) {
@@ -85,46 +85,46 @@ static int subsearch(struct psion_searcher *eng, uint16_t list, uint16_t *best, 
         /* Deeper: into the sorted list by its score; when the list is
          * full, only if better than its last. */
         uint16_t score = p.score;
-        if ((ENTRY(eng, at)->to & 0x01) || (ENTRY(eng, at)->flags & 0x80))
+        if ((ENTRY(sr, at)->to & 0x01) || (ENTRY(sr, at)->flags & 0x80))
             score = (uint16_t)(score + 8);
         int to;
         if (end == SUB_MOVES) {
             to = end - 1;
-            if (score <= SORTED_SCORE(eng, to))
+            if (score <= SORTED_SCORE(sr, to))
                 continue;
         } else {
             to = end++;
         }
         /* 0DE7: the worse ones down */
-        while (score > SORTED_SCORE(eng, to - 1)) {
-            SORTED_SCORE(eng, to) = SORTED_SCORE(eng, to - 1);
-            SORTED_ENTRY(eng, to) = SORTED_ENTRY(eng, to - 1);
+        while (score > SORTED_SCORE(sr, to - 1)) {
+            SORTED_SCORE(sr, to) = SORTED_SCORE(sr, to - 1);
+            SORTED_ENTRY(sr, to) = SORTED_ENTRY(sr, to - 1);
             to--;
         }
-        SORTED_SCORE(eng, to) = score;
-        SORTED_ENTRY(eng, to) = at;
+        SORTED_SCORE(sr, to) = score;
+        SORTED_ENTRY(sr, to) = at;
     }
     /* 0E07: the end of the move list */
     if (end == 0) {
         *best = 0;                      /* 0E80: none went deeper */
         return SUB_DONE;
     }
-    *best = SORTED_SCORE(eng, 0);
+    *best = SORTED_SCORE(sr, 0);
     /* 0E17: the sorted list's moves in place of their scores and
      * entries, each marked 1 in the move list. */
     int n = 0;
     while (n < SUB_MOVES && n != end) {
-        uint16_t e = SORTED_ENTRY(eng, n);
-        SORTED_SCORE(eng, n) = entry_move(eng, e);
-        SORTED_ENTRY(eng, n) = entry_info(eng, e);
-        set_entry_move(eng, e, 1);
+        uint16_t e = SORTED_ENTRY(sr, n);
+        SORTED_SCORE(sr, n) = entry_move(sr, e);
+        SORTED_ENTRY(sr, n) = entry_info(sr, e);
+        set_entry_move(sr, e, 1);
         n++;
     }
     /* The end of the list: in the sorted list after its moves, or (ten
      * of them) in the move list. */
     if (n < SUB_MOVES) {
-        SORTED_SCORE(eng, n) = 0;
-        SORTED_ENTRY(eng, n) = 0;
+        SORTED_SCORE(sr, n) = 0;
+        SORTED_ENTRY(sr, n) = 0;
     } else {
         uint16_t to;
         /* 0E25: the move list's top ten places freed: the moves there
@@ -134,36 +134,36 @@ static int subsearch(struct psion_searcher *eng, uint16_t list, uint16_t *best, 
         to = (uint16_t)(list - 0x2C);
         for (int k = 0; k < SUB_MOVES; k++) {
             from = (uint16_t)(from - 4);
-            uint16_t m = entry_move(eng, from);
+            uint16_t m = entry_move(sr, from);
             if (m == 1)
                 continue;
-            while (entry_move(eng, to) != 1)
+            while (entry_move(sr, to) != 1)
                 to = (uint16_t)(to - 4);
-            set_entry_move(eng, to, m);
-            set_entry_info(eng, to, entry_info(eng, from));
+            set_entry_move(sr, to, m);
+            set_entry_info(sr, to, entry_info(sr, from));
             to = (uint16_t)(to - 4);
         }
         /* 0E4B */
         from = (uint16_t)(to + 4);
         for (;;) {
             from = (uint16_t)(from - 4);
-            uint16_t m = entry_move(eng, from);
+            uint16_t m = entry_move(sr, from);
             if (m == 1)
                 continue;
             if (m == 0)
                 break;
-            set_entry_move(eng, to, m);
-            set_entry_info(eng, to, entry_info(eng, from));
+            set_entry_move(sr, to, m);
+            set_entry_info(sr, to, entry_info(sr, from));
             to = (uint16_t)(to - 4);
         }
         /* 0E64: the end of the list */
-        set_entry_move(eng, to, 0);
-        set_entry_info(eng, to, 0);
+        set_entry_move(sr, to, 0);
+        set_entry_info(sr, to, 0);
     }
     /* Then the sorted moves on top of it. */
     for (int k = 0; k < SUB_MOVES; k++) {
-        set_entry_move(eng, list - 4 - 4 * k, SORTED_SCORE(eng, k));
-        set_entry_info(eng, list - 4 - 4 * k, SORTED_ENTRY(eng, k));
+        set_entry_move(sr, list - 4 - 4 * k, SORTED_SCORE(sr, k));
+        set_entry_info(sr, list - 4 - 4 * k, SORTED_ENTRY(sr, k));
     }
     return SUB_DONE;
 }
@@ -172,10 +172,10 @@ static int subsearch(struct psion_searcher *eng, uint16_t list, uint16_t *best, 
  * scored by the sub-search (with 1633 the root's routine); *best the
  * best score (0: no legal move). 0 for a cutoff (which Lang's code takes
  * as one of the search's). */
-int root_scores(struct psion_searcher *eng, uint16_t list, uint16_t *best)
+int root_scores(struct psion_searcher *sr, uint16_t list, uint16_t *best)
 {
     uint16_t cut;
-    return subsearch(PSION_SEARCH(eng), list, best, &cut) != SUB_CUTOFF;
+    return subsearch(sr, list, best, &cut) != SUB_CUTOFF;
 }
 
 static uint8_t lo(uint16_t x) { return (uint8_t)x; }
@@ -205,17 +205,17 @@ void psion_search_reset(struct psion_engine *eng)
 /* 1470, 14DA: back up a ply: the frame restored, the parent's move
  * unmade (and the side to move changed back by the caller). Returns the
  * place in the parent's move list. */
-static uint16_t pop_frame(struct psion_searcher *eng, uint16_t at)
+static uint16_t pop_frame(struct psion_searcher *sr, uint16_t at)
 {
-    if (eng->nframes <= 0)
+    if (sr->nframes <= 0)
         psion_fault(at, "search: no frame to back up to");
-    const struct frame *f = &eng->frames[--eng->nframes];
-    set_emove(&STATE(eng)->last, (uint16_t)(f->move[0]));
-    STATE(eng)->last.target = (uint8_t)f->move[1];
-    STATE(eng)->last.flags = (uint8_t)(f->move[1] >> 8);
-    VARS(eng)->budget = (uint8_t)f->budget;
-    VARS(eng)->unused_714d = (uint8_t)(f->budget >> 8);
-    unmake_move(PSION_SEARCH(eng));
+    const struct frame *f = &sr->frames[--sr->nframes];
+    set_emove(&STATE(sr)->last, (uint16_t)(f->move[0]));
+    STATE(sr)->last.target = (uint8_t)f->move[1];
+    STATE(sr)->last.flags = (uint8_t)(f->move[1] >> 8);
+    VARS(sr)->budget = (uint8_t)f->budget;
+    VARS(sr)->unused_714d = (uint8_t)(f->budget >> 8);
+    unmake_move(sr);
     return f->next;
 }
 
@@ -226,51 +226,51 @@ static uint16_t pop_frame(struct psion_searcher *eng, uint16_t at)
  * mate: the bound and the line (17BC); the search unmakes the move and
  * goes on at 14BA (at the root) or at 1470 (below). Else 17BC, the new
  * bound, and the move is done. */
-static enum ply_decision ply_1799(struct psion_searcher *eng, struct ply_eval *p)
+static enum ply_decision ply_1799(struct psion_searcher *sr, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
     if (p->score <= p->bound)
         return PLY_CUTOFF;              /* 1754 */
-    if ((ENTRY(eng, p->entry)->flags & 0xC0) == 0x80) {
+    if ((ENTRY(sr, p->entry)->flags & 0xC0) == 0x80) {
         /* A check (not a capture): has the other side a reply? */
-        PSTATE(eng)->side = (uint8_t)((uint8_t)~PSTATE(eng)->side);
-        uint16_t reply = check_reply(PSION_SEARCH(eng), p->entry);
-        PSTATE(eng)->side = (uint8_t)((uint8_t)~PSTATE(eng)->side);
+        PSTATE(sr)->side = (uint8_t)((uint8_t)~PSTATE(sr)->side);
+        uint16_t reply = check_reply(sr, p->entry);
+        PSTATE(sr)->side = (uint8_t)((uint8_t)~PSTATE(sr)->side);
         if (!reply) {
             /* 173B: no reply: mate. The bound from the ply (17BC
              * negates it: the mate's score). */
-            uint16_t ply = PLY2(eng);
-            p->score = new_bound(PSION_SEARCH(eng), ply, p->bound_p2, p->entry);
+            uint16_t ply = PLY2(sr);
+            p->score = new_bound(sr, ply, p->bound_p2, p->entry);
             return (uint8_t)ply == 2 ? PLY_MATE_ROOT : PLY_MATE;
         }
     }
-    p->score = new_bound(PSION_SEARCH(eng), p->score, p->bound_p2, p->entry);
+    p->score = new_bound(sr, p->score, p->bound_p2, p->entry);
     return PLY_DONE;
 }
 
 /* 175D, 177B: by the depth budget (714C): one less after the move, two
  * for a check or a special move (as going down, 12E3), and 4 more at
  * 175D: while it lasts 1799, else the quiescence (1824). */
-static enum ply_decision ply_budget(struct psion_searcher *eng, struct ply_eval *p, int add4)
+static enum ply_decision ply_budget(struct psion_searcher *sr, struct ply_eval *p, int add4)
 {
-    uint8_t flags = ENTRY(eng, p->entry)->flags;
-    uint8_t budget = VARS(eng)->budget;
+    uint8_t flags = ENTRY(sr, p->entry)->flags;
+    uint8_t budget = VARS(sr)->budget;
     if (flags & 0xA0)
-        budget = (uint8_t)(budget - (((flags & 0x80) || (ENTRY(eng, p->entry)->to & 0x01)) ? 2 : 1));
+        budget = (uint8_t)(budget - (((flags & 0x80) || (ENTRY(sr, p->entry)->to & 0x01)) ? 2 : 1));
     if (add4)
         budget = (uint8_t)(budget + 4);
     if (!(budget & 0x80))
-        return ply_1799(PSION_SEARCH(eng), p);
+        return ply_1799(sr, p);
     enum ply_decision d;
-    ply_decide(PSION_SEARCH(eng), 0x1824, p, &d);
+    ply_decide(sr, 0x1824, p, &d);
     return d;
 }
 
 /* The evaluation after the move at `entry` (2974), its results into p. */
-static void evaluate_move(struct psion_searcher *eng, uint16_t entry, struct ply_eval *p)
+static void evaluate_move(struct psion_searcher *sr, uint16_t entry, struct ply_eval *p)
 {
     struct eval e;
-    evaluation(PSION_SEARCH(eng), entry, &e);
+    evaluation(sr, entry, &e);
     p->entry = entry;
     p->score = e.score;
     p->before = e.before;
@@ -282,27 +282,27 @@ static void evaluate_move(struct psion_searcher *eng, uint16_t entry, struct ply
 /* The ply's routine `at` (the word at 5A92 + ply, or 3 more: the
  * evaluation done, in p) after the move at `entry`: its decision, and
  * the score as it leaves it in p. */
-static enum ply_decision ply_step(struct psion_searcher *eng, uint16_t at, uint16_t entry,
+static enum ply_decision ply_step(struct psion_searcher *sr, uint16_t at, uint16_t entry,
                                   struct ply_eval *p)
 {
     switch (at) {
     case 0x1633: case 0x1821: case 0x186D: case 0x1895: case 0x18DA:
     case 0x18FC: case 0x1919: case 0x1934: case 0x175A: case 0x1778:
     case 0x1796:
-        evaluate_move(PSION_SEARCH(eng), entry, p);
+        evaluate_move(sr, entry, p);
         at = (uint16_t)(at + 3);
         break;
     }
     switch (at) {
     case 0x175D:
-        return ply_budget(PSION_SEARCH(eng), p, 1);
+        return ply_budget(sr, p, 1);
     case 0x177B:
-        return ply_budget(PSION_SEARCH(eng), p, 0);
+        return ply_budget(sr, p, 0);
     case 0x1799:
-        return ply_1799(PSION_SEARCH(eng), p);
+        return ply_1799(sr, p);
     }
     enum ply_decision d;
-    if (!ply_decide(PSION_SEARCH(eng), at, p, &d))
+    if (!ply_decide(sr, at, p, &d))
         /* The routines of the iterations of the even steps (1706..1757,
          * 163A), which the UCI program's levels never use: they have a
          * move loop of their own, with Lang's frames on the machine
@@ -322,21 +322,21 @@ enum { TRY_RECAPTURE = 1, TRY_KILLER = 2, TRY_MOVES = 3 };
  * time has reached 11/8 of the normal time for the move, the root's score
  * is not at the window's lower bound (failing low) and is less than 12
  * below the score the iteration started from. */
-static int root_time_up(struct psion_searcher *eng)
+static int root_time_up(struct psion_searcher *sr)
 {
-    if (STATE(eng)->step & 0x80)
+    if (STATE(sr)->step & 0x80)
         return 0;
-    if (GAME(eng)->level == 0x0D)
+    if (GAME(sr)->level == 0x0D)
         return 0;
-    if (!(STATE(eng)->own_search & 0x80))
+    if (!(STATE(sr)->own_search & 0x80))
         return 0;
-    uint16_t normal = STATE(eng)->time_normal;
-    if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE(eng)->search_time)
+    uint16_t normal = STATE(sr)->time_normal;
+    if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE(sr)->search_time)
         return 0;
-    uint16_t score = SCORE(eng);
-    if (score == VARS(eng)->window_low)
+    uint16_t score = SCORE(sr);
+    if (score == VARS(sr)->window_low)
         return 0;
-    return (uint16_t)(score + 0x0C) > STATE(eng)->last_score;
+    return (uint16_t)(score + 0x0C) > STATE(sr)->last_score;
 }
 
 /* 155F..15CA: under threat (5A71 bit 2), beyond the step's plies, only
@@ -347,20 +347,20 @@ static int root_time_up(struct psion_searcher *eng)
  * difference: the directions, and the step before it), the moving piece
  * (the board at 5B00, at the from square) able to move along it, and for
  * a slider the squares between empty. */
-static int matters_under_threat(struct psion_searcher *eng, uint16_t move, uint16_t entry)
+static int matters_under_threat(struct psion_searcher *sr, uint16_t move, uint16_t entry)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (to & 0x01)
         return 1;
-    if (ENTRY(eng, entry)->flags & 0x20)
+    if (ENTRY(sr, entry)->flags & 0x20)
         return 1;
-    uint8_t king = (uint8_t)SQUARE_OF(eng, !(PSTATE(eng)->side & 0x80), 15);
+    uint8_t king = (uint8_t)SQUARE_OF(sr, !(PSTATE(sr)->side & 0x80), 15);
     uint16_t line = (uint16_t)(0x055D + king - to);
     uint8_t dirs = data8(line);
     if (dirs == 0)
         return 0;
     int8_t step = (int8_t)data8((uint16_t)(line - 1));
-    uint8_t piece = CELL(eng, from & 0xEE).piece;
+    uint8_t piece = CELL(sr, from & 0xEE).piece;
     if (piece & 0x12) {
         /* a slider */
         if ((piece & 0x12 & dirs) == 0)
@@ -370,7 +370,7 @@ static int matters_under_threat(struct psion_searcher *eng, uint16_t move, uint1
             sq += step;
             if ((uint8_t)sq == king)
                 return 1;
-            if (CELL(eng, sq).piece)
+            if (CELL(sr, sq).piece)
                 return 0;
         }
     }

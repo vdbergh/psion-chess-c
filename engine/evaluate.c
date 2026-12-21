@@ -40,61 +40,61 @@
  * (scores are biased by 8000h). The results are those of the normal end
  * (2CCB: BX 704C + the ply, DX the bound below it, CX and DI the score;
  * the move's flags 0), and the adapter is told (psion_notice). */
-static void king_captured(struct psion_searcher *eng, struct eval *e, int black_king)
+static void king_captured(struct psion_searcher *sr, struct eval *e, int black_king)
 {
     psion_notice("a king was captured in the search (Psion 2.13 allows a king "
                  "next to the other king); scored as lost for its side");
-    uint8_t to = (uint8_t)(ENTRY(eng, e->entry)->to & 0xEE);
-    int mover_black = (CELL(eng, to).piece & 0x80) != 0;
+    uint8_t to = (uint8_t)(ENTRY(sr, e->entry)->to & 0xEE);
+    int mover_black = (CELL(sr, to).piece & 0x80) != 0;
     e->score = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);
     e->before = e->score;
     e->threats = e->score;
-    ENTRY(eng, e->entry)->target = 0;
-    e->bound_p2 = (uint16_t)(PLY2(eng) + 2);
-    e->bound = BOUND(eng, PLY2(eng));
+    ENTRY(sr, e->entry)->target = 0;
+    e->bound_p2 = (uint16_t)(PLY2(sr) + 2);
+    e->bound = BOUND(sr, PLY2(sr));
 }
 
 /* 2974: evaluate the position after the move whose entry in the move
  * list is `entry`. */
-void evaluation(struct psion_searcher *eng, uint16_t entry, struct eval *e)
+void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
 {
     /* The threats (702..707) and the flags (708, from the move's first
      * byte) cleared. */
     e->entry = entry;
     e->score = 0;
     e->nitems = 0;
-    SCRATCH(eng)->mine[0] = SCRATCH(eng)->mine[1] = 0;
-    SCRATCH(eng)->theirs[0] = SCRATCH(eng)->theirs[1] = 0;
-    SCRATCH(eng)->threat_sq = 1;
-    SCRATCH(eng)->unused_0707 = 0;
-    SCRATCH(eng)->mark = ENTRY(eng, entry)->to & 0xEE;
-    SCRATCH(eng)->marks = 0;
+    SCRATCH(sr)->mine[0] = SCRATCH(sr)->mine[1] = 0;
+    SCRATCH(sr)->theirs[0] = SCRATCH(sr)->theirs[1] = 0;
+    SCRATCH(sr)->threat_sq = 1;
+    SCRATCH(sr)->unused_0707 = 0;
+    SCRATCH(sr)->mark = ENTRY(sr, entry)->to & 0xEE;
+    SCRATCH(sr)->marks = 0;
     /* The pieces: white's from its head (5A48), then black's (5A4A). */
     int black = 0;
-    int n = POSV(eng)->head[0];
+    int n = POSV(sr)->head[0];
     for (;; n++) {
         if (n == 16) {
             /* The side's king is gone, and Lang's walk runs past its
              * list. */
-            king_captured(PSION_SEARCH(eng), e, black);
+            king_captured(sr, e, black);
             return;
         }
-        uint16_t handler = PIECES(eng, black)->eval[n];
+        uint16_t handler = PIECES(sr, black)->eval[n];
         switch (handler) {
         case 0x2989:
             break;
         case 0x298C:
             black = 1;
-            n = POSV(eng)->head[1] - 1;
+            n = POSV(sr)->head[1] - 1;
             break;
-        case 0x2E2E: scan_slider(PSION_POS(eng), e, n, 0, BISHOP); break;
-        case 0x2E36: scan_slider(PSION_POS(eng), e, n, 0, QUEEN); break;
-        case 0x2E3B: scan_slider(PSION_POS(eng), e, n, 0, ROOK); break;
-        case 0x2F6F: scan_slider(PSION_POS(eng), e, n, 1, BISHOP); break;
-        case 0x2F77: scan_slider(PSION_POS(eng), e, n, 1, QUEEN); break;
-        case 0x2F7C: scan_slider(PSION_POS(eng), e, n, 1, ROOK); break;
+        case 0x2E2E: scan_slider(PSION_POS(sr), e, n, 0, BISHOP); break;
+        case 0x2E36: scan_slider(PSION_POS(sr), e, n, 0, QUEEN); break;
+        case 0x2E3B: scan_slider(PSION_POS(sr), e, n, 0, ROOK); break;
+        case 0x2F6F: scan_slider(PSION_POS(sr), e, n, 1, BISHOP); break;
+        case 0x2F77: scan_slider(PSION_POS(sr), e, n, 1, QUEEN); break;
+        case 0x2F7C: scan_slider(PSION_POS(sr), e, n, 1, ROOK); break;
         case 0x2A3B:
-            eval_finish(PSION_SEARCH(eng), e);
+            eval_finish(sr, e);
             return;
         default:
             psion_fault(handler, "evaluation: unknown handler");

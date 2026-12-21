@@ -37,32 +37,32 @@ static const int8_t steps[8] = { 2, -2, 0x1E, 0x20, 0x22, -0x1E, -0x20, -0x22 };
 static const int8_t jumps[8] = { 0x24, -0x24, 0x1C, -0x1C, 0x42, -0x42, 0x3E, -0x3E };
 
 /* 1EC2 */
-static void neighbours(struct psion_position *eng, int black, int s, uint8_t v)
+static void neighbours(struct psion_position *pos, int black, int s, uint8_t v)
 {
     for (int i = 0; i < 8; i++)
-        ATTACKS(eng, black, s + steps[i]).steps += v;
+        ATTACKS(pos, black, s + steps[i]).steps += v;
 }
 
 /* 1FA0 */
-static void knight(struct psion_position *eng, int black, int s, uint8_t v)
+static void knight(struct psion_position *pos, int black, int s, uint8_t v)
 {
     for (int i = 0; i < 8; i++)
-        ATTACKS(eng, black, s + jumps[i]).near += v;
+        ATTACKS(pos, black, s + jumps[i]).near += v;
 }
 
 /* 1F28: a pawn's two captures, and its bit in the file masks (toggled:
  * the same for adding and taking away). */
-static uint16_t pawn(struct psion_position *eng, int black, int s, uint8_t v)
+static uint16_t pawn(struct psion_position *pos, int black, int s, uint8_t v)
 {
     int ahead = black ? 0x20 : -0x20;
-    ATTACKS(eng, black, s + ahead - 2).near += v;
-    ATTACKS(eng, black, s + ahead + 2).near += v;
+    ATTACKS(pos, black, s + ahead - 2).near += v;
+    ATTACKS(pos, black, s + ahead + 2).near += v;
     uint8_t square = (uint8_t)(black ? s | 0x10 : s);
     uint8_t r = (uint8_t)(square >> 1 | square << 7);   /* ror 1 */
     uint8_t bit = data8((uint16_t)(0x065C + (r & 0x07)));
-    POSV(eng)->last_file = bit;
+    POSV(pos)->last_file = bit;
     int mask = (r & 0x78) >> 3;         /* the rank's and side's mask */
-    POSV(eng)->pawn_files[mask] ^= bit;
+    POSV(pos)->pawn_files[mask] ^= bit;
     return (uint16_t)(0x5A50 + mask);   /* its address: Lang's BX */
 }
 
@@ -93,44 +93,44 @@ static uint16_t base(int black, enum attacker k, int s)
 }
 
 /* 1F16: add the attacks of the piece of the kind on the square. */
-uint16_t psion_attacks_add(struct psion_position *eng, uint8_t square, uint8_t kind)
+uint16_t psion_attacks_add(struct psion_position *pos, uint8_t square, uint8_t kind)
 {
     int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
     enum attacker k = attacker(kind);
     switch (k) {
     case KNIGHT:                        /* 1F72, 1F96 */
-        knight(eng, black, s, 0x01);
+        knight(pos, black, s, 0x01);
         return base(black, k, s);
     case STEPS:                         /* 1EA4, 1EB4: the king's square
                                            counts in the other side's table */
-        ATTACKS(eng, !black, s).steps += 0xC0;
-        neighbours(eng, black, s, 0xC0);
+        ATTACKS(pos, !black, s).steps += 0xC0;
+        neighbours(pos, black, s, 0xC0);
         return base(black, k, s);
     case PAWN:                          /* 1F08, 1F1E */
-        return pawn(eng, black, s, 0x40);
+        return pawn(pos, black, s, 0x40);
     }
     return 0;
 }
 
 /* 1F4A: take away the attacks of the piece of the kind on the square. */
-uint16_t psion_attacks_remove(struct psion_position *eng, uint8_t square, uint8_t kind)
+uint16_t psion_attacks_remove(struct psion_position *pos, uint8_t square, uint8_t kind)
 {
     int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
     enum attacker k = attacker(kind);
     switch (k) {
     case KNIGHT:                        /* 1F7E, 1F8A */
-        knight(eng, black, s, 0xFF);
+        knight(pos, black, s, 0xFF);
         return base(black, k, s);
     case STEPS:                         /* 1EEC, 1EDA: also the sliders'
                                            attacks on the square, cleared */
-        RAYS(eng, black, s).first = RAYS(eng, black, s).xray = 0;
-        ATTACKS(eng, !black, s).steps += 0x40;
-        neighbours(eng, black, s, 0x40);
+        RAYS(pos, black, s).first = RAYS(pos, black, s).xray = 0;
+        ATTACKS(pos, !black, s).steps += 0x40;
+        neighbours(pos, black, s, 0x40);
         return base(black, k, s);
     case PAWN:                          /* 1F64, 1F52 */
-        return pawn(eng, black, s, 0xC0);
+        return pawn(pos, black, s, 0xC0);
     }
     return 0;
 }

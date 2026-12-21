@@ -139,18 +139,18 @@ void show_thinking(struct psion_engine *eng)
     show_status(eng);
 }
 
-void unselect(struct psion_searcher *eng)
+void unselect(struct psion_searcher *sr)
 {
-    VARS(eng)->chosen = 0;
+    VARS(sr)->chosen = 0;
 }
 
-void move_typed(struct psion_searcher *eng)
+void move_typed(struct psion_searcher *sr)
 {
-    unselect(PSION_SEARCH(eng));
-    uint16_t t = GAME(eng)->time_default;
-    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE(eng)->search_time);
+    unselect(sr);
+    uint16_t t = GAME(sr)->time_default;
+    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE(sr)->search_time);
     a >>= 3;
-    GAME(eng)->time_default = (uint16_t)(a ? a : 1);
+    GAME(sr)->time_default = (uint16_t)(a ? a : 1);
 }
 
 void record_move(struct psion_engine *eng, uint16_t entry, uint16_t move)

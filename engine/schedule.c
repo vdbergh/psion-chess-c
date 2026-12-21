@@ -28,19 +28,19 @@
 
 /* 0E84's effect: the time the level's schedule says has been used (7268):
  * the level's time per move times the moves played less two, or 0. */
-void time_used(struct psion_searcher *eng)
+void time_used(struct psion_searcher *sr)
 {
-    uint8_t level = GAME(eng)->level;
+    uint8_t level = GAME(sr)->level;
     uint16_t used = 0;
     if (!(level & 0x80)) {
         uint8_t per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
-        GAME(eng)->level_time = (uint8_t)(per_move);
-        GAME(eng)->time_default = 0x000F;
-        int16_t moves = (int16_t)((GAME(eng)->ply >> 1) - 2);
+        GAME(sr)->level_time = (uint8_t)(per_move);
+        GAME(sr)->time_default = 0x000F;
+        int16_t moves = (int16_t)((GAME(sr)->ply >> 1) - 2);
         if (moves >= 0)
             used = (uint16_t)(per_move * (uint16_t)moves);
     }
-    GAME(eng)->time_used = (uint16_t)(used);
+    GAME(sr)->time_used = (uint16_t)(used);
 }
 
 /* 0EB1: the time for this move (5A78, the normal time, and 5A7A, the
