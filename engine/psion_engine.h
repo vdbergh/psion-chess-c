@@ -4,7 +4,7 @@
  * Psion Chess 2.13, translated to C: freely distributable by permission
  * of Richard Lang, and not under this project's MIT licence. This header is the only contact between it and
  * the code written for this project (adapter/): the adapter calls the
- * engine's game loop through the functions declared below, and the
+ * engine through the functions declared below, and the
  * engine calls out only through the host functions declared below, which
  * the adapter implements.
  */
@@ -25,53 +25,22 @@ struct psion_engine;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);
 
-/* Lang's game loop (engine/game.c): what Psion does between its
- * searches. Psion has no keyboard here: where it would wait for a key,
- * these functions return, and the next one gives the key (the keys of
- * Psion's own commands). Each returns the state the loop is then in: */
-#define PSION_GAME_INPUT 0      /* waiting for a key or a move */
-#define PSION_GAME_SETUP 1      /* the same, in set-up mode */
-#define PSION_GAME_OVER 2       /* the same, the game being over */
-#define PSION_GAME_PROMOTION 3  /* at the promotion prompt (Q, R, B, N) */
-#define PSION_GAME_SEARCH 4     /* about to search for its move (244A) */
-#define PSION_GAME_SEARCHED 5   /* the search has returned (244D) */
-/* A command given where the loop does not take it changes nothing. */
+/* The game (engine/game.c): the operations between which the adapter
+ * decides what comes next. None waits or loops. */
 
-/* A game from the start (23B5), after psion_engine_load(). */
-int psion_game_start(struct psion_engine *eng);
-int psion_game_state(struct psion_engine *eng);
-int psion_game_new(struct psion_engine *eng);          /* '$': a new game */
-int psion_game_two_player(struct psion_engine *eng);   /* '2': two-player mode */
-int psion_game_compute(struct psion_engine *eng);      /* 'C': Psion moves for the side to
-                                      move (to PSION_GAME_SEARCH) */
-int psion_game_easy(struct psion_engine *eng);         /* 'E': easy mode on or off */
-int psion_game_next_level(struct psion_engine *eng);   /* 'L': the next level */
-int psion_game_take_back(struct psion_engine *eng);    /* 'T': take back a move */
-/* Enter with the cursor on a square (0 = a8, 7 = h8, 8 = a7, ...,
- * 63 = h1): a move's from-square, then its to-square. */
-int psion_game_enter(struct psion_engine *eng, int square);
-int psion_game_promote(struct psion_engine *eng, uint8_t piece);  /* 'Q', 'R', 'B' or 'N' */
-/* Set-up mode: F3 in and out (with the position set up, if it is
- * legal); an empty board ('E'); the other colour ('C'); a piece of the
- * colour being set up on a square (its letter, or '0' for none). */
-int psion_game_setup_mode(struct psion_engine *eng);
-int psion_game_setup_clear(struct psion_engine *eng);
-int psion_game_setup_colour(struct psion_engine *eng);
-int psion_game_setup_put(struct psion_engine *eng, int square, uint8_t piece);
+/* The start (23B5), after psion_engine_load(): a new game. */
+void psion_game_start(struct psion_engine *eng);
 /* A game set from scratch: from the start position, or with `setup` the
- * position set up from a new game (as set-up mode sets it up: the piece
- * lists' order is set-up's), then the moves made. psion_game_set_position()
- * does it directly; psion_game_replay_position() as the keys of psion-uci
- * would (a new game, two-player mode, set-up mode, the moves typed),
- * through the game loop, which scores the user's moves after each, as
- * Psion does (for Keep State: the same random number and killers as
- * psion-uci's). A square (0 = a8, 7 = h8, ..., 63 = h1) that keeps the start
- * position's piece keeps its castling rights; the others get the piece
- * of `piece` (a FEN letter, 0 for none) as set-up mode puts it. Then the
- * moves, as typed. Returns the moves played (fewer if one is not legal
- * or, through the game loop, the game is over), or -1 if Psion does not
- * take the position. In
- * two-player mode after it, at PSION_GAME_INPUT or PSION_GAME_OVER. */
+ * position set up from a new game (as Psion's set-up mode sets it up: the
+ * piece lists' order is set-up's), then the moves played. A square (0 =
+ * a8, 7 = h8, ..., 63 = h1) that keeps the start position's piece keeps
+ * its castling rights; the others get the piece of `piece` (a FEN letter,
+ * 0 for none) as set-up mode puts it. With keep_state, the legal moves are
+ * scored and the book asked for a hint after each step, as Psion does at
+ * the user's turn, so that the killers and the random number are those of
+ * psion-uci (the option Keep State). Returns the moves played (fewer if
+ * one is not legal or the game is drawn), or -1 if Psion does not take
+ * the position. */
 struct psion_setup {
     char piece[64];
     uint8_t keep[64];
@@ -82,43 +51,28 @@ struct psion_move {
     uint8_t promotion;              /* 'Q', 'R', 'B', 'N', or 0 */
 };
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n);
-int psion_game_replay_position(struct psion_engine *eng, const struct psion_setup *setup,
-                               const struct psion_move *moves, int n);
-/* Psion's move for the side to move, as 'C' and the search (244A) find
- * it, not played (244D is not run): 1 with the move (as the game records
- * it, from-square high, to-square low, on the word board), 0 if the
- * search found none, -1 if Psion does not search (the game is over).
- * The game is then at PSION_GAME_SEARCHED, for psion_game_set_position()
- * (or psion_game_play()). */
+                            const struct psion_move *moves, int n, int keep_state);
+/* The user's move played (2606): 0 if it is not legal. */
+int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
+/* Psion's move for the side to move (244A), found but not played: 1 with
+ * the move (as the game records it, from-square high, to-square low, on
+ * the word board), 0 if the search found none, -1 if the game is drawn. */
 int psion_game_think(struct psion_engine *eng, uint16_t *move);
-/* From PSION_GAME_SEARCH: the search (0FFD), to PSION_GAME_SEARCHED;
- * then Psion plays its move. */
-int psion_game_search(struct psion_engine *eng);
-int psion_game_play(struct psion_engine *eng);
+/* The move psion_game_think() found played (244D). */
+void psion_game_play_found(struct psion_engine *eng);
+/* Whether the last move played made a draw, by repetition or the 50
+ * moves, as Psion counts them (41A1). */
+int psion_game_drawn(struct psion_engine *eng);
 /* Psion's clock (0B7B), as the timer interrupt calls it once per Psion's
  * second: during a search. */
 void psion_game_clock_tick(struct psion_engine *eng);
 
 /* The game's state, for the adapter (engine/game.c). */
-uint8_t psion_game_level(struct psion_engine *eng);          /* 725A: 0..0Dh (0Bh level 11,
-                                            0Dh Infinite), 80h.. its own */
+/* The level (725A): 0..0Dh (0Bh level 11, 0Dh Infinite), 80h.. its
+ * own. */
 void psion_game_set_level(struct psion_engine *eng, uint8_t level);
 /* Easy mode (725E, no pondering) on or off, as 'E' (036F) sets it. */
 void psion_game_set_easy(struct psion_engine *eng, int on);
-int psion_game_easy_on(struct psion_engine *eng);            /* 725E */
-int psion_game_two_player_on(struct psion_engine *eng);      /* 7262 = 80h */
-/* Whether the game is over, and how (5A6A): the numbers are those of
- * Psion's messages (psion_host_message()) for it. */
-enum psion_game_end {
-    PSION_END_NONE = 0,
-    PSION_END_CHECKMATE = 2,
-    PSION_END_STALEMATE = 3,
-    PSION_END_DRAW = 4
-};
-enum psion_game_end psion_game_end(struct psion_engine *eng);
-uint16_t psion_game_ply(struct psion_engine *eng);           /* 7260: plies played (from 14h
-                                            or 15h after a set-up) */
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* 5A67: the iteration counter */
 /* The piece code on a square of the search board (file 0..7 = a..h,
  * rank 0..7 = 1..8): 0 empty; see DecodeSearchSquare() in chess.cpp. */
@@ -131,7 +85,7 @@ void psion_game_set_random(struct psion_engine *eng, uint16_t n);
 /* Clears the killers (6FFE), as the start-up image has them. */
 void psion_game_clear_killers(struct psion_engine *eng);
 /* MOVE-NOW, the search's stop: what the key does at the keyboard poll
- * (0662): no longer two-player mode, and time up (5A6D). From the poll,
+ * (0662): time up (5A6D). From the poll,
  * or between polls for a search that does not poll. */
 void psion_game_move_now(struct psion_engine *eng);
 /* For a ponderhit with Psion's own time management: the time targets
@@ -179,16 +133,9 @@ extern const uint8_t psion_engine_data[];
  * input, and stops the search with psion_game_move_now(). */
 void psion_host_poll(void);
 
-/* A message on Psion's screen (35C0): its number (YOUR MOVE, THINKING,
- * CHECKMATE ...: the texts of Chess7.ovl). */
-void psion_host_message(uint8_t m);
-
 /* The engine's memory from the image of Psion's data segment as its
  * start-up leaves it (64 KB, built by the adapter from Psion's files: see
- * adapter/psionmem.c): its structures, and the bytes of Psion's
- * interface it reads (the key letters and tables), which it reads from
- * the image: the image is constant, given once, and must stay while the
- * engine is used. Before psion_game_start(). */
+ * adapter/psionmem.c). Before psion_game_start(). */
 void psion_engine_load(struct psion_engine *eng, const uint8_t *image);
 
 /* The engine cannot go on: Lang's code would go astray here (a list or

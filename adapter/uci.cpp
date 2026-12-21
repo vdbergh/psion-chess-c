@@ -3,10 +3,9 @@
 //
 // psion-uci drives Psion Chess with key presses and reads it back from
 // the screen and memory, while DOSBox runs it in real time. Here Lang's
-// game loop (engine/game.c) runs only while the controller calls it: it
-// gives the loop Psion's commands (psion_game_...()), the ones psion-uci
-// types, at the same places, so Psion goes through the same states. The
-// messages Psion would show come from its message stub (psion_io).
+// game and search are functions (engine/game.c, psion_game_...()): the
+// controller sets the position, asks for Psion's move, and decides what
+// comes next.
 // During a search the controller takes over at every keyboard poll of
 // the search (and every 1024 makes): there it reads the input, runs
 // Psion's clock, sends the analysis and decides when to press MOVE-NOW,
@@ -230,8 +229,7 @@ namespace psion {
         input_cond.wait(g, [] { return !input_lines.empty() || input_eof; });
     }
 
-    /* Psion's state, from the engine (psion_game_...()) and its
-     * messages. */
+    /* Psion's state, from the engine (psion_game_...()). */
 
     const unsigned char LEVEL_11 = 0x0B, LEVEL_INFINITE = 0x0D;
 
@@ -242,19 +240,12 @@ namespace psion {
     };
     static GameState game_state;
 
-    static bool illegal_move_seen = false;     // "ILLEGAL MOVE"
-
-    static bool two_player_mode() { return psion_game_two_player_on(psion_io_engine) != 0; }
     static void set_level(unsigned char level) { psion_game_set_level(psion_io_engine, level); }
 
-    // Whether Psion considers the game over (psion_game_end()), and its
-    // message for the end: CHECKMATE, STALEMATE or DRAW.
-    static bool game_over_shown() {
-        return psion_game_end(psion_io_engine) != PSION_END_NONE;
-    }
-    static std::string game_over_result() {
-        return psion_io_message(psion_game_end(psion_io_engine));
-    }
+    // Whether Psion considers the game a draw, by repetition or the 50
+    // moves (it ignores castling and en passant rights: docs/bugs.md, 1).
+    // Mates and stalemates the controller sees itself (GameOver()).
+    static bool psion_draw() { return psion_game_drawn(psion_io_engine) != 0; }
 
     // The board on Psion's search board (which holds the game position
     // outside its searches).
@@ -300,7 +291,6 @@ namespace psion {
     /* Events from the engine. */
 
     static bool searching = false;   // between 244A and 244D
-    static std::string psion_moved;  // the move Psion played last
     static void search_poll(unsigned long poll);
     static void search_makes();
 
@@ -354,21 +344,11 @@ namespace psion {
                    game_state.moves.size(), before);
         std::string move = decode_move(m, before);
         game_state.moves.push_back(move);
-        psion_moved = move;
-        illegal_move_seen = false;
         if (verbose) {
             for (size_t i = 0; i < game_state.moves.size(); i++) {
                 say("%s ", game_state.moves[i].c_str());
             }
             say("\n");
-        }
-    }
-
-    static void ev_message(int index, void *) {
-        std::string text = psion_io_message(index);
-        if (text == "ILLEGAL MOVE") {
-            say("Illegal move!\n");
-            illegal_move_seen = true;
         }
     }
 
@@ -389,7 +369,7 @@ namespace psion {
 
     static bool start_psion() {
         static const struct psion_io_events events = {
-            ev_poll, ev_make, ev_move, ev_message, NULL};
+            ev_poll, ev_make, ev_move, NULL};
         if (!psion_io_start(&events)) {
             return false;
         }
@@ -398,9 +378,6 @@ namespace psion {
         game_state.start = StandardStart();
         game_state.moves.clear();
         game_state.thinking = false;
-        // The keys psion-uci types ahead ('C' answers the title screen's
-        // question, which the port does not have): 2-player mode.
-        psion_game_two_player(psion_io_engine);
         psion_started = true;
         return true;
     }
@@ -489,7 +466,6 @@ namespace psion {
     static const int TIME_OPTION_COUNT =
         sizeof(TIME_OPTIONS) / sizeof(TIME_OPTIONS[0]);
 
-    const int MAX_TWO_PLAYER_PRESSES = 5;
 
     enum SearchState { SEARCH_NONE, SEARCH_RUNNING, SEARCH_HOLDING };
 
@@ -1008,8 +984,8 @@ namespace psion {
 
     /* Setting up a position. */
 
-    // Psion's square for the cursor: 0 = a8, 7 = h8, 8 = a7, ..., 63 = h1.
-    static int cursor_square(int file, int rank) {
+    // The engine's square: 0 = a8, 7 = h8, 8 = a7, ..., 63 = h1.
+    static int square_number(int file, int rank) {
         return (7 - rank) * 8 + file;
     }
 
@@ -1017,38 +993,19 @@ namespace psion {
         say("Set-up failed\n");
         uci_send("info string Cannot set up the position\n");
         uci.unsupported = true;
-        psion_game_set_position(psion_io_engine, 0, 0, 0); // leaves set-up mode
+        psion_game_set_position(psion_io_engine, 0, 0, 0, 0);
         game_state.start = StandardStart();
         game_state.moves.clear();
     }
 
-    // Enters a move as psion-uci does: F3 F3 (set-up mode in and out,
-    // which puts the cursor back and goes through the game loop again),
-    // the cursor on the from-square and Enter, on the to-square and
-    // Enter, and at the promotion prompt the piece.
-    static bool send_move(const std::string &m) {
-        illegal_move_seen = false;
-        size_t before = game_state.moves.size();
-        psion_game_setup_mode(psion_io_engine);
-        psion_game_setup_mode(psion_io_engine);
-        psion_game_enter(psion_io_engine, cursor_square(m[0] - 'a', m[1] - '1'));
-        psion_game_enter(psion_io_engine, cursor_square(m[2] - 'a', m[3] - '1'));
-        if (psion_game_state(psion_io_engine) == PSION_GAME_PROMOTION) {
-            psion_game_promote(psion_io_engine, m.size() == 5
-                                   ? (uint8_t)toupper((unsigned char)m[4])
-                                   : 'Q');
-        }
-        return game_state.moves.size() == before + 1 &&
-               game_state.moves.back() == m;
-    }
-
-    // 2-player mode, so that Psion does not answer the moves entered.
-    static bool two_player_check() {
-        for (int i = 0; !two_player_mode() && i < MAX_TWO_PLAYER_PRESSES;
-             i++) {
-            psion_game_two_player(psion_io_engine);
-        }
-        return two_player_mode();
+    // A move in UCI notation, for the engine.
+    static struct psion_move engine_move(const std::string &m) {
+        struct psion_move pm;
+        pm.from = (uint8_t)square_number(m[0] - 'a', m[1] - '1');
+        pm.to = (uint8_t)square_number(m[2] - 'a', m[3] - '1');
+        pm.promotion = m.size() == 5 ? (uint8_t)toupper((unsigned char)m[4])
+                                     : 0;
+        return pm;
     }
 
     static void cannot_set_up(const char *why) {
@@ -1073,7 +1030,7 @@ namespace psion {
                                      "rnbqkbnr"; // a1..h1, ..., a8..h8
         for (int f = 0; f < 8; f++) {
             for (int r = 0; r < 8; r++) {
-                int k = cursor_square(f, r);
+                int k = square_number(f, r);
                 char c = start.board[f][r];
                 s.piece[k] = c == '.' ? 0 : c;
                 s.keep[k] = start.castling != "-" &&
@@ -1083,7 +1040,7 @@ namespace psion {
         for (int i = 0; i < 4; i++) {
             int r = i < 2 ? 0 : 7, f = i % 2 == 0 ? 7 : 0;
             if (start.castling.find("KQkq"[i]) == std::string::npos) {
-                s.keep[cursor_square(f, r)] = 0;
+                s.keep[square_number(f, r)] = 0;
             }
         }
         s.white = start.white;
@@ -1092,9 +1049,9 @@ namespace psion {
     // Sets Psion's game to the position the GUI asked for, from scratch
     // (phase 10 of docs/porting/plan.md), before each search and for each
     // new position: psion_game_set_position() starts a new game, sets up
-    // a FEN, switches two-player mode on and plays the moves. Psion's
-    // takeback plays the game again from its start too, so the pieces
-    // have the slots they had when psion-uci took moves back to get there.
+    // a FEN and plays the moves. Psion's takeback plays the game again
+    // from its start too, so the pieces have the slots they had when
+    // psion-uci took moves back to get there.
     static void set_position() {
         if (!uci.has_target || uci.unsupported) {
             return;
@@ -1108,23 +1065,15 @@ namespace psion {
         }
         std::vector<struct psion_move> moves;
         for (size_t i = 0; i < uci.target.size(); i++) {
-            const std::string &m = uci.target[i];
-            struct psion_move pm;
-            pm.from = (uint8_t)cursor_square(m[0] - 'a', m[1] - '1');
-            pm.to = (uint8_t)cursor_square(m[2] - 'a', m[3] - '1');
-            pm.promotion = m.size() == 5
-                               ? (uint8_t)toupper((unsigned char)m[4])
-                               : 0;
-            moves.push_back(pm);
+            moves.push_back(engine_move(uci.target[i]));
         }
         if (fen) {
             // The moves are recorded as they are played (ev_move).
             game_state.start = uci.target_start;
         }
-        // Directly; with Keep State as psion-uci's keys would (through
-        // the game loop, which scores the user's moves after each).
-        int played = (keep_state ? psion_game_replay_position : psion_game_set_position)(
-            psion_io_engine, fen ? &setup : 0, moves.data(), (int)moves.size());
+        int played = psion_game_set_position(
+            psion_io_engine, fen ? &setup : 0, moves.data(),
+            (int)moves.size(), keep_state);
         if (played < 0) {
             game_state.start = StandardStart();
             game_state.moves.clear();
@@ -1133,10 +1082,10 @@ namespace psion {
         }
         if ((size_t)played < moves.size()) {
             const std::string &m = uci.target[played];
-            if (game_over_shown()) {
+            if (psion_draw()) {
                 uci_send("info string Psion does not accept %s: game over "
-                         "(Psion shows %s)\n",
-                         m.c_str(), game_over_result().c_str());
+                         "(Psion shows DRAW)\n",
+                         m.c_str());
             } else {
                 uci_send("info string Psion does not accept %s\n",
                          m.c_str());
@@ -1388,9 +1337,8 @@ namespace psion {
         }
         searching = false;
         if (result < 0) {
-            // Psion does not search: it considers the game over.
-            uci_send("info string Game over (Psion shows %s)\n",
-                     game_over_result().c_str());
+            // Psion does not search: it considers the game a draw.
+            uci_send("info string Game over (Psion shows DRAW)\n");
             report_move("0000");
             return;
         }
@@ -1428,15 +1376,14 @@ namespace psion {
         std::string over = uci.go_pending && uci.has_target && !uci.unsupported
                                ? GameOver(uci.target_start, uci.target)
                                : "";
-        if (uci.go_pending && (!over.empty() || game_over_shown())) {
+        if (uci.go_pending && (!over.empty() || psion_draw())) {
             uci.go_pending = false;
             uci.info_move.clear();
             uci.info_ponder.clear();
             uci.info_pv.clear();
             uci.info_bound.clear();
             if (over.empty()) {
-                uci_send("info string Game over (Psion shows %s)\n",
-                         game_over_result().c_str());
+                uci_send("info string Game over (Psion shows DRAW)\n");
             } else {
                 uci_send("info string Game over (%s)\n",
                          over == "CHECKMATE" ? "checkmate" : "stalemate");
@@ -1458,19 +1405,15 @@ namespace psion {
         if (!IsMoveString(move)) {
             return;
         }
-        uci.has_target = true;
-        uci.unsupported = false;
-        uci.target_start = game_state.start;
-        uci.target = game_state.moves;
-        uci.target.push_back(move);
-        // The move alone, as typed: Psion's clock account (its level's
-        // schedule) goes on as in the game played.
-        if (!game_over_shown() && two_player_check()) {
-            send_move(move);
+        // The game goes on from move to move here, and with it Psion's
+        // clock account (its level's schedule).
+        if (psion_draw()) {
+            say("The game is a draw\n");
+            return;
         }
-        if (!uci_synced()) {
+        struct psion_move pm = engine_move(move);
+        if (!psion_game_play(psion_io_engine, &pm)) {
             say("Psion does not accept %s\n", move.c_str());
-            uci.unsupported = false;
             return;
         }
         // Psion thinks at its level, by its own clock.
@@ -1483,21 +1426,23 @@ namespace psion {
         uci.search = SEARCH_RUNNING;
         uci.movenow_sent = true; // no MOVE-NOW
         start_search_state();
-        psion_moved.clear();
-        if (psion_game_compute(psion_io_engine) == PSION_GAME_SEARCH) {
-            searching = true;
-            if (psion_game_search(psion_io_engine) == PSION_GAME_SEARCHED) {
-                psion_moved.clear();
-                psion_game_play(psion_io_engine);
-            }
-            searching = false;
-        }
+        uint16_t found = 0;
+        searching = true;
+        int result = psion_game_think(psion_io_engine, &found);
+        searching = false;
         uci.search = SEARCH_NONE;
-        psion_game_two_player(psion_io_engine);
-        if (!psion_moved.empty()) {
-            printf("%s\n", psion_moved.c_str());
-            fflush(stdout);
+        if (result > 0) {
+            psion_game_play_found(psion_io_engine);
+            printf("%s\n", game_state.moves.back().c_str());
         }
+        std::string over = GameOver(game_state.start, game_state.moves);
+        if (over.empty() && psion_draw()) {
+            over = "DRAW";
+        }
+        if (!over.empty()) {
+            printf("%s\n", over.c_str());
+        }
+        fflush(stdout);
         Board b;
         read_board(b);
         say_board(b);

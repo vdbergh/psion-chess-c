@@ -20,9 +20,6 @@ extern void (*host_poll_hook)(unsigned long poll);
 extern void (*host_make_hook)(uint16_t move);
 extern void (*host_move_hook)(uint16_t move);
 
-/* Called for each message Psion shows (if set), with its number. */
-extern void (*host_message_hook)(uint8_t m);
-
 /* Called from psion_notice() (if set). */
 extern void (*host_notice_hook)(const char *what);
 

@@ -84,8 +84,8 @@ void line_shown(struct psion_searcher *sr)
 }
 
 /* 043E: the line found, for the analysis: the root's line (70A2..70B1)
- * and its score kept at 7150 (the analysis display, 0453, is not
- * supported); 0AEF: the same during Psion's search. */
+ * and its score kept at 7150 (the analysis display, 0453, is
+ * gone); 0AEF: the same during Psion's search. */
 static void show_line(struct psion_engine *eng, uint16_t score)
 {
     if (!GAME(eng)->level)
@@ -94,8 +94,6 @@ static void show_line(struct psion_engine *eng, uint16_t score)
     for (unsigned k = 0; k < 8; k++)
         VARS(eng)->shown_line[k] = LINE(eng, 2)[k];  /* the root's line (70A2) */
     line_shown(PSION_SEARCH(eng));
-    if (LOOPV(eng)->analysis && VARS(eng)->shown_score && VARS(eng)->shown_line[0])
-        psion_fault(0x046C, "the analysis display is not supported");
 }
 
 void show_search_line(struct psion_engine *eng)

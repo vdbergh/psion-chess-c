@@ -790,7 +790,7 @@ L_1530:
 
 /* 0FFD: the search of the game loop's move (called at 244A): the set-up
  * (3679), the root moves generated and scored (0D8C; with 5A6B bit 7
- * set, also 3407 and the move list at 7C78 when there is one), the
+ * set, also 3407), the
  * book (4249), then the iterations (0EB1 the time, 0F46 the step, 195B
  * the per-ply table, 0FD8 the window, 1267 the search) until the step,
  * the clock or the result says stop. Returns 1 (10DE: AX = 1, ZF clear)
@@ -808,28 +808,13 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
         si = gen_moves_except(PSION_SEARCH(eng), 0, 0);
         goto L_103B;
     }
-    /* With the adapter's search (5A6B bit 7): the moves generated; when
-     * the table at 7C78 holds a move list (7E74 not FFFF), it is taken
-     * (over the 200h bytes below the list's end) and its first move
-     * evaluated. */
+    /* Psion's search (5A6B bit 7). (Lang's code takes the list of the
+     * search before from 7C78 here, if it is still there: never without
+     * pondering.) */
     VARS(eng)->shown_line[0] = 0;
     if (!setup_board(eng))
         psion_fault(0x100C, "the position cannot be set up");
     si = gen_moves_except(PSION_SEARCH(eng), 0, 0);
-    if (psion_kept(eng)[KEPT_MARK] == 0xFFFF)
-        goto L_103B;
-    {
-        const uint16_t list = si;
-        for (unsigned k = 0; k < 0x200; k += 2)
-            set_ml16(PSION_SEARCH(eng), (uint16_t)(list - 0x200 + k), psion_kept(eng)[k / 2]);
-        uint16_t first = (uint16_t)(list - 4), tried;
-        struct ply_eval e;
-        make_move(PSION_SEARCH(eng), first, entry_move(eng, first), &tried);
-        evaluate_move(PSION_SEARCH(eng), first, &e);
-        unmake_move(PSION_SEARCH(eng));
-        score = e.score;
-        goto L_1041;
-    }
 L_103B: {
         /* 0D8C: 0D92 for the root */
         PLY_ROUTINE(eng, 2) = 0x1633;
@@ -920,13 +905,9 @@ L_1089:
             goto L_107E;
     }
 L_10C7:
-    /* The end: the search's time into the clock account (7268, half of
-     * it after MOVE-NOW); the history's next word 0. */
+    /* The end: the search's time into the clock account (7268); the history's next word 0. */
     if (STATE(eng)->own_search & 0x80) {
-        uint16_t t = STATE(eng)->search_time;
-        if (LOOPV(eng)->two_player)
-            t >>= 1;
-        GAME(eng)->time_used = (uint16_t)((uint16_t)(GAME(eng)->time_used + t));
+        GAME(eng)->time_used = (uint16_t)(GAME(eng)->time_used + STATE(eng)->search_time);
     }
     HIST(eng, GAME(eng)->history_end) = 0;
     *entry = si;

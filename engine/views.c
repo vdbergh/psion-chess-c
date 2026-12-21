@@ -31,12 +31,6 @@ static const struct region {
     F(sr.pos.pstate.king_black, 0x5A64, 0x5A65)
     F(sr.pos.pstate.side, 0x5A72, 0x5A72)
     F(sr.pos.pstate.reversible, 0x5A73, 0x5A73)
-    F(loopv.mode, 0x5A6A, 0x5A6A)
-    F(loopv.takeback_end, 0x5A74, 0x5A75)
-    F(loopv.analysis, 0x7259, 0x7259)
-    F(loopv.user, 0x725B, 0x725B)
-    F(loopv.shown, 0x725C, 0x725C)
-    F(loopv.two_player, 0x7262, 0x7262)
 #undef F
     { offsetof(struct psion_engine, sr.routines), 0x5A92, 0x5AB9 },  /* the per-ply routines */
     RP(board, 0x5ABA, 0x60FF),       /* the board, the attack tables */
@@ -50,7 +44,6 @@ static const struct region {
                                        counts in Lang's code: stored
                                        after them) */
     { offsetof(struct psion_engine, book_path), 0x8878, 0x88B7 }, /* the book's path */
-    { offsetof(struct psion_engine, display), 0x0352, 0x0357 },  /* the cursor */
     { offsetof(struct psion_engine, sr.sorted), 0x03DC, 0x0407 },    /* the sub-search's sorted list */
     { offsetof(struct psion_engine, sr.pos.scratch), 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
     { offsetof(struct psion_engine, book), 0x2640, 0x2643 },     /* the book's choice, the list end */
@@ -77,15 +70,6 @@ void psion_engine_free(struct psion_engine *eng)
 #define NREGIONS (sizeof regions / sizeof regions[0])
 
 
-/* The bytes of Psion's interface the game loop reads (psion_ui8()):
- * from the constant start-up image, given once (psion_engine_load()). */
-uint8_t psion_ui8(struct psion_engine *eng, uint16_t a)
-{
-    if (IN(a, 0x0358, 0x036F) || IN(a, 0x0682, 0x06EF) || IN(a, 0x4038, 0x405F))
-        return eng->image[a];
-    psion_fault(a, "not an address of Psion's interface data");
-}
-
 /* From the start-up image: the structures are copied; the image is kept
  * for the interface's bytes, so it must stay while the engine is used.
  * The image's bytes are copied as they are: the regions of word fields
@@ -97,7 +81,6 @@ void psion_engine_load(struct psion_engine *eng, const uint8_t *image)
         const struct region *r = &regions[k];
         memcpy((uint8_t *)eng + r->off, image + r->lo, (unsigned)(r->hi - r->lo + 1));
     }
-    eng->image = image;
 }
 
 void psion_place_fault(uint16_t a)

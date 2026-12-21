@@ -46,12 +46,6 @@ uint8_t index_square(uint8_t i)
     return (uint8_t)(((2 * i) & 0x0E) + ((4 * i) & 0xE0));
 }
 
-/* 0D49: the square cleared in the game's board (5A00). */
-void game_board_clear(struct psion_engine *eng, uint8_t sq)
-{
-    GAME_BOARD(eng, square_index(sq)) = 0;
-}
-
 /* 28D2: one ply deeper after the move at `entry` (see above). Returns the
  * history's new end (7264). */
 uint16_t next_ply(struct psion_searcher *sr, uint16_t entry)

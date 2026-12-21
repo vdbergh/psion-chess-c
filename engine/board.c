@@ -108,7 +108,7 @@ int new_board(struct psion_engine *eng)
 {
     GAME(eng)->ply = 0;
     /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
-    LOOPV(eng)->mode = STATE(eng)->own_search = STATE(eng)->step_go_on = STATE(eng)->time_up = 0;
+    STATE(eng)->own_search = STATE(eng)->step_go_on = STATE(eng)->time_up = 0;
     set_emove(&STATE(eng)->last, 0);
     STATE(eng)->last.target = STATE(eng)->last.flags = 0;
     PSTATE(eng)->side = PSTATE(eng)->reversible = 0;

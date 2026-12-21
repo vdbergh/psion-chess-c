@@ -11,7 +11,6 @@ unsigned long host_polls;
 void (*host_poll_hook)(unsigned long poll);
 void (*host_make_hook)(uint16_t move);
 void (*host_move_hook)(uint16_t move);
-void (*host_message_hook)(uint8_t m);
 void (*host_notice_hook)(const char *what);
 
 void psion_host_poll(void)
@@ -19,12 +18,6 @@ void psion_host_poll(void)
     host_polls++;
     if (host_poll_hook)
         host_poll_hook(host_polls);
-}
-
-void psion_host_message(uint8_t m)
-{
-    if (host_message_hook)
-        host_message_hook(m);
 }
 
 void psion_trace_make(uint16_t move)

@@ -10,9 +10,6 @@
 
 #include "psion_engine.h"
 
-/* engine/helpers.c: a square of the game's board cleared (0D49). */
-void game_board_clear(struct psion_engine *eng, uint8_t sq);
-
 /* engine/book.c: the opening book (4249), for the list of legal moves
  * ending at list_end: its move put last in the list. Whether a book
  * move was chosen. */
