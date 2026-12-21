@@ -764,7 +764,10 @@ check, and are not in the source.
     `makemove.c` (the undo stack), `search.c` (the frames), `game.c`
     (the game loop's state) and `analysis.c`. The aim: each function
     gets the data it uses as arguments, and nothing else. Planned
-    2026-12-18, started 2026-12-20. The globals are listed in
+    2026-12-18, started 2026-12-20, done 2026-12-21: the engine has no
+    writable globals; it comes in three parts (the engine, the search,
+    the position), and each function takes the smallest that has what
+    it uses, checked by the compiler. The globals are listed in
     [engine.md](../engine.md#the-globals). Phases 9 and 10 come first:
     after them no state passes from search to search (the killers and
     the random number reset, the position set from scratch), and the
