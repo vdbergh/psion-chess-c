@@ -71,29 +71,9 @@ void set_search_time(struct psion_searcher *sr, uint16_t v)
     STATE(sr)->search_time = (uint16_t)(sr->an && sr->an->search_time ? sr->an->search_time(v) : v);
 }
 
-void line_shown(struct psion_searcher *sr)
+/* A new best line at the root: the root's line and its score. */
+void line_found(struct psion_searcher *sr)
 {
-    if (!sr->an || !sr->an->line)
-        return;
-    uint16_t moves[8];
-    for (int k = 0; k < 8; k++)
-        moves[k] = VARS(sr)->shown_line[k];
-    sr->an->line(VARS(sr)->shown_score, moves);
-}
-
-/* The line found, for the analysis: the root's line and its score. */
-static void show_line(struct psion_engine *eng, uint16_t score)
-{
-    if (!GAME(eng)->level)
-        return;
-    VARS(eng)->shown_score = (uint16_t)(score);
-    for (unsigned k = 0; k < 8; k++)
-        VARS(eng)->shown_line[k] = LINE(eng, 2)[k];  /* the root's line */
-    line_shown(PSION_SEARCH(eng));
-}
-
-void show_search_line(struct psion_engine *eng)
-{
-    if (STATE(eng)->own_search & 0x80)
-        show_line(eng, SCORE(eng));
+    if (sr->an && sr->an->line)
+        sr->an->line(SCORE(sr), LINE(sr, 2));
 }

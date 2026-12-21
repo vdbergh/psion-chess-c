@@ -520,8 +520,7 @@ Lang's code: 043E, 0AEF.
 | Function | Address | Places inside |
 |---|---|---|
 | `set_window_high` |  | 704C |
-| `show_line` | 043E |  |
-| `show_search_line` | 0AEF |  |
+| `line_found` | 043E, 0AEF | Psion's copy for its display, gone |
 
 ## The variables
 
@@ -575,15 +574,13 @@ By the structure and field (`engine/vars_position.h`,
 | `state.time_normal` | 5A78 |
 | `state.time_most` | 5A7A |
 | `state.search_time` | 5A7C |
-| `vars7136.unused_7136` | 7136, 7138 |
-| `vars7136.window_low` | 713A |
-| `vars7136.pondered` | 713C |
-| `vars7136.clock_on` | 713F |
-| `vars7136.phase` | 714A |
-| `vars7136.budget` | 714C |
-| `vars7136.random` | 714E |
-| `vars7136.shown_score` | 7150 |
-| `vars7136.shown_line` | 7152 |
+| `search_misc.unused_7136` | 7136, 7138 |
+| `search_misc.window_low` | 713A |
+| `search_misc.pondered` | 713C |
+| `search_misc.clock_on` | 713F |
+| `search_misc.phase` | 714A |
+| `search_misc.budget` | 714C |
+| `search_misc.random` | 714E |
 | `counts.minors` | 7050 |
 | `counts.balance` | 7052 |
 | `counts.style` | 7054 |

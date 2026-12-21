@@ -39,11 +39,10 @@ static void record_move(struct psion_engine *eng, uint16_t move)
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
 }
 
-/* A turn begins: no move expected, no line shown. */
+/* A turn begins: no move expected. */
 static void turn_begins(struct psion_engine *eng)
 {
     LINE(eng, 2)[1] = 0;
-    VARS(eng)->shown_line[0] = 0;
     psion_stack_reset(eng);
 }
 

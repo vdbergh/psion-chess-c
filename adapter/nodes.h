@@ -16,11 +16,11 @@ namespace psion {
     // once, after the engine has been started.
     void Nodes_Start();
 
-    // Psion's principal variation, as it is copied for the analysis
-    // display: the score (bias 8000, 24 per pawn, for the side to move)
-    // and up to 8 moves (high byte the from square, low byte the to
-    // square, as offsets on the search board; 0 ends the line). Each copy
-    // is queued when its last word is written, with the iteration's step
+    // Psion's principal variation, each time the search finds a new best
+    // move at the root: the score (bias 8000, 24 per pawn, for the side to
+    // move) and up to 8 moves (high byte the from square, low byte the to
+    // square, as offsets on the search board; 0 ends the line). Each line
+    // is queued, with the iteration's step
     // and the deepest ply searched since Nodes_ClearPv(), from the ply
     // counter; Nodes_TakePv() returns the oldest one not yet
     // taken. The root fail lows and fail highs of the window (after a

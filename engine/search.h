@@ -60,8 +60,6 @@ void set_ply_word(struct psion_searcher *sr, uint16_t ply2);       /* the counte
 void set_time_normal(struct psion_searcher *sr, uint16_t v);       /* the adapter may replace it */
 void set_time_most(struct psion_searcher *sr, uint16_t v);         /* the same */
 void set_search_time(struct psion_searcher *sr, uint16_t v);       /* the adapter may cap it */
-void line_shown(struct psion_searcher *sr);                  /* after the line shown is
-                                                                written */
-void show_search_line(struct psion_engine *eng);            /* the line found */
+void line_found(struct psion_searcher *sr);  /* a new best line at the root */
 
 #endif

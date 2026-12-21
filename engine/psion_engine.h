@@ -103,8 +103,8 @@ struct psion_analysis {
                                                     end, 0 at a fail high */
     void (*ply)(uint8_t ply2, uint16_t last_move);  /* the ply times 2, and the
                                                        move made last */
-    void (*line)(uint16_t score, const uint16_t moves[8]);  /* the line
-                                                    shown */
+    /* a new best line at the root: its score, and its moves, ending in 0 */
+    void (*line)(uint16_t score, const uint16_t *moves);
     /* Psion's time targets as it computes them, and the
      * time of the search: the value to keep instead. */
     uint16_t (*time_target)(uint16_t computed);

@@ -79,8 +79,8 @@ struct state {
 };
 #define STATE(eng) (&psion_state(eng))
 
-/* The root window's lower end, the clock, the phase, the depth budget, the
- * random number, and the line shown for the analysis. */
+/* The root window's lower end, the clock, the phase, the depth budget and
+ * the random number. */
 struct search_misc {
     uint16_t window_low;    /* the root window's lower end, 0 after a
                                fail low (set_window_low()) */
@@ -91,8 +91,6 @@ struct search_misc {
     uint8_t budget;         /* the depth budget (the root's) */
     uint16_t random;        /* the random number (counted up
                                while Psion waits for a key) */
-    uint16_t shown_score;   /* the line shown: its score */
-    uint16_t shown_line[8]; /* its moves, ending in 0 */
 };
 
 /* The set-up's counts before a search. */

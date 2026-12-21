@@ -20,8 +20,7 @@
  * clearing the board at the start of a search, make the count about 0.2%
  * high.)
  *
- * The engine also reports the copy of the principal variation that
- * Psion makes for its analysis display (the score and 8 moves), the ply
+ * The engine also reports each new best line at the root, the ply
  * counter of the search, the iteration counter, and the root window
  * (alpha set to 0 by a fail low, minus beta by a fail high). The root
  * node is ply 1: when the ply counter goes to ply 2, a root move has
@@ -97,11 +96,12 @@ namespace psion {
         push_pv();
     }
 
-    static void queue_pv(uint16_t score, const uint16_t moves[8]) {
+    static void queue_pv(uint16_t score, const uint16_t *moves) {
         MemoryPv &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
-        for (int i = 0; i < 8; i++) {
-            pv.moves[i] = moves[i];
+        for (int i = 0, end = 0; i < 8; i++) {
+            end = end || moves[i] == 0;
+            pv.moves[i] = end ? 0 : moves[i];
         }
         pv.iteration = iteration;
         pv.max_ply = (unsigned char)max_ply;
@@ -181,7 +181,7 @@ namespace psion {
         }
     }
 
-    static void on_line(uint16_t score, const uint16_t moves[8]) {
+    static void on_line(uint16_t score, const uint16_t *moves) {
         queue_pv(score, moves);
     }
 

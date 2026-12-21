@@ -83,7 +83,7 @@ from Psion's files by `tools/gendata.py`).
   (`psion_host_poll()`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
   reports what the analysis follows (`struct psion_analysis`: the
-  iteration, the window, the ply, the line shown, the time targets).
+  iteration, the window, the ply, the best line, the time targets).
   The adapter runs Psion's clock (`psion_game_clock_tick()`).
 - **Out:** each move made and each move played (`psion_trace_make()`,
   `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a
@@ -141,7 +141,7 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
 `SEARCH`: the killers (`KILLER(p2)`), the ply counter (`PLY2`, the ply
 times 2), the lists' bases, the lines (`LINE(p2)`: the best line found
 from each ply), the set-up's counts and `VARS` (the window, the depth
-budget, the random number, the line shown). The list bases of the plies
+budget, the random number). The list bases of the plies
 beyond 12 share their words with the lines, as in Lang's memory, so
 these keep his layout. The bounds (`BOUND(p2)`), the per-ply routines
 (`PLY_ROUTINE(p2)`), the root moves' table (`ROOTS`) and the

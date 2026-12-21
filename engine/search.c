@@ -357,11 +357,11 @@ enum first_move {
 static enum ply_end search_ply(struct psion_engine *eng, uint16_t *entry, enum first_move first,
                                uint8_t phase);
 
-/* A new best root move: shown, first in the list (at the even steps the
+/* A new best root move: reported, first in the list (at the even steps the
  * iteration ends there). */
 static enum move_end new_best_root(struct psion_engine *eng, uint16_t entry)
 {
-    show_search_line(eng);
+    line_found(PSION_SEARCH(eng));
     return best_first(PSION_SEARCH(eng), entry) ? MOVE_ENDS_PLY : MOVE_NEXT;
 }
 
@@ -835,7 +835,6 @@ static uint16_t random_move(struct psion_engine *eng, uint16_t root)
     /* The move chosen goes first. */
     best_first(sr, at);
     LINE(sr, 2)[1] = 0;
-    VARS(sr)->shown_line[0] = 0;
     search_keyboard();
     return at;
 }
@@ -884,11 +883,8 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
 {
     struct psion_searcher *sr = PSION_SEARCH(eng);
     setup_evaluation(sr);
-    if (STATE(sr)->own_search & 0x80) {
-        VARS(sr)->shown_line[0] = 0;
-        if (!setup_board(eng))
-            psion_fault("the position cannot be set up");
-    }
+    if ((STATE(sr)->own_search & 0x80) && !setup_board(eng))
+        psion_fault("the position cannot be set up");
     uint16_t list = gen_moves_except(sr, 0, 0);
     PLY_ROUTINE(sr, 2) = ROUTINE_DEEPER;        /* every move goes deeper */
     uint16_t best;
