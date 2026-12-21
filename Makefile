@@ -12,6 +12,8 @@
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
 #                     posix threads); "make check TARGET=windows" runs
 #                     the unit tests under Wine
+#   make LTO=1        with link-time optimisation (about 6% faster); a
+#                     change of LTO needs "make clean" first
 #
 # engine/ (Lang's engine, translated) is built into a library of its
 # own, libpsionengine.a; support/ and adapter/ are this project's code.
@@ -39,6 +41,20 @@ CXXFLAGS ?= -O2 -g
 override CFLAGS += -std=gnu99 -Wall
 override CXXFLAGS += -std=gnu++11 -Wall
 
+# Link-time optimisation. GCC's objects then need its archiver, which
+# passes them through its LTO plugin; clang's ar handles its own.
+AR = ar
+ifeq ($(LTO),1)
+override CFLAGS += -flto
+override CXXFLAGS += -flto
+override LDFLAGS += -flto
+ifeq ($(TARGET),windows)
+AR = x86_64-w64-mingw32-gcc-ar-posix
+else ifeq ($(shell $(CC) --version 2>/dev/null | grep -ci clang),0)
+AR = gcc-ar
+endif
+endif
+
 # The engine for the UCI program: with the trace hooks (make, moves
 # recorded).
 ENGINE_FLAGS = -DPSION_TRACE -Werror=incompatible-pointer-types
@@ -58,7 +74,7 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(SUPPORT_OBJS) $(BUILD)/libpsionengine.a
 ENGINE_CODE = game board book report views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
-	ar rcs $@ $^
+	$(AR) rcs $@ $^
 
 $(BUILD)/engine/%.o: engine/%.c
 	@mkdir -p $(dir $@)

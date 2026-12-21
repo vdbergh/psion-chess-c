@@ -48,6 +48,13 @@ jobs:
           cp docs/*.md "$name/docs/"
           tar czf "$name.tar.gz" "$name"
 
+      # The build option LTO=1 (with gcc), after the package.
+      - name: Build with LTO
+        run: |
+          make clean
+          make -j"$(nproc)" LTO=1
+          make LTO=1 check
+          tests/equiv.py ./psion
       - uses: actions/upload-artifact@v4
         with:
           name: psion-chess-c-linux-x86_64
@@ -246,6 +253,14 @@ jobs:
           cp docs/*.md "$PACKAGE/docs/"
           tar czf "$PACKAGE.tar.gz" "$PACKAGE"
           file "$PACKAGE/psion"
+
+      # The build option LTO=1 (with clang here), after the package.
+      - name: Build with LTO
+        run: |
+          make clean
+          make -j"$(sysctl -n hw.ncpu)" LTO=1
+          make LTO=1 check
+          tests/equiv.py ./psion
 
       - uses: actions/upload-artifact@v4
         with:

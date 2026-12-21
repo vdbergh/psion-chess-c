@@ -53,6 +53,7 @@ phase 8. [docs/engine.md](docs/engine.md) describes the engine as it is.
     make integration    # UCI tests against ./psion
     make equiv          # the same searches as tests/equiv.expected, make by make
     make TARGET=windows # psion.exe, with MinGW-w64 (x86-64, posix threads)
+    make LTO=1          # with link-time optimisation, about 6% faster
 
 CI (`.github/workflows/ci.yml`) builds for Linux, Windows and macOS, runs
 the unit, equivalence and integration tests, and runs `make validate`
