@@ -61,7 +61,9 @@ from Psion's files by `tools/gendata.py`).
   `PSION_GAME_SEARCH` the interactive mode calls `psion_game_search()`,
   then `psion_game_play()` to play the move found. The UCI adapter uses
   two calls instead (phase 10 of the [plan](porting/plan.md)):
-  `psion_game_set_position()` sets the game from scratch, and
+  `psion_game_set_position()` sets the game from scratch (directly;
+  `psion_game_replay_position()` through the game loop, for `Keep
+  State`), and
   `psion_game_think()` returns Psion's move without playing it.
 - **During a search:** the engine polls the keyboard
   (`psion_host_poll()`: there the adapter reads its input, and stops

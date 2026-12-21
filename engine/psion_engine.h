@@ -58,14 +58,19 @@ int psion_game_setup_mode(struct psion_engine *eng);
 int psion_game_setup_clear(struct psion_engine *eng);
 int psion_game_setup_colour(struct psion_engine *eng);
 int psion_game_setup_put(struct psion_engine *eng, int square, uint8_t piece);
-/* A game set from scratch, as the keys of psion-uci would set it (a new
- * game, two-player mode, set-up mode, the moves typed), without them:
- * from the start position, or with `setup` the position set up from a
- * new game. A square (0 = a8, 7 = h8, ..., 63 = h1) that keeps the start
+/* A game set from scratch: from the start position, or with `setup` the
+ * position set up from a new game (as set-up mode sets it up: the piece
+ * lists' order is set-up's), then the moves made. psion_game_set_position()
+ * does it directly; psion_game_replay_position() as the keys of psion-uci
+ * would (a new game, two-player mode, set-up mode, the moves typed),
+ * through the game loop, which scores the user's moves after each, as
+ * Psion does (for Keep State: the same random number and killers as
+ * psion-uci's). A square (0 = a8, 7 = h8, ..., 63 = h1) that keeps the start
  * position's piece keeps its castling rights; the others get the piece
  * of `piece` (a FEN letter, 0 for none) as set-up mode puts it. Then the
  * moves, as typed. Returns the moves played (fewer if one is not legal
- * or the game is over), or -1 if Psion does not take the position. In
+ * or, through the game loop, the game is over), or -1 if Psion does not
+ * take the position. In
  * two-player mode after it, at PSION_GAME_INPUT or PSION_GAME_OVER. */
 struct psion_setup {
     char piece[64];
@@ -78,6 +83,8 @@ struct psion_move {
 };
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n);
+int psion_game_replay_position(struct psion_engine *eng, const struct psion_setup *setup,
+                               const struct psion_move *moves, int n);
 /* Psion's move for the side to move, as 'C' and the search (244A) find
  * it, not played (244D is not run): 1 with the move (as the game records
  * it, from-square high, to-square low, on the word board), 0 if the

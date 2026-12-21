@@ -9,6 +9,9 @@ holds whatever the engine's data look like inside.
     tests/equiv.py --write ENGINE...       write tests/equiv.expected
     tests/equiv.py --base BASE ENGINE...   compare with the build BASE (a
                                            path), make by make
+    tests/equiv.py --stateless ...         Keep State off (the default):
+                                           with --base only (the expected
+                                           file is Keep State's)
 
 ENGINE... is the command, e.g. wine psion.exe. The session: positions
 from the start and from FENs, book moves, castling, en passant,
@@ -69,6 +72,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EXPECTED = os.path.join(HERE, "equiv.expected")
 
 
+STATELESS = False
+
+
 def run(engine):
     """The session's output and each search's makes."""
     d = tempfile.mkdtemp(prefix="psion-equiv.")
@@ -91,7 +97,8 @@ def run(engine):
             if line.startswith(prefix):
                 return
 
-    p.stdin.write("uci\nsetoption name Keep State value true\nisready\n")
+    p.stdin.write("uci\n" + ("" if STATELESS else
+                              "setoption name Keep State value true\n") + "isready\n")
     p.stdin.flush()
     until("readyok")
     for cmd in SESSION:
@@ -144,8 +151,11 @@ def compare(a, b, name_a, name_b):
 
 
 def main():
+    global STATELESS
     args = sys.argv[1:]
     write = base = None
+    if args and args[0] == "--stateless":
+        STATELESS, args = True, args[1:]
     if args and args[0] == "--write":
         write, args = True, args[1:]
     elif len(args) > 1 and args[0] == "--base":

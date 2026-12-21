@@ -1131,8 +1131,14 @@ namespace psion {
             // The moves are recorded as they are played (ev_move).
             game_state.start = uci.target_start;
         }
-        int played = psion_game_set_position(psion_io_engine, fen ? &setup : 0, moves.data(),
-                                             (int)moves.size());
+        // Directly; with Keep State as psion-uci's keys would (through
+        // the game loop, which scores the user's moves after each). Set
+        // directly, the game shows no status: a game over before it is
+        // gone (the search finds one where there is: psion_game_think()).
+        if (!keep_state)
+            status_message = MSG_YOUR_MOVE;
+        int played = (keep_state ? psion_game_replay_position : psion_game_set_position)(
+            psion_io_engine, fen ? &setup : 0, moves.data(), (int)moves.size());
         if (played < 0) {
             game_state.start = StandardStart();
             game_state.moves.clear();

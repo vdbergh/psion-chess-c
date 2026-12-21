@@ -89,6 +89,23 @@ static int game_over_wait(struct psion_engine *eng)
     return PSION_GAME_OVER;
 }
 
+/* 08DC: a new game ('$'), before 23D1. */
+static void new_game(struct psion_engine *eng)
+{
+    LOOPV(eng)->two_player = (uint8_t)(LOOPV(eng)->two_player & 0x80);
+    uint8_t searching = STATE(eng)->own_search;
+    if (searching) {
+        uint16_t at = GAME(eng)->history_end;
+        if (!(searching & 0x80))
+            at = (uint16_t)(at - 1);
+        HIST(eng, at) = 0;
+    }
+    if (GAME(eng)->start_ply != 0)
+        HIST(eng, HISTORY_FIRST) = 0;
+    VARS(eng)->replay = 0;
+    DISPLAY(eng)->redraw = 1;
+}
+
 /* 0861: the keys that act at once. Of these only '$' (403C, a new game:
  * 08DC, which goes on at 23D1) is used; returns 1 for it. */
 static int key_at_once(struct psion_engine *eng, uint8_t k)
@@ -96,19 +113,7 @@ static int key_at_once(struct psion_engine *eng, uint8_t k)
     if (psion_text_in_use(eng))
         clear_text(eng);
     if (k == RB(eng, 0x403C)) {
-        /* 08DC: a new game. */
-        LOOPV(eng)->two_player = (uint8_t)(LOOPV(eng)->two_player & 0x80);
-        uint8_t searching = STATE(eng)->own_search;
-        if (searching) {
-            uint16_t at = GAME(eng)->history_end;
-            if (!(searching & 0x80))
-                at = (uint16_t)(at - 1);
-            HIST(eng, at) = 0;
-        }
-        if (GAME(eng)->start_ply != 0)
-            HIST(eng, HISTORY_FIRST) = 0;
-        VARS(eng)->replay = 0;
-        DISPLAY(eng)->redraw = 1;
+        new_game(eng);
         return 1;
     }
     if (k == RB(eng, 0x4039)) {
@@ -898,8 +903,45 @@ static uint16_t user_entry(struct psion_engine *eng, uint8_t from, uint8_t to, u
     return entry;
 }
 
-int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n)
+/* The pieces of `setup` on the game's board as set-up mode puts them
+ * (2621: the letter's code with the colour being set up, its parity
+ * bit), and what set-up mode notes (265E: changed if a key was typed for
+ * a square; the colour to move): 0 for a letter it does not know. */
+static int setup_pieces(struct psion_engine *eng, const struct psion_setup *setup)
+{
+    for (int k = 0; k < 0x40; k++) {
+        if (setup->keep[k])
+            continue;
+        uint8_t piece = 0;
+        char c = setup->piece[k];
+        if (c) {
+            uint8_t key = (uint8_t)(c & ~0x20);   /* upper case */
+            uint8_t colour = (c & 0x20) ? 0x80 : 0;
+            uint16_t at = 0x06DE;
+            for (;; at++) {
+                uint8_t letter = RB(eng, at);
+                if (!letter)
+                    return 0;
+                if (key == letter)
+                    break;
+            }
+            piece = (uint8_t)(colour + RB(eng, at + 7));
+            if (psion_parity[piece])
+                piece |= 0x40;
+        }
+        GAME_BOARD(eng, k) = piece;
+    }
+    /* Changed (265E) if a key was typed for a square. */
+    COUNTS(eng)->changed = 0;
+    for (int k = 0; k < 0x40; k++)
+        if (!setup->keep[k])
+            COUNTS(eng)->changed = 3;
+    COUNTS(eng)->style = setup->white ? 0 : 0xFF;
+    return 1;
+}
+
+int psion_game_replay_position(struct psion_engine *eng, const struct psion_setup *setup,
+                               const struct psion_move *moves, int n)
 {
     if (eng->loop_state == PSION_GAME_SEARCH)
         psion_fault(0x23D1, "a new game during a search");
@@ -910,38 +952,10 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
     LOOPV(eng)->two_player = 0x80;
     eng->loop_state = loop(eng, E_25D4);
     if (setup) {
-        /* F3 (270E), the pieces as set-up mode puts them (2621: the
-         * letter's code with the colour being set up, its parity bit),
-         * the colour to move, F3 again (267A). */
+        /* F3 (270E), the pieces, F3 again (267A). */
         setup_mode(eng);
-        for (int k = 0; k < 0x40; k++) {
-            if (setup->keep[k])
-                continue;
-            uint8_t piece = 0;
-            char c = setup->piece[k];
-            if (c) {
-                uint8_t key = (uint8_t)(c & ~0x20);   /* upper case */
-                uint8_t colour = (c & 0x20) ? 0x80 : 0;
-                uint16_t at = 0x06DE;
-                for (;; at++) {
-                    uint8_t letter = RB(eng, at);
-                    if (!letter)
-                        return -1;
-                    if (key == letter)
-                        break;
-                }
-                piece = (uint8_t)(colour + RB(eng, at + 7));
-                if (psion_parity[piece])
-                    piece |= 0x40;
-            }
-            GAME_BOARD(eng, k) = piece;
-        }
-        /* Changed (265E) if a key was typed for a square. */
-        COUNTS(eng)->changed = 0;
-        for (int k = 0; k < 0x40; k++)
-            if (!setup->keep[k])
-                COUNTS(eng)->changed = 3;
-        COUNTS(eng)->style = setup->white ? 0 : 0xFF;
+        if (!setup_pieces(eng, setup))
+            return -1;
         eng->loop_state = loop(eng, setup_done(eng));
         if (eng->loop_state == PSION_GAME_SETUP)
             return -1;                  /* ILLEGAL POSITION (26E0) */
@@ -957,6 +971,78 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
         eng->typed = entry;
         eng->loop_state = loop(eng, E_2606);
     }
+    return n;
+}
+
+int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
+                            const struct psion_move *moves, int n)
+{
+    if (eng->loop_state == PSION_GAME_SEARCH)
+        psion_fault(0x23D1, "a new game during a search");
+    /* A new game (08DC, 23D1..23FA), in two-player mode (2706). */
+    new_game(eng);
+    if (!new_board(eng))
+        psion_fault(0x23D1, "the start position not set up");
+    time_used(PSION_SEARCH(eng));
+    LOOPV(eng)->shown = (uint8_t)(LOOPV(eng)->analysis | LOOPV(eng)->two_player);
+    LOOPV(eng)->two_player = 0x80;
+    set_ply_word(PSION_SEARCH(eng), 2);
+    LIST_BASE(eng, 2) = 0x9074;
+    set_ml16(PSION_SEARCH(eng), 0x9074, 0);
+    set_ml16(PSION_SEARCH(eng), 0x9076, 0);
+    LOOPV(eng)->user = 0;
+    search_start(eng);
+    PSTATE(eng)->reversible = 0;
+    if (setup) {
+        /* The pieces as set-up mode puts them, then set-up's end (267A):
+         * the piece lists, the side to move, the checks. */
+        LOOPV(eng)->mode = 3;
+        enum label done = setup_pieces(eng, setup) ? setup_done(eng) : illegal_position(eng);
+        if (done != E_23FA && done != E_2405) {
+            eng->loop_state = loop(eng, done);  /* ILLEGAL POSITION (26E0) */
+            return -1;
+        }
+        if (done == E_23FA) {
+            search_start(eng);
+            PSTATE(eng)->reversible = 0;
+        }
+    }
+    copy_board(PSION_POS(eng), psion_o_game_board(eng));   /* 2405 */
+    stack_reset(eng);
+    for (int i = 0; i < n; i++) {
+        /* The legal moves (24BD: the user's list), the move among them,
+         * made and recorded as a typed one is (2606), and the other
+         * side's turn (24A6). */
+        LIST_BASE(eng, 2) = USER_LIST_TOP;
+        gen_moves_except(PSION_SEARCH(eng), 0, 0);
+        LIST_BASE(eng, 2) = 0x9074;
+        uint16_t entry = user_entry(eng, index_square(moves[i].from),
+                                    index_square(moves[i].to), moves[i].promotion);
+        if (!entry) {
+            eng->loop_state = PSION_GAME_INPUT;
+            return i;
+        }
+        set_search_time(PSION_SEARCH(eng), 0);         /* 24D7 */
+        uint16_t tried;
+        make_move(PSION_SEARCH(eng), entry, entry_move(eng, entry), &tried);
+        move_typed(PSION_SEARCH(eng));
+        struct eval ev;
+        evaluation(PSION_SEARCH(eng), entry, &ev);
+        HIST(eng, next_ply(PSION_SEARCH(eng), entry)) = 0;
+        record_move(eng, entry, entry_move(eng, entry));
+        stack_reset(eng);
+        LOOPV(eng)->user = (uint8_t)~LOOPV(eng)->user;
+        if (repeated_twice(PSION_SEARCH(eng))) {
+            /* A draw by repetition or the 50 moves (241D, 2498): the game
+             * is over, and takes no more moves. */
+            LOOPV(eng)->mode = 0xFF;
+            STATE(eng)->own_search = 0;
+            unselect(PSION_SEARCH(eng));
+            eng->loop_state = loop(eng, E_2591);
+            return i + 1;
+        }
+    }
+    eng->loop_state = PSION_GAME_INPUT;
     return n;
 }
 

@@ -53,9 +53,17 @@ time. The port keeps the keys but replaces the rest:
   `psion_game_setup_put()` take the square.
 - **The game** is set from scratch for each new position and before
   each search (since phase 10 of the [plan](porting/plan.md)), by
-  `psion_game_set_position()` (`engine/game.c`), without keys: what a
-  new game (`$`), two-player mode (`2`), set-up mode and the moves typed
-  do in Lang's code, without the cursor and the screen.
+  `psion_game_set_position()` (`engine/game.c`), directly: a new game,
+  a FEN through set-up's routines (`267A`: the piece lists, the checks),
+  then each move found among the legal ones and made and recorded as a
+  typed move is (`2606`). A draw by repetition or the 50 moves ends the
+  game there, as in Psion. With `Keep State` the adapter calls
+  `psion_game_replay_position()` instead, which goes through the game
+  loop as the keys of psion-uci would (a new game (`$`), two-player mode
+  (`2`), set-up mode, the moves typed): the loop scores the user's moves
+  after each move and counts the random number up, as in psion-uci. Both
+  leave the same position, history and piece slots: with `Keep State`
+  off, the searches are the same either way.
   - A FEN is put on the game's board as set-up mode puts it: from a new
     game, the squares that keep the start position's piece keep its
     code, and so a king or rook its castling rights; the others get a

@@ -745,6 +745,25 @@ check, and are not in the source.
        psion-uci types ahead). With `Keep State` the random number
        again sees fewer passes of the input loop: two book choices in
        `tests/equiv.expected` changed. Phase 10 is done.
+
+       5. **The position set directly** (added and done 2026-12-21).
+       `psion_game_set_position()` no longer goes through the game
+       loop: a new game (the reset of `$`, `new_board()`), a FEN put on
+       the game's board and set up by set-up's end (`setup_done()`,
+       267A), then each move found among the legal ones, made and
+       recorded as at 2606, with the draw test of 241D after it (a draw
+       ends the game, as before). Nothing is typed and no key's path is
+       taken. The loop's way stays as `psion_game_replay_position()`
+       for `Keep State`: after each move the loop scores the user's
+       moves and asks the book for a hint (24AD) and counts the random
+       number up (2597), which psion-uci's sessions depend on. Checked
+       with `Keep State` off against the previous build, make by make
+       (`tests/equiv.py --stateless --base`): the session, and 300
+       positions from the games of the v4.3 match and 300 FENs from
+       them with moves after, all the same. A 447-ply game is set up
+       and searched to depth 1 in 1.5 ms instead of 6.6. The adapter
+       now resets the game's status itself for a position set
+       directly, which shows none.
     2. **The search as a function.** `psion_search(limits, callbacks)`
        returns the move and does not play it. MOVE-NOW becomes a stop
        flag; the `info` lines and the polls are callbacks.
