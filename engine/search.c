@@ -906,7 +906,7 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     STATE(sr)->last_score = best;
     STATE(sr)->time_up = 0;
     sr->deepest = 2;
-    set_search_time(sr, 0);
+    STATE(sr)->search_time = 0;
     VARS(sr)->pondered = 0;
     LINE(sr, 2)[0] = 0;
     LINE(sr, 2)[1] = 0;

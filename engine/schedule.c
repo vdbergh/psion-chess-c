@@ -76,14 +76,19 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
     uint16_t cap = (uint16_t)(2 * per_move);
     if (normal > cap)
         normal = cap;
-    set_time_normal(PSION_SEARCH(eng), normal);
+    STATE(eng)->time_normal = normal;
     /* The most: the uncapped normal time times (the moves to go + 3) / 4,
      * at most three times the normal time; plus one. */
     uint16_t most = (uint16_t)((uint16_t)(uncapped * (uint16_t)(to_go + 3)) >> 2);
     uint16_t most_cap = (uint16_t)(3 * normal);
     if (most > most_cap)
         most = most_cap;
-    set_time_most(PSION_SEARCH(eng), (uint16_t)(most + 1));
+    STATE(eng)->time_most = (uint16_t)(most + 1);
+    /* The adapter's times instead (psion_game_give_times()). */
+    if (eng->sr.given_normal != 0) {
+        STATE(eng)->time_normal = eng->sr.given_normal;
+        STATE(eng)->time_most = eng->sr.given_most;
+    }
     /* Three quarters of the normal time (plus one) for the last move
      * before the control, and for a recapture: the move tried first a
      * capture on the square of the opponent's last move, which was not a
@@ -96,7 +101,7 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
             return;
     }
     normal = STATE(eng)->time_normal;
-    set_time_normal(PSION_SEARCH(eng), (uint16_t)(normal - (normal >> 2) + 1));
+    STATE(eng)->time_normal = (uint16_t)(normal - (normal >> 2) + 1);
 }
 
 /* The step of the next iteration, from the time used so far against the

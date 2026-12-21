@@ -57,17 +57,6 @@ namespace psion {
     // move's score.
     bool Nodes_BelowWindow(unsigned short &alpha);
 
-    // For Psion's own time management: at the start of the next search,
-    // replace the target and the hard limit Psion computes (in its
-    // seconds) with these. Nodes_ClearSearchTimes() leaves
-    // Psion's own values.
-    void Nodes_SetSearchTimes(unsigned short target, unsigned short limit);
-    void Nodes_ClearSearchTimes();
-    // While pondering: keep the time of the search (in Psion's
-    // seconds) at most cap, until Nodes_ClearSearchTimeCap().
-    void Nodes_CapSearchTime(unsigned short cap);
-    void Nodes_ClearSearchTimeCap();
-
 } // namespace psion
 
 #endif

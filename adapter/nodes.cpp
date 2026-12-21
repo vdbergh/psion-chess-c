@@ -16,21 +16,10 @@
  * psion_board_zero_writes()). (A few other writes of 0, such as
  * clearing the board at the start of a search, make the count about 0.2%
  * high.)
- *
- * For Psion's own time management, the adapter replaces the target and
- * the hard limit that Psion computes at the start of a search (written
- * once each) with its own, and while pondering keeps the time of the
- * search (counted up by the clock) at most a cap.
  */
 
 namespace psion {
 
-    // The target and the hard limit to write instead of Psion's own at
-    // the next start of a search, until each has been written.
-    static bool target_armed = false, limit_armed = false;
-    static unsigned short armed_target = 0, armed_limit = 0;
-    static bool search_time_capped = false;
-    static unsigned short search_time_cap = 0;
     static unsigned char iteration = 0;
     static unsigned char completed_iteration = 0; // the one before it
     // The window of the iteration (scores with the bias).
@@ -127,29 +116,8 @@ namespace psion {
         }
     }
 
-    static uint16_t on_time_target(uint16_t v) {
-        if (target_armed) {
-            target_armed = false;
-            return armed_target;
-        }
-        return v;
-    }
-
-    static uint16_t on_time_limit(uint16_t v) {
-        if (limit_armed) {
-            limit_armed = false;
-            return armed_limit;
-        }
-        return v;
-    }
-
-    static uint16_t on_search_time(uint16_t v) {
-        return search_time_capped && v > search_time_cap ? search_time_cap : v;
-    }
-
     static const struct psion_analysis analysis = {
-        on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high,
-        on_time_target, on_time_limit, on_search_time};
+        on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high};
 
     void Nodes_Start() {
         psion_set_analysis(psion_io_engine, &analysis);
@@ -175,25 +143,6 @@ namespace psion {
         line_seen = false;
         fail_low_open = false;
         fail_high_open = false;
-    }
-
-    void Nodes_SetSearchTimes(unsigned short target, unsigned short limit) {
-        target_armed = limit_armed = true;
-        armed_target = target;
-        armed_limit = limit;
-    }
-
-    void Nodes_ClearSearchTimes() {
-        target_armed = limit_armed = false;
-    }
-
-    void Nodes_CapSearchTime(unsigned short cap) {
-        search_time_capped = true;
-        search_time_cap = cap;
-    }
-
-    void Nodes_ClearSearchTimeCap() {
-        search_time_capped = false;
     }
 
     bool Nodes_BelowWindow(unsigned short &alpha) {

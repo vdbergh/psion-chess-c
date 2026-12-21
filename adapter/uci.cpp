@@ -1147,7 +1147,6 @@ namespace psion {
     }
 
     static void own_tm_ponderhit(unsigned int now) {
-        Nodes_ClearSearchTimeCap();
         OwnTimes o = own_tm_times(0);
         double pondered = (double)(now - uci.thinking_start) * o.seconds_per_ms;
         psion_game_set_times(psion_io_engine,
@@ -1286,16 +1285,13 @@ namespace psion {
         if (!uci.own_tm) {
             clock_factor = authentic_clock_factor;
         }
-        Nodes_ClearSearchTimeCap();
         if (uci.own_tm) {
             OwnTimes t = own_tm_times(GetTicks() - uci.search_start);
-            Nodes_SetSearchTimes(t.target, t.limit);
+            psion_game_give_times(psion_io_engine, t.target, t.limit,
+                                  uci.ponder ? t.target / 4 : PSION_NO_CAP);
             uci.own_tm_fallback = t.fallback_ms;
-            if (uci.ponder) {
-                Nodes_CapSearchTime(t.target / 4);
-            }
         } else {
-            Nodes_ClearSearchTimes();
+            psion_game_give_times(psion_io_engine, 0, 0, PSION_NO_CAP);
         }
         set_level(uci.own_tm ? LEVEL_11 : LEVEL_INFINITE);
         BoardAfter(game_state.start, game_state.moves, game_state.moves.size(),

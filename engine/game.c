@@ -166,7 +166,7 @@ static void users_turn(struct psion_engine *eng)
     uint16_t best;
     if (!root_scores(PSION_SEARCH(eng), list, &best))
         psion_fault("the root list returned elsewhere");
-    set_search_time(PSION_SEARCH(eng), 0);
+    STATE(eng)->search_time = 0;
     HIST(eng, end) = kept;
     if (best == 0)
         return;                         /* no legal move */
@@ -282,7 +282,7 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
     uint16_t entry = user_entry(eng, move);
     if (!entry)
         return 0;
-    set_search_time(PSION_SEARCH(eng), 0);
+    STATE(eng)->search_time = 0;
     play(eng, entry, 1);
     return 1;
 }
@@ -343,12 +343,20 @@ void psion_game_move_now(struct psion_engine *eng)
     STATE(eng)->time_up = 1;
 }
 
+void psion_game_give_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t cap)
+{
+    eng->sr.given_normal = target;
+    eng->sr.given_most = limit;
+    eng->sr.time_cap = cap;
+}
+
 void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent)
 {
     STATE(eng)->time_normal = (uint16_t)(target);
     STATE(eng)->time_most = (uint16_t)(limit);
     VARS(eng)->pondered = (uint16_t)(spent);
     STATE(eng)->search_time = 0;
+    eng->sr.time_cap = PSION_NO_CAP;
 }
 
 /* Psion's clock, once per Psion's second: while the clock runs, the time of
@@ -359,7 +367,8 @@ void psion_game_clock_tick(struct psion_engine *eng)
 {
     if (!VARS(eng)->clock_on)
         return;
-    set_search_time(PSION_SEARCH(eng), (uint16_t)(STATE(eng)->search_time + 1));
+    if (STATE(eng)->search_time < eng->sr.time_cap)
+        STATE(eng)->search_time++;
     if ((STATE(eng)->own_search & 0x80) && STATE(eng)->search_time == STATE(eng)->time_most &&
         !(STATE(eng)->step & 0x80) && GAME(eng)->level != 0x0D)
         STATE(eng)->time_up = 1;

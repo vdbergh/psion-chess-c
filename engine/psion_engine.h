@@ -89,9 +89,15 @@ void psion_game_clear_killers(struct psion_engine *eng);
 /* MOVE-NOW, the search's stop: what the key does at the keyboard poll: time up. From the poll,
  * or between polls for a search that does not poll. */
 void psion_game_move_now(struct psion_engine *eng);
+/* The time management of the searches to come, in Psion's seconds: the
+ * target and the limit instead of those Psion computes (target 0: its own).
+ * The time of the search counts to cap at most (PSION_NO_CAP: no cap), for
+ * pondering, until psion_game_set_times(). */
+#define PSION_NO_CAP 0xFFFF
+void psion_game_give_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t cap);
 /* For a ponderhit with Psion's own time management: the time targets (in
- * Psion's seconds), the time already spent and the search's clock started
- * again. */
+ * Psion's seconds), the time already spent; the search's clock starts again,
+ * without a cap. */
 void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent);
 
 /* What the search reports to the adapter (engine/analysis.c), as it happens.
@@ -107,11 +113,6 @@ struct psion_analysis {
      * upper end: the iteration is searched again without that end. */
     void (*fail_low)(uint16_t low);
     void (*fail_high)(uint16_t high, uint16_t move);
-    /* Psion's time targets as it computes them, and the
-     * time of the search: the value to keep instead. */
-    uint16_t (*time_target)(uint16_t computed);
-    uint16_t (*time_limit)(uint16_t computed);
-    uint16_t (*search_time)(uint16_t value);
 };
 void psion_set_analysis(struct psion_engine *eng, const struct psion_analysis *a);
 /* The writes of 0 to the search board since the start: two per node. */

@@ -49,21 +49,6 @@ void failed_high(struct psion_searcher *sr, uint16_t entry)
         sr->an->fail_high((uint16_t)-BOUND(sr, 2), entry_move(sr, entry));
 }
 
-void set_time_normal(struct psion_searcher *sr, uint16_t v)
-{
-    STATE(sr)->time_normal = (uint16_t)(sr->an && sr->an->time_target ? sr->an->time_target(v) : v);
-}
-
-void set_time_most(struct psion_searcher *sr, uint16_t v)
-{
-    STATE(sr)->time_most = (uint16_t)(sr->an && sr->an->time_limit ? sr->an->time_limit(v) : v);
-}
-
-void set_search_time(struct psion_searcher *sr, uint16_t v)
-{
-    STATE(sr)->search_time = (uint16_t)(sr->an && sr->an->search_time ? sr->an->search_time(v) : v);
-}
-
 /* A new best line at the root: the root's line and its score. */
 void line_found(struct psion_searcher *sr)
 {

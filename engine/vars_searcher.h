@@ -152,6 +152,9 @@ struct psion_searcher {
     int nundo;
     int blocks[UNDO_BLOCKS];
     int nblocks;
+    /* psion_game_give_times(): the adapter's times for the move (0: none),
+     * and the most the time of the search counts to. */
+    uint16_t given_normal, given_most, time_cap;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
     /* engine/analysis.c: the analysis's handlers. */
     const struct psion_analysis *an;
