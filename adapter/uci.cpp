@@ -735,6 +735,9 @@ namespace psion {
 
     static void UciPosition(const std::vector<std::string> &tokens) {
         PositionRequest req = ParsePosition(tokens);
+        if (keep_state) {
+            req.start.halfmoves = 0; // set-up mode has no clock (psion-uci)
+        }
         uci.has_target = true;
         uci.unsupported = !req.supported;
         uci.target_start = req.start;
@@ -1052,6 +1055,7 @@ namespace psion {
             }
         }
         s.white = start.white;
+        s.halfmoves = start.halfmoves;
     }
 
     // Sets Psion's game to the position the GUI asked for, from scratch
@@ -1070,6 +1074,13 @@ namespace psion {
         bool fen = !uci.target_start.standard;
         if (fen) {
             setup_squares(uci.target_start, setup);
+        } else if (uci.target_start.halfmoves > 0) {
+            // The start position with a halfmove clock: set-up mode with
+            // nothing changed, for the clock.
+            memset(setup.piece, 0, sizeof(setup.piece));
+            memset(setup.keep, 1, sizeof(setup.keep));
+            setup.white = 1;
+            setup.halfmoves = uci.target_start.halfmoves;
         }
         std::vector<struct psion_move> moves;
         for (size_t i = 0; i < uci.target.size(); i++) {
@@ -1079,8 +1090,12 @@ namespace psion {
             // The moves are recorded as they are played (ev_move).
             game_state.start = uci.target_start;
         }
+        bool clock = !fen && uci.target_start.halfmoves > 0;
+        if (clock) {
+            game_state.start = uci.target_start;
+        }
         int played = psion_game_set_position(
-            psion_io_engine, fen ? &setup : 0, moves.data(),
+            psion_io_engine, fen || clock ? &setup : 0, moves.data(),
             (int)moves.size(), keep_state);
         if (played < 0) {
             game_state.start = StandardStart();

@@ -711,10 +711,14 @@ namespace psion {
         memset(s.board, '.', sizeof(s.board));
         s.white = true;
         s.castling = "KQkq";
+        s.halfmoves = 0;
         return s;
     }
 
     bool SameStart(const StartPosition &a, const StartPosition &b) {
+        if (a.halfmoves != b.halfmoves) {
+            return false;
+        }
         if (a.standard || b.standard) {
             return a.standard == b.standard;
         }
@@ -722,7 +726,8 @@ namespace psion {
                memcmp(a.board, b.board, sizeof(a.board)) == 0;
     }
 
-    // Parses a FEN (the move counters are ignored) into req.start, and
+    // Parses a FEN into req.start (of the move counters only the halfmove
+    // clock, 0 if it is missing or not a number), and
     // req.moves for an en passant capture. False with req.error if Psion
     // cannot play from it.
     static bool parse_fen(const std::vector<std::string> &fields,
@@ -789,11 +794,18 @@ namespace psion {
         if (req.start.castling.empty()) {
             req.start.castling = "-";
         }
+        int halfmoves = 0;
+        if (fields.size() > 4 && !fields[4].empty() && fields[4].size() < 6 &&
+            fields[4].find_first_not_of("0123456789") == std::string::npos) {
+            halfmoves = atoi(fields[4].c_str());
+        }
         if (IsStartPosition(b) && req.start.white &&
             req.start.castling == "KQkq" && ep == "-") {
             req.start = StandardStart();
+            req.start.halfmoves = halfmoves;
             return true;
         }
+        req.start.halfmoves = halfmoves;
         req.start.standard = false;
         if (ep == "-") {
             return true;
@@ -907,7 +919,7 @@ namespace psion {
     // says whether the game is over after them: "CHECKMATE", "STALEMATE"
     // or "", and with draws also "REPETITION" (the position the third
     // time) or "FIFTY" (50 moves by each side without a capture or a pawn
-    // move, counted from start).
+    // move, counted from start's halfmove clock).
     static bool check_game(const StartPosition &start,
                            const std::vector<std::string> &moves,
                            std::string &error, std::string *over = NULL,
@@ -917,7 +929,7 @@ namespace psion {
         std::string castling = start.standard ? "KQkq" : start.castling;
         int ep_file = -1;
         size_t i, j;
-        int halfmoves = 0;
+        int halfmoves = start.halfmoves;
         std::vector<std::string> positions;
         BoardAfter(start, moves, 0, b);
         positions.push_back(position_key(b, white, castling, ep_file));

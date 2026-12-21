@@ -266,6 +266,13 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
             return -1;
         if (keep_state)
             users_turn(eng);
+        /* The 50 moves counted from the FEN's clock, which set-up mode
+         * does not have: a draw already at 100 plies. */
+        if (setup->halfmoves > 0) {
+            PSTATE(eng)->reversible = (uint8_t)(setup->halfmoves < 0x64 ? setup->halfmoves : 0x64);
+            if (PSTATE(eng)->reversible >= 0x64)
+                eng->drawn = 1;
+        }
     }
     psion_stack_reset(eng);
     for (int i = 0; i < n; i++) {

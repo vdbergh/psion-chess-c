@@ -22,10 +22,11 @@ psion-uci's options for the emulated PC (see [docs/uci.md](docs/uci.md)):
 - the same handling of positions, including FENs through Psion's
   set-up mode;
 - but by default each search on its own: the killers and the random
-  number do not go on from search to search as in Psion; and by default
+  number do not go on from search to search as in Psion; by default
   principal variations to the deepest ply, where Psion shows 8 moves at
-  most (the option `Keep State` turns both back to psion-uci's
-  behaviour).
+  most; and the 50 moves counted from a FEN's halfmove clock, where
+  Psion's set-up mode starts them at 0 (the option `Keep State` turns
+  all three back to psion-uci's behaviour).
 
 It searches about 10 to 17 times as fast as psion-uci (v4.0 about 6 to
 10 times, v4.2.1 about 1.7 times as fast as v4.0), and makes the same

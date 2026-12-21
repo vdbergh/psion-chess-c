@@ -809,10 +809,11 @@ class UciTest(unittest.TestCase):
         self.assertLess(time.time() - start, 20)
 
     def test_fifty_move_rule_after_fen(self):
-        # Psion's fifty-move count starts from the FEN, whose counters are
-        # ignored: set up with castling rights (from the start position,
-        # not an empty board), it still searches after 99 reversible plies
-        # and ends the game after 100.
+        # Psion's fifty-move count starts from the FEN's halfmove clock (90):
+        # set up with castling rights (from the start position, not an
+        # empty board), it searches after 9 reversible plies and ends the
+        # game after 10. With Keep State it starts at 0, as set-up mode
+        # (psion-uci): after 99 plies and 100.
         fen = ('r1bqk2r/pppppppp/2n2n2/8/8/2N2N2/PPPPPPPP/R1BQK2R w KQkq - '
                '90 1')
         moves = (
@@ -825,15 +826,19 @@ class UciTest(unittest.TestCase):
             'e1f1 b3c5 h5f6 d8e8 h1g1 d5c3 f6g8 c3e4 a1b1 e8d8 f1e1 c5e6 a6b4 '
             'e6d4 g8h6 e4f6 b4d3 d4e6 h6g8 f8e8 d3f4 e6f8').split()
         e = self.engine
-        e.send('position fen %s moves %s' % (fen, ' '.join(moves[:99])))
-        e.send('go movetime 300')
-        line, _ = e.expect('bestmove', 60)
-        self.assertNotEqual(line, 'bestmove 0000')
-        e.send('position fen %s moves %s' % (fen, ' '.join(moves)))
-        e.send('go movetime 300')
-        line, before = e.expect('bestmove', 60)
-        self.assertEqual(line, 'bestmove 0000')
-        self.assertIn('info string Game over (Psion shows DRAW)', before)
+        for keep, plies in (('false', 10), ('true', 100)):
+            e.send('setoption name Keep State value ' + keep)
+            e.send('position fen %s moves %s'
+                   % (fen, ' '.join(moves[:plies - 1])))
+            e.send('go movetime 300')
+            line, _ = e.expect('bestmove', 60)
+            self.assertNotEqual(line, 'bestmove 0000')
+            e.send('position fen %s moves %s'
+                   % (fen, ' '.join(moves[:plies])))
+            e.send('go movetime 300')
+            line, before = e.expect('bestmove', 60)
+            self.assertEqual(line, 'bestmove 0000')
+            self.assertIn('info string Game over (Psion shows DRAW)', before)
 
     def fen_search(self, fen, timeout=30):
         """Set up the FEN position, search; return the move and the lines

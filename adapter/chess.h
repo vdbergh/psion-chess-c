@@ -182,6 +182,7 @@ namespace psion {
         Board board;          // if not standard
         bool white;           // to move
         std::string castling; // if not standard: "KQkq", a part, or "-"
+        int halfmoves;        // the FEN's halfmove clock (0 if none)
     };
     StartPosition StandardStart();
     bool SameStart(const StartPosition &a, const StartPosition &b);

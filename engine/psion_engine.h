@@ -45,6 +45,8 @@ struct psion_setup {
     char piece[64];
     uint8_t keep[64];
     int white;                      /* White to move */
+    int halfmoves;                  /* the plies since the last capture or
+                                       pawn move (the FEN's halfmove clock) */
 };
 struct psion_move {
     uint8_t from, to;               /* 0 = a8, ..., 63 = h1 */

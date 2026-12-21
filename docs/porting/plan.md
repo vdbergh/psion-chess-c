@@ -1156,6 +1156,17 @@ check, and are not in the source.
     sessions, 408 of 4735 lines were longer than 8 moves (11 at most), none
     cut or rejected by the adapter's check.
 
+18. **The FEN's halfmove clock.** *Done (2026-12-21).* Set-up mode starts
+    Psion's count of the 50 moves at 0; the engine now starts it from the
+    FEN's halfmove clock (`struct psion_setup`), the game drawn at 100,
+    and the adapter's own count (`GameEnd()`) too, unless `Keep State`.
+    Only the end of the game depends on the count, not the search.
+
+    Checked: unit tests of the clock; `make equiv` (both ways) and 560
+    random positions at depth 4 the same as phase 17; 300 sessions on the
+    clock counted in makes (their FENs with python-chess's clocks, none
+    reaching the draw) give the same UCI output.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

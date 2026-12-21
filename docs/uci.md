@@ -160,6 +160,16 @@ Differences from psion-uci that a GUI can see:
   the search uses (the killers of the next iteration), are unchanged, so
   the searches are the same. With `Keep State` the `info` lines show
   his 8 moves, as psion-uci does.
+- **The 50 moves** are counted by Psion from the last capture or pawn
+  move (`reversible`); it ends the game as a draw at 100 plies after a
+  move, but its search does not know the rule. Set-up mode starts the
+  count at 0, so psion-uci ignores a FEN's halfmove clock. By default the
+  engine starts the count from it (`halfmoves` of `struct psion_setup`),
+  so that the draw comes at the right move, and at 100 or more the game
+  is drawn already (`info string Game over (Psion shows DRAW)`,
+  `bestmove 0000`); a FEN of the start position with a clock goes through
+  set-up mode with nothing changed. With `Keep State` the clock is
+  ignored, as in psion-uci.
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). By default the port takes the random number from
   the position instead, so the book's choice is the same each time in

@@ -570,9 +570,23 @@ static void test_game_end(){
     pawn.push_back("h2h3");
     pawn.push_back(walk.back());
     CHECK_EQ(GameEnd(req.start,pawn),std::string(""));
-    // counted from the position given, not from its halfmove clock
-    req=ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - - 99 80 moves a1a2"));
+    // counted from the FEN's halfmove clock
+    req=ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - - 98 80 moves a1a2"));
+    CHECK_EQ(req.start.halfmoves,98);
     CHECK_EQ(GameEnd(req.start,req.moves),std::string(""));
+    req=ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - - 99 80 moves a1a2"));
+    CHECK_EQ(GameEnd(req.start,req.moves),std::string("FIFTY"));
+    req=ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - - 100 80"));
+    CHECK_EQ(GameEnd(req.start,req.moves),std::string("FIFTY"));
+    req=ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - - 99 80 moves h2h3"));
+    CHECK_EQ(GameEnd(req.start,req.moves),std::string(""));
+    // missing or not a number: 0; and part of the start
+    CHECK_EQ(ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - -")).start.halfmoves,0);
+    CHECK_EQ(ParsePosition(split("position fen 7k/8/8/8/8/8/7P/KR6 w - - x 1")).start.halfmoves,0);
+    req=ParsePosition(split("position fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 12 7"));
+    CHECK(req.start.standard);
+    CHECK_EQ(req.start.halfmoves,12);
+    CHECK(!SameStart(req.start,StandardStart()));
 }
 
 static void test_iteration_depth(){
