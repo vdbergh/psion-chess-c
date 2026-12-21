@@ -12,74 +12,73 @@
 #include "handwritten.h"
 #include "psion_vars.h"
 
-#define an (PSION_SEARCH(eng)->an)
 
 void psion_set_analysis(struct psion_engine *eng, const struct psion_analysis *a)
 {
-    an = a;
+    eng->sr.an = a;
 }
 
 unsigned long long psion_board_zero_writes(struct psion_engine *eng)
 {
-    return psion_board_zeros;
+    return psion_board_zeros(eng);
 }
 
 void set_iteration(struct psion_searcher *eng, uint8_t v)
 {
-    STATE->step = (uint8_t)(v);
-    if (an && an->iteration)
-        an->iteration(v);
+    STATE(eng)->step = (uint8_t)(v);
+    if (eng->an && eng->an->iteration)
+        eng->an->iteration(v);
 }
 
 void set_window_low(struct psion_searcher *eng, uint16_t v)
 {
-    VARS->window_low = (uint16_t)(v);
-    if (an && an->window_low)
-        an->window_low(v);
+    VARS(eng)->window_low = (uint16_t)(v);
+    if (eng->an && eng->an->window_low)
+        eng->an->window_low(v);
 }
 
 void set_window_high(struct psion_searcher *eng, uint16_t minus_beta)
 {
-    BOUND(2) = minus_beta;               /* 704C */
-    if (an && an->window_high)
-        an->window_high(minus_beta);
+    BOUND(eng, 2) = minus_beta;               /* 704C */
+    if (eng->an && eng->an->window_high)
+        eng->an->window_high(minus_beta);
 }
 
 void set_ply(struct psion_searcher *eng, uint8_t ply2)
 {
     set_ply2(PSION_SEARCH(eng), ply2);
-    if (an && an->ply)
-        an->ply(ply2, emove(&STATE->last));
+    if (eng->an && eng->an->ply)
+        eng->an->ply(ply2, emove(&STATE(eng)->last));
 }
 
 void set_ply_word(struct psion_searcher *eng, uint16_t ply2)
 {
-    LIST_BASE(0) = ply2;            /* the counter, as a word */
-    if (an && an->ply)
-        an->ply((uint8_t)ply2, emove(&STATE->last));
+    LIST_BASE(eng, 0) = ply2;            /* the counter, as a word */
+    if (eng->an && eng->an->ply)
+        eng->an->ply((uint8_t)ply2, emove(&STATE(eng)->last));
 }
 
 void set_time_normal(struct psion_searcher *eng, uint16_t v)
 {
-    STATE->time_normal = (uint16_t)(an && an->time_target ? an->time_target(v) : v);
+    STATE(eng)->time_normal = (uint16_t)(eng->an && eng->an->time_target ? eng->an->time_target(v) : v);
 }
 
 void set_time_most(struct psion_searcher *eng, uint16_t v)
 {
-    STATE->time_most = (uint16_t)(an && an->time_limit ? an->time_limit(v) : v);
+    STATE(eng)->time_most = (uint16_t)(eng->an && eng->an->time_limit ? eng->an->time_limit(v) : v);
 }
 
 void set_search_time(struct psion_searcher *eng, uint16_t v)
 {
-    STATE->search_time = (uint16_t)(an && an->search_time ? an->search_time(v) : v);
+    STATE(eng)->search_time = (uint16_t)(eng->an && eng->an->search_time ? eng->an->search_time(v) : v);
 }
 
 void line_shown(struct psion_searcher *eng)
 {
-    if (!an || !an->line)
+    if (!eng->an || !eng->an->line)
         return;
     uint16_t moves[8];
     for (int k = 0; k < 8; k++)
-        moves[k] = VARS->shown_line[k];
-    an->line(VARS->shown_score, moves);
+        moves[k] = VARS(eng)->shown_line[k];
+    eng->an->line(VARS(eng)->shown_score, moves);
 }

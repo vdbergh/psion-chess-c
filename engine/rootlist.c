@@ -28,7 +28,7 @@
 /* 1166: returns where it ended in the table (DI). */
 static int keep_line_at(struct psion_searcher *eng, uint16_t entry)
 {
-    uint16_t d = (uint16_t)(LIST_BASE(2) - entry - 8);
+    uint16_t d = (uint16_t)(LIST_BASE(eng, 2) - entry - 8);
     if (d & 0x8000)
         return 0;                       /* not a root move */
     if (d > 0xA4)
@@ -36,12 +36,12 @@ static int keep_line_at(struct psion_searcher *eng, uint16_t entry)
     if (d & 3)
         psion_fault(entry, "not a root move's entry");
     int row = d / 4;
-    uint16_t w = LINE(4)[0];
+    uint16_t w = LINE(eng, 4)[0];
     if (w == 0)
         return row + 1;
-    ROOTS(6 * row + 1) = w;
+    ROOTS(eng, 6 * row + 1) = w;
     for (int k = 1; k < 5; k++)
-        ROOTS(6 * row + 1 + k) = LINE(4)[k];
+        ROOTS(eng, 6 * row + 1 + k) = LINE(eng, 4)[k];
     return row + 1;
 }
 
@@ -57,45 +57,45 @@ void keep_line(struct psion_searcher *eng, uint16_t entry)
 static void copy_line(struct psion_searcher *eng, int row)
 {
     for (int k = 0; k < 5; k++) {
-        uint16_t w = ROOTS(6 * row + 1 + k);
+        uint16_t w = ROOTS(eng, 6 * row + 1 + k);
         if (w == 0)
             return;
-        KILLER(4 + 2 * k) = w;     /* ply 2 + k */
+        KILLER(eng, 4 + 2 * k) = w;     /* ply 2 + k */
     }
 }
 
 /* 11A6 */
 int best_first(struct psion_searcher *eng, uint16_t entry)
 {
-    if (STATE->step & 0x03) {
-        ENTRY(entry)->flags &= 0xFB;
-        uint16_t move = entry_move(entry), flags = entry_info(entry);
+    if (STATE(eng)->step & 0x03) {
+        ENTRY(eng, entry)->flags &= 0xFB;
+        uint16_t move = entry_move(eng, entry), flags = entry_info(eng, entry);
         uint16_t to = entry, from = (uint16_t)(entry + 4);
         uint16_t words = 0;
-        uint16_t w = entry_move(from);
+        uint16_t w = entry_move(eng, from);
         if (w != 0) {
             /* The moves after it one place on, counting their lines'
              * words; it in front of them. */
             do {
                 words = (uint16_t)(words + 6);
-                set_entry_move(to, w);
-                set_entry_info(to, entry_info(from));
+                set_entry_move(eng, to, w);
+                set_entry_info(eng, to, entry_info(eng, from));
                 to = (uint16_t)(to + 4);
                 from = (uint16_t)(from + 4);
-                w = entry_move(from);
+                w = entry_move(eng, from);
             } while (w != 0);
-            set_entry_move(to, move);
-            set_entry_info(to, flags);
+            set_entry_move(eng, to, move);
+            set_entry_info(eng, to, flags);
             if (words > 0xF6)
                 words = 0xF6;
             /* Their lines one place on too (backwards). */
             for (int k = words - 1; k >= 0; k--)
-                ROOTS(k + 6) = ROOTS(k);
+                ROOTS(eng, k + 6) = ROOTS(eng, k);
         }
         /* The best line first. */
-        LINE(4)[0] = 0;
+        LINE(eng, 4)[0] = 0;
         for (int k = 0; k < 6; k++)
-            ROOTS(k) = LINE(2)[k];
+            ROOTS(eng, k) = LINE(eng, 2)[k];
         return 0;
     }
     /* 11F8: find the end of the list, then move the entries one place
@@ -126,14 +126,14 @@ int best_first(struct psion_searcher *eng, uint16_t entry)
 void keep_lines(struct psion_searcher *eng, uint16_t entry)
 {
     copy_line(PSION_SEARCH(eng), keep_line_at(PSION_SEARCH(eng), entry));
-    uint16_t h = GAME->history_end;
-    if (HIST(h) & 0x10) {
-        uint8_t side = PSTATE->side;
-        if ((side & 0x20) && (SCORE & 0x8000)) {
-            uint16_t b = (uint16_t)(POSV->balance + 2);
-            POSV->balance = b;
+    uint16_t h = GAME(eng)->history_end;
+    if (HIST(eng, h) & 0x10) {
+        uint8_t side = PSTATE(eng)->side;
+        if ((side & 0x20) && (SCORE(eng) & 0x8000)) {
+            uint16_t b = (uint16_t)(POSV(eng)->balance + 2);
+            POSV(eng)->balance = b;
             if (side & 0x80)
-                POSV->balance = (uint16_t)(b - 4);
+                POSV(eng)->balance = (uint16_t)(b - 4);
         }
     }
 }

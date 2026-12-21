@@ -30,17 +30,17 @@
  * the level's time per move times the moves played less two, or 0. */
 void time_used(struct psion_searcher *eng)
 {
-    uint8_t level = GAME->level;
+    uint8_t level = GAME(eng)->level;
     uint16_t used = 0;
     if (!(level & 0x80)) {
         uint8_t per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
-        GAME->level_time = (uint8_t)(per_move);
-        GAME->time_default = 0x000F;
-        int16_t moves = (int16_t)((GAME->ply >> 1) - 2);
+        GAME(eng)->level_time = (uint8_t)(per_move);
+        GAME(eng)->time_default = 0x000F;
+        int16_t moves = (int16_t)((GAME(eng)->ply >> 1) - 2);
         if (moves >= 0)
             used = (uint16_t)(per_move * (uint16_t)moves);
     }
-    GAME->time_used = (uint16_t)(used);
+    GAME(eng)->time_used = (uint16_t)(used);
 }
 
 /* 0EB1: the time for this move (5A78, the normal time, and 5A7A, the
@@ -52,26 +52,26 @@ void time_used(struct psion_searcher *eng)
 void psion_time_for_move(struct psion_engine *eng, uint16_t first)
 {
     set_iteration(PSION_SEARCH(eng), 0);
-    uint8_t level = GAME->level;
+    uint8_t level = GAME(eng)->level;
     if (level & 0x80)
         return;                         /* a level of its own */
-    uint16_t moves_played = GAME->ply >> 1;
+    uint16_t moves_played = GAME(eng)->ply >> 1;
     uint16_t per_move, control, to_go, left;
     for (;;) {
         per_move = data8((uint16_t)(V_LEVEL_TIMES + level));
         if (per_move == 0)
-            per_move = GAME->time_default;
+            per_move = GAME(eng)->time_default;
         control = 20;
         while (control <= moves_played)
             control += 10;
         to_go = (uint16_t)(control - moves_played);
-        left = (uint16_t)(per_move * control - GAME->time_used);
+        left = (uint16_t)(per_move * control - GAME(eng)->time_used);
         if (!(left & 0x8000))
             break;
         /* Behind the schedule: count it again. */
         time_used(PSION_SEARCH(eng));
-        level = GAME->level;
-        moves_played = GAME->ply >> 1;
+        level = GAME(eng)->level;
+        moves_played = GAME(eng)->ply >> 1;
     }
     /* The normal time: the time left over the moves to go; a quarter less
      * if that is no more than the level's time per move; at most twice
@@ -97,12 +97,12 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
      * capture. */
     int last_before_control = to_go == 1;
     if (!last_before_control) {
-        uint8_t m = ENTRY(first)->to;
-        int recapture = (m & 1) && !(ENTRY(first - 4)->to & 1) && (uint8_t)emove(&STATE->last) == m;
+        uint8_t m = ENTRY(eng, first)->to;
+        int recapture = (m & 1) && !(ENTRY(eng, first - 4)->to & 1) && (uint8_t)emove(&STATE(eng)->last) == m;
         if (!recapture)
             return;
     }
-    normal = STATE->time_normal;
+    normal = STATE(eng)->time_normal;
     set_time_normal(PSION_SEARCH(eng), (uint16_t)(normal - (normal >> 2) + 1));
 }
 
@@ -112,8 +112,8 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
  * starts from (5A76) is the root's last. */
 int psion_next_iteration(struct psion_engine *eng)
 {
-    uint8_t step = STATE->step;
-    uint8_t level = GAME->level;
+    uint8_t step = STATE(eng)->step;
+    uint8_t level = GAME(eng)->level;
     uint8_t next;
     if (level & 0x80) {
         /* A level of its own: one iteration, its step the level. */
@@ -127,15 +127,15 @@ int psion_next_iteration(struct psion_engine *eng)
     } else {
         uint8_t add = 4;
         if (level != 0x0D) {
-            uint16_t used = (uint16_t)(STATE->search_time + VARS->pondered);
-            uint16_t half = STATE->time_normal >> 1;
+            uint16_t used = (uint16_t)(STATE(eng)->search_time + VARS(eng)->pondered);
+            uint16_t half = STATE(eng)->time_normal >> 1;
             if (used >= half) {
                 /* Half the normal time used: stop, unless the adapter's
                  * search says go on (then a step of 2, noted in 5A6C). */
-                if (STATE->own_search & 0x80)
+                if (STATE(eng)->own_search & 0x80)
                     return 0;
                 add = 2;
-                STATE->step_go_on = 2;
+                STATE(eng)->step_go_on = 2;
             } else {
                 /* Steps of 2 with more than 3/16 of the normal time used,
                  * of 4 with less than 3/32, else of 2 after step 9. */
@@ -151,8 +151,8 @@ int psion_next_iteration(struct psion_engine *eng)
             next = 0x1B;
     }
     set_iteration(PSION_SEARCH(eng), next);
-    VARS->budget = (uint8_t)(data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
-    STATE->last_score = (uint16_t)(SCORE);
+    VARS(eng)->budget = (uint8_t)(data8((uint16_t)(V_STEP_DEPTH + ((next >> 1) & 0x0F))));
+    STATE(eng)->last_score = (uint16_t)(SCORE(eng));
     return 1;
 }
 
@@ -161,15 +161,15 @@ int psion_next_iteration(struct psion_engine *eng)
  * the even steps. */
 void psion_iteration_window(struct psion_engine *eng)
 {
-    if (STATE->step & 0x03) {
-        uint16_t score = SCORE;
+    if (STATE(eng)->step & 0x03) {
+        uint16_t score = SCORE(eng);
         set_window_high(PSION_SEARCH(eng), (uint16_t)-(uint16_t)(score + 0x14));
         uint16_t low = (uint16_t)(score - 0x14);
         set_window_low(PSION_SEARCH(eng), low);
-        SCORE = low;
+        SCORE(eng) = low;
     } else {
         set_window_high(PSION_SEARCH(eng), 0);
         set_window_low(PSION_SEARCH(eng), 0xF000);
-        SCORE = 0xF000;
+        SCORE(eng) = 0xF000;
     }
 }

@@ -48,7 +48,7 @@ restart:
     piece[0] = piece[1] = piece[2] = piece[3] = 1;
     for (;;) {
         *pos = (uint16_t)(*pos - 1);
-        uint16_t move = HIST(*pos);
+        uint16_t move = HIST(eng, *pos);
         if (move & 0x1111)
             return 0;                   /* irreversible */
         uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
@@ -85,19 +85,19 @@ restart:
  * since the last irreversible move, with the same side to move. */
 int psion_repeats(struct psion_engine *eng)
 {
-    uint16_t pos = (uint16_t)(GAME->history_end + PLY2 / 2);
-    POSV->parity = (uint8_t)pos;
+    uint16_t pos = (uint16_t)(GAME(eng)->history_end + PLY2(eng) / 2);
+    POSV(eng)->parity = (uint8_t)pos;
     return repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos);
 }
 
 /* 4186: the next random number (714E). */
 void psion_random_next(struct psion_engine *eng)
 {
-    uint16_t x = VARS->random;
+    uint16_t x = VARS(eng)->random;
     uint16_t b = (uint16_t)(x + 5);
     b = (uint16_t)((b >> 7 | b << 9) ^ x);
     uint16_t a = (uint16_t)((uint16_t)(x << 5 | x >> 11) - b);
-    VARS->random = (uint16_t)((uint16_t)(x + a));
+    VARS(eng)->random = (uint16_t)((uint16_t)(x + a));
 }
 
 /* 41A1: whether the game is drawn: 100 plies without an irreversible
@@ -105,11 +105,11 @@ void psion_random_next(struct psion_engine *eng)
  * (with the same side to move). */
 int repeated_twice(struct psion_searcher *eng)
 {
-    if (PSTATE->reversible >= 0x64)
+    if (PSTATE(eng)->reversible >= 0x64)
         return 1;
-    uint16_t pos = GAME->history_end;
-    POSV->parity = (uint8_t)pos;
+    uint16_t pos = GAME(eng)->history_end;
+    POSV(eng)->parity = (uint8_t)pos;
     if (!repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos))
         return 0;
-    return repeats_from(PSION_SEARCH(eng), &pos, POSV->parity);
+    return repeats_from(PSION_SEARCH(eng), &pos, POSV(eng)->parity);
 }

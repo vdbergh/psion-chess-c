@@ -65,7 +65,7 @@ static void count(struct scan *s)
 
 static void add_attack(struct psion_position *eng, struct scan *s, int xray)
 {
-    struct ray *r = &RAYS(s->black, s->sq);
+    struct ray *r = &RAYS(eng, s->black, s->sq);
     if (xray)
         r->xray = (uint8_t)(r->xray + s->dh);
     else
@@ -79,7 +79,7 @@ static uint8_t next_piece(struct psion_position *eng, struct scan *s, int d, int
     uint8_t al;
     for (;;) {
         s->sq += d;
-        al = CELL(s->sq).piece;
+        al = CELL(eng, s->sq).piece;
         if (al != 0)
             return al;
         if (counting)
@@ -93,7 +93,7 @@ static void half_line(struct psion_position *eng, struct scan *s, int d)
     uint8_t al, ah;
     s->ax = 0;
     s->sq = s->di + d;
-    al = CELL(s->sq).piece;
+    al = CELL(eng, s->sq).piece;
     if (al == 0) {
         count(s);
         al = next_piece(eng, s, d, 1);
@@ -151,7 +151,7 @@ item:
     s->e->items[s->e->nitems++] = s->ax;
 bonus:
     s->bp = (uint16_t)(s->black ? s->bp - 2 : s->bp + 2);
-    SCRATCH->slider = (uint16_t)(SCRATCH->slider + (s->black ? -2 : 2));
+    SCRATCH(eng)->slider = (uint16_t)(SCRATCH(eng)->slider + (s->black ? -2 : 2));
     return;
 
 xray:
@@ -176,7 +176,7 @@ static void scan(struct psion_position *eng, struct eval *e, int n, int black, u
     struct scan s;
     s.e = e;
     s.black = black;
-    s.king = (uint8_t)SQUARE_OF(!black, 15);
+    s.king = (uint8_t)SQUARE_OF(eng, !black, 15);
     s.ax = handler;             /* Lang's AX: the handler's address */
     s.sq = 0;
     s.bp = e->score;
@@ -189,9 +189,9 @@ static void scan(struct psion_position *eng, struct eval *e, int n, int black, u
         uint16_t t = s.bp;
         s.bp = s.ax;
         s.ax = t;
-        SCRATCH->slider = s.ax;
+        SCRATCH(eng)->slider = s.ax;
     }
-    s.di = SQUARE_OF(black, n);
+    s.di = SQUARE_OF(eng, black, n);
 
     for (;;) {
         half_line(eng, &s, (int16_t)s.cx);
@@ -206,7 +206,7 @@ static void scan(struct psion_position *eng, struct eval *e, int n, int black, u
         if (!EVEN(s.cx)) {
             /* After the rank: the file, with the real BP back. */
             s.cx = 0xFFE0;
-            uint16_t t = SCRATCH->slider;
+            uint16_t t = SCRATCH(eng)->slider;
             s.ax = s.bp;
             s.bp = t;
             continue;

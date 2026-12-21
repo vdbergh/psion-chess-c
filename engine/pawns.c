@@ -102,14 +102,14 @@ void setup_pawn_neighbours(struct psion_position *eng, int sq, int black)
     uint16_t side = black ? 0x6210 : 0x6200;
     uint8_t v = black ? 0xFF : 0x01;
     add8(eng, (uint16_t)(own + sq), v);
-    if (!piece(CELL(sq - 2).piece)) {
+    if (!piece(CELL(eng, sq - 2).piece)) {
         add8(eng, (uint16_t)(own + sq - 2), v);
         add8(eng, (uint16_t)(side + sq - 2), v);
         if (eval8(eng, (uint16_t)(side + sq + 0x1E)))
             add8(eng, (uint16_t)(side + sq + 0x1E), v);
         if (eval8(eng, (uint16_t)(side + sq - 0x22)))
             add8(eng, (uint16_t)(side + sq - 0x22), v);
-        if (piece(CELL(sq + 2).piece))
+        if (piece(CELL(eng, sq + 2).piece))
             return;
     }
     /* 3DE6 */
@@ -145,17 +145,17 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
         at += step;
         if (!on_rows(at))
             break;
-        uint8_t c = CELL(at).piece;
+        uint8_t c = CELL(eng, at).piece;
         if (enemy_pawn(PSION_POS(eng), c, side)) {
             blocked = 1;
             break;
         }
-        c = CELL(at + 2).piece;
+        c = CELL(eng, at + 2).piece;
         if (!psion_parity[c] && enemy_pawn(PSION_POS(eng), c, side)) {
             blocked = 1;
             break;
         }
-        c = CELL(at - 2).piece;
+        c = CELL(eng, at - 2).piece;
         if (!psion_parity[c] && enemy_pawn(PSION_POS(eng), c, side)) {
             blocked = 1;
             break;
@@ -167,9 +167,9 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
         /* 3E54: the enemy king's distance to the last square, against
          * the pawn's to it. */
         at -= step;
-        uint8_t king = (uint8_t)SQUARE_OF(0, 15);
-        if (!(CELL(sq).piece & 0x80))
-            king = (uint8_t)SQUARE_OF(1, 15);
+        uint8_t king = (uint8_t)SQUARE_OF(eng, 0, 15);
+        if (!(CELL(eng, sq).piece & 0x80))
+            king = (uint8_t)SQUARE_OF(eng, 1, 15);
         uint8_t files = (uint8_t)((at & 0x0E) - (king & 0x0E));
         if (files & 0x80)
             files = (uint8_t)-files;
@@ -179,7 +179,7 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
         uint8_t far = ranks >= files ? ranks : files;
         /* 3E87: the value: 1, or 2 (5 without bit 6 of 7059: no
          * pieces) when the king is too far. */
-        uint8_t kinds = COUNTS->kinds;
+        uint8_t kinds = COUNTS(eng)->kinds;
         uint8_t v = 1;
         if (dist < far)
             v = (kinds & 0x40) ? 2 : 5;
@@ -187,7 +187,7 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
         /* 3EA1: the pawn's square, and the squares behind it (the
          * tables at 6200, 6400, by square). */
         at = sq;
-        if (!(CELL(sq).piece & 0x80)) {
+        if (!(CELL(eng, sq).piece & 0x80)) {
             add8(PSION_POS(eng), (uint16_t)(0x6200 + sq), (uint8_t)-v);
             if (!(kinds & 0x40))
                 front -= 0x20;
@@ -212,14 +212,14 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
         }
     }
     /* 3EE6: the neighbours. */
-    if (!(CELL(sq).piece & 0x80)) {
-        if (CELL(sq + 0x40).piece != 0xFF) {
-            if (CELL(sq + 2).piece != 0xFF) {
+    if (!(CELL(eng, sq).piece & 0x80)) {
+        if (CELL(eng, sq + 0x40).piece != 0xFF) {
+            if (CELL(eng, sq + 2).piece != 0xFF) {
                 add8(PSION_POS(eng), (uint16_t)(0x6202 + sq), 1);
                 if (eval8(eng, (uint16_t)(0x61E2 + sq)))
                     add8(PSION_POS(eng), (uint16_t)(0x61E2 + sq), 2);
             }
-            if (CELL(sq - 2).piece != 0xFF) {
+            if (CELL(eng, sq - 2).piece != 0xFF) {
                 add8(PSION_POS(eng), (uint16_t)(0x61FE + sq), 1);
                 if (eval8(eng, (uint16_t)(0x61DE + sq)))
                     add8(PSION_POS(eng), (uint16_t)(0x61DE + sq), 2);
@@ -227,13 +227,13 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
         }
         add8(PSION_POS(eng), (uint16_t)(0x65E0 + sq), (uint8_t)-weight);
     } else {
-        if (CELL(sq - 0x40).piece != 0xFF) {
-            if (CELL(sq + 2).piece != 0xFF) {
+        if (CELL(eng, sq - 0x40).piece != 0xFF) {
+            if (CELL(eng, sq + 2).piece != 0xFF) {
                 add8(PSION_POS(eng), (uint16_t)(0x6212 + sq), (uint8_t)-1);
                 if (eval8(eng, (uint16_t)(0x6232 + sq)))
                     add8(PSION_POS(eng), (uint16_t)(0x6232 + sq), (uint8_t)-2);
             }
-            if (CELL(sq - 2).piece != 0xFF) {
+            if (CELL(eng, sq - 2).piece != 0xFF) {
                 add8(PSION_POS(eng), (uint16_t)(0x620E + sq), (uint8_t)-1);
                 if (eval8(eng, (uint16_t)(0x622E + sq)))
                     add8(PSION_POS(eng), (uint16_t)(0x622E + sq), (uint8_t)-2);
@@ -244,14 +244,14 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
     /* 3F4E: around the square in front, by the steps at 0876; one more
      * for the last of the passed pawns (7058). The tables at 6600 and
      * 6610. */
-    COUNTS->pawns = (uint8_t)((uint8_t)(COUNTS->pawns - 1));
-    if (COUNTS->pawns == 0)
+    COUNTS(eng)->pawns = (uint8_t)((uint8_t)(COUNTS(eng)->pawns - 1));
+    if (COUNTS(eng)->pawns == 0)
         weight = (uint8_t)(weight + 1);
     uint16_t steps = 0x0876;
     int d = 0;
     do {
         int a = front + d;
-        if (CELL(a).piece != 0xFF) {
+        if (CELL(eng, a).piece != 0xFF) {
             add8(PSION_POS(eng), (uint16_t)(0x6600 + a), weight);
             add8(PSION_POS(eng), (uint16_t)(0x6610 + a), (uint8_t)-weight);
         }
@@ -262,15 +262,15 @@ void setup_passed_pawn(struct psion_searcher *eng, int sq, int black)
 /* 3F9D: at the square sq, in the table (by square). */
 void setup_pawn_file(struct psion_position *eng, int sq, uint16_t table, uint8_t v)
 {
-    uint8_t c = CELL(sq).piece;
+    uint8_t c = CELL(eng, sq).piece;
     if (c != 0) {
         if (psion_parity[c])
             return;                     /* a piece */
         if (pawn(PSION_POS(eng), c)) {
             /* A pawn: not beside another pawn. */
-            uint8_t right = CELL(sq + 2).piece;
+            uint8_t right = CELL(eng, sq + 2).piece;
             if (right != 0 && (psion_parity[right] || pawn(PSION_POS(eng), right))) {
-                uint8_t left = CELL(sq - 2).piece;
+                uint8_t left = CELL(eng, sq - 2).piece;
                 if (left != 0 && (psion_parity[left] || pawn(PSION_POS(eng), left)))
                     return;
             }
@@ -280,10 +280,10 @@ void setup_pawn_file(struct psion_position *eng, int sq, uint16_t table, uint8_t
     if (!eval8(eng, (uint16_t)(table + sq)))
         return;
     add8(eng, (uint16_t)(table + sq), v);
-    uint8_t t = CELL(sq + 2).piece;
+    uint8_t t = CELL(eng, sq + 2).piece;
     if (t == 0 || !psion_parity[t])
         add8(eng, (uint16_t)(table + sq + 2), v);
-    t = CELL(sq - 2).piece;
+    t = CELL(eng, sq - 2).piece;
     if (t == 0 || !psion_parity[t])
         add8(eng, (uint16_t)(table + sq - 2), v);
 }
@@ -375,7 +375,7 @@ void setup_file_tables_at(struct psion_position *eng, uint8_t first, uint16_t wh
 /* 40EA: by the kings' wings (bit 3 of their squares). */
 void setup_file_tables(struct psion_position *eng)
 {
-    uint16_t white = (SQUARE_OF(0, 15) & 0x08) ? 0x0929 : 0x0931;
-    uint16_t black = (SQUARE_OF(1, 15) & 0x08) ? 0x0929 : 0x0931;
+    uint16_t white = (SQUARE_OF(eng, 0, 15) & 0x08) ? 0x0929 : 0x0931;
+    uint16_t black = (SQUARE_OF(eng, 1, 15) & 0x08) ? 0x0929 : 0x0931;
     setup_file_tables_at(eng, 4, white, black, 0x0950);
 }

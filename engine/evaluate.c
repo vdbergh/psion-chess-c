@@ -44,14 +44,14 @@ static void king_captured(struct psion_searcher *eng, struct eval *e, int black_
 {
     psion_notice("a king was captured in the search (Psion 2.13 allows a king "
                  "next to the other king); scored as lost for its side");
-    uint8_t to = (uint8_t)(ENTRY(e->entry)->to & 0xEE);
-    int mover_black = (CELL(to).piece & 0x80) != 0;
+    uint8_t to = (uint8_t)(ENTRY(eng, e->entry)->to & 0xEE);
+    int mover_black = (CELL(eng, to).piece & 0x80) != 0;
     e->score = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);
     e->before = e->score;
     e->threats = e->score;
-    ENTRY(e->entry)->target = 0;
-    e->bound_p2 = (uint16_t)(PLY2 + 2);
-    e->bound = BOUND(PLY2);
+    ENTRY(eng, e->entry)->target = 0;
+    e->bound_p2 = (uint16_t)(PLY2(eng) + 2);
+    e->bound = BOUND(eng, PLY2(eng));
 }
 
 /* 2974: evaluate the position after the move whose entry in the move
@@ -63,15 +63,15 @@ void evaluation(struct psion_searcher *eng, uint16_t entry, struct eval *e)
     e->entry = entry;
     e->score = 0;
     e->nitems = 0;
-    SCRATCH->mine[0] = SCRATCH->mine[1] = 0;
-    SCRATCH->theirs[0] = SCRATCH->theirs[1] = 0;
-    SCRATCH->threat_sq = 1;
-    SCRATCH->unused_0707 = 0;
-    SCRATCH->mark = ENTRY(entry)->to & 0xEE;
-    SCRATCH->marks = 0;
+    SCRATCH(eng)->mine[0] = SCRATCH(eng)->mine[1] = 0;
+    SCRATCH(eng)->theirs[0] = SCRATCH(eng)->theirs[1] = 0;
+    SCRATCH(eng)->threat_sq = 1;
+    SCRATCH(eng)->unused_0707 = 0;
+    SCRATCH(eng)->mark = ENTRY(eng, entry)->to & 0xEE;
+    SCRATCH(eng)->marks = 0;
     /* The pieces: white's from its head (5A48), then black's (5A4A). */
     int black = 0;
-    int n = POSV->head[0];
+    int n = POSV(eng)->head[0];
     for (;; n++) {
         if (n == 16) {
             /* The side's king is gone, and Lang's walk runs past its
@@ -79,13 +79,13 @@ void evaluation(struct psion_searcher *eng, uint16_t entry, struct eval *e)
             king_captured(PSION_SEARCH(eng), e, black);
             return;
         }
-        uint16_t handler = PIECES(black)->eval[n];
+        uint16_t handler = PIECES(eng, black)->eval[n];
         switch (handler) {
         case 0x2989:
             break;
         case 0x298C:
             black = 1;
-            n = POSV->head[1] - 1;
+            n = POSV(eng)->head[1] - 1;
             break;
         case 0x2E2E: scan_slider(PSION_POS(eng), e, n, 0, BISHOP); break;
         case 0x2E36: scan_slider(PSION_POS(eng), e, n, 0, QUEEN); break;

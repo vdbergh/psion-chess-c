@@ -72,7 +72,7 @@ static int walk_from(struct psion_position *eng, struct walk *w, struct walker *
         uint16_t sq = at_word(eng, k->at);
         k->at = (uint16_t)(k->at + 2);
         k->line = sq;
-        k->code = CELL((int16_t)sq).piece;
+        k->code = CELL(eng, (int16_t)sq).piece;
         if (psion_parity[k->code]) {
             go_on = 0;          /* an empty slot */
             continue;
@@ -111,7 +111,7 @@ static int walk_from(struct psion_position *eng, struct walk *w, struct walker *
         k->kinds = (uint8_t)(k->kinds - 1);
         if (k->kinds == 0) {
             /* 1BD7: the king: only if the square is not defended. */
-            if (ATTACKS(!(k->code & 0x80), (int16_t)k->target).near != 0)
+            if (ATTACKS(eng, !(k->code & 0x80), (int16_t)k->target).near != 0)
                 return result(eng, w, k, 0);
             return result(eng, w, k, 1);
         }
@@ -124,7 +124,7 @@ static int walk_from(struct psion_position *eng, struct walk *w, struct walker *
             k->line = (uint16_t)(k->line - step);
             if (k->target == k->line)
                 break;
-            k->kinds = CELL((int16_t)k->line).piece;
+            k->kinds = CELL(eng, (int16_t)k->line).piece;
             if (k->kinds != 0) {
                 blocked = 1;
                 break;
@@ -162,17 +162,17 @@ int attacked_by_side(struct psion_position *eng, uint16_t target, int white, str
     uint16_t at;
     uint8_t cl;
     if (white) {
-        cl = ATTACKS(0, (int16_t)target).near;
+        cl = ATTACKS(eng, 0, (int16_t)target).near;
         w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
         if (cl == 0)
-            return attacked_by_list(eng, 0, POSV->head[0], target, w);
-        at = SLOT_AT(0, POSV->first[0]);
+            return attacked_by_list(eng, 0, POSV(eng)->head[0], target, w);
+        at = SLOT_AT(0, POSV(eng)->first[0]);
     } else {
-        cl = (uint8_t)((uint8_t)w->cx | ATTACKS(1, (int16_t)target).near);
+        cl = (uint8_t)((uint8_t)w->cx | ATTACKS(eng, 1, (int16_t)target).near);
         w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
-        at = SLOT_AT(1, POSV->first[1]);
+        at = SLOT_AT(1, POSV(eng)->first[1]);
         if (cl == 0)
-            return attacked_by_list(eng, 1, POSV->head[1], target, w);
+            return attacked_by_list(eng, 1, POSV(eng)->head[1], target, w);
     }
     /* 1B6B: the squares from there */
     struct walker k = { at, target, 0, (uint8_t)w->cx, (uint8_t)(w->cx >> 8) };
@@ -182,7 +182,7 @@ int attacked_by_side(struct psion_position *eng, uint16_t target, int white, str
 /* 1B46: the square `sq`, by the other colour than its piece's. */
 int attacked_square(struct psion_position *eng, uint16_t sq, struct walk *w)
 {
-    uint8_t cl = 0x80 & CELL((int16_t)sq).piece;
+    uint8_t cl = 0x80 & CELL(eng, (int16_t)sq).piece;
     w->cx = (uint16_t)((w->cx & 0xFF00) | cl);
     return attacked_by_side(eng, sq, cl != 0, w);
 }
@@ -191,17 +191,17 @@ int attacked_square(struct psion_position *eng, uint16_t sq, struct walk *w)
  * its entry. */
 void gives_check(struct psion_searcher *eng, uint16_t entry)
 {
-    uint16_t king = PIECES(1)->at[15];
-    if (PSTATE->side & 0x80)
-        king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(0)->at[15]);
+    uint16_t king = PIECES(eng, 1)->at[15];
+    if (PSTATE(eng)->side & 0x80)
+        king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(eng, 0)->at[15]);
     struct walk w = { 0 };
     if (!attacked_square(PSION_POS(eng), king, &w)) {
-        ENTRY(entry)->target = 1;
+        ENTRY(eng, entry)->target = 1;
         return;
     }
-    ENTRY(entry)->flags |= 0x80;
-    ENTRY(entry)->target = w.slot;
+    ENTRY(eng, entry)->flags |= 0x80;
+    ENTRY(eng, entry)->target = w.slot;
     if (!attacked_more(PSION_POS(eng), king, &w))
         return;
-    ENTRY(entry)->target = 1;
+    ENTRY(eng, entry)->target = 1;
 }

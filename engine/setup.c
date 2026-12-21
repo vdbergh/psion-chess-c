@@ -46,14 +46,14 @@ static uint8_t count_material(struct psion_searcher *eng, uint16_t *kinds)
     uint8_t material = 0, balance = 0;
     uint16_t cx = 0;
     for (;;) {
-        uint8_t code = CELL(sq).piece;
+        uint8_t code = CELL(eng, sq).piece;
         sq += 2;
         if (code == 0)
             continue;
         if (psion_parity[code]) {
             /* 368D: the end of a rank (the bytes beside the board) */
             sq += 0x0E;
-            code = CELL(sq).piece;
+            code = CELL(eng, sq).piece;
             sq += 2;
             if (code == 0)
                 continue;
@@ -67,7 +67,7 @@ static uint8_t count_material(struct psion_searcher *eng, uint16_t *kinds)
         if (v & 0x80) {
             /* a minor piece: counted, its place kept (the board
              * address after it, as Lang's); 3 */
-            COUNTS->last_minor = (uint16_t)sq;
+            COUNTS(eng)->last_minor = (uint16_t)sq;
             if (code & 0x80)
                 minors = (uint16_t)(minors + 0x0100);
             else
@@ -84,12 +84,12 @@ static uint8_t count_material(struct psion_searcher *eng, uint16_t *kinds)
                 cx |= 0x8000;                           /* a queen */
         }
     }
-    COUNTS->balance = (uint8_t)(balance);
-    COUNTS->pawns = (uint8_t)cx;
-    COUNTS->kinds = (uint8_t)(cx >> 8);
-    COUNTS->minors = (uint16_t)(minors);
-    VARS->phase = 1;
-    COUNTS->style = (uint8_t)(balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
+    COUNTS(eng)->balance = (uint8_t)(balance);
+    COUNTS(eng)->pawns = (uint8_t)cx;
+    COUNTS(eng)->kinds = (uint8_t)(cx >> 8);
+    COUNTS(eng)->minors = (uint16_t)(minors);
+    VARS(eng)->phase = 1;
+    COUNTS(eng)->style = (uint8_t)(balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
     *kinds = cx;
     return material;
 }
@@ -112,20 +112,20 @@ static void open_files(struct psion_position *eng, uint8_t files, int black)
             int at = sq;
             int left = 2;
             for (;;) {
-                if ((CELL(at - 2).piece & 0xB8) == pawn && --left == 0)
+                if ((CELL(eng, at - 2).piece & 0xB8) == pawn && --left == 0)
                     break;
-                if ((CELL(at + 2).piece & 0xB8) == pawn && --left == 0)
+                if ((CELL(eng, at + 2).piece & 0xB8) == pawn && --left == 0)
                     break;
-                if ((CELL(at).piece & 0xB8) == pawn) {
+                if ((CELL(eng, at).piece & 0xB8) == pawn) {
                     if (black) {
-                        if (CELL(at - 0x3E).piece != 0xFF)
+                        if (CELL(eng, at - 0x3E).piece != 0xFF)
                             add8(eng, (uint16_t)(0x61E2 + at), (uint8_t)-2);
-                        if (CELL(at - 0x42).piece != 0xFF)
+                        if (CELL(eng, at - 0x42).piece != 0xFF)
                             add8(eng, (uint16_t)(0x61DE + at), (uint8_t)-2);
                     } else {
-                        if (CELL(at + 0x3E).piece != 0xFF)
+                        if (CELL(eng, at + 0x3E).piece != 0xFF)
                             add8(eng, (uint16_t)(0x622E + at), 2);
-                        if (CELL(at + 0x42).piece != 0xFF)
+                        if (CELL(eng, at + 0x42).piece != 0xFF)
                             add8(eng, (uint16_t)(0x6232 + at), 2);
                     }
                     if (--left == 0)
@@ -133,7 +133,7 @@ static void open_files(struct psion_position *eng, uint8_t files, int black)
                 }
                 add8(eng, (uint16_t)((black ? 0x6200 : 0x6210) + at), black ? (uint8_t)-2 : 2);
                 at += step;
-                if (CELL(at + 2 * step).piece == 0xFF)
+                if (CELL(eng, at + 2 * step).piece == 0xFF)
                     break;
             }
         }
@@ -157,12 +157,12 @@ static void each_pawn(struct psion_searcher *eng, int passed)
         /* 3FF9: the next occupied square (a byte of even parity, not 0,
          * ends a rank: then the next rank) */
         sq += 2;
-        code = (uint8_t)(code | CELL(sq).piece);
+        code = (uint8_t)(code | CELL(eng, sq).piece);
         if (code == 0)
             continue;
         if (psion_parity[code]) {
             sq += 0x10;
-            code = CELL(sq).piece;
+            code = CELL(eng, sq).piece;
             if (code == 0)
                 continue;
             if (psion_parity[code])
@@ -178,7 +178,7 @@ static void each_pawn(struct psion_searcher *eng, int passed)
     }
     uint16_t masks = 0;
     for (int k = 2; k < 0x0E; k += 2)
-        masks |= (uint16_t)(POSV->pawn_files[k] | POSV->pawn_files[k + 1] << 8);
+        masks |= (uint16_t)(POSV(eng)->pawn_files[k] | POSV(eng)->pawn_files[k + 1] << 8);
     open_files(PSION_POS(eng), (uint8_t)masks, 0);
     open_files(PSION_POS(eng), (uint8_t)(masks >> 8), 1);
 }
@@ -208,9 +208,9 @@ static void king_not_castled(struct psion_searcher *eng, int black)
         v = 0;
     uint16_t w = (uint16_t)(int16_t)(int8_t)(v + 4);
     if (black)
-        PSTATE->king_black = (uint16_t)((uint16_t)-w);
+        PSTATE(eng)->king_black = (uint16_t)((uint16_t)-w);
     else
-        PSTATE->king_white = (uint16_t)(w);
+        PSTATE(eng)->king_white = (uint16_t)(w);
 }
 
 /* 3A7B..3AC1: the corners: 2, 3 and 4 at 6270.. for a rook on its
@@ -224,7 +224,7 @@ static void corners(struct psion_position *eng)
         { 0xEE, 0x1E, -0x02, -0x22, 1 },
     };
     for (int i = 0; i < 4; i++) {
-        if (!(CELL(k[i].sq).piece & 0x02))
+        if (!(CELL(eng, k[i].sq).piece & 0x02))
             continue;
         int s = k[i].black ? -1 : 1;
         add8(PSION_POS(eng), (uint16_t)(0x6270 + k[i].a), (uint8_t)(s * 2));
@@ -237,15 +237,15 @@ static void corners(struct psion_position *eng)
  * game. */
 static void kings_and_pawns(struct psion_searcher *eng)
 {
-    PSTATE->king_white = 1;
-    PSTATE->king_black = 0xFFFF;
+    PSTATE(eng)->king_white = 1;
+    PSTATE(eng)->king_black = 0xFFFF;
     setup_piece_table(PSION_SEARCH(eng), 0x0901, 0x08F9, 0x6600, 0x64, 0);
-    int wk = SQUARE_OF(0, 15), bk = SQUARE_OF(1, 15);
-    if (CELL(wk).piece & 0x04)
+    int wk = SQUARE_OF(eng, 0, 15), bk = SQUARE_OF(eng, 1, 15);
+    if (CELL(eng, wk).piece & 0x04)
         setup_castled_white(PSION_POS(eng), wk);
     else
         king_not_castled(PSION_SEARCH(eng), 0);
-    if (CELL(bk).piece & 0x04)
+    if (CELL(eng, bk).piece & 0x04)
         setup_castled_black(PSION_POS(eng), bk, 0xE0);
     else
         king_not_castled(PSION_SEARCH(eng), 1);
@@ -254,9 +254,9 @@ static void kings_and_pawns(struct psion_searcher *eng)
      * lists at 0834 or 083D: pairs of squares, 2 or 3 (5A72 bit 6) less
      * at the first in 6200, more at the second + 10h); else the rooks
      * in their corners. */
-    if ((CELL(bk).piece & 0x04) && (CELL(wk).piece & 0x04) && ((wk ^ bk) & 0x08)) {
+    if ((CELL(eng, bk).piece & 0x04) && (CELL(eng, wk).piece & 0x04) && ((wk ^ bk) & 0x08)) {
         uint16_t list = (bk & 0x08) ? 0x083D : 0x0834;
-        uint8_t v = (PSTATE->side & 0x40) ? 3 : 2;
+        uint8_t v = (PSTATE(eng)->side & 0x40) ? 3 : 2;
         for (;;) {
             uint8_t sq = data8(list++);
             if (sq == 0)
@@ -278,9 +278,9 @@ static void kings_and_pawns(struct psion_searcher *eng)
  * against the bare king, the corner of the piece's colour. */
 static void ending(struct psion_searcher *eng, uint8_t material)
 {
-    uint8_t bal = (uint8_t)(COUNTS->balance + 0x80);
+    uint8_t bal = (uint8_t)(COUNTS(eng)->balance + 0x80);
     uint16_t table;
-    int king = SQUARE_OF(1, 15);
+    int king = SQUARE_OF(eng, 1, 15);
     if (bal > 0x83) {
         table = 0x6600;
     } else if (bal > 0x7C) {
@@ -288,7 +288,7 @@ static void ending(struct psion_searcher *eng, uint8_t material)
         return;
     } else {
         table = 0x6610;
-        king = SQUARE_OF(0, 15);
+        king = SQUARE_OF(eng, 0, 15);
     }
     for (int k = 0; k < 8; k++) {
         uint8_t rank = data8((uint16_t)(0x0911 + k));
@@ -316,16 +316,16 @@ static void ending(struct psion_searcher *eng, uint8_t material)
     /* 3CF6 */
     if (material != 6)
         return;
-    uint8_t balance = COUNTS->balance;
+    uint8_t balance = COUNTS(eng)->balance;
     if (balance != 6 && balance != 0xFA)
         return;
-    uint16_t minors = COUNTS->minors;
+    uint16_t minors = COUNTS(eng)->minors;
     if (((uint8_t)minors & (uint8_t)(minors >> 8)) != 0)
         return;
     add8(PSION_POS(eng), (uint16_t)((off ^ 0x22) + 0x6100), 2);
     add8(PSION_POS(eng), (uint16_t)((off ^ 0x22) + 0x6110), (uint8_t)-2);
     /* The colour of the minor piece's square (7056, after it). */
-    uint8_t s = (uint8_t)(COUNTS->last_minor - 1);
+    uint8_t s = (uint8_t)(COUNTS(eng)->last_minor - 1);
     uint8_t colour = (uint8_t)((s >> 4) ^ s) & 0x02;
     uint16_t corner = colour ? 0x00E0 : 0x0000;
     setup_pawn_pairs(PSION_POS(eng), colour ? 0x0862 : 0x0867, (uint8_t)king);
@@ -338,8 +338,8 @@ static void ending(struct psion_searcher *eng, uint8_t material)
  * pawn. */
 static void pawn_files(struct psion_searcher *eng)
 {
-    setup_pawn_file(PSION_POS(eng), SQUARE_OF(0, 15) - 0x20, 0x6200, 0x03);
-    setup_pawn_file(PSION_POS(eng), SQUARE_OF(1, 15) + 0x20, 0x6210, 0xFD);
+    setup_pawn_file(PSION_POS(eng), SQUARE_OF(eng, 0, 15) - 0x20, 0x6200, 0x03);
+    setup_pawn_file(PSION_POS(eng), SQUARE_OF(eng, 1, 15) + 0x20, 0x6210, 0xFD);
     each_pawn(PSION_SEARCH(eng), 0);
 }
 
@@ -349,7 +349,7 @@ void setup_evaluation(struct psion_searcher *eng)
 {
     uint16_t kinds;
     uint8_t material = count_material(PSION_SEARCH(eng), &kinds);
-    PSTATE->side = (uint8_t)(PSTATE->side & 0x80);
+    PSTATE(eng)->side = (uint8_t)(PSTATE(eng)->side & 0x80);
     if (material > 0x33) {
         /* the opening */
         setup_opening_tables(PSION_SEARCH(eng));
@@ -357,8 +357,8 @@ void setup_evaluation(struct psion_searcher *eng)
         kings_and_pawns(PSION_SEARCH(eng));
         return;
     }
-    VARS->phase++;
-    PSTATE->side = (uint8_t)(PSTATE->side | 0x40);
+    VARS(eng)->phase++;
+    PSTATE(eng)->side = (uint8_t)(PSTATE(eng)->side | 0x40);
     if (material > 0x27 && (material > 0x2C || (kinds & 0x8000))) {
         /* the middle game */
         setup_opening_tables(PSION_SEARCH(eng));
@@ -367,10 +367,10 @@ void setup_evaluation(struct psion_searcher *eng)
         return;
     }
     /* 372D */
-    VARS->phase++;
-    PSTATE->side = (uint8_t)(PSTATE->side | 0x20);
-    PSTATE->king_white = 0;
-    PSTATE->king_black = 0;
+    VARS(eng)->phase++;
+    PSTATE(eng)->side = (uint8_t)(PSTATE(eng)->side | 0x20);
+    PSTATE(eng)->king_white = 0;
+    PSTATE(eng)->king_black = 0;
     if (material > 0x23) {
         setup_piece_tables(PSION_SEARCH(eng), 0x08A1, 0x0899);
         setup_king_table_b(PSION_SEARCH(eng));
@@ -380,9 +380,9 @@ void setup_evaluation(struct psion_searcher *eng)
         return;
     }
     /* 3750 */
-    VARS->phase++;
+    VARS(eng)->phase++;
     if (material <= 0x19)
-        PSTATE->side = (uint8_t)((uint8_t)(PSTATE->side + 1));
+        PSTATE(eng)->side = (uint8_t)((uint8_t)(PSTATE(eng)->side + 1));
     if (kinds & 0x2000) {
         /* with pawns */
         setup_piece_tables(PSION_SEARCH(eng), 0x08D1, 0x08D1);
@@ -393,8 +393,8 @@ void setup_evaluation(struct psion_searcher *eng)
         return;
     }
     /* without pawns */
-    VARS->phase = 0;
-    PSTATE->side = (uint8_t)((uint8_t)(PSTATE->side + 1));
+    VARS(eng)->phase = 0;
+    PSTATE(eng)->side = (uint8_t)((uint8_t)(PSTATE(eng)->side + 1));
     setup_piece_values(PSION_SEARCH(eng));
     ending(PSION_SEARCH(eng), material);
 }

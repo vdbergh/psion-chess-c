@@ -897,6 +897,16 @@ check, and are not in the source.
        of its own. The image's two sources stay as they are (Lang's
        engine data and Psion's interface data are under different
        terms). Same makes; `make validate` passes.
+
+       Last, the macros of step 2 (2026-12-21): the 82 that read `eng`
+       without naming it (`STATE`, `CELL(sq)`, `POSV`, the files' own
+       for the undo stack, the frames, the game loop's variables) take
+       it as their first argument (`STATE(eng)`, `CELL(eng, sq)`), so
+       that what a function uses is in its text; the files' aliases of
+       single members are member accesses now (`eng->nundo`). The
+       rewrite left the preprocessed source of every file the same
+       (before the aliases went); the makes and the speed are the same,
+       `make validate` passes.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

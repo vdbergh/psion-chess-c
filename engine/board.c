@@ -35,7 +35,7 @@ struct lists {
 static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
 {
     for (int i = 0; ; i++) {
-        uint8_t piece = GAME_BOARD(i);
+        uint8_t piece = GAME_BOARD(eng, i);
         if (!piece)
             continue;
         if ((piece & 0x38) != kind) {
@@ -49,13 +49,13 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         set_piece(PSION_POS(eng), square, code);
         /* Its slot in the list of its colour: one lower each. */
         int black = (code & 0x80) != 0;
-        int n = --POSV->first[black];
+        int n = --POSV(eng)->first[black];
         if (n < 0)
             return 0;                   /* more than 16 */
         set_slot(PSION_POS(eng), square, SLOT_BYTE(black, n));
         /* The slot's four words: the square, and from the kind's entry
          * in the table at 073E (8 bytes each), three words. */
-        struct pieces *list = PIECES(black);
+        struct pieces *list = PIECES(eng, black);
         uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
         list->at[n] = (uint16_t)square;
         list->eval[n] = data16(entry);
@@ -83,45 +83,45 @@ int setup_board(struct psion_engine *eng)
             set_cell(PSION_POS(eng), row * 0x20 + file * 2, 0);
     clear_attack_tables(PSION_POS(eng));
     for (int k = 2; k < 0x10; k++)
-        POSV->pawn_files[k] = 0;
-    POSV->pawn_score = POSV->last_file = 0;     /* 5A60, 5A61 with them */
+        POSV(eng)->pawn_files[k] = 0;
+    POSV(eng)->pawn_score = POSV(eng)->last_file = 0;     /* 5A60, 5A61 with them */
     struct lists l = { 0x8000 };
-    POSV->first[0] = POSV->first[1] = 16;
+    POSV(eng)->first[0] = POSV(eng)->first[1] = 16;
     /* The kings first: one each. */
     if (!put_pieces(eng, 0x00, &l))
         return 0;
-    if (POSV->first[0] != 15 || POSV->first[1] != 15)
+    if (POSV(eng)->first[0] != 15 || POSV(eng)->first[1] != 15)
         return 0;
     if (!put_pieces(eng, 0x10, &l) || !put_pieces(eng, 0x08, &l) ||
         !put_pieces(eng, 0x18, &l))
         return 0;
     /* The ends of the lists without the pawns. */
-    POSV->head[0] = POSV->first[0];
-    POSV->head[1] = POSV->first[1];
+    POSV(eng)->head[0] = POSV(eng)->first[0];
+    POSV(eng)->head[1] = POSV(eng)->first[1];
     if (!put_pieces(eng, 0x20, &l) || !put_pieces(eng, 0x28, &l))
         return 0;
-    POSV->balance = l.material;
+    POSV(eng)->balance = l.material;
     return 1;
 }
 
 int new_board(struct psion_engine *eng)
 {
-    GAME->ply = 0;
+    GAME(eng)->ply = 0;
     /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
-    LOOPV->mode = STATE->own_search = STATE->step_go_on = STATE->time_up = 0;
-    set_emove(&STATE->last, 0);
-    STATE->last.target = STATE->last.flags = 0;
-    PSTATE->side = PSTATE->reversible = 0;
+    LOOPV(eng)->mode = STATE(eng)->own_search = STATE(eng)->step_go_on = STATE(eng)->time_up = 0;
+    set_emove(&STATE(eng)->last, 0);
+    STATE(eng)->last.target = STATE(eng)->last.flags = 0;
+    PSTATE(eng)->side = PSTATE(eng)->reversible = 0;
     /* The back ranks from the table at 072E, the pawns between. */
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(k) = data8((uint16_t)(0x072E + k));
+        GAME_BOARD(eng, k) = data8((uint16_t)(0x072E + k));
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(0x08 + k) = 0xAC;
+        GAME_BOARD(eng, 0x08 + k) = 0xAC;
     for (int k = 0; k < 0x20; k++)
-        GAME_BOARD(0x10 + k) = 0;
+        GAME_BOARD(eng, 0x10 + k) = 0;
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(0x30 + k) = 0x2C;
+        GAME_BOARD(eng, 0x30 + k) = 0x2C;
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(0x38 + k) = data8((uint16_t)(0x0736 + k));
+        GAME_BOARD(eng, 0x38 + k) = data8((uint16_t)(0x0736 + k));
     return setup_board(eng);
 }

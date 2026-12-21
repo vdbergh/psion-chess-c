@@ -28,8 +28,8 @@
 /* The killer, for a quiet move. */
 static void killer(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
 {
-    if ((ENTRY(entry)->flags & 0x03) == 0)
-        KILLER(ply) = entry_move(entry);
+    if ((ENTRY(eng, entry)->flags & 0x03) == 0)
+        KILLER(eng, ply) = entry_move(eng, entry);
 }
 
 /* From the ply 11h on (the sign of ply - 11h, a byte): the killer
@@ -43,8 +43,8 @@ void store_line(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
     if (deep(ply))
         return;
     /* The move, then the next ply's line (9 words on). */
-    uint16_t *at = LINE(ply);
-    *at++ = entry_move(entry);
+    uint16_t *at = LINE(eng, ply);
+    *at++ = entry_move(eng, entry);
     if ((uint8_t)ply == 0x10)
         return;
     uint16_t w;
@@ -60,6 +60,6 @@ void store_move(struct psion_searcher *eng, uint16_t ply, uint16_t entry)
     killer(PSION_SEARCH(eng), ply, entry);
     if (deep(ply))
         return;
-    LINE(ply)[0] = entry_move(entry);
+    LINE(eng, ply)[0] = entry_move(eng, entry);
 }
 

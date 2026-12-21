@@ -61,7 +61,7 @@ static void add(struct psion_searcher *eng, struct gen *g, uint16_t info, uint16
  * quiet move is checked only against the first (as in Lang's code). */
 static int wanted(struct psion_position *eng, struct gen *g, uint16_t move)
 {
-    return move != g->skip1 && move != SCRATCH->skip;
+    return move != g->skip1 && move != SCRATCH(eng)->skip;
 }
 
 /* A call from code that runs on the move list's stack: the return
@@ -76,7 +76,7 @@ static void call_on_list(struct psion_searcher *eng, struct gen *g, uint16_t ret
 /* 312D: an en-passant capture by the pawn at bx. */
 static void en_passant(struct psion_searcher *eng, struct gen *g, int s)
 {
-    uint16_t to = (uint8_t)(ENTRY(V_LAST_MOVE)->to + g->side);
+    uint16_t to = (uint8_t)(ENTRY(eng, V_LAST_MOVE)->to + g->side);
     uint16_t move = (uint16_t)((((uint8_t)s) << 8 | to) + 1);
     if (wanted(PSION_POS(eng), g, move))
         add(PSION_SEARCH(eng), g, 0, move);
@@ -101,7 +101,7 @@ static void promotions(struct psion_searcher *eng, struct gen *g, uint16_t move,
  * one, ending in 0. Each step is used in both directions. */
 static void slider(struct psion_searcher *eng, struct gen *g, int black, int n, uint16_t dirs, uint8_t step)
 {
-    int s = SQUARE_OF(black, n);
+    int s = SQUARE_OF(eng, black, n);
     uint8_t fsq = (uint8_t)s;
     uint8_t dh = 0;
     for (;;) {
@@ -110,7 +110,7 @@ static void slider(struct psion_searcher *eng, struct gen *g, int black, int n, 
             dh = 0;
             for (;;) {
                 s += d;
-                dh = CELL(s).piece;
+                dh = CELL(eng, s).piece;
                 if (dh != 0)
                     break;
                 uint16_t move = (uint16_t)(fsq << 8 | (uint8_t)s);
@@ -141,11 +141,11 @@ static void slider(struct psion_searcher *eng, struct gen *g, int black, int n, 
  * (ending in 0) lead to its targets in turn. */
 static void leaper(struct psion_searcher *eng, struct gen *g, int black, int n)
 {
-    int s = SQUARE_OF(black, n);
+    int s = SQUARE_OF(eng, black, n);
     uint8_t fsq = (uint8_t)s;
     uint16_t dirs = 0x071D;
     s -= 0x42;
-    uint8_t dh = CELL(s).piece;
+    uint8_t dh = CELL(eng, s).piece;
     for (;;) {
         if (dh == 0) {
             uint16_t move = (uint16_t)(fsq << 8 | (uint8_t)s);
@@ -163,7 +163,7 @@ static void leaper(struct psion_searcher *eng, struct gen *g, int black, int n)
         if (d == 0)
             break;
         s += d;
-        dh = CELL(s).piece;
+        dh = CELL(eng, s).piece;
     }
     g->dh = 0;
 }
@@ -176,7 +176,7 @@ static void pawn_captures(struct psion_searcher *eng, struct gen *g, uint8_t fsq
     for (int i = 0; i < 2; i++) {
         if (i == 1)
             s = (uint8_t)(s - 4);   /* within the board's page, as Lang's bl */
-        uint8_t cl = CELL(s).piece;
+        uint8_t cl = CELL(eng, s).piece;
         if (cl == 0 || BORDER(cl))
             continue;
         cl ^= g->side;
@@ -197,7 +197,7 @@ static void pawn_capture_promotions(struct psion_searcher *eng, struct gen *g, u
     for (int i = 0; i < 2; i++) {
         if (i == 1)
             s = (uint8_t)(s - 4);   /* within the board's page, as Lang's bl */
-        uint8_t cl = CELL(s).piece;
+        uint8_t cl = CELL(eng, s).piece;
         if (cl == 0 || BORDER(cl))
             continue;
         cl ^= g->side;
@@ -213,12 +213,12 @@ static void pawn_capture_promotions(struct psion_searcher *eng, struct gen *g, u
  * seventh, a pawn can make a double step or a promotion. */
 static void pawn(struct psion_searcher *eng, struct gen *g, int black, int n)
 {
-    int s = SQUARE_OF(black, n);
+    int s = SQUARE_OF(eng, black, n);
     uint8_t fsq = (uint8_t)s;
     int dx = (int8_t)g->side;
     g->dh = (uint8_t)((uint16_t)dx >> 8);
     s += dx;
-    uint8_t cl = CELL(s).piece;
+    uint8_t cl = CELL(eng, s).piece;
     uint16_t move = (uint16_t)(fsq << 8 | (uint8_t)s);
 
     if (!EVEN(fsq & 0xC0)) {
@@ -231,7 +231,7 @@ static void pawn(struct psion_searcher *eng, struct gen *g, int black, int n)
     }
     if (cl == 0) {
         int s2 = s + dx;
-        uint8_t cl2 = CELL(s2).piece;
+        uint8_t cl2 = CELL(eng, s2).piece;
         if (cl2 == 0) {
             /* The step, and the double step (from-square + 1). */
             if (move != g->skip1)
@@ -254,7 +254,7 @@ static void pawn(struct psion_searcher *eng, struct gen *g, int black, int n)
         return;
     }
     /* The square ahead is taken. */
-    uint8_t beyond = CELL(s + dx).piece;
+    uint8_t beyond = CELL(eng, s + dx).piece;
     if (beyond == 0 || !BORDER(beyond))
         pawn_captures(PSION_SEARCH(eng), g, fsq, s);
     else
@@ -266,23 +266,23 @@ static void pawn(struct psion_searcher *eng, struct gen *g, int black, int n)
  * Lang's code leaves it. */
 static uint16_t king(struct psion_searcher *eng, struct gen *g, int black, int n)
 {
-    int s = SQUARE_OF(black, n);
+    int s = SQUARE_OF(eng, black, n);
     int opp = !black;                   /* the opponent's attack table */
     uint16_t ax = (uint16_t)(((uint8_t)s) << 8);
     uint16_t cx = 0;
 
     /* Castling: the king has not moved (bit 2) and is not in check. */
-    if (!(CELL(s).piece & 0x04) && !(STATE->last.flags & 0x80)) {
-        uint8_t al = CELL(s + 2).piece | CELL(s + 4).piece;
-        if (al == 0 && (al = CELL(s + 6).piece) != 0 && !(al & 0x04)
+    if (!(CELL(eng, s).piece & 0x04) && !(STATE(eng)->last.flags & 0x80)) {
+        uint8_t al = CELL(eng, s + 2).piece | CELL(eng, s + 4).piece;
+        if (al == 0 && (al = CELL(eng, s + 6).piece) != 0 && !(al & 0x04)
                 && (cx = att_word(PSION_POS(eng), opp, s + 2) | att_word(PSION_POS(eng), opp, s + 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0x104);
             if (ax != g->skip1)
                 add(PSION_SEARCH(eng), g, cx, ax);
             ax = (uint16_t)(ax - 0x100);
         }
-        al = CELL(s - 2).piece | CELL(s - 4).piece | CELL(s - 6).piece;
-        if (al == 0 && (al = CELL(s - 8).piece) != 0 && !(al & 0x04)
+        al = CELL(eng, s - 2).piece | CELL(eng, s - 4).piece | CELL(eng, s - 6).piece;
+        if (al == 0 && (al = CELL(eng, s - 8).piece) != 0 && !(al & 0x04)
                 && (cx = att_word(PSION_POS(eng), opp, s - 2) | att_word(PSION_POS(eng), opp, s - 4)) == 0) {
             ax = (uint16_t)(((ax & 0xFF00) | (uint8_t)s) + 0xFC);
             if (ax != g->skip1)
@@ -298,7 +298,7 @@ static uint16_t king(struct psion_searcher *eng, struct gen *g, int black, int n
     cx = 0;
     for (;;) {
         s += cx;
-        cx = CELL(s).piece;
+        cx = CELL(eng, s).piece;
         if (cx == 0) {
             cx = att_word(PSION_POS(eng), opp, s);
             if (cx == 0) {
@@ -335,32 +335,32 @@ static uint16_t generate(struct psion_searcher *eng, uint16_t skip1, uint16_t sk
 {
     struct gen g;
     g.skip1 = skip1;
-    SCRATCH->skip = skip2;
+    SCRATCH(eng)->skip = skip2;
 
     /* The ply's base. */
-    uint16_t base = LIST_BASE(PLY2);
+    uint16_t base = LIST_BASE(eng, PLY2(eng));
     g.list = base;
 
     /* The side to move (bit 7 of 5A72: black), and its piece list. */
-    int black = (PSTATE->side & 0x80) != 0;
+    int black = (PSTATE(eng)->side & 0x80) != 0;
     uint16_t dx = black ? 0x0020 : 0xFFE0;
     /* The first slot in use (5A44, 5A46). */
-    int n = POSV->first[black];
+    int n = POSV(eng)->first[black];
     g.side = (uint8_t)dx;
     g.dh = (uint8_t)(dx >> 8);
 
     /* En passant, if the last move was a double step (bit 0 of 5A6F)
      * and exactly one of bits 6 and 7 of its target is set: the pawns to
      * each side of its target. */
-    if (ENTRY(V_LAST_MOVE)->from & 1) {
-        uint8_t last = ENTRY(V_LAST_MOVE)->to;
+    if (ENTRY(eng, V_LAST_MOVE)->from & 1) {
+        uint8_t last = ENTRY(eng, V_LAST_MOVE)->to;
         if (!EVEN(last & 0xC0)) {
             int s = (uint8_t)(0x02 + last);
             static const uint16_t ret[2] = { 0x3110, 0x312A };
             for (int i = 0; i < 2; i++) {
                 if (i == 1)
                     s = (uint8_t)(s - 4);   /* within the board's page */
-                uint8_t p = CELL(s).piece;
+                uint8_t p = CELL(eng, s).piece;
                 if (p == 0 || BORDER(p) || !((p ^ g.side) & 0x80)
                         || (p & 0x28) != 0x28)
                     continue;
@@ -383,7 +383,7 @@ static uint16_t generate(struct psion_searcher *eng, uint16_t skip1, uint16_t sk
             cx = 0;
             break;
         }
-        uint16_t handler = PIECES(black)->gen[n];
+        uint16_t handler = PIECES(eng, black)->gen[n];
         switch (handler) {
         case 0x30DA:            /* an empty slot (a captured piece) */
             continue;
@@ -419,9 +419,9 @@ static uint16_t generate(struct psion_searcher *eng, uint16_t skip1, uint16_t sk
     push(PSION_SEARCH(eng), &g, cx);
     push(PSION_SEARCH(eng), &g, cx);
     uint16_t end = g.list;
-    int next = PLY2 + 2;                /* the next ply's base */
-    LIST_BASE(next) = end;
-    uint16_t si = LIST_BASE(next - 2);
+    int next = PLY2(eng) + 2;                /* the next ply's base */
+    LIST_BASE(eng, next) = end;
+    uint16_t si = LIST_BASE(eng, next - 2);
     set_ml16(PSION_SEARCH(eng), si + 2, cx);
     return si;
 }

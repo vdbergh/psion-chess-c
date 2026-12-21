@@ -45,7 +45,7 @@
 static void add8(struct psion_position *eng, uint16_t a, uint8_t v) { set_eval8(eng, a, (uint8_t)(eval8(eng, a) + v)); }
 
 /* A pawn (bits 28h) on the square. */
-static int pawn_at(struct psion_position *eng, int s) { return (CELL(s).piece & 0x28) == 0x28; }
+static int pawn_at(struct psion_position *eng, int s) { return (CELL(eng, s).piece & 0x28) == 0x28; }
 
 /* 3B2A: the list into the table at 6200. */
 static void list_into_table(struct psion_position *eng, uint16_t list, uint8_t side)
@@ -97,7 +97,7 @@ static void file_ahead(struct psion_position *eng, int s, int step, uint16_t t1,
     uint8_t v = 2;
     for (;;) {
         s += step;
-        uint8_t code = CELL(s).piece;
+        uint8_t code = CELL(eng, s).piece;
         if (code != 0 && psion_parity[code])
             return;
         add8(PSION_POS(eng), (uint16_t)(t1 + s), black ? v : (uint8_t)-v);

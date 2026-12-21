@@ -81,7 +81,7 @@ image at the start.
 
 ### The position
 
-- **The board** (`CELL(sq)`): Lang's 0x88-like board of words, a square
+- **The board** (`CELL(eng, sq)`): Lang's 0x88-like board of words, a square
   being his byte: the row × 20h + the file × 2 (a8 = `00`, h1 = `EE`),
   as an int offset. A cell holds the piece's code and its slot's byte;
   guard rows (`FFFF`) surround the board, from -46h to 145h. All writes
@@ -93,16 +93,16 @@ image at the start.
   its square (`SQUARE_OF()`: Lang's board address less `5B00`, so that
   the low byte and the differences are his; `CAPTURED` for a captured
   piece) and its flags (the high byte the kind of attack, the low byte
-  the value). `POSV->first` and `POSV->head` are each side's first slot
+  the value). `POSV(eng)->first` and `POSV(eng)->head` are each side's first slot
   in use and first slot after the pawns, by number.
 - **The attack counts** (`ATTACKS(side, sq)`): per side and square, two
   bytes: pawns (40h each) and knights (1 each) in `near`, the king's and
   the other steps in `steps`. Make and unmake keep them up to date
   (`attacks.c`). **The sliders' attacks** (`RAYS(side, sq)`), written by
   the evaluation: the first piece a slider meets, and those behind it.
-- **The balance** (`POSV->balance`, 8000h biased: material and
+- **The balance** (`POSV(eng)->balance`, 8000h biased: material and
   position, kept by make), the pawns' masks by rank and file
-  (`POSV->pawn_files`), the pawn structure's score kept between
+  (`POSV(eng)->pawn_files`), the pawn structure's score kept between
   evaluations.
 
 ### Moves
@@ -120,7 +120,7 @@ image at the start.
   capacity (bug 3 in [bugs.md](bugs.md)). The user's list (with the
   hint) and the list kept between searches have buffers of their own.
 - **The history** (`HIST(i)`): a word a ply, the game's moves and then
-  the search's (`GAME->history_end` the next ply's index). The
+  the search's (`GAME(eng)->history_end` the next ply's index). The
   repetition test walks it back; the book compares it with its path.
 
 ### The search's variables
@@ -159,10 +159,9 @@ All of the engine's data is in one structure, `struct psion_engine`
 (end of `psion_vars.h`, 26.6 KB), made by `psion_engine_new()` and
 passed to every function that uses it, directly or through a callee,
 as its first argument `eng` (phase 11 of the
-[plan](porting/plan.md)). The old names below are macros over that
-argument, through accessors; the rest of phase 11 gives each function
-only the parts it uses, and an entry goes from this list when it is
-gone. Sizes in bytes, as built (v4.3, 64-bit
+[plan](porting/plan.md)). The old names below are accessors that take
+that argument (`STATE(eng)`, `CELL(eng, sq)`); each function is given
+only the part of the engine it uses (below). Sizes in bytes, as built (v4.3, 64-bit
 Linux).
 
 The engine holds the search (`struct psion_searcher`), which holds the
@@ -190,8 +189,9 @@ of the three that has what it uses:
   display, the book, set-up, the search's driver and the public calls
   (`psion_game_*`) take it.
 
-The member macros (`POSV`, `STATE`, `psion_o_lists` and the others)
-take any of the three that holds the member (`PSION_POS()`,
+The accessors (`POSV(eng)`, `STATE(eng)`, `CELL(eng, sq)`,
+`psion_o_lists(eng)` and the others) take the part as their first
+argument, any of the three that holds the member (`PSION_POS()`,
 `PSION_SEARCH()`, by `_Generic`), and so does `psion_place()`, which
 reaches only the regions of the part it is given: a constant address
 beyond them does not compile. The engine is built with
@@ -300,7 +300,7 @@ depth-first search with Lang's frames in a C array. At each ply the
 moves are tried in his order: the recapture of the piece the last move
 moved (`136C`), the ply's killer (`13AC`, if it can be played:
 `move_possible()`), then the generated moves. At the plies of the step
-(`STATE->sorted_plies`) the **sub-search** (`0D92`) makes each move and
+(`STATE(eng)->sorted_plies`) the **sub-search** (`0D92`) makes each move and
 asks the ply's routine about it, puts the ten best of those sent deeper
 first in the list (sorted by their score) and marks the others done.
 After each move made, **the ply's routine** (`plies.c`) evaluates the
@@ -332,12 +332,12 @@ same process, through new games too.
   ([harness.md](porting/harness.md)), why `make validate` compares whole
   sessions ([uci.md](uci.md)), and why bug 1's crash could not be
   replayed ([bugs.md](bugs.md)).
-- **The random number** (`VARS->random`): counted up while the game
+- **The random number** (`VARS(eng)->random`): counted up while the game
   loop waits for input, by the book (`psion_random_next()`) and by the
   time waited that the adapter adds (`psion_game_add_random()`; not
   under `$PSION_DETERMINISTIC`). It chooses among the book's moves and,
   at level 0, among the best moves.
-- **The time used** (`GAME->time_used`): the level's schedule counts
+- **The time used** (`GAME(eng)->time_used`): the level's schedule counts
   it from move to move. This one is the game's by design.
 - **The move lists' contents** (`psion_o_lists`): as the last search
   left them. Each ply's list is generated again before it is used, and

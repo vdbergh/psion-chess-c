@@ -64,20 +64,20 @@ static uint8_t origin(uint8_t square, const uint16_t *line, int at)
  * else 0. */
 static int same_path(struct psion_engine *eng)
 {
-    int at = GAME->history_end;
+    int at = GAME(eng)->history_end;
     for (;;) {
-        uint16_t m = HIST(--at);
+        uint16_t m = HIST(eng, --at);
         if (m == 0xFFFF)
             return 1;
-        if ((m & 0xEEEE) != BOOK_PATH(at - 1))
+        if ((m & 0xEEEE) != BOOK_PATH(eng, at - 1))
             break;
     }
-    at = GAME->history_end;
+    at = GAME(eng)->history_end;
     for (;;) {
-        uint8_t to = (uint8_t)HIST(--at);
+        uint8_t to = (uint8_t)HIST(eng, --at);
         if (to == 0xFF)
             return 2;
-        if (origin(to, psion_history, at) != origin(to, psion_book_path, at - 1))
+        if (origin(to, psion_history(eng), at) != origin(to, psion_book_path(eng), at - 1))
             return 0;
     }
 }
@@ -92,10 +92,10 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
     if (book & 0x10)
         flags = (uint8_t)(flags + 2);
     uint16_t move = book & 0xEEEE;
-    uint16_t list = BOOK_VARS->list_end;
+    uint16_t list = BOOK_VARS(eng)->list_end;
     for (;;) {
         list = (uint16_t)(list - 4);
-        uint16_t m = entry_move(list) & 0xEEEE;
+        uint16_t m = entry_move(eng, list) & 0xEEEE;
         if (!m) {
             psion_random_next(eng);
             return;
@@ -105,7 +105,7 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
     }
     /* The move's entry (4 bytes) to the end of the list, the others
      * moved down. */
-    uint16_t w0 = entry_move(list), w1 = entry_info(list);
+    uint16_t w0 = entry_move(eng, list), w1 = entry_info(eng, list);
     uint16_t to = list, from = (uint16_t)(list + 4);
     for (;;) {
         uint16_t w = ml16(PSION_SEARCH(eng), from);
@@ -119,36 +119,36 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
     }
     set_ml16(PSION_SEARCH(eng), to, w0);
     set_ml16(PSION_SEARCH(eng), (uint16_t)(to + 2), w1);
-    BOOK_VARS->choice = 4;
+    BOOK_VARS(eng)->choice = 4;
     /* At random (714E), by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);
     if (d == 0 || d == 2)
         d = 5;
-    d &= (uint8_t)VARS->random;
+    d &= (uint8_t)VARS(eng)->random;
     if (d && !(d & 4) && (d & 3))
-        BOOK_VARS->choice = 0xFF;
+        BOOK_VARS(eng)->choice = 0xFF;
     psion_random_next(eng);
 }
 
 int book_move(struct psion_engine *eng, uint16_t list_end)
 {
-    BOOK_VARS->choice = 0;
-    if (GAME->ply > 0x18 || GAME->start_ply != 0)
-        return BOOK_VARS->choice != 0;
-    BOOK_VARS->list_end = list_end;
-    BOOK_PATH(0) = 0xFFFF;
+    BOOK_VARS(eng)->choice = 0;
+    if (GAME(eng)->ply > 0x18 || GAME(eng)->start_ply != 0)
+        return BOOK_VARS(eng)->choice != 0;
+    BOOK_VARS(eng)->list_end = list_end;
+    BOOK_PATH(eng, 0) = 0xFFFF;
     uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
     int depth = 0;          /* BX */
     uint16_t at = BOOK;     /* DI */
-    uint16_t ply = GAME->ply;
+    uint16_t ply = GAME(eng)->ply;
     goto entry;
 next:
     /* 4272: the end of a list: back up. */
     for (;;) {
         uint16_t w = data16(at);
-        if (!(w & 0x1000) || (BOOK_VARS->choice & 0x80)) {
+        if (!(w & 0x1000) || (BOOK_VARS(eng)->choice & 0x80)) {
             if (--depth < 0) {
-                return BOOK_VARS->choice != 0;
+                return BOOK_VARS(eng)->choice != 0;
             }
             at = up[depth];
             continue;
@@ -190,10 +190,10 @@ entry:
         if (m & 0x0100)
             goto next;
         m &= 0xEEEE;
-        BOOK_PATH(1 + depth) = m;
+        BOOK_PATH(eng, 1 + depth) = m;
         int found = 0;
         for (uint16_t k = 0; k < ply; k++)
-            if ((HIST(HISTORY_FIRST + k) & 0xEEEE) == m) {
+            if ((HIST(eng, HISTORY_FIRST + k) & 0xEEEE) == m) {
                 found = 1;
                 break;
             }

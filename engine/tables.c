@@ -52,7 +52,7 @@ static uint16_t value_rows(struct psion_searcher *eng, uint16_t *at, uint16_t v,
     uint16_t step = (uint16_t)(v >> 4);
     if ((uint8_t)step > 0x0A)
         step = (uint16_t)((step & 0xFF00) | 0x0A);
-    uint8_t style = COUNTS->style;
+    uint8_t style = COUNTS(eng)->style;
     if (style) {
         if (style & 0x80)
             step = (uint16_t)-step;
@@ -78,8 +78,8 @@ static uint16_t piece_values(struct psion_searcher *eng, uint16_t *dx)
         v = value_rows(PSION_SEARCH(eng), &at, v, dx);
         v = (uint16_t)((v & 0xFF00) | data8(si++));
     } while (v != 0);
-    PSTATE->king_white = 0;
-    PSTATE->king_black = 0;
+    PSTATE(eng)->king_white = 0;
+    PSTATE(eng)->king_black = 0;
     for (int k = 0; k < 16; k++) {
         set_eval16(eng, (uint16_t)(0x6200 + 2 * k), 0);
         set_eval16(eng, (uint16_t)(0x62E0 + 2 * k), 0);
@@ -96,7 +96,7 @@ void setup_piece_values(struct psion_searcher *eng)
 /* 361C for the game loop: the pieces' values, with the style 0. */
 void piece_values_plain(struct psion_searcher *eng)
 {
-    COUNTS->style = 0;
+    COUNTS(eng)->style = 0;
     setup_piece_values(PSION_SEARCH(eng));
 }
 
@@ -108,7 +108,7 @@ void setup_piece_table(struct psion_searcher *eng, uint16_t rows, uint16_t ranks
 {
     if ((uint8_t)table != 0)
         psion_fault(0x3958, "set-up: a table not at a page");
-    uint8_t style = COUNTS->style;
+    uint8_t style = COUNTS(eng)->style;
     uint8_t dl = (uint8_t)(base + style);
     dh = (uint8_t)(dh - 2 * style);
     for (int k = 0; k < 8; k++) {
@@ -126,7 +126,7 @@ void setup_piece_table(struct psion_searcher *eng, uint16_t rows, uint16_t ranks
 static void piece_table_castling(struct psion_searcher *eng, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base)
 {
     uint16_t dx = base;
-    uint16_t rights = COUNTS->minors;
+    uint16_t rights = COUNTS(eng)->minors;
     if ((uint8_t)rights)
         dx = (uint16_t)(dx + 0xFE02);
     if (rights >> 8)
@@ -147,27 +147,27 @@ void setup_piece_tables(struct psion_searcher *eng, uint16_t rows, uint16_t rank
  * or less at 62E0h + s (the table at 6300, by square). */
 static void pawn_bonus(struct psion_position *eng, int s, uint8_t v)
 {
-    if ((CELL(s).piece & 0x28) == 0x28)
+    if ((CELL(eng, s).piece & 0x28) == 0x28)
         add8(PSION_POS(eng), (uint16_t)(0x6330 + s), v);
 }
 
 static void pawn_malus(struct psion_position *eng, int s, uint8_t v)
 {
-    if ((CELL(s).piece & 0x28) == 0x28)
+    if ((CELL(eng, s).piece & 0x28) == 0x28)
         add8(PSION_POS(eng), (uint16_t)(0x62E0 + s), (uint8_t)-v);
 }
 
 /* The bits all set in the piece on the square s. */
-static int has(struct psion_position *eng, int s, uint8_t bits) { return (CELL(s).piece & bits) == bits; }
+static int has(struct psion_position *eng, int s, uint8_t bits) { return (CELL(eng, s).piece & bits) == bits; }
 
 /* 377D */
 void setup_opening_tables(struct psion_searcher *eng)
 {
     setup_piece_tables(PSION_SEARCH(eng), 0x08A1, 0x0899);
-    uint16_t early = (uint16_t)(0x15 - GAME->ply);
+    uint16_t early = (uint16_t)(0x15 - GAME(eng)->ply);
     if (!(early & 0x8000)) {
         /* The opening: the knights and bishops out, the centre pawns. */
-        VARS->phase = 0;
+        VARS(eng)->phase = 0;
         add8(PSION_POS(eng), 0x616C, (uint8_t)-2);
         add8(PSION_POS(eng), 0x6162, (uint8_t)-2);
         add8(PSION_POS(eng), 0x619C, 2);
@@ -274,7 +274,7 @@ static void rows_by_bits(struct psion_position *eng, uint16_t row, uint8_t bits,
 void setup_square_tables_bits(struct psion_position *eng, uint16_t rows, uint8_t dl, uint8_t dh)
 {
     square_table(eng, rows);
-    const uint8_t *files = POSV->pawn_files;        /* 5A50.. */
+    const uint8_t *files = POSV(eng)->pawn_files;        /* 5A50.. */
     uint8_t bits = files[3];
     rows_by_bits(PSION_POS(eng), 0x6240, bits, dl);
     bits |= files[5];

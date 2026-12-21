@@ -44,35 +44,35 @@ static void message(uint8_t m)
 
 void show_board(struct psion_engine *eng)
 {
-    if (VARS->clock_on) {
-        VARS->clock_on = 0;
-        VARS->clock_on = 0xFF;
+    if (VARS(eng)->clock_on) {
+        VARS(eng)->clock_on = 0;
+        VARS(eng)->clock_on = 0xFF;
     }
-    DISPLAY->redraw = 0;
+    DISPLAY(eng)->redraw = 0;
 }
 
 void show_line(struct psion_engine *eng, uint16_t score)
 {
-    if (!GAME->level)
+    if (!GAME(eng)->level)
         return;
-    VARS->shown_score = (uint16_t)(score);
+    VARS(eng)->shown_score = (uint16_t)(score);
     for (unsigned k = 0; k < 8; k++)
-        VARS->shown_line[k] = LINE(2)[k];  /* the root's line (70A2) */
+        VARS(eng)->shown_line[k] = LINE(eng, 2)[k];  /* the root's line (70A2) */
     line_shown(PSION_SEARCH(eng));
-    if (LOOPV->analysis && VARS->shown_score && VARS->shown_line[0])
+    if (LOOPV(eng)->analysis && VARS(eng)->shown_score && VARS(eng)->shown_line[0])
         psion_fault(0x046C, "the analysis display is not supported");
 }
 
 void show_search_line(struct psion_engine *eng)
 {
-    if (STATE->own_search & 0x80)
-        show_line(eng, SCORE);
+    if (STATE(eng)->own_search & 0x80)
+        show_line(eng, SCORE(eng));
 }
 
 static void clear_text_line(struct psion_engine *eng)
 {
-    memset(psion_text, ' ', 0x40);
-    psion_text_in_use = 0;
+    memset(psion_text(eng), ' ', 0x40);
+    psion_text_in_use(eng) = 0;
 }
 
 void clear_text(struct psion_engine *eng)
@@ -82,24 +82,24 @@ void clear_text(struct psion_engine *eng)
 
 void clear_line(struct psion_engine *eng)
 {
-    VARS->shown_line[0] = 0;
+    VARS(eng)->shown_line[0] = 0;
     clear_text_line(eng);
 }
 
 void show_message(struct psion_engine *eng, uint8_t m)
 {
-    psion_text_in_use = 3;
+    psion_text_in_use(eng) = 3;
     message(m);
 }
 
 void show_status(struct psion_engine *eng)
 {
-    uint8_t mode = LOOPV->mode;
+    uint8_t mode = LOOPV(eng)->mode;
     if (mode == 0) {
-        if (STATE->own_search & 0x80) {
+        if (STATE(eng)->own_search & 0x80) {
             message(1);                 /* THINKING */
             clear_text(eng);
-        } else if (VARS->replay & 0x80) {
+        } else if (VARS(eng)->replay & 0x80) {
             message(7);
             clear_text(eng);
         } else {
@@ -110,12 +110,12 @@ void show_status(struct psion_engine *eng)
     if (!(mode & 0x80)) {
         /* Set-up mode: SET-UP POSITION WHITE or BLACK; 1, ILLEGAL
          * POSITION. */
-        message(COUNTS->style & 0x80 ? 6 : 5);
+        message(COUNTS(eng)->style & 0x80 ? 6 : 5);
         if (mode == 1)
             show_message(eng, 8);
         return;
     }
-    if (VARS->replay & 0x80) {
+    if (VARS(eng)->replay & 0x80) {
         message(7);
         clear_text(eng);
         return;
@@ -134,23 +134,23 @@ void show_message_0C(void)
 
 void show_thinking(struct psion_engine *eng)
 {
-    VARS->unused_7136 = 0;
-    VARS->unused_7138 = 0;
+    VARS(eng)->unused_7136 = 0;
+    VARS(eng)->unused_7138 = 0;
     show_status(eng);
 }
 
 void unselect(struct psion_searcher *eng)
 {
-    VARS->chosen = 0;
+    VARS(eng)->chosen = 0;
 }
 
 void move_typed(struct psion_searcher *eng)
 {
     unselect(PSION_SEARCH(eng));
-    uint16_t t = GAME->time_default;
-    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE->search_time);
+    uint16_t t = GAME(eng)->time_default;
+    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE(eng)->search_time);
     a >>= 3;
-    GAME->time_default = (uint16_t)(a ? a : 1);
+    GAME(eng)->time_default = (uint16_t)(a ? a : 1);
 }
 
 void record_move(struct psion_engine *eng, uint16_t entry, uint16_t move)
@@ -160,12 +160,12 @@ void record_move(struct psion_engine *eng, uint16_t entry, uint16_t move)
 #endif
     (void)entry;
     (void)move;
-    uint8_t m = STATE->own_search;
+    uint8_t m = STATE(eng)->own_search;
     if (m && !(m & 0x80)) {
         for (int k = 0; k < 0x40; k++)
-            GAME_BOARD(k) = ml8(PSION_SEARCH(eng), (uint16_t)(USER_BOARD + k));
+            GAME_BOARD(eng, k) = ml8(PSION_SEARCH(eng), (uint16_t)(USER_BOARD + k));
     } else {
-        copy_board(PSION_POS(eng), psion_o_game_board);
+        copy_board(PSION_POS(eng), psion_o_game_board(eng));
     }
     show_board(eng);
 }

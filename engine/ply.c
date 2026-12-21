@@ -34,15 +34,15 @@
 uint16_t new_bound(struct psion_searcher *eng, uint16_t score, uint16_t bound_p2, uint16_t entry)
 {
     uint16_t v = (uint16_t)-score;
-    if (v <= BOUND(bound_p2))
+    if (v <= BOUND(eng, bound_p2))
         return v;
-    BOUND(bound_p2) = v;
-    uint16_t ply = PLY2;
-    uint16_t move = entry_move(entry);
-    if ((ENTRY(entry)->flags & 0x03) == 0)
-        KILLER(ply) = move;
+    BOUND(eng, bound_p2) = v;
+    uint16_t ply = PLY2(eng);
+    uint16_t move = entry_move(eng, entry);
+    if ((ENTRY(eng, entry)->flags & 0x03) == 0)
+        KILLER(eng, ply) = move;
     if ((uint8_t)((uint8_t)ply - 0x11) & 0x80) {
-        uint16_t *line = LINE(ply);
+        uint16_t *line = LINE(eng, ply);
         line[0] = move;
         line[1] = 0;
         line[9] = 0;                    /* the next ply's line */
@@ -59,28 +59,28 @@ uint16_t new_bound(struct psion_searcher *eng, uint16_t score, uint16_t bound_p2
  * then 1706 and 1754 (5A66: 2, or 0 without them). */
 void ply_schedule(struct psion_searcher *eng)
 {
-    uint8_t step = STATE->step;
+    uint8_t step = STATE(eng)->step;
     unsigned p2 = 2;                    /* from the root's (5A94) */
     uint8_t plies = step & 0x1C;
     if (step & 0x03) {
-        STATE->sorted_plies = (uint8_t)(plies);
+        STATE(eng)->sorted_plies = (uint8_t)(plies);
         uint16_t row = (uint16_t)(0x0416 + ((step & 0x03) << 4));
         uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
         for (int k = 0; k < 16; k++, p2 += 2) {
             uint16_t w = data16(from);
             from = (uint16_t)(from + 2);
-            PLY_ROUTINE(p2) = from <= row ? 0x1633 : w;
+            PLY_ROUTINE(eng, p2) = from <= row ? 0x1633 : w;
         }
         for (int k = 0; k < 3; k++, p2 += 2, from = (uint16_t)(from + 2))
-            PLY_ROUTINE(p2) = data16(from);
+            PLY_ROUTINE(eng, p2) = data16(from);
         return;
     }
     /* 1992 */
     for (int k = 0; k < plies / 2; k++, p2 += 2)
-        PLY_ROUTINE(p2) = 0x163A;
-    STATE->sorted_plies = (uint8_t)(plies ? 2 : 0);
-    PLY_ROUTINE(p2) = 0x1706;
-    PLY_ROUTINE(p2 + 2) = 0x1754;
+        PLY_ROUTINE(eng, p2) = 0x163A;
+    STATE(eng)->sorted_plies = (uint8_t)(plies ? 2 : 0);
+    PLY_ROUTINE(eng, p2) = 0x1706;
+    PLY_ROUTINE(eng, p2 + 2) = 0x1754;
 }
 
 /* 1A51: whether the move (DH from, DL to: the low bytes of their
@@ -96,7 +96,7 @@ void ply_schedule(struct psion_searcher *eng)
  * is (no capture), or an enemy piece and a capture. */
 static int arrive(struct psion_position *eng, int to, uint8_t dl, uint8_t piece)
 {
-    uint8_t there = CELL(to).piece;
+    uint8_t there = CELL(eng, to).piece;
     if (there == 0)
         return (uint8_t)to == dl;
     if ((uint8_t)to == dl)
@@ -119,7 +119,7 @@ static int by_table(struct psion_searcher *eng, int from, int to, uint8_t piece,
         for (int at = from + step;; at += step) {
             if (at == to)
                 return arrive(PSION_POS(eng), to, dl, piece);
-            if (CELL(at).piece != 0)
+            if (CELL(eng, at).piece != 0)
                 return 0;
         }
     }
@@ -144,18 +144,18 @@ static int by_table(struct psion_searcher *eng, int from, int to, uint8_t piece,
         /* a step straight on, to an empty square */
         if ((kinds & 0x22) != 0x22)
             return 0;
-        return CELL(to).piece == 0;
+        return CELL(eng, to).piece == 0;
     }
     /* 1AA3: a capture, or en passant to an empty square */
     if ((kinds & 0x30) != 0x30)
         return 0;
-    uint8_t there = CELL(to).piece;
+    uint8_t there = CELL(eng, to).piece;
     if (there != 0)
         return ((there ^ piece) & 0x80) != 0;
     if (!((uint8_t)(0x40 + dh) & 0x80))
         return 0;
     uint8_t beside = (uint8_t)((to & 0x0E) + (dh & 0xE0));
-    uint16_t last = emove(&STATE->last);
+    uint16_t last = emove(&STATE(eng)->last);
     if (!((last >> 8) & 0x01))
         return 0;               /* the last move not a double step */
     return (uint8_t)last == beside;
@@ -170,30 +170,30 @@ static int castling(struct psion_searcher *eng, int from, int to, uint8_t piece,
         return 0;
     if ((uint8_t)to != dl)
         return 0;
-    if (STATE->last.flags & 0x80)
+    if (STATE(eng)->last.flags & 0x80)
         return 0;               /* in check */
     int other = !(piece & 0x80);
-#define FREE(sq) ((cell_word(PSION_POS(eng), sq) | att_word(PSION_POS(eng), other, sq)) == 0)
+#define FREE(eng, sq) ((cell_word(PSION_POS(eng), sq) | att_word(PSION_POS(eng), other, sq)) == 0)
     int rook;
     if (dl < dh) {
         /* the queen's side */
-        if (!FREE(from - 2) || from - 4 != to)
+        if (!FREE(eng, from - 2) || from - 4 != to)
             return 0;
-        if (!FREE(from - 4))
+        if (!FREE(eng, from - 4))
             return 0;
         if (cell_word(PSION_POS(eng), from - 6) != 0)
             return 0;
         rook = from - 8;
     } else {
-        if (!FREE(from + 2) || from + 4 != to)
+        if (!FREE(eng, from + 2) || from + 4 != to)
             return 0;
-        if (!FREE(from + 4))
+        if (!FREE(eng, from + 4))
             return 0;
         rook = from + 6;
     }
 #undef FREE
     /* 19FC: the rook, unmoved */
-    uint8_t code = CELL(rook).piece;
+    uint8_t code = CELL(eng, rook).piece;
     return code != 0 && (code & 0x35) == 0;
 }
 
@@ -209,7 +209,7 @@ static int special(struct psion_searcher *eng, int from, uint8_t piece, uint16_t
     if ((uint8_t)(0x40 + dh) & 0x80)
         return 0;
     int two = from + ((piece & 0x80) ? 0x40 : -0x40);
-    uint8_t code = CELL(two).piece;
+    uint8_t code = CELL(eng, two).piece;
     if (!psion_parity[code])
         return 0;
     if (code != 0)
@@ -219,7 +219,7 @@ static int special(struct psion_searcher *eng, int from, uint8_t piece, uint16_t
     if (dh & 0x10)
         return 0;
     int between = from + (two - from) / 2;
-    if (CELL(between).piece != 0)
+    if (CELL(eng, between).piece != 0)
         return 0;
     return dl == (uint8_t)to;
 }
@@ -228,10 +228,10 @@ int move_possible(struct psion_searcher *eng, uint16_t move)
 {
     uint8_t dh = (uint8_t)(move >> 8);
     int from = dh & 0xEE;
-    uint8_t piece = CELL(from).piece;
+    uint8_t piece = CELL(eng, from).piece;
     if (piece == 0)
         return 0;
-    if ((PSTATE->side ^ piece) & 0x80)
+    if ((PSTATE(eng)->side ^ piece) & 0x80)
         return 0;
     if ((uint8_t)from != dh)
         return special(PSION_SEARCH(eng), from, piece, move);

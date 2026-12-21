@@ -45,25 +45,25 @@ uint8_t index_square(uint8_t i)
 /* 0D49: the square cleared in the game's board (5A00). */
 void game_board_clear(struct psion_engine *eng, uint8_t sq)
 {
-    GAME_BOARD(square_index(sq)) = 0;
+    GAME_BOARD(eng, square_index(sq)) = 0;
 }
 
 /* 28D2: one ply deeper after the move at `entry` (see above). Returns the
  * history's new end (7264). */
 uint16_t next_ply(struct psion_searcher *eng, uint16_t entry)
 {
-    uint16_t info = entry_info(entry);
-    set_emove(&STATE->last, entry_move(entry));
-    STATE->last.target = (uint8_t)info;
-    STATE->last.flags = (uint8_t)(info >> 8);
-    PSTATE->side = (uint8_t)(PSTATE->side ^ 0x80);
-    GAME->ply = (uint16_t)(GAME->ply + 1);
-    PSTATE->reversible = (uint8_t)(PSTATE->reversible + 1);
-    uint16_t end = GAME->history_end;
-    if (HIST(end) & 0x1111)
-        PSTATE->reversible = 0;
+    uint16_t info = entry_info(eng, entry);
+    set_emove(&STATE(eng)->last, entry_move(eng, entry));
+    STATE(eng)->last.target = (uint8_t)info;
+    STATE(eng)->last.flags = (uint8_t)(info >> 8);
+    PSTATE(eng)->side = (uint8_t)(PSTATE(eng)->side ^ 0x80);
+    GAME(eng)->ply = (uint16_t)(GAME(eng)->ply + 1);
+    PSTATE(eng)->reversible = (uint8_t)(PSTATE(eng)->reversible + 1);
+    uint16_t end = GAME(eng)->history_end;
+    if (HIST(eng, end) & 0x1111)
+        PSTATE(eng)->reversible = 0;
     end = (uint16_t)(end + 1);
-    GAME->history_end = end;
+    GAME(eng)->history_end = end;
     return end;
 }
 
@@ -94,15 +94,15 @@ void copy_board(struct psion_position *eng, uint8_t *dst)
 {
     for (int row = 0; row < 8; row++)
         for (int file = 0; file < 8; file++)
-            *dst++ = CELL(row * 0x20 + file * 2).piece;
+            *dst++ = CELL(eng, row * 0x20 + file * 2).piece;
 }
 
 /* 2937 (see above). */
 void search_start(struct psion_engine *eng)
 {
-    GAME->start_ply = (uint16_t)(GAME->ply);
-    GAME->start_side = (uint8_t)(PSTATE->side);
-    HIST(HISTORY_FIRST - 1) = 0xFFFF;   /* the start mark */
-    GAME->history_end = HISTORY_FIRST;
-    copy_board(PSION_POS(eng), psion_o_start_position);
+    GAME(eng)->start_ply = (uint16_t)(GAME(eng)->ply);
+    GAME(eng)->start_side = (uint8_t)(PSTATE(eng)->side);
+    HIST(eng, HISTORY_FIRST - 1) = 0xFFFF;   /* the start mark */
+    GAME(eng)->history_end = HISTORY_FIRST;
+    copy_board(PSION_POS(eng), psion_o_start_position(eng));
 }
