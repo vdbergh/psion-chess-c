@@ -1,45 +1,33 @@
-/* Richard Lang's evaluation of the sliding pieces (Psion Chess 2.13,
- * 0259:2E2E..2F6E for white, 2F6F..30AF for black), rewritten by hand
- * from the lifted code (tools/lift.py).
+/* Richard Lang's evaluation of the sliding pieces (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * These are handlers of the evaluation's threaded code (docs/porting/stack.md,
- * patterns 2 and 5): each is entered with SI just past its slot in the
- * piece list, and ends by jumping to the next slot's handler
- * (lodsw; jmp ax). Each scans the piece's lines:
+ * Each piece's lines are scanned: the bishop's diagonals (steps 22h and
+ * 1Eh), the rook's rank (step 2), then its file (20h), the queen's rank,
+ * file and diagonals.
  *
- * - the bishop (2E2E, 2F6F): the diagonals, steps 22h and 1Eh;
- * - the rook (2E3B, 2F7C): the rank (step 2), then the file (20h);
- * - the queen (2E36, 2F77): the rank, the file, then the diagonals.
- *
- * Along each half-line it:
- * - counts the empty squares in BP (the evaluation's score: up for
- *   white, down for black);
- * - adds DH (1 for a bishop, 10h for a rook, 4 for a queen) to the
- *   attack table of the side, at the first piece it meets ([bx+180h]
- *   for white, [bx+190h] for black), and at the pieces behind it
- *   ([bx+181h], [bx+191h]) as long as they are of a type in DL
+ * Along each half-line the scan:
+ * - counts the empty squares in the score (up for white, down for black);
+ * - adds the piece's weight (1 for a bishop, 10h for a rook, 4 for a queen)
+ *   to its side's sliders' attacks (RAYS) at the first piece it meets, and
+ *   at the pieces behind it, as long as they move along the line too
  *   (x-rays);
- * - behind an enemy piece, looks for a second enemy piece that the
- *   first is pinned to or skewers. If it finds one, it gives a bonus of
- *   2 (in BP and in the word at 700) and adds an item (the first piece's
- *   square and the step) to the work list for the end of the evaluation
- *   (Lang pushed it on the stack).
+ * - behind an enemy piece, looks for a second enemy piece that the first is
+ *   pinned to or skewers. If it finds one, it gives a bonus of 2 and adds
+ *   the pin (the first piece's square and the step) to the list for the end
+ *   of the evaluation.
  *
- * Along the rank, the rook and the queen count the empty squares in a
- * temporary BP: their real BP is kept at 700 (with the bonuses) and
- * comes back for the file.
- *
- * Only the evaluation (engine/evaluate.c) calls these.
+ * Along the rank, the empty squares the rook and the queen count do not go
+ * into the score: it is kept apart meanwhile (with the bonuses).
  */
 #include "psion_engine.h"
 #include "eval.h"
 #include "vars_position.h"
 
-/* PF after an operation with this 8-bit result: set if even parity. The
- * board's border squares have even parity, pieces odd. */
+/* Whether a byte has even parity, as Lang's code tests it. The board's border
+ * squares have even parity, pieces odd. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 struct scan {
@@ -47,7 +35,7 @@ struct scan {
     int black;          /* which side's piece */
     uint8_t king;       /* the enemy king's square */
     uint16_t cx, bp;
-    int sq;             /* BX: the square reached */
+    int sq;             /* the square reached */
     uint8_t dl, dh;
     int di;             /* the piece's square */
 };
@@ -72,8 +60,8 @@ static void add_attack(struct psion_position *pos, struct scan *s, int xray)
         r->first = (uint8_t)(r->first + s->dh);
 }
 
-/* The square after bx in direction d that is not empty; counts the empty
- * ones if `counting`. Returns its contents (AL). */
+/* The next square in direction d that is not empty; counts the empty ones if
+ * `counting`. Returns its contents. */
 static uint8_t next_piece(struct psion_position *pos, struct scan *s, int d, int counting)
 {
     uint8_t al;
@@ -87,8 +75,8 @@ static uint8_t next_piece(struct psion_position *pos, struct scan *s, int d, int
     }
 }
 
-/* 2E61: on through a piece (its contents `al`) as long as it is of a type
- * in DL: an x-ray to the next. */
+/* On through a piece (its contents `al`) as long as it moves along the line
+ * too: an x-ray to the next. */
 static void xray(struct psion_position *pos, struct scan *s, int d, uint8_t al)
 {
     while (al & s->dl) {
@@ -136,7 +124,7 @@ static void half_line(struct psion_position *pos, struct scan *s, int d)
     /* An enemy piece. */
     uint8_t enemy = (uint8_t)s->sq;
     if (al & s->dl) {
-        /* 2EA2: x-ray through it. */
+        /* x-ray through it. */
         count(s);
         al = next_piece(pos, s, d, 1);
         if (EVEN(al))
@@ -150,7 +138,7 @@ static void half_line(struct psion_position *pos, struct scan *s, int d)
         }
         return;
     }
-    /* 2E80: what is behind it. */
+    /* What is behind it. */
     al = next_piece(pos, s, d, 0);
     if (EVEN(al) || own(s, al))
         return;
@@ -164,8 +152,7 @@ static void half_line(struct psion_position *pos, struct scan *s, int d)
     }
 }
 
-/* The common part: the lines in turn, as the step in CX, the types to
- * x-ray through in DL and the attack weight in DH say. */
+/* The piece's lines in turn, from the first step on. */
 static void scan(struct psion_position *pos, struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
                  int save_bp)
 {
@@ -179,8 +166,7 @@ static void scan(struct psion_position *pos, struct eval *e, int n, int black, u
     s.dh = (uint8_t)(dx >> 8);
     s.cx = cx;
     if (save_bp) {
-        /* Along the rank, the count is dropped (Lang's starts from the
-         * handler's address); the real BP is kept at 700. */
+        /* Along the rank, the count is dropped; the score is kept apart. */
         SCRATCH(pos)->slider = s.bp;
     }
     s.di = SQUARE_OF(pos, black, n);
@@ -196,7 +182,7 @@ static void scan(struct psion_position *pos, struct eval *e, int n, int black, u
             break;              /* done */
         s.cx = (uint16_t)(s.cx - 1);
         if (!EVEN(s.cx)) {
-            /* After the rank: the file, with the real BP back. */
+            /* After the rank: the file, with the score back. */
             s.cx = 0xFFE0;
             s.bp = SCRATCH(pos)->slider;
             continue;

@@ -28,7 +28,7 @@ void psion_engine_free(struct psion_engine *eng);
 /* The game (engine/game.c): the operations between which the adapter
  * decides what comes next. None waits or loops. */
 
-/* The start (23B5), once, before all else: a new game. */
+/* The start, once, before all else: a new game. */
 void psion_game_start(struct psion_engine *eng);
 /* A game set from scratch: from the start position, or with `setup` the
  * position set up from a new game (as Psion's set-up mode sets it up: the
@@ -52,63 +52,61 @@ struct psion_move {
 };
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n, int keep_state);
-/* The user's move played (2606): 0 if it is not legal. */
+/* The user's move played: 0 if it is not legal. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
-/* Psion's move for the side to move (244A), found but not played: 1 with
+/* Psion's move for the side to move, found but not played: 1 with
  * the move (as the game records it, from-square high, to-square low, on
  * the word board), 0 if the search found none, -1 if the game is drawn. */
 int psion_game_think(struct psion_engine *eng, uint16_t *move);
-/* The move psion_game_think() found played (244D). */
+/* The move psion_game_think() found played. */
 void psion_game_play_found(struct psion_engine *eng);
 /* Whether the last move played made a draw, by repetition or the 50
- * moves, as Psion counts them (41A1). */
+ * moves, as Psion counts them. */
 int psion_game_drawn(struct psion_engine *eng);
-/* Psion's clock (0B7B), as the timer interrupt calls it once per Psion's
+/* Psion's clock, as the timer interrupt calls it once per Psion's
  * second: during a search. */
 void psion_game_clock_tick(struct psion_engine *eng);
 
 /* The game's state, for the adapter (engine/game.c). */
-/* The level (725A): 0..0Dh (0Bh level 11, 0Dh Infinite), 80h.. its
+/* The level: 0..0Dh (0Bh level 11, 0Dh Infinite), 80h.. its
  * own. */
 void psion_game_set_level(struct psion_engine *eng, uint8_t level);
-/* Easy mode (725E, no pondering) on or off, as 'E' (036F) sets it. */
+/* Easy mode (no pondering) on or off, as 'E' sets it. */
 void psion_game_set_easy(struct psion_engine *eng, int on);
-uint8_t psion_game_iteration(struct psion_engine *eng);      /* 5A67: the iteration counter */
+uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration counter */
 /* The piece code on a square of the search board (file 0..7 = a..h,
  * rank 0..7 = 1..8): 0 empty; see DecodeSearchSquare() in chess.cpp. */
 uint8_t psion_game_square(struct psion_engine *eng, int file, int rank);
-/* Adds to the random number (714E) Psion counts up while it waits. */
+/* Adds to the random number Psion counts up while it waits. */
 void psion_game_add_random(struct psion_engine *eng, uint16_t n);
-/* Sets the random number (714E): for searches that do not depend on
+/* Sets the random number: for searches that do not depend on
  * the ones before them (docs/engine.md, "What a search inherits"). */
 void psion_game_set_random(struct psion_engine *eng, uint16_t n);
-/* Clears the killers (6FFE), as the start-up image has them. */
+/* Clears the killers, as the start-up image has them. */
 void psion_game_clear_killers(struct psion_engine *eng);
-/* MOVE-NOW, the search's stop: what the key does at the keyboard poll
- * (0662): time up (5A6D). From the poll,
+/* MOVE-NOW, the search's stop: what the key does at the keyboard poll: time up. From the poll,
  * or between polls for a search that does not poll. */
 void psion_game_move_now(struct psion_engine *eng);
-/* For a ponderhit with Psion's own time management: the time targets
- * (5A78, 5A7A, in Psion's seconds), the time already spent (713C) and
- * the search's clock started again (5A7C = 0). */
+/* For a ponderhit with Psion's own time management: the time targets (in
+ * Psion's seconds), the time already spent and the search's clock started
+ * again. */
 void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent);
 
 /* What the engine tells the adapter's analysis while it searches (engine/
  * analysis.c), each when Lang's code writes the variable: */
 struct psion_analysis {
-    void (*iteration)(uint8_t counter);          /* 5A67 */
-    void (*window_low)(uint16_t alpha);          /* 713A: the root window's
+    void (*iteration)(uint8_t counter);
+    void (*window_low)(uint16_t alpha);          /* the root window's
                                                     lower end, 0 at a fail
                                                     low */
-    void (*window_high)(uint16_t minus_beta);    /* 704C: minus its upper
+    void (*window_high)(uint16_t minus_beta);    /* minus its upper
                                                     end, 0 at a fail high */
-    void (*ply)(uint8_t ply2, uint16_t last_move);  /* 7076 (ply times 2),
-                                                    and the move made last
-                                                    (5A6E) */
+    void (*ply)(uint8_t ply2, uint16_t last_move);  /* the ply times 2, and the
+                                                       move made last */
     void (*line)(uint16_t score, const uint16_t moves[8]);  /* the line
-                                                    shown (7150..7161) */
-    /* Psion's time targets as it computes them (5A78, 5A7A), and the
-     * time of the search (5A7C): the value to keep instead. */
+                                                    shown */
+    /* Psion's time targets as it computes them, and the
+     * time of the search: the value to keep instead. */
     uint16_t (*time_target)(uint16_t computed);
     uint16_t (*time_limit)(uint16_t computed);
     uint16_t (*search_time)(uint16_t value);
@@ -126,10 +124,9 @@ extern const uint8_t psion_engine_data[];
 
 /* Implemented by the adapter. */
 
-/* Psion's own code, which the engine called through its stubs
- * (3510..361A): of these only two matter here (the others draw). */
+/* Psion's own code, which the engine called through its stubs: of these only two matter here (the others draw). */
 
-/* The keyboard poll of the search (35CD): where the adapter reads its
+/* The keyboard poll of the search: where the adapter reads its
  * input, and stops the search with psion_game_move_now(). */
 void psion_host_poll(void);
 
@@ -144,8 +141,8 @@ __attribute__((noreturn)) void psion_fault(uint16_t ip, const char *what);
 void psion_notice(const char *what);
 
 /* Only when the engine is compiled with -DPSION_TRACE: each move made,
- * in the search or the game (make, 1C5C), and each move recorded in the
- * game (0C26). */
+ * in the search or the game (make), and each move recorded in the
+ * game. */
 void psion_trace_make(uint16_t move);
 void psion_trace_move(uint16_t move);
 

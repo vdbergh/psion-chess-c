@@ -1,37 +1,27 @@
-/* Richard Lang's move generator (Psion Chess 2.13, 0259:30B0..33D8),
- * rewritten by hand from the lifted code (tools/lift.py).
+/* Richard Lang's move generator (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * It fills the current ply's move list with the moves of the side to
- * move, as described in docs/porting/stack.md (pattern 1):
+ * It fills the current ply's move list with the moves of the side to move:
  *
- * - The list is an array of 4-byte entries {move, info} (the move
- *   lists, vars_searcher.h). It is filled downwards from the ply's base
- *   (LIST_BASE) and ends with {0, 0}. Where it ends becomes the next
- *   ply's base. Lang's code points SP at the list and pushes the
- *   entries; here `list` plays the role of SP.
- * - A move is from-square << 8 | to-square (the low bytes of the
- *   squares' addresses on the board at 5B00). The to-square is odd for a
+ * - The list is an array of entries {move, info} (vars_searcher.h). It is
+ *   filled downwards from the ply's base (LIST_BASE) and ends with {0, 0}.
+ *   Where it ends becomes the next ply's base.
+ * - A move is from-square << 8 | to-square. The to-square is odd for a
  *   capture. The from-square is changed for special moves (a double step
  *   and castling: + 1; promotions: + 0, 1, 10h, 11h).
- * - The pieces are visited in the order of the side's piece list, by
- *   the handler in each slot's move-generation word (pattern 2). The
- *   king's handler comes last and ends the list (or, if the king has
- *   been captured in the search, the end of the table).
- * - Two moves can be left out (gen_moves_except(); Lang's BP and the
- *   word at 6FC: the moves the search has already tried).
- *
- * The memory it leaves is that of Lang's code, including the return
- * addresses his helpers' calls leave in the list. (Checked call by call
- * against the lifted code until phase 8.)
+ * - The pieces are visited in the order of the side's piece list, by the
+ *   handler in each slot. The king's comes last and ends the list.
+ * - Two moves can be left out (gen_moves_except(): the moves the search has
+ *   already tried).
  */
 #include "psion_engine.h"
 #include "moves.h"
 #include "vars_searcher.h"
 
-/* PF after an operation with this 8-bit result: set if even parity. */
+/* Whether a byte has even parity, as Lang's code tests it. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 /* The board's border squares have even parity, pieces odd; bit 7 is the
@@ -39,10 +29,10 @@
 #define BORDER(x) EVEN(x)
 
 struct gen {
-    uint16_t list;      /* SP in Lang's code: the end of the move list */
-    uint16_t skip1;     /* BP: a move to leave out */
-    uint8_t side;       /* DL: 20h when black is to move, E0h for white */
-    uint8_t dh;         /* DH as Lang's code leaves it */
+    uint16_t list;      /* the end of the move list */
+    uint16_t skip1;     /* a move to leave out */
+    uint8_t side;       /* 20h when black is to move, E0h for white */
+    uint8_t dh;         /* as Lang's code leaves it */
 };
 
 static void push(struct psion_searcher *sr, struct gen *g, uint16_t v)
@@ -64,8 +54,9 @@ static int wanted(struct psion_position *pos, struct gen *g, uint16_t move)
     return move != g->skip1 && move != SCRATCH(pos)->skip;
 }
 
-/* A call from code that runs on the move list's stack: the return
- * address goes into the list, and the helper pops it again. */
+/* A call from Lang's code that runs on the move list's stack: the return
+ * address goes into the list, and the helper pops it again. (The word stays
+ * behind below the list's end.) */
 static void call_on_list(struct psion_searcher *sr, struct gen *g, uint16_t ret)
 {
     push(sr, g, ret);
@@ -73,7 +64,7 @@ static void call_on_list(struct psion_searcher *sr, struct gen *g, uint16_t ret)
     g->list += 2;
 }
 
-/* 312D: an en-passant capture by the pawn at bx. */
+/* An en-passant capture by the pawn at bx. */
 static void en_passant(struct psion_searcher *sr, struct gen *g, int s)
 {
     uint16_t to = (uint8_t)(ENTRY(sr, V_LAST_MOVE)->to + g->side);
@@ -82,7 +73,7 @@ static void en_passant(struct psion_searcher *sr, struct gen *g, int s)
         add(sr, g, 0, move);
 }
 
-/* 32E0: the four promotions of a pawn's move (from-square + 0, 1, 10h,
+/* The four promotions of a pawn's move (from-square + 0, 1, 10h,
  * 11h), the first with 20h in the high byte of its info word. */
 static void promotions(struct psion_searcher *sr, struct gen *g, uint16_t move, uint8_t cl)
 {
@@ -96,9 +87,9 @@ static void promotions(struct psion_searcher *sr, struct gen *g, uint16_t move, 
     }
 }
 
-/* 3146, 314B, 3153: a sliding piece. dirs points at its direction steps
- * (0717..071B), first the step itself, then the differences to the next
- * one, ending in 0. Each step is used in both directions. */
+/* A sliding piece. dirs points at its direction steps, first the step itself,
+ * then the differences to the next one, ending in 0. Each step is used in
+ * both directions. */
 static void slider(struct psion_searcher *sr, struct gen *g, int black, int n, uint16_t dirs, uint8_t step)
 {
     int s = SQUARE_OF(sr, black, n);
@@ -126,8 +117,7 @@ static void slider(struct psion_searcher *sr, struct gen *g, int black, int n, u
                         add(sr, g, g->side, move);
                 }
             }
-            /* Back to the piece's square (Lang's sub bx,cx; mov bl,ah:
-             * the square before the ray's end is on the board). */
+            /* Back to the piece's square. */
             s = fsq;
         }
         step = (uint8_t)(step + data8(++dirs));
@@ -137,8 +127,8 @@ static void slider(struct psion_searcher *sr, struct gen *g, int black, int n, u
     g->dh = dh;
 }
 
-/* 31C8: a leaper. From the square 42h before it, the steps at 071E..
- * (ending in 0) lead to its targets in turn. */
+/* A knight. From the square 42h before it, the steps (ending in 0) lead to
+ * its targets in turn. */
 static void leaper(struct psion_searcher *sr, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(sr, black, n);
@@ -168,7 +158,7 @@ static void leaper(struct psion_searcher *sr, struct gen *g, int black, int n)
     g->dh = 0;
 }
 
-/* The pawn's captures (3236..3271): one square to each side of the
+/* The pawn's captures: one square to each side of the
  * square ahead, bx. */
 static void pawn_captures(struct psion_searcher *sr, struct gen *g, uint8_t fsq, int s)
 {
@@ -188,8 +178,8 @@ static void pawn_captures(struct psion_searcher *sr, struct gen *g, uint8_t fsq,
     }
 }
 
-/* The capture-promotions of a pawn whose way ahead is blocked on the
- * seventh rank (32A2..32C5), through the helper at 32DC. */
+/* The capture-promotions of a pawn whose way ahead is blocked on the seventh
+ * rank. */
 static void pawn_capture_promotions(struct psion_searcher *sr, struct gen *g, uint8_t fsq, int s)
 {
     static const uint16_t ret[2] = { 0x32B3, 0x32C5 };
@@ -208,7 +198,7 @@ static void pawn_capture_promotions(struct psion_searcher *sr, struct gen *g, ui
     }
 }
 
-/* 3213: a pawn. dx is its step ahead (20h or -20h, from the side). On
+/* A pawn. dx is its step ahead (20h or -20h, from the side). On
  * the ranks where (from-square & C0h) has even parity, the second and
  * seventh, a pawn can make a double step or a promotion. */
 static void pawn(struct psion_searcher *sr, struct gen *g, int black, int n)
@@ -261,9 +251,8 @@ static void pawn(struct psion_searcher *sr, struct gen *g, int black, int n)
         pawn_capture_promotions(sr, g, fsq, s);
 }
 
-/* 3320, 3325: the king, last in the list (3320 black's, 3325 white's).
- * Its steps to squares the opponent attacks are left out. Returns CX as
- * Lang's code leaves it. */
+/* The king, last in the list. Its steps to squares the opponent attacks are
+ * left out. Returns what goes into the end of the list. */
 static uint16_t king(struct psion_searcher *sr, struct gen *g, int black, int n)
 {
     int s = SQUARE_OF(sr, black, n);
@@ -291,8 +280,8 @@ static uint16_t king(struct psion_searcher *sr, struct gen *g, int black, int n)
         }
     }
 
-    /* The king's steps: from the square 22h before it, the steps at
-     * 0726.. (ending in 0). A target the opponent attacks is left out. */
+    /* The king's steps: from the square 22h before it, the steps (ending in
+     * 0). A target the opponent attacks is left out. */
     uint16_t dirs = 0x0725;
     s -= 0x22;
     cx = 0;
@@ -327,10 +316,8 @@ static uint16_t king(struct psion_searcher *sr, struct gen *g, int black, int n)
     return cx;
 }
 
-/* 30B4: generate the moves, leaving out skip1 and skip2 (Lang's BP and
- * AX; skip2 kept at 6FC). Returns the top of the list (SI). (Lang's code
- * pushes where the next ply's base goes and keeps its SP at 6FE while SP
- * walks the list.) */
+/* Generate the moves, leaving out skip1 and skip2. Returns the top of the
+ * list. */
 static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t skip2)
 {
     struct gen g;
@@ -341,17 +328,16 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
     uint16_t base = LIST_BASE(sr, PLY2(sr));
     g.list = base;
 
-    /* The side to move (bit 7 of 5A72: black), and its piece list. */
+    /* The side to move, and its piece list. */
     int black = (PSTATE(sr)->side & 0x80) != 0;
     uint16_t dx = black ? 0x0020 : 0xFFE0;
-    /* The first slot in use (5A44, 5A46). */
+    /* The first slot in use. */
     int n = POSV(sr)->first[black];
     g.side = (uint8_t)dx;
     g.dh = (uint8_t)(dx >> 8);
 
-    /* En passant, if the last move was a double step (bit 0 of 5A6F)
-     * and exactly one of bits 6 and 7 of its target is set: the pawns to
-     * each side of its target. */
+    /* En passant, if the last move was a double step and exactly one of bits
+     * 6 and 7 of its target is set: the pawns to each side of its target. */
     if (ENTRY(sr, V_LAST_MOVE)->from & 1) {
         uint8_t last = ENTRY(sr, V_LAST_MOVE)->to;
         if (!EVEN(last & 0xC0)) {
@@ -430,4 +416,3 @@ uint16_t gen_moves_except(struct psion_searcher *sr, uint16_t skip1, uint16_t sk
 {
     return generate(sr, skip1, skip2);
 }
-

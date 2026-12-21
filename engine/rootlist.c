@@ -1,31 +1,25 @@
-/* Richard Lang's bookkeeping of the root moves and their lines (Psion
- * Chess 2.13, 0259:1166..1243: the entries 1166, 1192, 11A6 and 1213),
- * rewritten by hand from the lifted code (tools/lift.py).
+/* Richard Lang's bookkeeping of the root moves and their lines (Psion Chess
+ * 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The root list runs down from 7078 (4 bytes a move: the move and its
- * flags, ending in 0); the table at 6E00 keeps a line for each root
- * move, 12 bytes each.
+ * The root list runs down from LIST_BASE(2) (an entry a move, ending in 0);
+ * the table ROOTS() keeps a line for each root move, 6 words each.
  *
- *   1166  keep the current line (70B4..) in the table at 6E02, at the
- *         place of the root move `entry`
- *   1192  copy a line (up to 5 moves, ending in 0) into the killers
- *         of plies 2 to 6 (7002..)
- *   11A6  put the root move `entry` first in the root list, with its
- *         line; in the iterations whose counter (5A67) has its low two
- *         bits clear, rotate the list instead (then it returns 1: ZF)
- *   1213  1166 and 1192 (from where 1166 ended), then a correction of
- *         the balance at 5A42
- *
- * Only the search and its driver call these.
+ * - keep_line(): the current line into the table, at the place of its root
+ *   move;
+ * - best_first(): a root move first in the root list, with its line; in the
+ *   iterations of the even steps the list is rotated instead;
+ * - keep_lines(): keep_line(), and the line of the next root move as the
+ *   killers of the plies below; then a correction of the balance.
  */
 #include "psion_engine.h"
 #include "search.h"
 #include "vars_searcher.h"
 
-/* 1166: returns where it ended in the table (DI). */
+/* Keeps the line. Returns the table's next row. */
 static int keep_line_at(struct psion_searcher *sr, uint16_t entry)
 {
     uint16_t d = (uint16_t)(LIST_BASE(sr, 2) - entry - 8);
@@ -50,10 +44,9 @@ void keep_line(struct psion_searcher *sr, uint16_t entry)
     keep_line_at(sr, entry);
 }
 
-/* 1192: the line of the root move in the table's row (up to 5 moves,
- * ending in 0) as the killers of plies 2 to 6 (7002..): the next
- * iteration tries them first (Lang's move ordering, psion-uci's
- * docs/search-internals.md). */
+/* The line of the root move in the table's row (up to 5 moves, ending in 0)
+ * as the killers of plies 2 to 6: the next iteration tries them first (Lang's
+ * move ordering). */
 static void copy_line(struct psion_searcher *sr, int row)
 {
     for (int k = 0; k < 5; k++) {
@@ -64,7 +57,6 @@ static void copy_line(struct psion_searcher *sr, int row)
     }
 }
 
-/* 11A6 */
 int best_first(struct psion_searcher *sr, uint16_t entry)
 {
     if (STATE(sr)->step & 0x03) {
@@ -98,7 +90,7 @@ int best_first(struct psion_searcher *sr, uint16_t entry)
             ROOTS(sr, k) = LINE(sr, 2)[k];
         return 0;
     }
-    /* 11F8: find the end of the list, then move the entries one place
+    /* Find the end of the list, then move the entries one place
      * on from the end, backwards. */
     uint16_t at = (uint16_t)(entry + 4);
     for (;;) {
@@ -122,7 +114,6 @@ int best_first(struct psion_searcher *sr, uint16_t entry)
     return 1;
 }
 
-/* 1213 */
 void keep_lines(struct psion_searcher *sr, uint16_t entry)
 {
     copy_line(sr, keep_line_at(sr, entry));

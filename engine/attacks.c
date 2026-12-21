@@ -1,30 +1,21 @@
-/* Richard Lang's updates of the attack tables (Psion Chess 2.13,
- * 0259:1EA4..1FB7: the entries 1F16 and 1F4A), rewritten by hand from
- * the lifted code (tools/lift.py).
+/* Richard Lang's updates of the attack tables (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
  * Make and unmake call these for a piece that appears on or leaves a
- * square: 1F16 adds the piece's attacks to the tables, 1F4A takes them
- * away. Lang passed the square in AL and the piece's kind in AH and in
- * the flags of AH; by the kind the attacks are:
+ * square. By the piece's kind its attacks are:
  *
- * - steps to the 8 neighbouring squares, in the odd byte of the side's
- *   attack counts (ATTACKS: the counts in the high bits, C0h is -40h),
- *   and the king's own square in the other side's;
- * - the knight's 8 jumps, in the even byte, counted one each;
- * - a pawn's two captures, in the even byte (40h each), and its bit in
- *   the pawn-file masks at 5A50.. (the bit of the file, from the table
- *   at 065C, also in 5A61; a mask per rank and side: for black, the
- *   square with bit 4 set).
+ * - steps to the 8 neighbouring squares, in the steps' byte of the side's
+ *   attack counts (ATTACKS: the counts in the high bits, C0h is -40h), and
+ *   the king's own square in the other side's;
+ * - the knight's 8 jumps, in the near byte, counted one each;
+ * - a pawn's two captures, in the near byte (40h each), and its bit in the
+ *   pawn-file masks (POSV()->pawn_files; a mask per rank and side).
  *
- * Lang's code reaches the counts from a base per kind of piece and side
- * (5E03, 5E24, 5DDE for white, 5F83, 5FA4, 5F9E for black) + the piece's
- * square: these are the tables at 5E00 and 5F80 + the attacked square,
- * which is how they are written here. Only make and unmake call these;
- * they return where Lang's code leaves BX (make and unmake leave it to
- * their callers, which read it).
+ * Both return a number that make and unmake pass on (see engine/makemove.c,
+ * struct left).
  */
 #include "psion_engine.h"
 #include "board.h"
@@ -36,21 +27,19 @@
 static const int8_t steps[8] = { 2, -2, 0x1E, 0x20, 0x22, -0x1E, -0x20, -0x22 };
 static const int8_t jumps[8] = { 0x24, -0x24, 0x1C, -0x1C, 0x42, -0x42, 0x3E, -0x3E };
 
-/* 1EC2 */
 static void neighbours(struct psion_position *pos, int black, int s, uint8_t v)
 {
     for (int i = 0; i < 8; i++)
         ATTACKS(pos, black, s + steps[i]).steps += v;
 }
 
-/* 1FA0 */
 static void knight(struct psion_position *pos, int black, int s, uint8_t v)
 {
     for (int i = 0; i < 8; i++)
         ATTACKS(pos, black, s + jumps[i]).near += v;
 }
 
-/* 1F28: a pawn's two captures, and its bit in the file masks (toggled:
+/* A pawn's two captures, and its bit in the file masks (toggled:
  * the same for adding and taking away). */
 static uint16_t pawn(struct psion_position *pos, int black, int s, uint8_t v)
 {
@@ -63,7 +52,7 @@ static uint16_t pawn(struct psion_position *pos, int black, int s, uint8_t v)
     POSV(pos)->last_file = bit;
     int mask = (r & 0x78) >> 3;         /* the rank's and side's mask */
     POSV(pos)->pawn_files[mask] ^= bit;
-    return (uint16_t)(0x5A50 + mask);   /* its address: Lang's BX */
+    return (uint16_t)(0x5A50 + mask);   /* see struct left, engine/makemove.c */
 }
 
 enum attacker { KNIGHT, STEPS, PAWN };
@@ -81,8 +70,8 @@ static enum attacker attacker(uint8_t kind)
     return kind == 1 ? PAWN : STEPS;
 }
 
-/* What Lang's code leaves in BX: the address its tables were reached
- * from (a table's base + the square). */
+/* The number make and unmake pass on (see struct left, engine/makemove.c): in
+ * Lang's code the address its table was reached from. */
 static uint16_t base(int black, enum attacker k, int s)
 {
     static const uint16_t at[3][2] = {
@@ -92,44 +81,44 @@ static uint16_t base(int black, enum attacker k, int s)
     return (uint16_t)(at[k][black] + s);
 }
 
-/* 1F16: add the attacks of the piece of the kind on the square. */
+/* Add the attacks of the piece of the kind on the square. */
 uint16_t psion_attacks_add(struct psion_position *pos, uint8_t square, uint8_t kind)
 {
     int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
     enum attacker k = attacker(kind);
     switch (k) {
-    case KNIGHT:                        /* 1F72, 1F96 */
+    case KNIGHT:
         knight(pos, black, s, 0x01);
         return base(black, k, s);
-    case STEPS:                         /* 1EA4, 1EB4: the king's square
+    case STEPS:                         /* the king's square
                                            counts in the other side's table */
         ATTACKS(pos, !black, s).steps += 0xC0;
         neighbours(pos, black, s, 0xC0);
         return base(black, k, s);
-    case PAWN:                          /* 1F08, 1F1E */
+    case PAWN:
         return pawn(pos, black, s, 0x40);
     }
     return 0;
 }
 
-/* 1F4A: take away the attacks of the piece of the kind on the square. */
+/* Take away the attacks of the piece of the kind on the square. */
 uint16_t psion_attacks_remove(struct psion_position *pos, uint8_t square, uint8_t kind)
 {
     int s = square & 0xEE;
     int black = (kind & 0x80) != 0;
     enum attacker k = attacker(kind);
     switch (k) {
-    case KNIGHT:                        /* 1F7E, 1F8A */
+    case KNIGHT:
         knight(pos, black, s, 0xFF);
         return base(black, k, s);
-    case STEPS:                         /* 1EEC, 1EDA: also the sliders'
+    case STEPS:                         /* also the sliders'
                                            attacks on the square, cleared */
         RAYS(pos, black, s).first = RAYS(pos, black, s).xray = 0;
         ATTACKS(pos, !black, s).steps += 0x40;
         neighbours(pos, black, s, 0x40);
         return base(black, k, s);
-    case PAWN:                          /* 1F64, 1F52 */
+    case PAWN:
         return pawn(pos, black, s, 0xC0);
     }
     return 0;

@@ -1,36 +1,25 @@
-/* Per-ply helpers of Richard Lang's search (Psion Chess 2.13, 0259:17BC..
- * 17F2, 195B..19AC, and 19AE..1B1C), rewritten
- * by hand from the lifted code (tools/lift.py).
+/* Per-ply helpers of Richard Lang's search (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- *   17BC  a score better than the ply's bound: the new bound, the move
- *         as the ply's killer and as its line (see engine/lines.c); a
- *         C function of the search's (engine/search.c, 1799)
- *   195B  the schedule of the plies for the next iteration: the words at
- *         5A94 (the routine of each ply, see docs/porting/stack.md), from the
- *         iteration's step (5A67) and the table at 0416 (plain C: only
- *         the driver calls it)
- *   1A51  move_possible(): whether the move (from-square high, to-square
- *         low: the squares' bytes, with the bits 11h for the special
- *         moves) can be played in the position. For the killers and the
- *         move back (engine/makemove.c).
- *
- * Readable C with the effects on memory of Lang's code. (Checked call by
- * call against the lifted code until phase 8.)
+ * - new_bound(): a score better than the ply's bound: the new bound, the
+ *   move as the ply's killer and as its line (see engine/lines.c);
+ * - ply_schedule(): the routine of each ply for the next iteration, by the
+ *   iteration's step;
+ * - move_possible(): whether a move can be played in the position. For the
+ *   killers and the move back (engine/makemove.c).
  */
 #include "psion_engine.h"
 #include "search.h"
 #include "vars_searcher.h"
 
-/* jbe and ja, after a cmp */
-/* 17BC: a score (minus `score`) better than the bound BOUND(bound_p2):
- * the new bound, and the move at `entry` as the ply's killer (if quiet:
- * neither of the bits 3 of its fourth byte) and, below the ply 11h, as
- * its line, the line of the next ply empty. Returns what Lang's code
- * leaves in BP (the search keeps it): minus the score, or the move, or
- * below the ply 11h the ply. */
+/* A score (minus `score`) better than the bound BOUND(bound_p2): the new
+ * bound, and the move at `entry` as the ply's killer (if quiet) and, below
+ * the counter 11h, as its line, the line of the next ply empty. Returns what
+ * the search keeps as the score: minus the score, or the move, or below the
+ * counter 11h the ply. */
 uint16_t new_bound(struct psion_searcher *sr, uint16_t score, uint16_t bound_p2, uint16_t entry)
 {
     uint16_t v = (uint16_t)-score;
@@ -51,16 +40,15 @@ uint16_t new_bound(struct psion_searcher *sr, uint16_t score, uint16_t bound_p2,
     return move;
 }
 
-/* 195B: the routine of each ply (the words at 5A94) for the next
- * iteration, by its step (5A67). With a step not a multiple of 4: the
- * step's plies (its bits 1Ch, kept at 5A66) from the row of the table
- * at 0416 for the step's low bits, the plies beyond them 1633 (the
- * evaluation), and three more words. Else that many /2 plies of 163A,
- * then 1706 and 1754 (5A66: 2, or 0 without them). */
+/* The routine of each ply for the next iteration, by its step. With a step
+ * not a multiple of 4: the step's plies (its bits 1Ch) from the row of the
+ * data's table for the step's low bits, the plies beyond them only evaluated,
+ * and three more. Else (the even steps) the routines of those, which the
+ * engine does not have. */
 void ply_schedule(struct psion_searcher *sr)
 {
     uint8_t step = STATE(sr)->step;
-    unsigned p2 = 2;                    /* from the root's (5A94) */
+    unsigned p2 = 2;                    /* from the root's */
     uint8_t plies = step & 0x1C;
     if (step & 0x03) {
         STATE(sr)->sorted_plies = (uint8_t)(plies);
@@ -75,7 +63,7 @@ void ply_schedule(struct psion_searcher *sr)
             PLY_ROUTINE(sr, p2) = data16(from);
         return;
     }
-    /* 1992 */
+
     for (int k = 0; k < plies / 2; k++, p2 += 2)
         PLY_ROUTINE(sr, p2) = 0x163A;
     STATE(sr)->sorted_plies = (uint8_t)(plies ? 2 : 0);
@@ -83,16 +71,13 @@ void ply_schedule(struct psion_searcher *sr)
     PLY_ROUTINE(sr, p2 + 2) = 0x1754;
 }
 
-/* 1A51: whether the move (DH from, DL to: the low bytes of their
- * squares, with the bits 11h for the special moves) can be played in
- * the position: by the side to move (5A72), along the table at
- * 055C/055D (the step, and the kinds of pieces that move by the
- * squares' difference), to an empty square or onto an enemy piece
- * (bit 0 of DL: a capture), a pawn's moves, castling and the double
- * step. For the killers and the moves of the last line, and the moves
- * back (engine/makemove.c). */
+/* Whether the move (from-square high, to-square low, with the bits 11h for
+ * the special moves) can be played in the position: by the side to move,
+ * along the table of lines (the step, and the kinds of pieces that move by
+ * the squares' difference), to an empty square or onto an enemy piece (bit 0
+ * of the to-square: a capture), a pawn's moves, castling and the double step. */
 
-/* 1B07, 1B16: at the square `to`: empty and the move's to square as it
+/* At the square `to`: empty and the move's to square as it
  * is (no capture), or an enemy piece and a capture. */
 static int arrive(struct psion_position *pos, int to, uint8_t dl, uint8_t piece)
 {
@@ -104,7 +89,7 @@ static int arrive(struct psion_position *pos, int to, uint8_t dl, uint8_t piece)
     return ((there ^ piece) & 0x80) != 0;
 }
 
-/* 1A72: the piece from `from` to `to`, by the table. */
+/* The piece from `from` to `to`, by the table. */
 static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);
@@ -112,7 +97,7 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
     uint8_t kinds = data8(t);
     uint8_t sliding = piece & 0x12;
     if (sliding) {
-        /* 1ACD: a slider: the squares between empty. */
+        /* A slider: the squares between empty. */
         if (!(kinds & sliding))
             return 0;
         int step = (int8_t)data8((uint16_t)(t - 1));
@@ -127,17 +112,17 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
         return 0;
     if (!(piece & 0x1A)) {
         if (!(piece & 0x01)) {
-            /* 1AE6: a knight: no step between the squares */
+            /* A knight: no step between the squares */
             if (data8((uint16_t)(t - 1)) != 0)
                 return 0;
             return arrive(PSION_POS(sr), to, dl, piece);
         }
-        /* 1AF5: the king: to a square the other side does not attack. */
+        /* The king: to a square the other side does not attack. */
         if (att_word(PSION_POS(sr), !(piece & 0x80), to) != 0)
             return 0;
         return arrive(PSION_POS(sr), to, dl, piece);
     }
-    /* 1A89: a pawn: forwards for its side. */
+    /* A pawn: forwards for its side. */
     if (!((data8((uint16_t)(t - 1)) ^ piece) & 0x80))
         return 0;
     if ((uint8_t)to == dl) {
@@ -146,7 +131,7 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
             return 0;
         return CELL(sr, to).piece == 0;
     }
-    /* 1AA3: a capture, or en passant to an empty square */
+    /* A capture, or en passant to an empty square */
     if ((kinds & 0x30) != 0x30)
         return 0;
     uint8_t there = CELL(sr, to).piece;
@@ -161,7 +146,7 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
     return (uint8_t)last == beside;
 }
 
-/* 19AE: castling: the squares between empty and not attacked by the
+/* Castling: the squares between empty and not attacked by the
  * other side, the rook in place and unmoved. */
 static int castling(struct psion_searcher *sr, int from, int to, uint8_t piece, uint16_t move)
 {
@@ -192,12 +177,12 @@ static int castling(struct psion_searcher *sr, int from, int to, uint8_t piece, 
         rook = from + 6;
     }
 #undef FREE
-    /* 19FC: the rook, unmoved */
+    /* The rook, unmoved */
     uint8_t code = CELL(sr, rook).piece;
     return code != 0 && (code & 0x35) == 0;
 }
 
-/* 1A0F: a special move: castling, or a pawn's double step. */
+/* A special move: castling, or a pawn's double step. */
 static int special(struct psion_searcher *sr, int from, uint8_t piece, uint16_t move)
 {
     uint8_t dl = (uint8_t)move, dh = (uint8_t)(move >> 8);

@@ -1,45 +1,35 @@
-/* Richard Lang's evaluation (Psion Chess 2.13, 0259:2974..2992), its
- * start and the loop over the pieces, rewritten by hand from the lifted
- * code (tools/lift.py).
+/* Richard Lang's evaluation (Psion Chess 2.13): its start and the loop over
+ * the pieces.
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The evaluation runs the handlers of the pieces in the order of the
- * piece lists: white's from its head (5A48) up to the white king, whose
- * handler goes on with black's list (from 5A4A), up to the black king,
- * whose handler finishes the evaluation (docs/porting/stack.md, patterns 2 and
- * 5). In Lang's code this is threaded code: each handler ends with
- * lodsw; jmp ax. Here it is a loop over the handler addresses:
+ * The evaluation runs the handlers of the pieces in the order of the piece
+ * lists: white's from its head (the pieces but the pawns) up to the white
+ * king, whose handler goes on with black's list, up to the black king,
+ * whose handler finishes the evaluation (engine/evalend.c). Only the
+ * sliders have more to do (engine/sliders.c).
  *
- *   2989  nothing (a knight, a pawn, or a captured piece's slot)
- *   298C  the white king: on with black's list
- *   2E2E, 2E36, 2E3B, 2F6F, 2F77, 2F7C  the sliders (engine/sliders.c)
- *   2A3B  the black king: the end (engine/evalend.c)
- *
- * The state (struct eval) is the score so far (Lang's BP) and the work
- * list of the pins the sliders find (Lang's stack); the results are
- * named after the registers Lang's code leaves them in.
+ * The state (struct eval) is the score so far and the list of the pins the
+ * sliders find.
  */
 #include "psion_engine.h"
 #include "eval.h"
 #include "vars_searcher.h"
 
-/* A king has been captured: a case Lang's code does not handle. Psion
- * lets a king move next to the other king when the square is defended
- * (1BD7: the enemy king does not count as an attacker of a defended
- * square, and the moving king defends the squares around it), and the
- * other king can then be taken. Make takes the king's slot out of its
- * list (the handler 2989, the square 5ABA), and the walk above runs past
- * the end of the list, into the move generator's handlers (6720 or
- * 67A0): in Lang's code a jump into whatever is there.
+/* A king has been captured: a case Lang's code does not handle. Psion lets a
+ * king move next to the other king when the square is defended (the enemy
+ * king does not count as an attacker of a defended square, and the moving
+ * king defends the squares around it), and the other king can then be taken.
+ * Make takes the king's slot out of its list, and the walk below runs past
+ * the end of the list, into the move generator's handlers: in Lang's code a
+ * jump into whatever is there.
  *
- * Here the evaluation ends with a decisive score against the side whose
- * king is gone (black: whose list ran past 67A0): for the side that
- * moved, E000h if it took the king, 2000h if its own king is gone
- * (scores are biased by 8000h). The results are those of the normal end
- * (2CCB: BX 704C + the ply, DX the bound below it, CX and DI the score;
- * the move's flags 0), and the adapter is told (psion_notice). */
+ * Here the evaluation ends with a decisive score against the side whose king
+ * is gone: for the side that moved, E000h if it took the king, 2000h if its
+ * own king is gone (scores are biased by 8000h). The results are those of the
+ * normal end (the move's flags 0), and the adapter is told (psion_notice). */
 static void king_captured(struct psion_searcher *sr, struct eval *e, int black_king)
 {
     psion_notice("a king was captured in the search (Psion 2.13 allows a king "
@@ -54,12 +44,11 @@ static void king_captured(struct psion_searcher *sr, struct eval *e, int black_k
     e->bound = BOUND(sr, PLY2(sr));
 }
 
-/* 2974: evaluate the position after the move whose entry in the move
+/* Evaluate the position after the move whose entry in the move
  * list is `entry`. */
 void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
 {
-    /* The threats (702..707) and the flags (708, from the move's first
-     * byte) cleared. */
+    /* The threats and the flags cleared (the mark from the move's to-square). */
     e->entry = entry;
     e->score = 0;
     e->nitems = 0;
@@ -69,7 +58,7 @@ void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
     SCRATCH(sr)->unused_0707 = 0;
     SCRATCH(sr)->mark = ENTRY(sr, entry)->to & 0xEE;
     SCRATCH(sr)->marks = 0;
-    /* The pieces: white's from its head (5A48), then black's (5A4A). */
+    /* The pieces: white's from its head, then black's. */
     int black = 0;
     int n = POSV(sr)->head[0];
     for (;; n++) {
@@ -102,4 +91,3 @@ void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
         }
     }
 }
-

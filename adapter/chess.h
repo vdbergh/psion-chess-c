@@ -235,8 +235,8 @@ namespace psion {
     // or false if it is a mate score.
     bool ScoreCentipawns(unsigned short score, int &cp);
 
-    // The depth reported for an iteration, from Psion's iteration counter
-    // (5A67): its nominal depth h (the ply at which it stops unless it
+    // The depth reported for an iteration, from its step (Psion's iteration
+    // counter): its nominal depth h (the ply at which it stops unless it
     // extends) for the variant d = 1, and h - 1 for d = 3, which searches
     // h - 2 plies at full width and two more selectively (closer to what
     // it costs). That is (counter + 1) / 2: 2 for 03, 3 for 05, ..., 14

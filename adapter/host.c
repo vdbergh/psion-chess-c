@@ -1,5 +1,5 @@
 /* The host functions: what replaces the engine's calls into Psion's
- * compiled code (the stubs at 3510..361A, see docs/porting/code-map.md).
+ * compiled code (see docs/porting/code-map.md).
  * Written for this project. */
 #include <stdio.h>
 #include <stdlib.h>

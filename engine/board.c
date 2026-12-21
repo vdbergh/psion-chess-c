@@ -1,24 +1,20 @@
-/* Richard Lang's set-up of the search board from the game's board
- * (Psion Chess 2.13, 0259:33D9..3510), rewritten by hand from the lifted
- * code (tools/lift.py).
+/* Richard Lang's set-up of the search board from the game's board (Psion
+ * Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- *   33D9  a new game: the start position on the game's board (5A00, 64
- *         bytes, a8 first; FFh after it), then 3407
- *   3407  the search board (5B00, 0x88 words: the piece's code, and its
- *         slot in the piece lists) from the game's board: the lists of
- *         the white (6720 down) and black (67A0 down) pieces, the kings
- *         first, then by kind (3483); the attack tables (5C80..607F) and
- *         the pawns' file masks (5A52..5A61) built anew, the material
- *         (5A42); the lists' ends in 5A44/5A46 (and, without the pawns,
- *         5A48/5A4A), here slot numbers
+ * - new_board(): the start position on the game's board, then
+ * - setup_board(): the search board (the piece's code, and its slot in the
+ *   piece lists) from the game's board: the piece lists, the kings first,
+ *   then by kind; the attack tables and the pawns' file masks built anew;
+ *   the material; the lists' ends.
  *
- * A position that cannot be set up (not one king of each colour, more
- * than 16 pieces of a colour, a piece where it has no value, such as a
- * pawn on its last rank) goes in Lang's code to 26E0, ILLEGAL POSITION:
- * here setup_board() returns 0, and the game loop goes there.
+ * setup_board() returns 0 for a position that cannot be set up: not one
+ * king of each colour, more than 16 pieces of a colour, a piece where it
+ * has no value, such as a pawn on its last rank (ILLEGAL POSITION in
+ * Psion).
  */
 #include "psion_engine.h"
 #include "board.h"
@@ -27,10 +23,10 @@
 /* The game's board and the search board. */
 
 struct lists {
-    uint16_t material;  /* BP: 8000h plus the pieces' values */
+    uint16_t material;  /* 8000h plus the pieces' values */
 };
 
-/* 3483: the pieces of the kinds `kind` (the bits 38h of their code) put
+/* The pieces of the kinds `kind` (the bits 38h of their code) put
  * on the search board and in their lists. 0 if one cannot be. */
 static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
 {
@@ -53,8 +49,8 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         if (n < 0)
             return 0;                   /* more than 16 */
         set_slot(PSION_POS(eng), square, SLOT_BYTE(black, n));
-        /* The slot's four words: the square, and from the kind's entry
-         * in the table at 073E (8 bytes each), three words. */
+        /* The slot's four words: the square, and from the kind's entry in the
+         * pieces' table three words. */
         struct pieces *list = PIECES(eng, black);
         uint16_t entry = (uint16_t)(0x073E + (code & 0xB8));
         list->at[n] = (uint16_t)square;
@@ -67,7 +63,7 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         if (!value)
             return 0;
         l->material = (uint16_t)(l->material + value);
-        /* Its attacks (AH of the last word: the kind for 1F16). */
+        /* Its attacks, by the kind. */
         if (attacks >> 8)
             psion_attacks_add(PSION_POS(eng), (uint8_t)square, (uint8_t)(attacks >> 8));
     }
@@ -75,16 +71,16 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
 
 int setup_board(struct psion_engine *eng)
 {
-    /* The search board's squares, the attack tables, the pawns' masks
-     * (word by word, as Lang's rep stosw: the analysis counts the writes
-     * of 0 to the search board, see adapter/nodes.cpp). */
+    /* The search board's squares, the attack tables, the pawns' masks (word
+     * by word: the analysis counts the writes of 0 to the search board, see
+     * adapter/nodes.cpp). */
     for (int row = 0; row < 8; row++)
         for (int file = 0; file < 8; file++)
             set_cell(PSION_POS(eng), row * 0x20 + file * 2, 0);
     clear_attack_tables(PSION_POS(eng));
     for (int k = 2; k < 0x10; k++)
         POSV(eng)->pawn_files[k] = 0;
-    POSV(eng)->pawn_score = POSV(eng)->last_file = 0;     /* 5A60, 5A61 with them */
+    POSV(eng)->pawn_score = POSV(eng)->last_file = 0;
     struct lists l = { 0x8000 };
     POSV(eng)->first[0] = POSV(eng)->first[1] = 16;
     /* The kings first: one each. */
@@ -107,12 +103,12 @@ int setup_board(struct psion_engine *eng)
 int new_board(struct psion_engine *eng)
 {
     GAME(eng)->ply = 0;
-    /* 5A6A..5A73 cleared: the modes, the move made last, the side. */
+    /* The modes, the move made last and the side cleared. */
     STATE(eng)->own_search = STATE(eng)->step_go_on = STATE(eng)->time_up = 0;
     set_emove(&STATE(eng)->last, 0);
     STATE(eng)->last.target = STATE(eng)->last.flags = 0;
     PSTATE(eng)->side = PSTATE(eng)->reversible = 0;
-    /* The back ranks from the table at 072E, the pawns between. */
+    /* The back ranks from the data, the pawns between. */
     for (int k = 0; k < 8; k++)
         GAME_BOARD(eng, k) = data8((uint16_t)(0x072E + k));
     for (int k = 0; k < 8; k++)

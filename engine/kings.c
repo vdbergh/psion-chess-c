@@ -1,42 +1,16 @@
-/* Richard Lang's set-up of the tables around the kings (Psion Chess
- * 2.13, 0259:3AC8..3C58 and 3C5A..3C6F), rewritten by hand from the
- * lifted code (tools/lift.py).
+/* Richard Lang's set-up of the tables around the kings (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The squares are Lang's square bytes (vars_position.h: in his code their
- * addresses in the word board at 5B00), and the tables are reached at
- * their base + the square (see engine/tables.c); `side` is 00h for white
- * and E0h for black, xored into a white square to get black's.
+ * `side` is 00h for white and E0h for black, xored into a white square to
+ * get black's.
  *
- *   3AC8  the white king castled (or moved: bit 2 of its code; the king
- *         at `king`, bit 3 its wing): its shelter (3B94 or 3B8B), then
- *         the corrections of the list at 088C or 087F (3B27, 3B22), and
- *         more when the pawn on 5BCC has moved
- *   3AF6  the same for black (3BFB or 3BF2, 5B2C)
- *   3B22  the list at 087F: pairs of a value and a square, ending in 0,
- *         added to the table at 6200 (white) or subtracted at the
- *         mirrored square +10h (black)
- *   3B27  the same with the list at 088C
- *   3B4B  what the list at 087F scores for the pawns in place, less 9
- *         (pairs: a value and a square, or a square whose pawn gives one
- *         less, then a second value and square)
- *   3B50  the same with the list at 088C
- *   3B8B  the white king's shelter on the queen's side (5BC0..): the
- *         pawns' squares and the squares ahead of them less (3BA5)
- *   3B94  the same on the king's side (5BCA..)
- *   3BA5  for the pawn's square: 2 less in five tables, 1 in a sixth,
- *         and along the three files ahead (3BD5)
- *   3BD5  from the square by a step, until a piece other than a pawn,
- *         or a second pawn: 2 less at two tables from each square
- *   3BF2  the black king's shelter on the queen's side (5B20..), adding
- *   3BFB  the same on the king's side (5B2A..)
- *   3C5A  the king's table at 6600 (3958) from the rows at 0921 and the
- *         ranks at 08D1
- *   3C62  the same from 08D1 and 0909
- *
- * Only the set-up (engine/setup.c) calls these.
+ * A king that has castled (or moved) gets the values of its shelter: the
+ * pawns' squares in front of its wing and the squares ahead of them, for
+ * the other side's pieces. A king that has not gets the scores of the
+ * shelters it could castle into.
  */
 #include "psion_engine.h"
 #include "eval.h"
@@ -47,7 +21,8 @@ static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(
 /* A pawn (bits 28h) on the square. */
 static int pawn_at(struct psion_position *pos, int s) { return (CELL(pos, s).piece & 0x28) == 0x28; }
 
-/* 3B2A: the list into the table at 6200. */
+/* The list (pairs of a value and a square, ending in 0) into the pawns'
+ * values: added for white, or subtracted at the mirrored square for black. */
 static void list_into_table(struct psion_position *pos, uint16_t list, uint8_t side)
 {
     uint8_t v = data8(list++);
@@ -61,10 +36,12 @@ static void list_into_table(struct psion_position *pos, uint16_t list, uint8_t s
     } while (v != 0);
 }
 
-void setup_king_list_a(struct psion_position *pos, uint8_t side) { list_into_table(pos, 0x087F, side); }   /* 3B22 */
-void setup_king_list_b(struct psion_position *pos, uint8_t side) { list_into_table(pos, 0x088C, side); }   /* 3B27 */
+void setup_king_list_a(struct psion_position *pos, uint8_t side) { list_into_table(pos, 0x087F, side); }
+void setup_king_list_b(struct psion_position *pos, uint8_t side) { list_into_table(pos, 0x088C, side); }
 
-/* 3B53: the score of the list for the side's pawns in place. */
+/* What the list scores for the side's pawns in place, less 9 (pairs: a value
+ * and a square, or a square whose pawn gives one less, then a second value
+ * and square). */
 static uint8_t list_score(struct psion_position *pos, uint16_t list, uint8_t side)
 {
     uint8_t score = 0;
@@ -86,12 +63,12 @@ static uint8_t list_score(struct psion_position *pos, uint16_t list, uint8_t sid
     return (uint8_t)(score - 9);
 }
 
-uint8_t setup_king_score_a(struct psion_position *pos, uint8_t side) { return list_score(pos, 0x087F, side); } /* 3B4B */
-uint8_t setup_king_score_b(struct psion_position *pos, uint8_t side) { return list_score(pos, 0x088C, side); } /* 3B50 */
+uint8_t setup_king_score_a(struct psion_position *pos, uint8_t side) { return list_score(pos, 0x087F, side); }
+uint8_t setup_king_score_b(struct psion_position *pos, uint8_t side) { return list_score(pos, 0x088C, side); }
 
-/* 3BD5 (white: less), 3C3C (black: more): the file from the square s
- * by the step: 2 in the tables t1 and t2 (by square) at each square, 1
- * after a pawn, until a piece (or a second pawn; the guards stop it). */
+/* The file from the square s by the step: 2 (less for white, more for black)
+ * in the tables t1 and t2 at each square, 1 after a pawn, until a piece (or a
+ * second pawn; the guards stop it). */
 static void file_ahead(struct psion_position *pos, int s, int step, uint16_t t1, uint16_t t2, int black)
 {
     uint8_t v = 2;
@@ -107,8 +84,8 @@ static void file_ahead(struct psion_position *pos, int s, int step, uint16_t t1,
     }
 }
 
-/* 3BA5, 3C0C: a shelter pawn's square s. The tables are by square
- * (6100.., black's half at + 0, white's at + 10h). */
+/* A shelter pawn's square s: 2 (less for white, more for black) in five
+ * tables and 1 in a sixth, and along the three files ahead. */
 static void shelter_pawn(struct psion_position *pos, int s, int black)
 {
     if (black) {
@@ -134,7 +111,7 @@ static void shelter_pawn(struct psion_position *pos, int s, int black)
     }
 }
 
-/* 3B8B, 3B94, 3BF2, 3BFB: the three pawns of the shelter from the square
+/* The three pawns of the shelter from the square
  * first. */
 static void shelter(struct psion_position *pos, int first, uint16_t corner, int black)
 {
@@ -143,7 +120,6 @@ static void shelter(struct psion_position *pos, int first, uint16_t corner, int 
         shelter_pawn(pos, first + 2 * k, black);
 }
 
-/* 3AC8 */
 void setup_castled_white(struct psion_position *pos, int king)
 {
     if (!(king & 0x08)) {
@@ -162,7 +138,6 @@ void setup_castled_white(struct psion_position *pos, int king)
     setup_king_list_b(pos, 0);
 }
 
-/* 3AF6 */
 void setup_castled_black(struct psion_position *pos, int king, uint8_t side)
 {
     if (!(king & 0x08)) {
@@ -181,7 +156,8 @@ void setup_castled_black(struct psion_position *pos, int king, uint8_t side)
     setup_king_list_b(pos, side);
 }
 
-/* 3C5A, 3C62: the king's table at 6600 (engine/tables.c, 3958). */
+/* The kings' values (setup_piece_table()): of the ending, of the late middle
+ * game. */
 void setup_king_table_a(struct psion_searcher *sr)
 {
     setup_piece_table(sr, 0x0921, 0x08D1, 0x6600, 0x64, 0);

@@ -10,12 +10,12 @@
 
 #include "vars_searcher.h"
 
-/* The book's choice (2640: 4 while it looks, FFh none, 0 ...) and the
- * end of the list of legal moves it chooses from (2642). */
+/* The book's choice (0 none; 4 a move, the walk going on; bit 7: a move, the
+ * walk ended) and the end of the list of legal moves it chooses from. */
 struct book_vars {
-    uint8_t choice;         /* 2640 */
+    uint8_t choice;
     uint8_t unused_2641;
-    uint16_t list_end;      /* 2642 */
+    uint16_t list_end;
 };
 #define BOOK_VARS(eng) (&psion_book(eng))
 
@@ -67,15 +67,12 @@ static inline __attribute__((always_inline)) uint8_t *psion_place_engine_(struct
                                          struct psion_searcher *: psion_place_searcher_, \
                                          struct psion_position *: psion_place_position_)((x), (a)))
 
-/* The game's board (5A00..5A41): a byte a square, 0 = a8 .. 63 = h1,
- * then the end mark (FFh). The game still reaches it by Lang's
- * addresses (mem8()). */
+/* The game's board: a byte a square, 0 = a8 .. 63 = h1, then the end mark
+ * (FFh). */
 #define GAME_BOARD(eng, i) (psion_o_game_board(eng)[i])
 
-/* The book's path (Lang's 8878..88B7, in his code the memory of the
- * deepest move lists): its start mark FFFFh at 0, then a move per depth
- * from 1, the book stopping at ply 18h. Its index j goes with the
- * history's j + 1 (1604h apart in Lang's memory). */
+/* The book's path: its start mark FFFFh at 0, then a move per depth from 1,
+ * the book stopping at ply 18h. Its index j goes with the history's j + 1. */
 static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
 {
     if (j >= BOOK_PATH_WORDS)

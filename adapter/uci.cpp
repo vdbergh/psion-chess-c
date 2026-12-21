@@ -280,7 +280,7 @@ namespace psion {
         s += (char)('1' + tr);
         char piece = before[ff][fr];
         if ((piece == 'P' && tr == 7) || (piece == 'p' && tr == 0)) {
-            // The piece in bits 11 of the from-square (make at 1D01).
+            // The piece in bits 11 of the from-square (engine/makemove.c).
             static const char promo[] = "qrbn";
             s += promo[((m >> 8) & 1) | ((m >> 11) & 2)];
         }
@@ -289,7 +289,7 @@ namespace psion {
 
     /* Events from the engine. */
 
-    static bool searching = false;   // between 244A and 244D
+    static bool searching = false;   // while Psion searches
     static void search_poll(unsigned long poll);
     static void search_makes();
 
@@ -381,8 +381,8 @@ namespace psion {
         return true;
     }
 
-    // The random choice of Psion's book (4186) uses DS:714E, which Psion
-    // counts up while it waits for a key (25A5), so it depends on how long
+    // The random choice of Psion's book uses its random number, which Psion
+    // counts up while it waits for a key, so it depends on how long
     // the user takes. Here the engine waits for no time at all: the time
     // waited is added instead.
     static unsigned int idle_since = 0;
@@ -516,7 +516,7 @@ namespace psion {
         unsigned long clock_seconds;
     } uci;
 
-    // A search's nodes: half its own writes of 0000 (Nodes_Writes()), or
+    // A search's nodes: half its own writes of 0 (Nodes_Writes()), or
     // with Keep State as psion-uci counts them, the difference of the
     // halved totals, which can be one more or less after other searches.
     static unsigned long long search_start_writes = 0;
@@ -1223,7 +1223,7 @@ namespace psion {
 
     // For validation (tests/validate_uci.py): with $PSION_VALIDATE_DEPTH=N,
     // MOVE-NOW at the first poll of the search at which the iteration
-    // counter (5A67) has changed since the previous poll and the iteration
+    // counter has changed since the previous poll and the iteration
     // before the change reaches depth N, as validation/reference.patch
     // does in psion-uci. (Use with "go infinite": nothing else stops.)
     static int validate_depth = -1;
@@ -1250,7 +1250,7 @@ namespace psion {
         return false;
     }
 
-    // MOVE-NOW at a poll of the search (as the key 'M' was, 0662).
+    // MOVE-NOW at a poll of the search (as the key 'M' was).
     static void search_poll(unsigned long) {
         makes_begin();
         if (validate_stop()) {
@@ -1271,7 +1271,7 @@ namespace psion {
     }
 
     // Every 1024 makes: for a search that does not poll (psion-uci's
-    // reason for level 11 at MOVE-NOW), MOVE-NOW by memory, as 0662 does.
+    // reason for level 11 at MOVE-NOW), MOVE-NOW by memory, as the key does.
     static void search_makes() {
         search_step();
         if (uci.movenow_key && uci.movenow_sent) {

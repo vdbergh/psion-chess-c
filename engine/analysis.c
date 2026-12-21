@@ -1,9 +1,8 @@
 /* What the engine tells the adapter's analysis (struct psion_analysis in
- * psion_engine.h), at the places where Lang's code writes the variables
- * the analysis follows. Until 2026-12-14 the adapter watched these
- * writes itself (the machine model's write watch over 5A67..7161); now
- * the engine reports them, with the values, so that the adapter does not
- * depend on where they are kept.
+ * psion_engine.h), at the places where Lang's code writes the variables the
+ * analysis follows. The engine reports them with their values, so that the
+ * adapter does not depend on where they are kept.
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -11,7 +10,6 @@
 #include "psion_engine.h"
 #include "search.h"
 #include "vars_engine.h"
-
 
 void psion_set_analysis(struct psion_engine *eng, const struct psion_analysis *a)
 {
@@ -39,7 +37,7 @@ void set_window_low(struct psion_searcher *sr, uint16_t v)
 
 void set_window_high(struct psion_searcher *sr, uint16_t minus_beta)
 {
-    BOUND(sr, 2) = minus_beta;               /* 704C */
+    BOUND(sr, 2) = minus_beta;
     if (sr->an && sr->an->window_high)
         sr->an->window_high(minus_beta);
 }
@@ -53,7 +51,7 @@ void set_ply(struct psion_searcher *sr, uint8_t ply2)
 
 void set_ply_word(struct psion_searcher *sr, uint16_t ply2)
 {
-    LIST_BASE(sr, 0) = ply2;            /* the counter, as a word */
+    LIST_BASE(sr, 0) = ply2;            /* the counter, as a word. */
     if (sr->an && sr->an->ply)
         sr->an->ply((uint8_t)ply2, emove(&STATE(sr)->last));
 }
@@ -83,16 +81,14 @@ void line_shown(struct psion_searcher *sr)
     sr->an->line(VARS(sr)->shown_score, moves);
 }
 
-/* 043E: the line found, for the analysis: the root's line (70A2..70B1)
- * and its score kept at 7150 (the analysis display, 0453, is
- * gone); 0AEF: the same during Psion's search. */
+/* The line found, for the analysis: the root's line and its score. */
 static void show_line(struct psion_engine *eng, uint16_t score)
 {
     if (!GAME(eng)->level)
         return;
     VARS(eng)->shown_score = (uint16_t)(score);
     for (unsigned k = 0; k < 8; k++)
-        VARS(eng)->shown_line[k] = LINE(eng, 2)[k];  /* the root's line (70A2) */
+        VARS(eng)->shown_line[k] = LINE(eng, 2)[k];  /* the root's line */
     line_shown(PSION_SEARCH(eng));
 }
 

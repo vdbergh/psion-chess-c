@@ -1104,6 +1104,13 @@ check, and are not in the source.
     them castling, promotions and few-piece endings) are the same make
     by make, and `make validate` passes. The speed is the same.
 
+15. **The addresses out of the code.** The addresses of Lang's routines
+    and variables, and the registers of his code, which the comments
+    kept from the translation, are collected in
+    [addresses.md](addresses.md) (`make check` checks that its functions
+    exist) and gone from the comments, which say what the code does. The
+    object code did not change.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

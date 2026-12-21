@@ -1,44 +1,11 @@
-/* Richard Lang's set-up of the tables for the pawns (Psion Chess 2.13,
- * 0259:3D55..3F76, 3F9D..3FE4, 40EA..4185), rewritten by hand from the
- * lifted code (tools/lift.py).
+/* Richard Lang's set-up of the tables for the pawns (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The squares are Lang's square bytes (vars_position.h: in his code their
- * addresses in the word board at 5B00), the tables reached at their
- * base + the square (see engine/tables.c); a byte of even parity on the board, not 0, is a
- * piece other than a pawn or the edge; a pawn has the bits 28h, and
- * bit 7 for black.
- *
- *   3D55  from a list (a value a square, ending in 0, negated for
- *         black): the value added at the table + the square, and at its
- *         three images by the rotation of its low byte by 4 and its xor
- *         with EEh; the square two on for each
- *   3D74  the pairs of squares of a list (a word; then three bytes,
- *         squares to compare the king's with): if the king is on one of
- *         them, 10 more in 6300 and 10 less in 6310 at both squares of
- *         the pair; tried again for the mirrored king and pair
- *   3DA7  a pawn's neighbours: 1 (or -1 for black) more at the tables
- *         0B20/0700 (0AF0/0710 for black) around it, as far as the
- *         squares beside it are empty or hold pawns
- *   3E00  a passed pawn (no enemy pawn ahead of it, or beside the
- *         squares ahead): its value by the distance of the enemy king
- *         and by 7059, the squares ahead of it, its neighbours, and the
- *         squares of the table at 0876 around the square in front of it
- *   3F9D  the square, unless it holds a piece other than a pawn, or a
- *         pawn beside a pawn: v added in the table, and beside it as
- *         far as the squares there are empty or hold pawns
- *   40EA  the tables at 6C00, 6B00 and 6A00, indexed by a byte of eight
- *         files' bits: 6C00 by the groups of adjacent bits (a value for
- *         a group's first bit, 2 more for each further one), 6B00 and
- *         6A00 (4148) from the values per file for the kings' wings
- *         (0929 or 0931) and at 0950
- *   4148  a table by a byte of eight files' bits: the values per file
- *         for each group of adjacent bits, less the value for each gap
- *         between groups, less one more after the first; at least 0
- *
- * Only the set-up (engine/setup.c) calls these.
+ * On the board a byte of even parity, not 0, is a piece other than a pawn,
+ * or the edge; a pawn has the bits 28h, and bit 7 for black.
  */
 #include "psion_engine.h"
 #include "eval.h"
@@ -52,7 +19,10 @@ static int pawn(struct psion_position *pos, uint8_t code) { return (code & 0x28)
 
 static uint8_t ror4(uint8_t b) { return (uint8_t)(b >> 4 | b << 4); }
 
-/* 3D55: returns the square after the list's. */
+/* From a list (a value a square, ending in 0, negated for black): the value
+ * added in the table at the square, and at its three images by the rotation
+ * of its byte by 4 and its xor with EEh; two squares on for each. Returns the
+ * square after the list's. */
 uint16_t setup_pawn_pattern(struct psion_position *pos, uint16_t list, uint16_t table, uint16_t sq, int black)
 {
     uint8_t v;
@@ -73,7 +43,10 @@ uint16_t setup_pawn_pattern(struct psion_position *pos, uint16_t list, uint16_t 
     return sq;
 }
 
-/* 3D74 */
+/* The pairs of squares of a list (a word; then three squares to compare the
+ * king's with): if the king is on one of them, 10 more in white's bishops'
+ * values and 10 less in black's at both squares of the pair; tried again for
+ * the mirrored king and pair. */
 void setup_pawn_pairs(struct psion_position *pos, uint16_t list, uint8_t king)
 {
     uint16_t pair = data16(list);
@@ -87,15 +60,16 @@ void setup_pawn_pairs(struct psion_position *pos, uint16_t list, uint8_t king)
         if (!(pair & 0x8000))
             return;
     }
-    /* 3D8C */
+
     add8(pos, (uint16_t)(0x6300 + (uint8_t)pair), 0x0A);
     add8(pos, (uint16_t)(0x6310 + (uint8_t)pair), (uint8_t)-0x0A);
     add8(pos, (uint16_t)(0x6300 + (pair >> 8)), 0x0A);
     add8(pos, (uint16_t)(0x6310 + (pair >> 8)), (uint8_t)-0x0A);
 }
 
-/* 3DA7: the pawn on the square sq; the tables by square: its own
- * (65F0h black, 6620h white) and the side's (6210h, 6200h). */
+/* The pawn on the square sq: 1 more (less for black) around it in its side's
+ * half of the kings' and the pawns' values, as far as the squares beside it
+ * are empty or hold pawns. */
 void setup_pawn_neighbours(struct psion_position *pos, int sq, int black)
 {
     uint16_t own = black ? 0x65F0 : 0x6620;
@@ -112,7 +86,7 @@ void setup_pawn_neighbours(struct psion_position *pos, int sq, int black)
         if (piece(CELL(pos, sq + 2).piece))
             return;
     }
-    /* 3DE6 */
+
     add8(pos, (uint16_t)(own + sq + 2), v);
     add8(pos, (uint16_t)(side + sq + 2), v);
     if (eval8(pos, (uint16_t)(side + sq + 0x22)))
@@ -130,7 +104,10 @@ static int enemy_pawn(struct psion_position *pos, uint8_t code, uint8_t side)
 /* A square on the board's rows (not the guards). */
 static int on_rows(int sq) { return sq >= 0 && sq < 0x100; }
 
-/* 3E00: the passed pawn on the square sq. */
+/* A passed pawn's square, or whether it is one (no enemy pawn ahead of it, or
+ * beside the squares ahead): its value by the distance of the enemy king and
+ * the pieces left, the squares ahead of it, its neighbours, and the squares
+ * around the one in front of it. */
 void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
 {
     int step = black ? 0x20 : -0x20;
@@ -162,9 +139,9 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
         }
     }
     if (blocked) {
-        weight = 2;                     /* 3E4F */
+        weight = 2;
     } else {
-        /* 3E54: the enemy king's distance to the last square, against
+        /* The enemy king's distance to the last square, against
          * the pawn's to it. */
         at -= step;
         uint8_t king = (uint8_t)SQUARE_OF(sr, 0, 15);
@@ -177,15 +154,13 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
         if (ranks & 0x80)
             ranks = (uint8_t)-ranks;
         uint8_t far = ranks >= files ? ranks : files;
-        /* 3E87: the value: 1, or 2 (5 without bit 6 of 7059: no
-         * pieces) when the king is too far. */
+        /* The value: 1, or 2 (5 without pieces) when the king is too far. */
         uint8_t kinds = COUNTS(sr)->kinds;
         uint8_t v = 1;
         if (dist < far)
             v = (kinds & 0x40) ? 2 : 5;
         weight = ((uint8_t)(dist - 7) & 0x80) ? 4 : 3;
-        /* 3EA1: the pawn's square, and the squares behind it (the
-         * tables at 6200, 6400, by square). */
+        /* The pawn's square, and the squares behind it. */
         at = sq;
         if (!(CELL(sr, sq).piece & 0x80)) {
             add8(PSION_POS(sr), (uint16_t)(0x6200 + sq), (uint8_t)-v);
@@ -211,7 +186,7 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
             }
         }
     }
-    /* 3EE6: the neighbours. */
+    /* The neighbours. */
     if (!(CELL(sr, sq).piece & 0x80)) {
         if (CELL(sr, sq + 0x40).piece != 0xFF) {
             if (CELL(sr, sq + 2).piece != 0xFF) {
@@ -241,9 +216,7 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
         }
         add8(PSION_POS(sr), (uint16_t)(0x6630 + sq), weight);
     }
-    /* 3F4E: around the square in front, by the steps at 0876; one more
-     * for the last of the passed pawns (7058). The tables at 6600 and
-     * 6610. */
+    /* Around the square in front; one more for the last of the passed pawns. */
     COUNTS(sr)->pawns = (uint8_t)((uint8_t)(COUNTS(sr)->pawns - 1));
     if (COUNTS(sr)->pawns == 0)
         weight = (uint8_t)(weight + 1);
@@ -259,7 +232,9 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
     } while (d != 0);
 }
 
-/* 3F9D: at the square sq, in the table (by square). */
+/* At the square sq, unless it holds a piece other than a pawn, or a pawn
+ * beside pawns: v added in the table (by square), and beside it as far as the
+ * squares there are empty or hold pawns. */
 void setup_pawn_file(struct psion_position *pos, int sq, uint16_t table, uint8_t v)
 {
     uint8_t c = CELL(pos, sq).piece;
@@ -276,7 +251,7 @@ void setup_pawn_file(struct psion_position *pos, int sq, uint16_t table, uint8_t
             }
         }
     }
-    /* 3FC7 */
+
     if (!eval8(pos, (uint16_t)(table + sq)))
         return;
     add8(pos, (uint16_t)(table + sq), v);
@@ -296,7 +271,7 @@ static unsigned pawn_from(unsigned mask, unsigned f)
     return f;
 }
 
-/* 4148: the table by the masks: the sum of the files' values, less, for
+/* The table by the masks: the sum of the files' values, less, for
  * each pawn alone (no pawn on the next file), the gap's by that file,
  * and 1 more from the second on; 0 if negative. */
 static void file_groups(struct psion_position *pos, uint16_t table, uint16_t values, uint16_t gaps)
@@ -317,10 +292,10 @@ static void file_groups(struct psion_position *pos, uint16_t table, uint16_t val
     }
 }
 
-/* 411D: the table at 6C00 (by the groups of bits: `first` for a
- * group's first bit, 2 more for each further one, one bit after each
- * group skipped), then 6B00 from `white` and 6A00 from `black` (4148),
- * the gaps at `gaps`. */
+/* The file tables: the passed pawns' (by the groups of bits: `first` for a
+ * group's first bit, 2 more for each further one, one bit after each group
+ * skipped), then white's and black's from their values by file, and the
+ * gaps'. */
 void setup_file_tables_at(struct psion_position *pos, uint8_t first, uint16_t white, uint16_t black, uint16_t gaps)
 {
     for (unsigned c = 0; c < 256; c++) {
@@ -330,7 +305,7 @@ void setup_file_tables_at(struct psion_position *pos, uint8_t first, uint16_t wh
             bits = (uint8_t)(bits >> 1);
             if (out) {
                 for (;;) {
-                    sum = (uint8_t)(sum + first);       /* 4128 */
+                    sum = (uint8_t)(sum + first);
                     out = bits & 1;
                     bits = (uint8_t)(bits >> 1);
                     if (!out)
@@ -348,7 +323,7 @@ void setup_file_tables_at(struct psion_position *pos, uint8_t first, uint16_t wh
     file_groups(pos, 0x6A00, black, gaps);
 }
 
-/* 40EA: by the kings' wings (bit 3 of their squares). */
+/* By the kings' wings (bit 3 of their squares). */
 void setup_file_tables(struct psion_position *pos)
 {
     uint16_t white = (SQUARE_OF(pos, 0, 15) & 0x08) ? 0x0929 : 0x0931;

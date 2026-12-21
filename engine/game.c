@@ -1,24 +1,13 @@
-/* The game (Psion Chess 2.13), rewritten by hand from the lifted code
- * (tools/lift.py): what Psion does between its searches, as operations
- * the adapter calls: a position set, a move played, Psion's move found.
- * There is no loop: what comes next (whose turn it is, whether the game
- * is over) the adapter decides.
- *
- *   23B5..2660  Lang's game loop: the start (23B5), a new game (23D1), a
- *               move played (240B, 241D), the call of the search (244A)
- *               and Psion's move (244D), the user's turn (24AD), the
- *               user's move (2606)
- *   0599, 075C  a move typed, found in the list of the legal moves; the
- *               piece of a promotion
- *   08DC        a new game ('$'), before 23D1
- *   2621, 267A  set-up mode: a piece put, the end
- *   0B7B        during a search: the clock
- *
- * Psion's keys, its messages, two-player mode and its takeback are gone
- * (phase 12, docs/porting/plan.md).
+/* The game (Psion Chess 2.13): what Psion does between its searches, as
+ * operations the adapter calls: a position set, a move played, Psion's move
+ * found. There is no loop: what comes next (whose turn it is, whether the
+ * game is over) the adapter decides.
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
+ *
+ * Psion's keys, its messages, two-player mode and its takeback are gone.
  */
 #include <string.h>
 #include "psion_engine.h"
@@ -30,8 +19,8 @@
 #include "game.h"
 #include "vars_engine.h"
 
-/* 0987: a move of the user's: the default time per move (7266) moved
- * towards the time the user took (5A7C). */
+/* A move of the user's: the default time per move moved
+ * towards the time the user took. */
 static void user_time(struct psion_searcher *sr)
 {
     uint16_t t = GAME(sr)->time_default;
@@ -40,7 +29,7 @@ static void user_time(struct psion_searcher *sr)
     GAME(sr)->time_default = (uint16_t)(a ? a : 1);
 }
 
-/* 0C26: a move played: the game's board (5A00) from the search board. */
+/* A move played: the game's board from the search board. */
 static void record_move(struct psion_engine *eng, uint16_t move)
 {
 #ifdef PSION_TRACE
@@ -50,18 +39,18 @@ static void record_move(struct psion_engine *eng, uint16_t move)
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
 }
 
-/* 240B, 240E: a turn begins: no move expected, no line shown. */
+/* A turn begins: no move expected, no line shown. */
 static void turn_begins(struct psion_engine *eng)
 {
     LINE(eng, 2)[1] = 0;
     VARS(eng)->shown_line[0] = 0;
-    psion_stack_reset(eng);             /* 241D */
+    psion_stack_reset(eng);
 }
 
-/* 23D1: a new game: the start position. */
+/* A new game: the start position. */
 static void new_game(struct psion_engine *eng)
 {
-    /* 08DC: the game before it, ended. */
+    /* The game before it, ended. */
     uint8_t searching = STATE(eng)->own_search;
     if (searching)
         HIST(eng, GAME(eng)->history_end) = 0;
@@ -75,21 +64,20 @@ static void new_game(struct psion_engine *eng)
     LIST_BASE(eng, 2) = 0x9074;
     set_ml16(PSION_SEARCH(eng), 0x9074, 0);
     set_ml16(PSION_SEARCH(eng), 0x9076, 0);
-    /* 23FA */
+
     search_start(eng);
     PSTATE(eng)->reversible = 0;
-    copy_board(PSION_POS(eng), psion_o_game_board(eng));    /* 2405 */
+    copy_board(PSION_POS(eng), psion_o_game_board(eng));
 }
 
-/* The move made last (5A6E) cleared. */
+/* The move made last cleared. */
 static void no_last_move(struct psion_searcher *sr)
 {
     set_emove(&STATE(sr)->last, 0);
     STATE(sr)->last.target = STATE(sr)->last.flags = 0;
 }
 
-/* The code of a piece put in set-up mode (2621: the tables at 06DE and
- * 06E5), white; 0 for none. */
+/* The code of a piece put in set-up mode, white; 0 for none. */
 static uint8_t piece_code(char letter)
 {
     switch (letter & ~0x20) {           /* upper case */
@@ -104,10 +92,10 @@ static uint8_t piece_code(char letter)
 }
 
 /* A position set up from a new game, as set-up mode does it: the pieces
- * on the game's board (2621: a piece's code with its colour and its
- * parity bit), then, if anything was changed, its end (267A): the piece
+ * on the game's board (a piece's code with its colour and its
+ * parity bit), then, if anything was changed, its end: the piece
  * lists, the side to move, the checks. Returns 0 for a position Psion
- * does not take (26E0, ILLEGAL POSITION). */
+ * does not take (ILLEGAL POSITION). */
 static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
 {
     int changed = !setup->white;
@@ -146,7 +134,7 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
     gives_check(PSION_SEARCH(eng), 0x5A6E);
     PSTATE(eng)->side = (uint8_t)(~PSTATE(eng)->side);
     time_used(PSION_SEARCH(eng));
-    search_start(eng);                  /* 23FA */
+    search_start(eng);
     PSTATE(eng)->reversible = 0;
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
     return 1;
@@ -162,11 +150,11 @@ static uint16_t user_moves(struct psion_engine *eng)
     return list;
 }
 
-/* 24AD: the user's turn, with Keep State only: what Psion does while the
+/* The user's turn, with Keep State only: what Psion does while the
  * user's move is awaited changes what its next search starts from. The
  * legal moves are scored (the killers), and the hint looked for: the
- * move expected (70A4) or else the book's (the random number); then the
- * input loop counts the random number up (2597). */
+ * move expected or else the book's (the random number); then the
+ * input loop counts the random number up. */
 static void users_turn(struct psion_engine *eng)
 {
     turn_begins(eng);
@@ -174,8 +162,7 @@ static void users_turn(struct psion_engine *eng)
     uint16_t list = user_moves(eng);
     uint16_t end = GAME(eng)->history_end;
     uint16_t kept = HIST(eng, end);
-    /* 0D8C: the root moves scored (0D92, with 1633 for the root's
-     * ply). */
+    /* The root moves scored: at the root every move goes deeper. */
     PLY_ROUTINE(eng, 2) = 0x1633;
     uint16_t best;
     if (!root_scores(PSION_SEARCH(eng), list, &best))
@@ -183,7 +170,7 @@ static void users_turn(struct psion_engine *eng)
     set_search_time(PSION_SEARCH(eng), 0);
     HIST(eng, end) = kept;
     if (best == 0)
-        return;                         /* 248E: no legal move */
+        return;                         /* no legal move */
     uint16_t expected = GAME(eng)->level ? LINE(eng, 2)[1] : 0;
     uint16_t at = list, m;
     do {
@@ -191,17 +178,17 @@ static void users_turn(struct psion_engine *eng)
         m = entry_move(eng, at);
     } while (m && m != expected);
     if (!m)
-        book_move(eng, list);           /* 2547 */
+        book_move(eng, list);
     VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);
 }
 
 /* The entry of a move in the user's list, as Enter on its squares finds
- * it (0599) and the promotion prompt (075C): 0 if there is none. */
+ * it and the promotion prompt: 0 if there is none. */
 static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *move)
 {
     uint16_t squares = (uint16_t)((index_square(move->from) << 8 | index_square(move->to)) & 0xEEEE);
-    /* A promotion has an entry for each piece, told apart by the bits 11h
-     * of the from-square (the letters at 0360, the bits at 0364). */
+    /* A promotion has an entry for each piece, told apart by the bits 11h of
+     * the from-square. */
     uint8_t bits = move->promotion == 'R' ? 0x01 : move->promotion == 'B' ? 0x10
                  : move->promotion == 'N' ? 0x11 : 0x00;
     uint16_t first = 0;
@@ -226,8 +213,8 @@ static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *mo
     return first;
 }
 
-/* The move at `entry` made and recorded in the game: 2606 the user's,
- * 244D Psion's; then the draw test (241D). */
+/* The move at `entry` made and recorded in the game, the user's or Psion's;
+ * then the draw test. */
 static void play(struct psion_engine *eng, uint16_t entry, int users)
 {
     uint16_t move = entry_move(eng, entry), tried;
@@ -251,7 +238,7 @@ void psion_game_start(struct psion_engine *eng)
 {
     if (psion_engine_data_offset != 0x0360)
         psion_fault(0x23B5, "engine/data.c does not start at 0360");
-    /* 23B5: the board, all off; the evaluation's tables; level 3. */
+    /* The board, all off; the evaluation's tables; level 3. */
     for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
         set_cell(PSION_POS(eng), sq, 0xFFFF);
     piece_values_plain(PSION_SEARCH(eng));
@@ -296,7 +283,7 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
     uint16_t entry = user_entry(eng, move);
     if (!entry)
         return 0;
-    set_search_time(PSION_SEARCH(eng), 0);          /* 24D7 */
+    set_search_time(PSION_SEARCH(eng), 0);
     play(eng, entry, 1);
     return 1;
 }
@@ -308,7 +295,7 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
     turn_begins(eng);
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
-    int found = search_driver(eng, &eng->found);     /* 244A */
+    int found = search_driver(eng, &eng->found);
     VARS(eng)->clock_on = 0;
     if (!found) {
         eng->found = 0;
@@ -364,12 +351,10 @@ void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t li
     STATE(eng)->search_time = 0;
 }
 
-/* 0B7B, Psion's clock, once per Psion's second (in Psion, from the timer
- * interrupt; it saves all registers): while the clock runs (713F), the
- * time of the search (5A7C) counts up; at a timed level, in Psion's
- * own search, reaching the most time for the move (5A7A) is "time up"
- * (5A6D), unless the iteration's step says not yet (5A67 bit 7) or the
- * level is Infinite. (The rest draws the clock.) */
+/* Psion's clock, once per Psion's second: while the clock runs, the time of
+ * the search counts up; at a timed level, in Psion's own search, reaching the
+ * most time for the move is "time up", unless the iteration's step says not
+ * yet (bit 7) or the level is Infinite. */
 void psion_game_clock_tick(struct psion_engine *eng)
 {
     if (!VARS(eng)->clock_on)
@@ -380,11 +365,8 @@ void psion_game_clock_tick(struct psion_engine *eng)
         STATE(eng)->time_up = 1;
 }
 
-/* 0632: the keyboard poll of the search. The adapter's only key there was
- * MOVE-NOW (403D, 'M'), now psion_game_move_now(), which it calls from
- * the poll; Psion's other keys there (the hint, the analysis display; and
- * a move typed while Psion ponders) are not supported. (The key also
- * cleared Psion's text line, 0861, which only the screen shows.) */
+/* The keyboard poll of the search. The adapter reads its input there, and
+ * calls psion_game_move_now() to stop the search. */
 void search_keyboard(void)
 {
     psion_host_poll();

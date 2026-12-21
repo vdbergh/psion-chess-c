@@ -1,12 +1,11 @@
-/* Richard Lang's opening book (Psion Chess 2.13, 0259:4249..4372, with
- * 423F..4248), rewritten by hand from the lifted code (tools/lift.py).
+/* Richard Lang's opening book (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The book is a tree of moves at 095C, depth first: each entry a word,
- * the move (from-square high, to-square low, as offsets on the search
- * board) with flags in the bits 1111h:
+ * The book is a tree of moves, depth first: each entry a word, the move
+ * (from-square high, to-square low) with flags in the bits 1111h:
  *
  *   1000h  another alternative follows (clear on the last of a list:
  *          the walk goes back up there)
@@ -17,22 +16,17 @@
  *          position after it)
  *   0010h  a move to be played more often
  *
- * The walk follows the moves of the game: an entry's move found among
- * the game's moves (the history from its first move on, any order:
- * transpositions count) is followed down (its path kept by depth,
- * BOOK_PATH; Lang's 887A), until the depth is
- * the game's ply. The entries there are the candidates. A candidate is
- * passed over unless the game reached the position as the book's path
- * (887A) did (same_path()). Otherwise its move, if it is in the list of
- * legal moves (from SI down), is put last in the list (where the search
- * looks first), and chosen: 2640 = 4, and FFh at random (by the bits of
- * 714E and the flags), which ends the walk; the next candidate taken
- * goes last instead. A random number is drawn (4186) for each candidate
- * taken.
+ * The walk follows the moves of the game: an entry's move found among the
+ * game's moves (any order: transpositions count) is followed down (its path
+ * kept by depth, BOOK_PATH), until the depth is the game's ply. The entries
+ * there are the candidates. A candidate is passed over unless the game
+ * reached the position as the book's path did (same_path()). Otherwise its
+ * move, if it is in the list of legal moves, is put last in the list (where
+ * the search looks first), and chosen; at random (by the random number and
+ * the flags) that ends the walk, else the next candidate taken goes last
+ * instead. A random number is drawn for each candidate taken.
  *
- * Only for the first 24 plies of a game from the start position (7256
- * = 0). Returns whether a book move was chosen (2640 not 0): Lang's code
- * returns it in ZF (clear), with SI kept.
+ * Only for the first 24 plies of a game from the start position.
  */
 #include "psion_engine.h"
 #include "moves.h"
@@ -41,7 +35,7 @@
 
 #define BOOK 0x095C
 
-/* 4373: the square followed back through the moves before index `at` of
+/* The square followed back through the moves before index `at` of
  * a line of moves (the history, or the book's path: a word each, to-square low, from-square high) to the start mark FFFFh:
  * a move from the square gives its to-square. */
 static uint8_t origin(uint8_t square, const uint16_t *line, int at)
@@ -57,12 +51,11 @@ static uint8_t origin(uint8_t square, const uint16_t *line, int at)
     }
 }
 
-/* 42CD..4312: whether the game reached the candidate's position as the
- * book's path did (index j of the path with index j + 1 of the history):
- * 1 if all the game's moves are the book's, in order (Lang's AL then 0);
- * else 2 if for each move of the game the piece on its to-square came
- * from the same square through the game and through the book (AL FFh);
- * else 0. */
+/* Whether the game reached the candidate's position as the book's path did
+ * (index j of the path with index j + 1 of the history): 1 if all the game's
+ * moves are the book's, in order; else 2 if for each move of the game the
+ * piece on its to-square came from the same square through the game and
+ * through the book; else 0. */
 static int same_path(struct psion_engine *eng)
 {
     int at = GAME(eng)->history_end;
@@ -83,9 +76,8 @@ static int same_path(struct psion_engine *eng)
     }
 }
 
-/* 4313..4370: the candidate at `entry`: its move put last in the list of
- * legal moves (if there), and the choice. `played`: AL as Lang's code
- * leaves it (0 or FFh, from same_path()). */
+/* The candidate at `entry`: its move put last in the list of legal moves (if
+ * there), and the choice. `played`: 0 or FFh, by same_path(). */
 static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
 {
     uint16_t book = data16(entry);
@@ -121,7 +113,7 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
     set_ml16(PSION_SEARCH(eng), to, w0);
     set_ml16(PSION_SEARCH(eng), (uint16_t)(to + 2), w1);
     BOOK_VARS(eng)->choice = 4;
-    /* At random (714E), by the flags: FFh to stop there. */
+    /* At random, by the flags: FFh to stop there. */
     uint8_t d = (uint8_t)(flags + 1);
     if (d == 0 || d == 2)
         d = 5;
@@ -133,12 +125,12 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
 
 /* The entries followed down from the book's start (Lang's stack). */
 struct book_walk {
-    uint16_t at;            /* DI: the entry reached */
-    int depth;              /* BX: the moves before it */
+    uint16_t at;            /* the entry reached */
+    int depth;              /* the moves before it */
     uint16_t up[0x20];      /* their entries */
 };
 
-/* 4285: from the entry at `at`, past the subtree after it, to the entry
+/* From the entry at `at`, past the subtree after it, to the entry
  * that closes it: the entries with 1000h set and 0100h clear open a
  * level, those with 0100h set and 1000h clear close one. */
 static uint16_t past_subtree(uint16_t at)
@@ -158,7 +150,7 @@ static uint16_t past_subtree(uint16_t at)
     return at;
 }
 
-/* 4272: the next entry (an alternative to the one at w->at, or to one
+/* The next entry (an alternative to the one at w->at, or to one
  * before it), unless the choice says to stop (80h). Returns 0 at the end
  * of the book. */
 static int next_entry(struct psion_engine *eng, struct book_walk *w)
@@ -192,7 +184,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
     BOOK_PATH(eng, 0) = 0xFFFF;
     struct book_walk w = { .at = BOOK, .depth = 0 };
     do {
-        /* 4299: down from the entry while its moves were played. */
+        /* Down from the entry while its moves were played. */
         uint16_t m = data16(w.at);
         while (w.depth != GAME(eng)->ply && !(m & 0x0100)) {
             BOOK_PATH(eng, 1 + w.depth) = m & 0xEEEE;
@@ -205,7 +197,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
             m = data16(w.at);
         }
         if (w.depth == GAME(eng)->ply && !(m & 0x0001)) {
-            /* 42CD: a candidate. */
+            /* A candidate. */
             int same = same_path(eng);
             if (same)
                 candidate(eng, w.at, same == 1 ? 0x00 : 0xFF);

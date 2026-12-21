@@ -15,12 +15,12 @@ extern struct psion_engine *psion_io_engine;
 
 /* What the controller is told while the engine runs. All are optional. */
 struct psion_io_events {
-    /* A keyboard poll by the search (0632): the place to stop it, with
+    /* A keyboard poll by the search: the place to stop it, with
      * psion_game_move_now(). */
     void (*poll)(unsigned long poll, void *ctx);
-    /* A make (1C5C), with the move. */
+    /* A make, with the move. */
     void (*make)(uint16_t move, void *ctx);
-    /* A move recorded in the game (0C26): the user's or Psion's. */
+    /* A move recorded in the game: the user's or Psion's. */
     void (*move)(uint16_t move, void *ctx);
     void *ctx;
 };
@@ -28,7 +28,7 @@ struct psion_io_events {
 /* Starts Psion and a new game (psion_game_...() go on from there). Returns 0 on failure. */
 int psion_io_start(const struct psion_io_events *events);
 
-/* Psion's clock: calls the clock routine (0B7B) as the timer interrupt
+/* Psion's clock: calls the clock routine as the timer interrupt
  * would, once per Psion's second (psion_game_clock_tick(), without the
  * trace events). To be called from the poll event. */
 void psion_io_clock_tick(void);

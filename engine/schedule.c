@@ -1,34 +1,26 @@
 /* Richard Lang's time per move and the steps of the iterative deepening
- * (Psion Chess 2.13, 0259:0E84..0F45 and 0F46..0FFC), rewritten by hand
- * from the lifted code (tools/lift.py).
+ * (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- *   0E84  the time used so far by the level's schedule: 7268 = the
- *         level's time per move (the table at 0417, by the level at
- *         725A; 7263) times the moves played less two
- *   0EB1  the time for this move: the moves to the next time control
- *         (by tens), the time left for them, and from it the normal
- *         time (5A78) and the most (5A7A); three quarters of the normal
- *         time for the last move before the control and for a
- *         recapture. With a level of its own (725A negative) none.
- *   0F46  the step of the next iteration (5A67, from the table at
- *         0408 into 714C) from the time used so far (5A7C, 713C)
- *         against the time for the move; 0 to stop
- *   0FD8  the window of the next iteration (704C, 704E, 713A): around
- *         the last score, or open
- *
- * Readable C with the effects on memory of Lang's code: 0E84 for the
- * game loop (time_used()), the other three for the search's driver.
+ * - time_used(): the time used so far by the level's schedule: its time per
+ *   move times the moves played less two;
+ * - psion_time_for_move(): the time for this move, the normal time and the
+ *   most;
+ * - psion_next_iteration(): the step of the next iteration, from the time
+ *   used so far against the time for the move;
+ * - psion_iteration_window(): the window of the next iteration, around the
+ *   last score, or open.
  */
 #include "psion_engine.h"
 #include "search.h"
 #include "schedule.h"
 #include "vars_engine.h"
 
-/* 0E84's effect: the time the level's schedule says has been used (7268):
- * the level's time per move times the moves played less two, or 0. */
+/* The time the level's schedule says has been used: the level's time per move
+ * times the moves played less two, or 0. */
 void time_used(struct psion_searcher *sr)
 {
     uint8_t level = GAME(sr)->level;
@@ -44,12 +36,12 @@ void time_used(struct psion_searcher *sr)
     GAME(sr)->time_used = (uint16_t)(used);
 }
 
-/* 0EB1: the time for this move (5A78, the normal time, and 5A7A, the
- * most), in Psion's seconds, by the level's schedule. The time control
- * is every 10 moves from move 20 on; the time left for the moves up to
- * it, by the level's time per move less what the schedule has used,
- * gives the normal time per move. first is the entry of the move the
- * search will try first (for the recapture rule). */
+/* The time for this move (the normal time, and the most), in Psion's seconds,
+ * by the level's schedule. The time control is every 10 moves from move 20
+ * on; the time left for the moves up to it, by the level's time per move less
+ * what the schedule has used, gives the normal time per move. With a level of
+ * its own none. first is the entry of the move the search will try first (for
+ * the recapture rule). */
 void psion_time_for_move(struct psion_engine *eng, uint16_t first)
 {
     set_iteration(PSION_SEARCH(eng), 0);
@@ -107,10 +99,9 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
     set_time_normal(PSION_SEARCH(eng), (uint16_t)(normal - (normal >> 2) + 1));
 }
 
-/* 0F46: the step of the next iteration (5A67), from the time used so far
- * against the normal time. Returns 0 to stop searching. The step sets the
- * depth budget (714C) by the table at 0408; the score the iteration
- * starts from (5A76) is the root's last. */
+/* The step of the next iteration, from the time used so far against the
+ * normal time. Returns 0 to stop searching. The step sets the depth budget;
+ * the score the iteration starts from is the root's last. */
 int psion_next_iteration(struct psion_engine *eng)
 {
     uint8_t step = STATE(eng)->step;
@@ -131,8 +122,8 @@ int psion_next_iteration(struct psion_engine *eng)
             uint16_t used = (uint16_t)(STATE(eng)->search_time + VARS(eng)->pondered);
             uint16_t half = STATE(eng)->time_normal >> 1;
             if (used >= half) {
-                /* Half the normal time used: stop, unless the adapter's
-                 * search says go on (then a step of 2, noted in 5A6C). */
+                /* Half the normal time used: stop, in Psion's own search
+                 * (else a step of 2). */
                 if (STATE(eng)->own_search & 0x80)
                     return 0;
                 add = 2;
@@ -157,7 +148,7 @@ int psion_next_iteration(struct psion_engine *eng)
     return 1;
 }
 
-/* 0FD8: the window of the next iteration: around the last score (20 on
+/* The window of the next iteration: around the last score (20 on
  * each side; scores are biased by 8000h), or open in the iterations of
  * the even steps. */
 void psion_iteration_window(struct psion_engine *eng)

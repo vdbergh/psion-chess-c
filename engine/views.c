@@ -38,4 +38,3 @@ void psion_place_fault(uint16_t a)
 {
     psion_fault(a, "not an address of the engine's structures");
 }
-

@@ -1,49 +1,35 @@
-/* Richard Lang's evaluation, its last part (Psion Chess 2.13,
- * 0259:2993..2A3B..2CDD, 2CDE..2E2D), rewritten by hand from the lifted
- * code (tools/lift.py).
+/* Richard Lang's evaluation (Psion Chess 2.13): its last part, after the
+ * pieces' handlers.
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The evaluation (2974) runs the pieces' handlers in the order of the
- * piece lists (docs/porting/stack.md, pattern 2). The black king's handler, at
- * 2A3B, comes last and finishes the evaluation (pattern 5):
- *
- * 1. King safety (2A3B..2A85, 2CDE..2D11): whether the king of the side
- *    that has just moved is attacked, using the attack tables the
- *    handlers built.
- * 2. The work list (2A85..2A39, items handled by 2993, 29C4, 29DF): the
- *    pinned pieces the sliders found. A pinned piece's attacks, except
- *    along the pin, are taken out of its side's attack table.
- * 3. The pawn structure (2A8A..2B0A, with the pawns on the seventh rank
- *    at 2D13..2E1D), from the masks per file at 5A52 and the tables at
- *    6A00..6D00. The result is kept at 5A60.
- * 4. The exchanges (2B1E..2C48): for each piece of each side, what it
- *    can lose on its square, from both sides' attack tables (which are
- *    cleared on the way). The two largest threats of each side are kept
- *    at 702..705, and where the largest is at 706.
- * 5. The score (2C4A..2CDD), returned in BP, with flags for the move
- *    written into its move-list entry.
- *
- * Readable C: the sections pass the score and their results as values.
- * The memory, and the results (struct eval, named after the registers
- * Lang's code leaves them in: see score()), are those of Lang's code.
+ * 1. King safety: whether the king of the side that has just moved is
+ * attacked, using the attack tables the handlers built.
+ * 2. The pinned pieces the sliders found. A pinned piece's attacks, except
+ * along the pin, are taken out of its side's attack table.
+ * 3. The pawn structure, with the pawns on the seventh rank, from the masks
+ * per file and the file tables. The result is kept until the pawns change.
+ * 4. The exchanges: for each piece of each side, what it can lose on its
+ * square, from both sides' attack tables (which are cleared on the way).
+ * The two largest threats of each side are kept, and where the largest is.
+ * 5. The score, with flags for the move written into its move-list entry.
  */
 #include "psion_engine.h"
 #include "board.h"
 #include "eval.h"
 #include "vars_searcher.h"
 
-/* PF after an operation with this 8-bit result: set if even parity. The
- * board's border squares have even parity, pieces odd. */
+/* Whether a byte has even parity, as Lang's code tests it. The board's border
+ * squares have even parity, pieces odd. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 
 /* --- 2. The work list --------------------------------------------- */
 
 /* A pinned piece's attacks, except along its pin, come off its side's
- * sliders' table (RAYS: Lang's table at 180h or 190h from the board, in
- * the row of the table at 077E): the weight is subtracted, as a word, at
- * each square it attacks. */
+ * sliders' table (RAYS): the weight is subtracted, as a word, at each square
+ * it attacks. */
 
 static void unpin_hit(struct psion_position *pos, int sq, int black, uint16_t weight)
 {
@@ -53,11 +39,11 @@ static void unpin_hit(struct psion_position *pos, int sq, int black, uint16_t we
     r->xray = (uint8_t)(w >> 8);
 }
 
-/* 2993: a pinned slider. Its steps: the first as a word, the others as
- * bytes, ending in 0; along each, both ways, the first square that is not
- * empty. A step equal to the pin's (either sign) is skipped. Lang's code
- * walks with the step in AL and ORs the board's bytes into AH, so a first
- * step stored as a negative word stops after one square. */
+/* A pinned slider. Its steps: the first as a word, the others as bytes,
+ * ending in 0; along each, both ways, the first square that is not empty. A
+ * step equal to the pin's (either sign) is skipped. The board's bytes are
+ * or'ed into the step's high byte, so a first step stored as a negative word
+ * stops after one square. */
 static void unpin_slider(struct psion_position *pos, int at, int black, uint16_t steps,
                          uint16_t weight, uint8_t pin)
 {
@@ -98,7 +84,7 @@ static void unpin_slider(struct psion_position *pos, int at, int black, uint16_t
     }
 }
 
-/* 29C4: a pinned knight: the squares of its steps (bytes, from 42h before
+/* A pinned knight: the squares of its steps (bytes, from 42h before
  * it, ending in 0). */
 static void unpin_knight(struct psion_position *pos, int at, int black, uint16_t steps, uint16_t weight)
 {
@@ -115,7 +101,7 @@ static void unpin_knight(struct psion_position *pos, int at, int black, uint16_t
     }
 }
 
-/* 29DF: a pinned pawn: its two captures (the steps s and s + 4; s is the
+/* A pinned pawn: its two captures (the steps s and s + 4; s is the
  * word in the piece's row itself), except one along the pin (either
  * sign). */
 static void unpin_pawn(struct psion_position *pos, int at, int black, uint16_t step,
@@ -137,12 +123,11 @@ static void unpin_pawn(struct psion_position *pos, int at, int black, uint16_t s
         unpin_hit(pos, sq, black, weight);
 }
 
-/* 2A27..2A39, 2A11: the pinned pieces the sliders found, pushed on the
- * stack down to the zero that 2974 pushed: a square (high byte) and the
- * pin's step (low). If the same square comes again further down, the item
- * is dropped and the other gets step 1. Each piece's row in the table at
- * 077E (by its type) gives its attack table, its steps, its handler and
- * the weight of an attack. */
+/* The pinned pieces the sliders found, the last first: a square (high byte)
+ * and the pin's step (low). If the same square comes again further down, the
+ * item is dropped and the other gets step 1. Each piece's row in the pins'
+ * table (by its type) gives its attack table, its steps, its handler and the
+ * weight of an attack. */
 static void work_list(struct psion_position *pos, struct eval *e)
 {
     while (e->nitems > 0) {
@@ -184,9 +169,8 @@ static void work_list(struct psion_position *pos, struct eval *e)
 
 /* --- 1. King safety ----------------------------------------------- */
 
-/* Whether a piece of a side's list (from its head, 5A48 or 5A4A)
- * attacks the square sq: 1B69. Returns 1 and the attacker's slot (low
- * byte). */
+/* Whether a piece of a side's list (from its head) attacks the square sq.
+ * Returns 1 and the attacker's slot (low byte). */
 static int attacked_by(struct psion_position *pos, int black, int sq, uint8_t *slot)
 {
     struct walk w;
@@ -197,11 +181,11 @@ static int attacked_by(struct psion_position *pos, int black, int sq, uint8_t *s
     return found;
 }
 
-/* The king of the side that has just moved: the score (for the side to
- * move: halved by the phase's shift first) gets 2 less if the king is
- * attacked at all, and 8 more against it if by more than the sliders'
- * x-rays (the bits 15h of the count) or by more than one piece; else
- * 0708 notes the check and the checking piece's slot. */
+/* The king of the side that has just moved: the score (for the side to move:
+ * halved by the phase's shift first) gets 2 less if the king is attacked at
+ * all, and 8 more against it if by more than the sliders' x-rays (the bits
+ * 15h of the count) or by more than one piece; else the scratch's mark notes
+ * the check and the checking piece's slot. */
 static uint16_t king_safety(struct psion_searcher *sr, uint16_t score)
 {
     uint8_t side = PSTATE(sr)->side;
@@ -237,13 +221,13 @@ static uint16_t king_safety(struct psion_searcher *sr, uint16_t score)
 
 /* --- 3. The pawn structure ---------------------------------------- */
 
-/* 2D13..2D94 (white) and 2D96..2E18 (black): the side's pawns on the
- * seventh rank, mask: one bit per file, from h (bit 7) down. For each,
- * the square ahead (sq, walking from h8 or h1 down two bytes a file; Lang's
- * code does not move on for a set bit right after one just handled):
- * - empty, the side to move's opponent's pawn: 6 (or 6 + 32 if the square
- *   is not attacked, by 1B69 with the pawn taken off) if one of the side's
- *   pieces can stop it, else 72 if the square is safe;
+/* The side's pawns on the seventh rank, mask: one bit per file, from h (bit
+ * 7) down. For each, the square ahead (sq, walking from h8 or h1 down two
+ * bytes a file; it does not move on for a set bit right after one just
+ * handled):
+ * - empty, the side to move's opponent's pawn: 6 (or 6 + 32 if the square is
+ *   not attacked, with the pawn taken off) if one of the side's pieces can
+ *   stop it, else 72 if the square is safe;
  * - empty, the side to move's own pawn: 72 if it can promote safely;
  * - occupied: 72 on conditions of the attack tables.
  * All against the side, or for it (sgn). */
@@ -263,8 +247,8 @@ static uint16_t seventh_rank(struct psion_position *pos, uint16_t score, uint8_t
         }
         if (CELL(pos, sq).piece == 0) {
             /* Can one of the side's pieces stop it: the first slot of the
-             * side's list on the board (its square word & 11h is 0: a
-             * captured piece's is 5ABA), with a value, and below 10h? */
+             * side's list on the board (a captured piece's square has bits
+             * 11h), with a value, and below 10h? */
             const struct pieces *list = PIECES(pos, black);
             int n = POSV(pos)->first[black];
             uint8_t v;
@@ -320,10 +304,10 @@ static uint16_t seventh_rank(struct psion_position *pos, uint16_t score, uint8_t
     }
 }
 
-/* 2A8A..2B0A: the pawn structure, from the masks per file (bytes at
- * 5A52..: for each of the 5 groups, the sides' pawns), through the tables
- * at 6A00..6D00. The result is kept at 5A60 while the pawns do not change
- * (5A61 clear); the score gets it, and the material balance (5A42). */
+/* The pawn structure, from the masks per file (for each of the 5 groups, the
+ * sides' pawns), through the file tables. The result is kept while the pawns
+ * do not change (last_file clear); the score gets it, and the material
+ * balance. */
 static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
 {
     uint8_t side = PSTATE(sr)->side;
@@ -334,9 +318,8 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
     if ((kept >> 8) != 0) {
         uint8_t lo_mask, hi_mask;
         if (side & 0x40) {
-            /* The pawns on the seventh rank: black's (5A52), white's
-             * (5A5D). */
-            const uint8_t *files = POSV(sr)->pawn_files;    /* 5A50.. */
+            /* The pawns on the seventh rank: black's, white's. */
+            const uint8_t *files = POSV(sr)->pawn_files;
             uint8_t black7 = files[2], white7 = files[0x0D];
             if (black7 | white7) {
                 score = seventh_rank(PSION_POS(sr), score, white7, 0, side);
@@ -344,8 +327,8 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
             } else {
                 POSV(sr)->last_file = 0;
             }
-            /* 2AB3: the files' masks through the table at 6D00: for each
-             * group, a pawn's file against its neighbours'. */
+            /* The isolated pawns, by the table of the files away from any
+             * pawn: for each group, a pawn's file against its neighbours'. */
             int p = 3;
             uint8_t a = files[p++];
             uint8_t acc_and = a, acc_or = a, isol = 0xFF, both = black7;
@@ -363,8 +346,8 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
             value = (uint8_t)(eval8(sr, (uint16_t)(0x6C00 + both)) - eval8(sr, (uint16_t)(0x6C00 + acc_and)));
             hi_mask = acc_or;
         } else {
-            /* 2AE7: no pawn can promote soon: the masks or'ed. */
-            const uint8_t *files = POSV(sr)->pawn_files;    /* 5A50.. */
+            /* No pawn can promote soon: the masks or'ed. */
+            const uint8_t *files = POSV(sr)->pawn_files;
             uint16_t m = 0;
             for (int k = 2; k < 0x0E; k += 2)
                 m |= (uint16_t)(files[k] | files[k + 1] << 8);
@@ -372,7 +355,7 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
             hi_mask = (uint8_t)(m >> 8);
             value = 0;
         }
-        /* 2AFA */
+
         value = (uint8_t)(value + eval8(sr, (uint16_t)(0x6B00 + lo_mask)) - eval8(sr, (uint16_t)(0x6A00 + hi_mask)));
         POSV(sr)->pawn_score = value;
     }
@@ -382,13 +365,12 @@ static uint16_t pawn_structure(struct psion_searcher *sr, uint16_t score)
 
 /* --- 4. The exchanges --------------------------------------------- */
 
-/* 2B8E..2BE2: what the piece (worth value) can lose on its square, from
- * the attackers (the opponent's; low byte: the first wave, high: the
- * second) and the defenders (its own, the same). An attack count indexes
- * the table at 6800 (the value of the least piece among them) and 6900
- * (the count without it). Each recapture costs the score 1, an
- * undefended piece 714A. Returns 1 with the threat (what the piece
- * loses), or 0 if it loses nothing. */
+/* What the piece (worth value) can lose on its square, from the attackers
+ * (the opponent's; low byte: the first wave, high: the second) and the
+ * defenders (its own, the same). An attack count indexes the tables of the
+ * exchanges: the value of the least piece among them, and the count without
+ * it. Each recapture costs the score 1, an undefended piece the phase.
+ * Returns 1 with the threat (what the piece loses), or 0 if it loses nothing. */
 static int exchange(struct psion_searcher *sr, uint8_t value, uint16_t attackers, uint16_t defenders,
                     uint16_t *score, uint8_t *threat)
 {
@@ -448,9 +430,9 @@ static int exchange(struct psion_searcher *sr, uint8_t value, uint16_t attackers
     return !(least & 0x80);
 }
 
-/* 2BE4..2C48: keep the threat among the two largest of the side (702/703
- * for the side to move, 704/705 for the other; 706: the square of the
- * largest). A threat to the piece that gives check (0708) counts 2 more. */
+/* Keep the threat among the two largest of the side (mine: the side to
+ * move's, theirs: the other's; and the square of the largest of mine). A
+ * threat to the piece that gives check (mark) counts 2 more. */
 static void record_threat(struct psion_position *pos, uint8_t threat, uint8_t sq)
 {
     uint8_t flags = SCRATCH(pos)->mark;
@@ -487,13 +469,12 @@ static uint16_t take_rays(struct psion_position *pos, int black, int sq)
     return w;
 }
 
-/* 2B29..2B4A (white) and 2B6D..2B8C (black): the side's pieces, from its
- * first slot (5A44, 5A46) to the first attacked one without a value (the
- * low byte of its flags: the king's): for each attacked piece, what it
- * can lose. Both sides' sliders' tables (RAYS: the first wave) are
- * cleared on the way; the attack tables (ATTACKS) are the second wave.
- * A captured piece's square is -46h (5ABA), whose RAYS are between the
- * guards and the sliders' table. */
+/* The side's pieces, from its first slot to the first attacked one without a
+ * value (the low byte of its flags: the king's): for each attacked piece,
+ * what it can lose. Both sides' sliders' tables (RAYS: the first wave) are
+ * cleared on the way; the attack tables (ATTACKS) are the second wave. A
+ * captured piece's square is CAPTURED, whose RAYS are between the guards and
+ * the sliders' table. */
 static uint16_t exchanges(struct psion_searcher *sr, uint16_t score, int black)
 {
     const struct pieces *list = PIECES(sr, black);
@@ -522,13 +503,10 @@ static uint16_t exchanges(struct psion_searcher *sr, uint16_t score, int black)
 
 /* --- 5. The score ------------------------------------------------- */
 
-/* 2C4A..2CDD: the score for the side to move (DI), from the score so far
- * (BP), less twice the largest threat to the side to move and once the
- * second, plus the opponent's threats' share; and the flags for the move
- * in its entry in the move list. The results (struct eval), Lang's
- * registers for the search: BP the score, DI the score with the
- * threats, CX the score before them, BX 704C + the ply and DX the bound
- * below it. */
+/* The score for the side to move, from the score so far, less twice the
+ * largest threat to the side to move and once the second, plus the opponent's
+ * threats' share; and the flags for the move in its entry in the move list.
+ * The results are in struct eval. */
 static void score(struct psion_searcher *sr, struct eval *e, uint16_t bp)
 {
     const uint8_t *mine = SCRATCH(sr)->mine, *theirs = SCRATCH(sr)->theirs;
@@ -572,14 +550,14 @@ static void score(struct psion_searcher *sr, struct eval *e, uint16_t bp)
     e->bound = BOUND(sr, PLY2(sr));
 }
 
-/* 2A3B: the black king's handler, which finishes the evaluation. */
+/* The black king's handler, which finishes the evaluation. */
 void eval_finish(struct psion_searcher *sr, struct eval *e)
 {
     uint16_t score_so_far = king_safety(sr, e->score);
     work_list(PSION_POS(sr), e);
     score_so_far = pawn_structure(sr, score_so_far);
     score_so_far = exchanges(sr, score_so_far, 0);
-    /* 2B50: the other side. */
+    /* The other side. */
     SCRATCH(sr)->mark ^= 0x10;
     score_so_far = exchanges(sr, (uint16_t)-score_so_far, 1);
     score(sr, e, score_so_far);

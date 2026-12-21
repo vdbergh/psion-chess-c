@@ -13,10 +13,10 @@
  * their values, when Lang's code writes the variables psion-uci watches.
  *
  * Psion searches on its own board, a 0x88 array of words. Every move
- * made in the search lifts the piece from its square by writing 0000
+ * made in the search lifts the piece from its square by writing 0
  * there, and taking the move back clears the square it went to, so two
- * writes of 0000 to that board are one node (the engine counts them:
- * psion_board_zero_writes()). (A few other writes of 0000, such as
+ * writes of 0 to that board are one node (the engine counts them:
+ * psion_board_zero_writes()). (A few other writes of 0, such as
  * clearing the board at the start of a search, make the count about 0.2%
  * high.)
  *
@@ -55,11 +55,11 @@ namespace psion {
     static unsigned short root_moves[MAX_ROOT_MOVES];
     static int root_move_count = 0;
     static bool line_seen = false;
-    // The root alpha of the window (DS:713A, v - 20 units, with the bias)
+    // The root alpha of the window (v - 20 units, with the bias)
     // and the iteration that set it; 0 for -infinity is not kept.
     static unsigned short window_alpha = 0;
     static unsigned char window_iteration = 0;
-    // The root beta of the window (v + 20 units, with the bias: DS:704C
+    // The root beta of the window (v + 20 units, with the bias: BOUND(2)
     // holds minus it) and the iteration that set it; 0 for +infinity is
     // not kept. Whether a root move has failed high and the search again
     // has not shown a line since.

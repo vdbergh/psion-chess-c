@@ -1,25 +1,18 @@
 /* Richard Lang's tables of the killer moves and of the lines found by the
- * search (Psion Chess 2.13, 0259:15CE..1632 and 163A..1649), rewritten
- * by hand from the lifted code (tools/lift.py).
+ * search (Psion Chess 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * `ply` is the ply times two (7076). The killer of a ply is the word at
- * 6FFE+ply (a quiet move: neither of the bits 3 of its fourth byte); the
- * line of a ply is 9 words at 7090+9*ply, ending in 0, the line of the
- * next ply following at 7090+9*(ply+2). From the ply 11h on only the
+ * `ply` is the ply counter: the ply times two. A ply has a killer
+ * (KILLER(): a quiet move) and a line (LINE(): 9 words, the moves, ending
+ * in 0; the next ply's line follows it). From the counter 11h on only the
  * killer is kept.
  *
- *   15CE  the move at `entry` as the ply's killer, and as the first move
- *         of its line, followed by the next ply's line (but at the ply
- *         10h)
- *   15FF  the same, with the move alone as the line
- *   163A  1B1D (does the move give check), then the ply's bound: a
- *         per-ply routine of the even steps, which the UCI program's
- *         levels do not use (not here)
- *
- * Only the search calls 15CE and 15FF (store_line(), store_move()).
+ * store_line() keeps the move as the ply's killer, and as the first move of
+ * its line, followed by the next ply's line; store_move() the same, with
+ * the move alone as the line.
  */
 #include "psion_engine.h"
 #include "search.h"
@@ -32,11 +25,9 @@ static void killer(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
         KILLER(sr, ply) = entry_move(sr, entry);
 }
 
-/* From the ply 11h on (the sign of ply - 11h, a byte): the killer
- * alone (1623). */
+/* From the counter 11h on: the killer alone. */
 static int deep(uint16_t ply) { return !((uint8_t)((uint8_t)ply - 0x11) & 0x80); }
 
-/* 15CE */
 void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
     killer(sr, ply, entry);
@@ -54,7 +45,6 @@ void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
     } while (w != 0);
 }
 
-/* 15FF */
 void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
     killer(sr, ply, entry);
@@ -62,4 +52,3 @@ void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
         return;
     LINE(sr, ply)[0] = entry_move(sr, entry);
 }
-

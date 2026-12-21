@@ -10,10 +10,9 @@ The engine plays exactly as Psion 2.13 does: the same moves in the same
 searches, make by make (`make validate` checks this against psion-uci,
 `make equiv` against the program before a change). Its structure is
 Lang's: his routines, his data and his control flow, with names and
-types. The numbers in this note and in the code (`1C5C`, `5A6E`) are the
-addresses of his routines and variables in Psion's code and data
-segments; they are kept as names, so that the code can be read next to
-the disassembly ([porting/code-map.md](porting/code-map.md)).
+types. Where each routine, variable and table is in Psion's code and data
+segments, to read the code next to the disassembly, is in
+[porting/addresses.md](porting/addresses.md).
 
 ## The parts
 
@@ -21,18 +20,18 @@ the disassembly ([porting/code-map.md](porting/code-map.md)).
 the two things the engine uses that are not his (the parity of a byte,
 which his code uses to tell piece codes apart, and the node count).
 
-| Part | Files | Lang's routines |
-|---|---|---|
-| The interface | `psion_engine.h` | |
-| The game | `game.c`, `helpers.c` | `23B5..28CF` |
-| The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c` | `0D92..1A51`, `0E84..0FFC`, `41A1..423E` |
-| Make and unmake | `makemove.c`, `attacks.c` | `1BEE..2069`, `1EA4..1FB7` |
-| The move generator | `movegen.c` | `30B0..33D8` |
-| Attacks and checks | `attacked.c`, `escape.c` | `1B1D..1BED`, `206B..223C` |
-| The evaluation | `evaluate.c`, `sliders.c`, `evalend.c` | `2974..30AF` |
-| The set-up before a search | `setup.c`, `tables.c`, `kings.c`, `pawns.c`, `board.c` | `3407..3510`, `3679..4185` |
-| The opening book | `book.c` | `4249..4372` |
-| The data | `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `views.c`, `data.c` | |
+| Part | Files |
+|---|---|
+| The interface | `psion_engine.h` |
+| The game | `game.c`, `helpers.c` |
+| The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c` |
+| Make and unmake | `makemove.c`, `attacks.c` |
+| The move generator | `movegen.c` |
+| Attacks and checks | `attacked.c`, `escape.c` |
+| The evaluation | `evaluate.c`, `sliders.c`, `evalend.c` |
+| The set-up before a search | `setup.c`, `tables.c`, `kings.c`, `pawns.c`, `board.c` |
+| The opening book | `book.c` |
+| The data | `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `views.c`, `data.c` |
 
 The routines the files call of each other are declared by subsystem:
 
@@ -100,7 +99,7 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
 - **The board** (`CELL(eng, sq)`): Lang's 0x88-like board of words, a square
   being his byte: the row × 20h + the file × 2 (a8 = `00`, h1 = `EE`),
   as an int offset. A cell holds the piece's code and its slot's byte;
-  guard rows (`FFFF`) surround the board, from -46h to 145h. All writes
+  guard rows surround the board, from -46h to 145h. All writes
   go through `set_cell()`, `set_piece()` and `set_slot()`: the writes of
   0 are the node count, as psion-uci counts nodes.
 - **The piece lists** (`PIECES(side)`): 16 slots a side, the king's the
@@ -270,17 +269,17 @@ In all about 30 KB written at run time (95 KB until the map of addresses went in
 `game.c` holds what is left of Lang's loop between searches: each
 operation is straight code, and none waits.
 
-- **A new game** (`new_game()`, `23D1`): the start position, the game's
+- **A new game** (`new_game()`): the start position, the game's
   variables. **A FEN** (`set_up()`) is put on the game's board as his
-  set-up mode does it (`2621`: a piece's code with its colour), then his
-  end of set-up mode (`267A`): the piece lists, the side to move, the
+  set-up mode does it (a piece's code with its colour), then his
+  end of set-up mode: the piece lists, the side to move, the
   checks; his ILLEGAL POSITION is a failure to the caller.
-- **A move played** (`play()`): the user's (`2606`) found in the list of
-  the legal moves (`user_entry()`, `0599`; a promotion's piece `075C`),
-  or Psion's (`244D`); made, recorded in the history and on the game's
-  board, then the repetition and fifty-move test (`41A1`).
-- **Psion's move** (`psion_game_think()`): the search (`244A`).
-- **The user's turn** (`users_turn()`, `24AD`), only with `Keep State`:
+- **A move played** (`play()`): the user's found in the list of
+  the legal moves (`user_entry()`; a promotion's piece as well),
+  or Psion's; made, recorded in the history and on the game's
+  board, then the repetition and fifty-move test.
+- **Psion's move** (`psion_game_think()`): the search.
+- **The user's turn** (`users_turn()`), only with `Keep State`:
   the legal moves scored with the sub-search, and the hint looked for
   (the move expected, or the book's). The hint is not used, but this
   leaves the killers and the random number as the user's turn does in
@@ -291,25 +290,24 @@ psion-uci drives Psion.
 
 ## The search
 
-`search_driver()` (`0FFD`) is called with the position set up:
+`search_driver()` is called with the position set up:
 
-1. **The set-up** (`setup_evaluation()`, `3679`): the material and the
+1. **The set-up** (`setup_evaluation()`): the material and the
    phase of the game decide which tables to build (the opening, the
    middle game, the late middle game, an ending with or without pawns).
 2. **The root moves** are generated and scored one ply deep by the
-   sub-search; then the opening book (`book_move()`, `4249`) may choose
+   sub-search; then the opening book (`book_move()`) may choose
    instead.
-3. **The iterations:** the time for the move (`0EB1`, by the level's
-   schedule), then for each iteration its step (`0F46`: a row of the
-   table at `0408`, from the time used against the time for the move),
-   the per-ply table of the step (`195B`: which routine each ply runs)
-   and the window (`0FD8`), and the iteration's search (`1267`). A root
+3. **The iterations:** the time for the move (by the level's
+   schedule), then for each iteration its step (from the time used against the time for the move),
+   the per-ply table of the step (which routine each ply runs)
+   and the window, and the iteration's search. A root
    move that fails high is moved first and the iteration searched again;
    a fail low reopens the window. The driver stops at a mate score, at
    the clock or MOVE-NOW, with one legal move, or at level 0 with a
    random choice among the best moves.
 
-**An iteration's search** (`iteration_search()`, `1267`) is a
+**An iteration's search** (`iteration_search()`) is a
 depth-first search, a recursion of a few functions: `search_ply()`
 tries the ply's first moves (`search_first()`), generates the others
 (`generate_moves()`) and goes through them (`search_list()`); a move is
@@ -319,19 +317,19 @@ judged by the ply's routine (`judge_move()`) or goes deeper at once
 score with the bounds. (Until phase 13 it was Lang's one routine, with
 his labels, and his frames in an array.) At each ply the
 moves are tried in his order: the recapture of the piece the last move
-moved (`136C`), the ply's killer (`13AC`, if it can be played:
+moved, the ply's killer (if it can be played:
 `move_possible()`), then the generated moves. At the plies of the step
-(`STATE(eng)->sorted_plies`) the **sub-search** (`0D92`) makes each move and
+(`STATE(eng)->sorted_plies`) the **sub-search** makes each move and
 asks the ply's routine about it, puts the ten best of those sent deeper
 first in the list (sorted by their score) and marks the others done.
 After each move made, **the ply's routine** (`plies.c`) evaluates the
 position and decides, by its margins against the ply's bounds: the move
 is done, to be searched deeper, or a cutoff. The routines differ by
 their margins and by how they treat checks and threats; the deepest
-plies are a quiescence of captures (`1821`). Backing up, a score better
+plies are a quiescence of captures. Backing up, a score better
 than the ply's bound becomes the new bound, the move the ply's killer
-and the first move of its line (`new_bound()`, `17BC`). The search keeps
-no transposition table; a repetition is scored as a draw (`41B5`).
+and the first move of its line (`new_bound()`). The search keeps
+no transposition table; a repetition is scored as a draw.
 
 ## What a search inherits
 
@@ -342,11 +340,10 @@ same process, through new games too.
 - **The killers** (`KILLER(p2)`, in `SEARCH`): a move a ply. The search
   writes them when a quiet move becomes a ply's new bound (`killer()`
   in `lines.c`, from `new_bound()`), and between iterations the best
-  line goes over the killers of the plies 2 to 6 (`copy_line()`,
-  `1192`). Nothing clears them, not at a search's start and not at a
+  line goes over the killers of the plies 2 to 6 (`copy_line()`). Nothing clears them, not at a search's start and not at a
   new game: they are 0 only when the engine is made. The
   first iteration of a search tries each ply's killer right after the
-  recapture, if it can be played there (`move_possible()`, `1A51`). So
+  recapture, if it can be played there (`move_possible()`). So
   the order of the moves, the tree and at times the move chosen depend
   on every search before it in the process. This is why a psion-uci
   session matches a fresh start only in its first game
@@ -384,15 +381,15 @@ the evaluation's tables.
 
 ## Make and unmake
 
-`make_move()` (`1C5C`) makes a move on the board, the piece lists, the
+`make_move()` makes a move on the board, the piece lists, the
 attack counts and the balance, and records each change on an undo stack
 (the square and what was on it). It tests legality as it goes: a king's
-move to an attacked square (`1B69`), a move that leaves the king on a
-line to an enemy slider (`1DBF`), castling through check, and, when the
-side is in check, whether the move answers it (`1C22`). An illegal move
+move to an attacked square, a move that leaves the king on a
+line to an enemy slider, castling through check, and, when the
+side is in check, whether the move answers it. An illegal move
 is taken back at once (make's result 0). It also records the move in the
 history and recognizes a move back (the side's move two plies before,
-taken back: `1E68`). `unmake_move()` (`1FB8`) takes the last block of
+taken back). `unmake_move()` takes the last block of
 records off the undo stack. Both leave the value of Lang's BX, which the
 search compares with the killer and the recapture as "the move tried
 before": that comparison is part of Psion's search, so the value is
@@ -400,7 +397,7 @@ computed as his.
 
 ## The move generator
 
-`gen_moves_except()` (`30B4`) writes the moves of the side to move into
+`gen_moves_except()` writes the moves of the side to move into
 the ply's list, piece by piece in the order of the piece list (each
 slot's generation handler), leaving out the killer and the recapture
 already tried. King steps to attacked squares are left out here; the
@@ -408,7 +405,7 @@ rest of legality is make's.
 
 ## The evaluation
 
-`evaluation()` (`2974`) scores the position after a move: the balance
+`evaluation()` scores the position after a move: the balance
 kept by make, and what each piece adds. It runs the pieces' handlers in
 the order of the piece lists (Lang's threaded code, here a loop over the
 handler addresses): the sliders (`sliders.c`) scan their lines, adding

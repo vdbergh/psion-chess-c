@@ -1,31 +1,24 @@
 /* Richard Lang's test whether a side in check has a reply (Psion Chess
- * 2.13, 0259:206B..223C: the entries 206B, 20B2, 2117, 2162, 21BA,
- * 2211 and 223D), rewritten by hand from the lifted code
- * (tools/lift.py).
+ * 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * After a move that gives check (its entry in the move list), the
- * search asks whether the side in check can get out of it (for mate):
+ * After a move that gives check, the search asks whether the side in check
+ * can get out of it (for mate): check_reply() tries, in an order that
+ * depends on the check:
  *
- *   206B  any reply, trying the ways below in an order that depends on
- *         the check (a double check: only the king)
- *   20B2  a king move to a square that is not attacked (the king is
- *         taken off its square meanwhile, so that it does not block)
- *   2117  taking the checking piece, with a piece that is not pinned,
- *         or with the king if the piece is not defended
- *   21BA  putting a piece between the king and a checking slider
- *   2211  taking a checking pawn en passant
- *   223D  whether a piece that is not pinned can move to a square
- *   2162  whether the piece on a square is pinned to its king
+ * - a king move to a square that is not attacked (king_escape(); the king
+ *   is taken off its square meanwhile, so that it does not block);
+ * - taking the checking piece, with a piece that is not pinned, or with the
+ *   king if the piece is not defended (capture_checker());
+ * - putting a piece between the king and a checking slider (interpose());
+ * - taking a checking pawn en passant.
  *
- * The king's square is kept at 5A4C meanwhile. A reply is a move: its
- * from square's low byte in the high byte, its to square's in the low
- * byte (+1 for a capture); 0 for none.
- *
- * Only the search calls 206B (check_reply(): the move's entry, the
- * reply or 0).
+ * In a double check only the king. A reply is a move: its from-square in
+ * the high byte, its to-square in the low byte (+1 for a capture); 0 for
+ * none.
  */
 #include "psion_engine.h"
 #include "board.h"
@@ -33,27 +26,25 @@
 #include "vars_searcher.h"
 
 /* The squares are int offsets from a8 (vars_position.h); the attack test
- * (engine/attacked.c) still takes Lang's board addresses. */
+ * (engine/attacked.c) takes them as words. */
 #define ADDR(s) ((uint16_t)(s))
 
-/* The king's square, kept at 5A4C meanwhile (Lang kept its board
- * address: the low byte, which the repetition test shares, is the
- * same). */
+/* The king's square, kept meanwhile (its low byte is shared with the
+ * repetition test's parity in Lang's code). */
 static int king_sq(struct psion_position *pos)
 {
     return (int16_t)POSV(pos)->king_at;
 }
 
-/* The step from one square towards another (the table at 055C, by
- * their difference), and the kinds of pieces that move along it
- * (055D). */
+/* The line from one square towards another: the step, and the kinds of pieces
+ * that move along it, by their difference. */
 static uint16_t line_of(int from, int to)
 {
     return (uint16_t)(0x055C + (uint16_t)(from - to));
 }
 
-/* A walk of the attack test from scratch, with Lang's CL (1B4B ors the
- * attack count into it). */
+/* A walk of the attack test from scratch, with the code attacked_by_side()
+ * ors the attack count into. */
 static struct walk fresh(uint8_t cl)
 {
     struct walk w;
@@ -61,7 +52,7 @@ static struct walk fresh(uint8_t cl)
     return w;
 }
 
-/* 2162: is the piece on `sq` pinned to its king (at 5A4C)? */
+/* Is the piece on `sq` pinned to its king? */
 static int pinned(struct psion_position *pos, int sq)
 {
     int king = king_sq(pos);
@@ -92,8 +83,8 @@ static int pinned(struct psion_position *pos, int sq)
     return (code & 0x12 & data8((uint16_t)(line + 1))) != 0;
 }
 
-/* 20B2: can the king step to a square that is not attacked? Its steps:
- * 2, then the bytes at 067A (ending in 0). */
+/* Can the king step to a square that is not attacked? Its steps: 2, then
+ * those of the data (ending in 0). */
 static uint16_t king_escape(struct psion_position *pos)
 {
     int king = king_sq(pos);
@@ -108,12 +99,11 @@ static uint16_t king_escape(struct psion_position *pos)
         uint8_t there = CELL(pos, to).piece;
         int free = there == 0 || (!psion_parity[there] && ((there ^ cl) & 0x80));
         if (free) {
-            /* Attacked? The other side's attack table, then its pieces
-             * (1B69). */
+            /* Attacked? The other side's attack table, then its pieces. */
             if (att_word(pos, !black, to) == 0) {
                 struct walk w = fresh(cl);
                 if (!attacked_by_list(pos, !black, POSV(pos)->head[!black], ADDR(to), &w)) {
-                    /* 2103: the king can go there. */
+                    /* The king can go there. */
                     uint16_t move = (uint16_t)((uint8_t)king << 8 | (uint8_t)to);
                     if (CELL(pos, to).piece != 0)
                         move = (uint16_t)(move + 1);    /* a capture */
@@ -130,7 +120,7 @@ static uint16_t king_escape(struct psion_position *pos)
     return 0;
 }
 
-/* 2117: can the piece on `sq` (the checking piece) be taken? */
+/* Can the piece on `sq` (the checking piece) be taken? */
 static uint16_t capture_checker(struct psion_position *pos, int sq)
 {
     struct walk w = fresh(0);
@@ -138,7 +128,7 @@ static uint16_t capture_checker(struct psion_position *pos, int sq)
         return 0;
     for (;;) {
         if (!((uint8_t)w.cx & 0x3A)) {
-            /* 2137: only the king attacks it: if it is not defended. */
+            /* Only the king attacks it: if it is not defended. */
             uint8_t king = w.slot;
             int black = (CELL(pos, sq).piece & 0x80) != 0;
             if (att_word(pos, black, sq) == 0) {
@@ -159,7 +149,7 @@ static uint16_t capture_checker(struct psion_position *pos, int sq)
     }
 }
 
-/* 2211: a pawn on `at` that can take the checking pawn (on `checker`)
+/* A pawn on `at` that can take the checking pawn (on `checker`)
  * en passant, if it moved two squares (its target is the byte at
  * entry+1); `dir` the side's pawn direction. */
 static uint16_t en_passant_reply(struct psion_searcher *sr, int at, int checker, int dir, uint16_t entry)
@@ -176,7 +166,7 @@ static uint16_t en_passant_reply(struct psion_searcher *sr, int at, int checker,
     return (uint16_t)(((uint8_t)at << 8 | (uint8_t)(checker + dir)) + 1);
 }
 
-/* 223D: can a piece that is not pinned move to the square `at`? (dir:
+/* Can a piece that is not pinned move to the square `at`? (dir:
  * the side's pawn direction, 20h for black, -20h for white.) First a
  * pawn's step from behind (or double step), then any other piece. */
 static uint16_t block(struct psion_position *pos, int at, int dir)
@@ -191,7 +181,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
             pawn = 1;
         }
     } else {
-        /* 225F: an empty square: a pawn two squares behind, on its
+        /* An empty square: a pawn two squares behind, on its
          * second rank. */
         from -= dir;
         if (!((uint8_t)((uint8_t)from + 0x40) & 0x80)) {
@@ -205,8 +195,8 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
     }
     if (pawn && ((CELL(pos, from).piece ^ (uint8_t)dir) & 0x80) && !pinned(pos, from))
         return (uint16_t)(dh << 8 | (uint8_t)at);
-    /* 2277: the side's other pieces that attack the square. */
-    uint16_t dx = (uint16_t)dir;        /* Lang's DX */
+    /* The side's other pieces that attack the square. */
+    uint16_t dx = (uint16_t)dir;
     struct walk w = fresh((uint8_t)(dx & 0x80));
     w.cx = (uint16_t)((dx & 0xFF00) | (dx & 0x80));
     if (!attacked_by_side(pos, ADDR(at), (dx & 0x80) != 0, &w))
@@ -220,7 +210,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
     }
 }
 
-/* 21BA: can a piece be put between the king and the checking piece (on
+/* Can a piece be put between the king and the checking piece (on
  * the move's target, entry+2)? */
 static uint16_t interpose(struct psion_searcher *sr, uint16_t entry)
 {
@@ -241,7 +231,7 @@ static uint16_t interpose(struct psion_searcher *sr, uint16_t entry)
         } while (CELL(sr, at).piece == 0);
         return 0;
     }
-    /* 21FA: the checking piece is next to the king: a pawn may be taken
+    /* The checking piece is next to the king: a pawn may be taken
      * en passant. */
     if ((CELL(sr, at).piece & 0x28) != 0x28)
         return 0;
@@ -251,12 +241,12 @@ static uint16_t interpose(struct psion_searcher *sr, uint16_t entry)
     return en_passant_reply(sr, at - 2, at, dir, entry);
 }
 
-/* 206B: after the move at `entry`, which gives check, a reply of the
+/* After the move at `entry`, which gives check, a reply of the
  * side in check, or 0. */
 uint16_t check_reply(struct psion_searcher *sr, uint16_t entry)
 {
-    /* The king of the side to move next (Lang's mov ax,[67DE] keeps its
-     * high byte for the white king's square). */
+    /* The king of the side to move next (for white's, the high byte is
+     * black's king's: 0 for both). */
     uint16_t king = PIECES(sr, 1)->at[15];
     if (!(PSTATE(sr)->side & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(sr, 0)->at[15]);
@@ -281,4 +271,3 @@ uint16_t check_reply(struct psion_searcher *sr, uint16_t entry)
         return move;
     return capture_checker(PSION_POS(sr), 0xEE & ENTRY(sr, entry)->target);
 }
-

@@ -1,34 +1,19 @@
-/* Richard Lang's random numbers, test for repetitions, and the origin of
- * a piece through a list of moves (Psion Chess 2.13, 0259:4186..41A0,
- * 41A1..4206 with 4207..423E, and 4373..438F), rewritten by hand from the
- * lifted code (tools/lift.py).
+/* Richard Lang's random numbers and test for repetitions (Psion Chess
+ * 2.13).
+ * Where it is in his code: docs/porting/addresses.md.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- *   4186  the next random number: 714E += rol(X,5) - (ror(X+5,7) ^ X),
- *         X = 714E (psion_random_next())
- *   41BC  whether the position repeats: back from a place in the list of
- *         moves made (a word each: from and to), up to the last
- *         irreversible move (any of the bits 1111h), while at most four
- *         pieces have moved and all have come back to where they started
- *         (repeats_from()); a repetition counts with the same side to
- *         move (the parity of the distance, kept at 5A4C)
- *   41B5  41BC from the current ply (7264 + 7076): psion_repeats(), for
- *         the search
- *   41A1  a second repetition (41BC twice), unless 5A73 is 100 or more:
- *         repeated_twice(), for the game loop
- *
- * Readable C with the effects on memory of Lang's code. (Until phase 8
- * the register versions were checked call by call against the lifted
- * code.)
+ * - psion_random_next(): the next random number;
+ * - psion_repeats(): whether the position after the current ply's move
+ *   repeats one, for the search;
+ * - repeated_twice(): a second repetition, or 100 plies without an
+ *   irreversible move, for the game.
  */
 #include "psion_engine.h"
 #include "moves.h"
 #include "vars_engine.h"
-
-/* --- Readable C, for the search and the game loop (the same effects
- *     on memory). --- */
 
 /* Back from the move before *pos in the history of moves (a word each,
  * from-square high, to-square low) until the pieces moved are back where
@@ -68,10 +53,9 @@ static int pieces_back(struct psion_searcher *sr, uint16_t *pos)
     }
 }
 
-/* The test of 41C0: whether the position at *pos in the history repeats
- * one since the last irreversible move, with the same side to move (the
- * parity of the history index against parity's: in Lang's code bit 1 of
- * the history's addresses). Returns 1 for a repetition (*pos at it). */
+/* Whether the position at *pos in the history repeats one since the last
+ * irreversible move, with the same side to move (the parity of the history
+ * index). Returns 1 for a repetition (*pos at it). */
 static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity)
 {
     do {
@@ -81,7 +65,7 @@ static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity
     return 1;
 }
 
-/* 41B5: whether the position after the current ply's move repeats one
+/* Whether the position after the current ply's move repeats one
  * since the last irreversible move, with the same side to move. */
 int psion_repeats(struct psion_engine *eng)
 {
@@ -90,7 +74,7 @@ int psion_repeats(struct psion_engine *eng)
     return repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos);
 }
 
-/* 4186: the next random number (714E). */
+/* The next random number. */
 void psion_random_next(struct psion_engine *eng)
 {
     uint16_t x = VARS(eng)->random;
@@ -100,7 +84,7 @@ void psion_random_next(struct psion_engine *eng)
     VARS(eng)->random = (uint16_t)((uint16_t)(x + a));
 }
 
-/* 41A1: whether the game is drawn: 100 plies without an irreversible
+/* Whether the game is drawn: 100 plies without an irreversible
  * move, or the position at the history's end repeated twice before
  * (with the same side to move). */
 int repeated_twice(struct psion_searcher *sr)
