@@ -948,7 +948,7 @@ check, and are not in the source.
     evaluation can cost some percent unless it stays in a register. So
     the speed is measured after each step, not only at the end.
 
-12. **A readable game loop.** Planned 2026-12-21, not started.
+12. **A readable game loop.** Planned 2026-12-21; step 1 done.
     `game.c`'s loop (`loop()`, about 210 lines) is Lang's code between
     searches as a state machine: one function entered at one of 14
     labels (`enum label`: `E_23FA`, `E_2606`, ...), with gotos between
@@ -985,6 +985,8 @@ check, and are not in the source.
        the user's → the legal moves, the hint → a key → the move). No
        code changes: the compiled code must be the same, byte for
        byte, which checks it.
+       Done (2026-12-21): `game.o`'s code is the same. (`L2594`, a
+       key that does nothing, is `key_unknown`.)
     2. **Functions instead of labels.** The loop cut at its labels into
        functions, each a stretch of Lang's code that ends in a return
        or in a call of the next: `move_played()` (240B..241D: the line
