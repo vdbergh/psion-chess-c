@@ -15,8 +15,6 @@ struct psion_searcher;
 /* engine/search.c: the search. */
 int root_scores(struct psion_searcher *sr, uint16_t list, uint16_t *best); /* 0D8C, 0D92 */
 int search_driver(struct psion_engine *eng, uint16_t *entry);      /* 0FFD */
-/* The search's frames emptied (by psion_stack_reset). */
-void psion_search_reset(struct psion_engine *eng);
 
 /* engine/helpers.c: the start of a search (2937). */
 void search_start(struct psion_engine *eng);

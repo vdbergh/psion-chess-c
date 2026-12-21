@@ -73,7 +73,6 @@ void psion_stack_reset(struct psion_engine *eng)
 {
     eng->sr.nundo = 0;
     eng->sr.nblocks = 0;
-    psion_search_reset(eng);
 }
 
 static void begin_block(struct psion_searcher *sr)

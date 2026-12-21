@@ -1071,6 +1071,27 @@ check, and are not in the source.
     mode by hand), and the speed of setting a position and of a search
     is measured after step 3.
 
+13. **The search without gotos.** *Done (2026-12-21).* `engine/search.c`
+    kept Lang's control flow: 84 `goto`s between labels named by his
+    addresses, and an array of frames for the plies above. Now the
+    iteration's search (`1267`) is a recursion, `search_ply()` and
+    `search_deeper()`, with functions for the first moves, the generated
+    moves and the scores (see [engine.md](../engine.md)), and the driver
+    (`0FFD`) is cut into `choose_move()`, `iterate()` and
+    `random_move()`. The frames are the C stack's.
+
+    Lang's code goes on with a ply's "phase" (bits 1..0 of its last
+    move's flags) at the end of every list; only the entries of the
+    first moves have those bits, so the generated lists end the ply.
+
+    Checked make by make against the build before: `make equiv`, also
+    with `Keep State` off, and 1,800 random positions at depths 4 to 6
+    (61 million makes), all the same; then `make validate` and searches
+    stopped at random times. The speed is the same. Levels 0 (a random
+    move), 1, 2 and 11 were compared too, in builds that force them.
+    The even steps, which the engine does not support, are checked by
+    reading only.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

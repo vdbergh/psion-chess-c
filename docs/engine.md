@@ -193,8 +193,8 @@ of the three that has what it uses:
 - **The search:** besides the position, the state, the per-ply
   routines, the search's variables, the game's variables and history,
   the move lists (the user's too), the bounds, the
-  sorted list, the root moves, the undo stack, the search's frames
-  and the analysis's handlers. Make and unmake, the generator, the
+  sorted list, the root moves, the undo stack and the analysis's
+  handlers. Make and unmake, the generator, the
   evaluation, the plies' search, the quiescence, the sub-searches, the
   repetitions and the time schedule take it (128 functions).
 - **The engine:** besides the search, the book and its path, the game's
@@ -257,7 +257,6 @@ names in their files):
 |---|---|---|---|
 | `undo`, `nundo` | `makemove.c` | 8,192 + 4 | the undo stack (Lang's machine stack) |
 | `blocks`, `nblocks` | `makemove.c` | 2,048 + 4 | where each make's block starts |
-| `frames`, `nframes` | `search.c` | 1,024 + 4 | the search's frames (Lang's machine stack) |
 | `found`, `drawn` | `game.c` | 2, 4 | the entry of the move Psion's search found; whether the game is drawn |
 | `an` | `analysis.c` | 8 | the adapter's analysis callbacks |
 
@@ -311,7 +310,14 @@ psion-uci drives Psion.
    random choice among the best moves.
 
 **An iteration's search** (`iteration_search()`, `1267`) is a
-depth-first search with Lang's frames in a C array. At each ply the
+depth-first search, a recursion of a few functions: `search_ply()`
+tries the ply's first moves (`search_first()`), generates the others
+(`generate_moves()`) and goes through them (`search_list()`); a move is
+judged by the ply's routine (`judge_move()`) or goes deeper at once
+(`search_move()`); `search_deeper()` goes down a ply, calls
+`search_ply()` and restores the ply above; `move_scored()` compares the
+score with the bounds. (Until phase 13 it was Lang's one routine, with
+his labels, and his frames in an array.) At each ply the
 moves are tried in his order: the recapture of the piece the last move
 moved (`136C`), the ply's killer (`13AC`, if it can be played:
 `move_possible()`), then the generated moves. At the plies of the step

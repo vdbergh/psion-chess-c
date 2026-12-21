@@ -1,7 +1,7 @@
 /* The engine's data, by name (2 of 3): the search's part (struct
  * psion_searcher), which holds the position (vars_position.h): the
  * search's variables, the move lists, the bounds, the state, the game's
- * variables and history, the undo stack, its frames, the analysis's
+ * variables and history, the undo stack, the analysis's
  * handlers.
  *
  * Freely distributable by permission of Richard Lang; not under this
@@ -199,12 +199,10 @@ _Static_assert(sizeof(struct search_vars) == 0x7162 - 0x6FFE, "search_vars");
 
 #define HISTORY_WORDS 0x447
 #define HISTORY_FIRST 2                 /* the first move's index */
-/* The search's frames (engine/search.c), the undo stack
- * (engine/makemove.c). */
-#define MAX_FRAMES 128
-struct frame {
-    uint16_t budget, next, move[2];
-};
+/* The deepest ply (as the ply counter: twice the ply): its bounds are the
+ * last of BOUND, its routine the last of PLY_ROUTINE. */
+#define MAX_PLY2 38
+/* The undo stack (engine/makemove.c). */
 #define UNDO_WORDS 4096
 #define UNDO_BLOCKS 512
 
@@ -226,9 +224,6 @@ struct psion_searcher {
     int nundo;
     int blocks[UNDO_BLOCKS];
     int nblocks;
-    /* engine/search.c: the search's frames. */
-    struct frame frames[MAX_FRAMES];
-    int nframes;
     /* engine/analysis.c: the analysis's handlers. */
     const struct psion_analysis *an;
 };
