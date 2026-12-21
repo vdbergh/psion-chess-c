@@ -519,7 +519,6 @@ Lang's code: 043E, 0AEF.
 
 | Function | Address | Places inside |
 |---|---|---|
-| `set_window_high` |  | 704C |
 | `line_found` | 043E, 0AEF | Psion's copy for its display, gone |
 
 ## The variables

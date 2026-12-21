@@ -21,39 +21,32 @@ unsigned long long psion_board_zero_writes(struct psion_engine *eng)
     return psion_board_zeros(eng);
 }
 
-void set_iteration(struct psion_searcher *sr, uint8_t v)
+/* An iteration begins, its step and window set. */
+void iteration_begins(struct psion_searcher *sr)
 {
-    STATE(sr)->step = (uint8_t)(v);
     if (sr->an && sr->an->iteration)
-        sr->an->iteration(v);
+        sr->an->iteration(STATE(sr)->step, VARS(sr)->window_low, (uint16_t)-BOUND(sr, 2));
 }
 
-void set_window_low(struct psion_searcher *sr, uint16_t v)
+/* A root move, made last, is to be searched. */
+void root_move_begins(struct psion_searcher *sr)
 {
-    VARS(sr)->window_low = (uint16_t)(v);
-    if (sr->an && sr->an->window_low)
-        sr->an->window_low(v);
+    if (sr->an && sr->an->root_move)
+        sr->an->root_move();
 }
 
-void set_window_high(struct psion_searcher *sr, uint16_t minus_beta)
+/* No root move got above the window's lower end. */
+void failed_low(struct psion_searcher *sr)
 {
-    BOUND(sr, 2) = minus_beta;
-    if (sr->an && sr->an->window_high)
-        sr->an->window_high(minus_beta);
+    if (sr->an && sr->an->fail_low)
+        sr->an->fail_low(VARS(sr)->window_low);
 }
 
-void set_ply(struct psion_searcher *sr, uint8_t ply2)
+/* The root move at `entry` reached the window's upper end. */
+void failed_high(struct psion_searcher *sr, uint16_t entry)
 {
-    set_ply2(sr, ply2);
-    if (sr->an && sr->an->ply)
-        sr->an->ply(ply2, emove(&STATE(sr)->last));
-}
-
-void set_ply_word(struct psion_searcher *sr, uint16_t ply2)
-{
-    LIST_BASE(sr, 0) = ply2;            /* the counter, as a word. */
-    if (sr->an && sr->an->ply)
-        sr->an->ply((uint8_t)ply2, emove(&STATE(sr)->last));
+    if (sr->an && sr->an->fail_high)
+        sr->an->fail_high((uint16_t)-BOUND(sr, 2), entry_move(sr, entry));
 }
 
 void set_time_normal(struct psion_searcher *sr, uint16_t v)

@@ -40,7 +40,7 @@ The routines the files call of each other are declared by subsystem:
 | `board.h` | the attack tables' updates, the attack test, the squares' numbering, the search board from the game's (`attacks.c`, `attacked.c`, `helpers.c`, `board.c`) |
 | `moves.h` | the move generator, make and unmake, the replies to a check, the history, repetitions and the random number (`movegen.c`, `makemove.c`, `escape.c`, `helpers.c`, `repeat.c`) |
 | `eval.h` | the evaluation and the set-up of its tables (`evaluate.c`, `sliders.c`, `evalend.c`, `setup.c`, `tables.c`, `kings.c`, `pawns.c`) |
-| `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the writes the analysis follows (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `analysis.c`) |
+| `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the reports to the adapter (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `analysis.c`) |
 | `schedule.h` | the time per move, the iterations, the time used (`schedule.c`) |
 | `game.h` | the game's board, the opening book (`helpers.c`, `book.c`) |
 
@@ -82,8 +82,8 @@ from Psion's files by `tools/gendata.py`).
 - **During a search:** the engine polls the keyboard
   (`psion_host_poll()`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
-  reports what the analysis follows (`struct psion_analysis`: the
-  iteration, the window, the ply, the best line, the time targets).
+  reports what it does (`struct psion_analysis`: an iteration or a
+  root move begun, a new best line, a fail low or high).
   The adapter runs Psion's clock (`psion_game_clock_tick()`).
 - **Out:** each move made and each move played (`psion_trace_make()`,
   `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a

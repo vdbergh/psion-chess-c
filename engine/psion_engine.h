@@ -73,7 +73,9 @@ void psion_game_clock_tick(struct psion_engine *eng);
 void psion_game_set_level(struct psion_engine *eng, uint8_t level);
 /* Easy mode (no pondering) on or off, as 'E' sets it. */
 void psion_game_set_easy(struct psion_engine *eng, int on);
-uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration counter */
+uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */
+/* The deepest ply this search has reached. */
+unsigned psion_game_deepest(struct psion_engine *eng);
 /* The piece code on a square of the search board (file 0..7 = a..h,
  * rank 0..7 = 1..8): 0 empty; see DecodeSearchSquare() in chess.cpp. */
 uint8_t psion_game_square(struct psion_engine *eng, int file, int rank);
@@ -92,19 +94,19 @@ void psion_game_move_now(struct psion_engine *eng);
  * again. */
 void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent);
 
-/* What the engine tells the adapter's analysis while it searches (engine/
- * analysis.c), each when Lang's code writes the variable: */
+/* What the search reports to the adapter (engine/analysis.c), as it happens.
+ * Scores are for the side to move, 24 a pawn, biased by 8000h. */
 struct psion_analysis {
-    void (*iteration)(uint8_t counter);
-    void (*window_low)(uint16_t alpha);          /* the root window's
-                                                    lower end, 0 at a fail
-                                                    low */
-    void (*window_high)(uint16_t minus_beta);    /* minus its upper
-                                                    end, 0 at a fail high */
-    void (*ply)(uint8_t ply2, uint16_t last_move);  /* the ply times 2, and the
-                                                       move made last */
-    /* a new best line at the root: its score, and its moves, ending in 0 */
+    /* An iteration begins: its step, and the window of its scores. */
+    void (*iteration)(uint8_t step, uint16_t low, uint16_t high);
+    /* The search of a root move begins. */
+    void (*root_move)(void);
+    /* A new best line at the root: its score, and its moves, ending in 0. */
     void (*line)(uint16_t score, const uint16_t *moves);
+    /* No root move got above the window's lower end, or this one reached its
+     * upper end: the iteration is searched again without that end. */
+    void (*fail_low)(uint16_t low);
+    void (*fail_high)(uint16_t high, uint16_t move);
     /* Psion's time targets as it computes them, and the
      * time of the search: the value to keep instead. */
     uint16_t (*time_target)(uint16_t computed);

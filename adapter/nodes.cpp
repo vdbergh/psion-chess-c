@@ -5,13 +5,10 @@
 #include "psion_io.h"
 
 /*
- * Node counter.
+ * What the engine reports of a search (struct psion_analysis in
+ * engine/psion_engine.h, set by Nodes_Start()), kept for the UCI side.
  *
- * From psion-uci's nodes.cpp (the same author). There a DOSBox page
- * handler sees Psion's writes; here the engine reports them (struct
- * psion_analysis in engine/psion_engine.h, set by Nodes_Start()), with
- * their values, when Lang's code writes the variables psion-uci watches.
- *
+ * The nodes are counted as in psion-uci's nodes.cpp (the same author).
  * Psion searches on its own board, a 0x88 array of words. Every move
  * made in the search lifts the piece from its square by writing 0
  * there, and taking the move back clears the square it went to, so two
@@ -19,12 +16,6 @@
  * psion_board_zero_writes()). (A few other writes of 0, such as
  * clearing the board at the start of a search, make the count about 0.2%
  * high.)
- *
- * The engine also reports each new best line at the root, the ply
- * counter of the search, the iteration counter, and the root window
- * (alpha set to 0 by a fail low, minus beta by a fail high). The root
- * node is ply 1: when the ply counter goes to ply 2, a root move has
- * been made (the move made last, which comes with the ply).
  *
  * For Psion's own time management, the adapter replaces the target and
  * the hard limit that Psion computes at the start of a search (written
@@ -40,34 +31,20 @@ namespace psion {
     static unsigned short armed_target = 0, armed_limit = 0;
     static bool search_time_capped = false;
     static unsigned short search_time_cap = 0;
-    static unsigned int max_ply = 0, ply = 0;
     static unsigned char iteration = 0;
     static unsigned char completed_iteration = 0; // the one before it
-    // Whether a line has come in this search, and whether a fail low has
-    // not been followed by a line yet.
+    // The window of the iteration (scores with the bias).
+    static unsigned short window_low = 0;
+    // Whether a line has come in this search.
     static bool have_line = false;
-    static bool fail_low_open = false;
-    // The root moves made in the current iteration, each once, and
-    // whether its first line has come. A fail low starts them again: all
-    // root moves are then searched again, the old best first.
-    static const int MAX_ROOT_MOVES = 256;
-    static unsigned short root_moves[MAX_ROOT_MOVES];
-    static int root_move_count = 0;
+    // In the current iteration, since a fail low from the start again: the
+    // root moves begun, and whether a line has come.
+    static int root_moves = 0;
     static bool line_seen = false;
-    // The root alpha of the window (v - 20 units, with the bias)
-    // and the iteration that set it; 0 for -infinity is not kept.
-    static unsigned short window_alpha = 0;
-    static unsigned char window_iteration = 0;
-    // The root beta of the window (v + 20 units, with the bias: BOUND(2)
-    // holds minus it) and the iteration that set it; 0 for +infinity is
-    // not kept. Whether a root move has failed high and the search again
-    // has not shown a line since.
-    static unsigned short window_beta = 0;
-    static unsigned char beta_iteration = 0;
+    // Whether a fail low, or a fail high, has not been followed by a line
+    // yet.
+    static bool fail_low_open = false;
     static bool fail_high_open = false;
-    // The root move searched last.
-    static unsigned short root_move = 0;
-
 
     static const int PV_QUEUE = 16;
     static MemoryPv pv_queue[PV_QUEUE];
@@ -91,7 +68,7 @@ namespace psion {
         }
         pv.moves[0] = move;
         pv.iteration = iteration;
-        pv.max_ply = (unsigned char)max_ply;
+        pv.max_ply = (unsigned char)psion_game_deepest(psion_io_engine);
         pv.kind = kind;
         push_pv();
     }
@@ -104,7 +81,7 @@ namespace psion {
             pv.moves[i] = end ? 0 : moves[i];
         }
         pv.iteration = iteration;
-        pv.max_ply = (unsigned char)max_ply;
+        pv.max_ply = (unsigned char)psion_game_deepest(psion_io_engine);
         pv.kind = PV_LINE;
         have_line = true;
         fail_low_open = false;
@@ -113,76 +90,41 @@ namespace psion {
         push_pv();
     }
 
-    static void note_root_move(unsigned short move) {
-        root_move = move;
-        for (int i = 0; i < root_move_count; i++) {
-            if (root_moves[i] == move) {
-                return;
-            }
-        }
-        if (root_move_count < MAX_ROOT_MOVES) {
-            root_moves[root_move_count++] = move;
-        }
-    }
-
-    // The engine's reports (struct psion_analysis), as Lang's code writes
-    // the variables.
-    static void on_iteration(uint8_t it) {
-        if (it != iteration) {
+    // The engine's reports (struct psion_analysis).
+    static void on_iteration(uint8_t step, uint16_t low, uint16_t) {
+        // Psion repeats its last iteration at level Infinite: one that
+        // goes on.
+        if (step != iteration) {
             completed_iteration = iteration;
             fail_low_open = false;
             fail_high_open = false;
-            root_move_count = 0;
+            root_moves = 0;
             line_seen = false;
         }
-        iteration = it;
+        iteration = step;
+        window_low = low;
     }
 
-    static void on_window_low(uint16_t alpha) {
-        if (alpha == 0) {
-            if (!fail_low_open) {
-                root_move_count = 0;
-                line_seen = false;
-                // A fail low of this iteration's window (the first
-                // iteration starts with alpha = -infinity).
-                if (have_line && window_alpha != 0 &&
-                    window_iteration == iteration) {
-                    queue_bound(PV_FAIL_LOW, window_alpha, 0);
-                }
-            }
-            fail_low_open = true;
-        } else {
-            window_alpha = alpha;
-            window_iteration = iteration;
+    static void on_root_move() {
+        root_moves++;
+    }
+
+    // A fail low or high is told only after a line (the first iteration's
+    // window is around a guess).
+    static void on_fail_low(uint16_t low) {
+        fail_low_open = true;
+        root_moves = 0;
+        line_seen = false;
+        if (have_line) {
+            queue_bound(PV_FAIL_LOW, low, 0);
         }
     }
 
-    static void on_window_high(uint16_t minus_beta) {
-        if (minus_beta != 0) {
-            window_beta = (unsigned short)(0x10000 - minus_beta);
-            beta_iteration = iteration;
-        } else if (!fail_high_open && have_line && window_beta != 0 &&
-                   beta_iteration == iteration && root_move != 0) {
-            // A fail high of this iteration's window, by the root move
-            // searched last (written with the ply counter still 1).
+    static void on_fail_high(uint16_t high, uint16_t move) {
+        if (have_line) {
             fail_high_open = true;
-            queue_bound(PV_FAIL_HIGH, window_beta, root_move);
+            queue_bound(PV_FAIL_HIGH, high, move);
         }
-    }
-
-    static void on_ply(uint8_t ply2, uint16_t last_move) {
-        unsigned int new_ply = ply2 / 2;
-        if (new_ply == 2 && ply == 1) {
-            note_root_move(last_move);
-        }
-        ply = new_ply;
-        if (ply > max_ply) {
-            max_ply = ply;
-        }
-    }
-
-    static void on_line(uint16_t score, const uint16_t *moves) {
-        queue_pv(score, moves);
     }
 
     static uint16_t on_time_target(uint16_t v) {
@@ -206,7 +148,7 @@ namespace psion {
     }
 
     static const struct psion_analysis analysis = {
-        on_iteration, on_window_low, on_window_high, on_ply, on_line,
+        on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high,
         on_time_target, on_time_limit, on_search_time};
 
     void Nodes_Start() {
@@ -225,19 +167,14 @@ namespace psion {
 
     void Nodes_ClearPv() {
         pv_size = 0;
-        max_ply = 0;
         iteration = 0;
         completed_iteration = 0;
+        window_low = 0;
         have_line = false;
-        fail_low_open = false;
-        root_move_count = 0;
+        root_moves = 0;
         line_seen = false;
-        window_alpha = 0;
-        window_iteration = 0;
-        window_beta = 0;
-        beta_iteration = 0;
+        fail_low_open = false;
         fail_high_open = false;
-        root_move = 0;
     }
 
     void Nodes_SetSearchTimes(unsigned short target, unsigned short limit) {
@@ -260,10 +197,10 @@ namespace psion {
     }
 
     bool Nodes_BelowWindow(unsigned short &alpha) {
-        alpha = window_alpha;
-        return window_alpha != 0 && window_iteration == iteration &&
+        alpha = window_low;
+        return iteration != 0 &&
                (fail_low_open ||
-                (root_move_count >= 2 && !line_seen && !fail_high_open));
+                (root_moves >= 2 && !line_seen && !fail_high_open));
     }
 
     unsigned char Nodes_Iteration() {

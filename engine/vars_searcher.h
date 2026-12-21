@@ -61,8 +61,7 @@ struct game_vars {
 struct state {
     uint8_t sorted_plies;   /* the plies of the step that the
                                sub-search sorts */
-    uint8_t step;           /* the iteration's step (the analysis
-                               follows it: set_iteration()) */
+    uint8_t step;           /* the iteration's step */
     uint8_t move_back;      /* 2 when make finds a move back, 0 from the search */
     uint8_t own_search;     /* bit 7 Psion's search */
     uint8_t step_go_on;     /* the step chosen to go on past half
@@ -83,7 +82,7 @@ struct state {
  * the random number. */
 struct search_misc {
     uint16_t window_low;    /* the root window's lower end, 0 after a
-                               fail low (set_window_low()) */
+                               fail low */
     uint16_t pondered;      /* the time of the search before a
                                ponderhit */
     uint8_t clock_on;       /* the clock counts */
@@ -153,6 +152,7 @@ struct psion_searcher {
     int nundo;
     int blocks[UNDO_BLOCKS];
     int nblocks;
+    uint8_t deepest;    /* the deepest ply searched, as the ply counter */
     /* engine/analysis.c: the analysis's handlers. */
     const struct psion_analysis *an;
 };

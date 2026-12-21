@@ -452,7 +452,11 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
     if (move.flags & 0xA0)
         VARS(sr)->budget = (uint8_t)(budget - (((move.flags & 0x80) || (move.to & 0x01)) ? 2 : 1));
     /* The new ply: its list below this one's (its start 14h below), empty. */
-    set_ply(sr, next);
+    set_ply2(sr, next);
+    if (next > sr->deepest)
+        sr->deepest = next;
+    if (ply == 2)
+        root_move_begins(sr);
     uint16_t list = (uint16_t)(LIST_BASE(sr, next) - 4);
     LIST_BASE(sr, next + 2) = (uint16_t)(list - 0x14);
     set_entry_move(sr, list - 4, 0);
@@ -467,7 +471,7 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
     else
         end = search_ply(eng, &list, TRY_KILLER, TRY_KILLER);
 
-    set_ply(sr, ply);
+    set_ply2(sr, ply);
     STATE(sr)->last = last;
     VARS(sr)->budget = budget;
     unmake_move(sr);
@@ -766,7 +770,7 @@ static int iteration_search(struct psion_engine *eng, uint16_t root, uint16_t *f
         return 0;
     case PLY_SEARCHED:
         keep_line(PSION_SEARCH(eng), entry);
-        set_ply(PSION_SEARCH(eng), 2);
+        set_ply2(PSION_SEARCH(eng), 2);
         break;
     case PLY_STOPPED:
         break;
@@ -785,8 +789,10 @@ static int iterate(struct psion_engine *eng, uint16_t root)
         while (!iteration_search(eng, root, &failed)) {
             /* A root move failed high: it goes first, and the
              * window from the new score. */
+            if (BOUND(sr, 2) != 0)
+                failed_high(sr, failed);
             best_first(sr, failed);
-            set_window_high(sr, 0);
+            BOUND(sr, 2) = 0;
             SCORE(sr) = VARS(sr)->window_low;
         }
         uint16_t score = SCORE(sr);
@@ -797,7 +803,8 @@ static int iterate(struct psion_engine *eng, uint16_t root)
         if (VARS(sr)->window_low != score)
             return entry_move(sr, root - 4) != 0;
         /* At the lower bound (failing low): the window from 0. */
-        set_window_low(sr, 0);
+        failed_low(sr);
+        VARS(sr)->window_low = 0;
         SCORE(sr) = 0;
     }
 }
@@ -860,6 +867,7 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
     while (psion_next_iteration(eng)) {
         ply_schedule(PSION_SEARCH(eng));
         psion_iteration_window(eng);
+        iteration_begins(PSION_SEARCH(eng));
         if (!iterate(eng, root)) {
             int even = (STATE(eng)->step & 0x03) == 0 && (SCORE(eng) >> 8) != 0xFF;
             return even ? 0 : root;
@@ -897,6 +905,7 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     SCORE(sr) = best;
     STATE(sr)->last_score = best;
     STATE(sr)->time_up = 0;
+    sr->deepest = 2;
     set_search_time(sr, 0);
     VARS(sr)->pondered = 0;
     LINE(sr, 2)[0] = 0;

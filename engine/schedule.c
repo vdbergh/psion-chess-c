@@ -44,7 +44,7 @@ void time_used(struct psion_searcher *sr)
  * the recapture rule). */
 void psion_time_for_move(struct psion_engine *eng, uint16_t first)
 {
-    set_iteration(PSION_SEARCH(eng), 0);
+    STATE(eng)->step = 0;
     uint8_t level = GAME(eng)->level;
     if (level & 0x80)
         return;                         /* a level of its own */
@@ -142,7 +142,7 @@ int psion_next_iteration(struct psion_engine *eng)
         if (next >= 0x1B)
             next = 0x1B;
     }
-    set_iteration(PSION_SEARCH(eng), next);
+    STATE(eng)->step = next;
     VARS(eng)->budget = (uint8_t)(data8((uint16_t)(DATA_STEP_BUDGET + ((next >> 1) & 0x0F))));
     STATE(eng)->last_score = (uint16_t)(SCORE(eng));
     return 1;
@@ -155,13 +155,13 @@ void psion_iteration_window(struct psion_engine *eng)
 {
     if (STATE(eng)->step & 0x03) {
         uint16_t score = SCORE(eng);
-        set_window_high(PSION_SEARCH(eng), (uint16_t)-(uint16_t)(score + 0x14));
+        BOUND(eng, 2) = (uint16_t)-(uint16_t)(score + 0x14);
         uint16_t low = (uint16_t)(score - 0x14);
-        set_window_low(PSION_SEARCH(eng), low);
+        VARS(eng)->window_low = low;
         SCORE(eng) = low;
     } else {
-        set_window_high(PSION_SEARCH(eng), 0);
-        set_window_low(PSION_SEARCH(eng), 0xF000);
+        BOUND(eng, 2) = 0;
+        VARS(eng)->window_low = 0xF000;
         SCORE(eng) = 0xF000;
     }
 }

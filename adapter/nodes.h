@@ -20,17 +20,15 @@ namespace psion {
     // move at the root: the score (bias 8000, 24 per pawn, for the side to
     // move) and up to 8 moves (high byte the from square, low byte the to
     // square, as offsets on the search board; 0 ends the line). Each line
-    // is queued, with the iteration's step
-    // and the deepest ply searched since Nodes_ClearPv(), from the ply
-    // counter; Nodes_TakePv() returns the oldest one not yet
-    // taken. The root fail lows and fail highs of the window (after a
-    // line) are queued among them, which Psion does not show:
-    // - PV_FAIL_LOW: no root move reached the window's lower end (then set to 0), the score: an upper bound for the iteration. No
-    //   moves.
+    // is queued, with the iteration's step and the deepest ply searched
+    // so far; Nodes_TakePv() returns the oldest one not yet taken. The
+    // root fail lows and fail highs of the window (after a line) are
+    // queued among them:
+    // - PV_FAIL_LOW: no root move got above the window's lower end, the
+    //   score: an upper bound for the iteration. No moves.
     // - PV_FAIL_HIGH: the root move in moves[0] (the only one) reached the
-    //   window's upper end (minus the bound, then set to 0), the score: a
-    //   lower bound for it. Psion plays it should the search end before
-    //   its search again shows its line.
+    //   window's upper end, the score: a lower bound for it. Psion plays
+    //   it should the search end before its search again shows its line.
     enum PvKind { PV_LINE, PV_FAIL_LOW, PV_FAIL_HIGH };
     struct MemoryPv {
         unsigned short score;
@@ -40,8 +38,7 @@ namespace psion {
         PvKind kind;
     };
     bool Nodes_TakePv(MemoryPv &pv);
-    // At the start of a search: forgets the lines queued, the deepest ply
-    // and the iteration counter.
+    // At the start of a search: forgets what was reported of the last one.
     void Nodes_ClearPv();
     // The iteration's step as Psion last wrote it since
     // Nodes_ClearPv(); 0 before that.
@@ -55,8 +52,9 @@ namespace psion {
     // Whether the move Psion would play has come back below the current
     // iteration's window: its first move (the previous best) was searched
     // without a line (and no root move failed high since), or the root
-    // failed low and the search again has not shown one yet. Then
-    // alpha is the window's lower end (with the bias 8000), an upper bound of that move's score.
+    // failed low and the search again has not shown one yet. Then alpha is
+    // the window's lower end (with the bias 8000), an upper bound of that
+    // move's score.
     bool Nodes_BelowWindow(unsigned short &alpha);
 
     // For Psion's own time management: at the start of the next search,

@@ -49,17 +49,15 @@ void keep_lines(struct psion_searcher *sr, uint16_t entry);
 void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 
-/* engine/analysis.c: the writes the adapter's analysis follows (see
- * struct psion_analysis): each writes the variable and reports it. */
-void set_iteration(struct psion_searcher *sr, uint8_t v);
-void set_window_low(struct psion_searcher *sr, uint16_t v);
-void set_window_high(struct psion_searcher *sr, uint16_t minus_beta);
-void set_ply(struct psion_searcher *sr, uint8_t ply2);
-void set_ply_word(struct psion_searcher *sr, uint16_t ply2);       /* the counter as a word (a
-                                                                      new game) */
+/* engine/analysis.c: what the search reports to the adapter (see
+ * struct psion_analysis). */
+void iteration_begins(struct psion_searcher *sr);
+void root_move_begins(struct psion_searcher *sr);
+void line_found(struct psion_searcher *sr);      /* a new best line at the root */
+void failed_low(struct psion_searcher *sr);
+void failed_high(struct psion_searcher *sr, uint16_t entry);
 void set_time_normal(struct psion_searcher *sr, uint16_t v);       /* the adapter may replace it */
 void set_time_most(struct psion_searcher *sr, uint16_t v);         /* the same */
 void set_search_time(struct psion_searcher *sr, uint16_t v);       /* the adapter may cap it */
-void line_found(struct psion_searcher *sr);  /* a new best line at the root */
 
 #endif
