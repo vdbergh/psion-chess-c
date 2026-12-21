@@ -34,7 +34,6 @@
 #include "host.h"
 #include "nodes.h"
 #include "psion_io.h"
-#include "psionmem.h"
 #include "uci.h"
 
 unsigned int GetTicks() {

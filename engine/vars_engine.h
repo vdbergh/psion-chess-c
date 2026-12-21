@@ -68,7 +68,7 @@ static inline __attribute__((always_inline)) uint8_t *psion_place_engine_(struct
                                          struct psion_position *: psion_place_position_)((x), (a)))
 
 /* The game's board (5A00..5A41): a byte a square, 0 = a8 .. 63 = h1,
- * then the end mark (FFh). The game loop still reaches it by Lang's
+ * then the end mark (FFh). The game still reaches it by Lang's
  * addresses (mem8()). */
 #define GAME_BOARD(eng, i) (psion_o_game_board(eng)[i])
 

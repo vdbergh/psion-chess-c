@@ -24,7 +24,7 @@ which his code uses to tell piece codes apart, and the node count).
 | Part | Files | Lang's routines |
 |---|---|---|
 | The interface | `psion_engine.h` | |
-| The game loop | `game.c`, `helpers.c` | `23B5..28CF`, `055C..079F`, `0416..0C26` |
+| The game | `game.c`, `helpers.c` | `23B5..28CF` |
 | The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c` | `0D92..1A51`, `0E84..0FFC`, `41A1..423E` |
 | Make and unmake | `makemove.c`, `attacks.c` | `1BEE..2069`, `1EA4..1FB7` |
 | The move generator | `movegen.c` | `30B0..33D8` |
@@ -52,7 +52,7 @@ The data is declared in three headers, one for each part of the engine
 A file includes the smallest that it compiles with, so its includes
 say which part it works on: `attacks.c`, `kings.c` and `sliders.c`
 see the position only; the evaluation, the move generator and the
-per-ply search the search's part; the game loop, the analysis, the book,
+per-ply search the search's part; the game, the analysis, the book,
 the search's driver and the time the whole engine.
 
 `data.c` is Lang's constant data (the tables and the book, generated
@@ -67,44 +67,33 @@ from Psion's files by `tools/gendata.py`).
   every call (`eng`). The engine has no global data of its own, so
   there can be any number of them (phase 11 of the
   [plan](porting/plan.md)); the adapter makes one (`psion_io_engine`).
-- **Loading:** `psion_engine_load()` takes the image of Psion's data
-  segment as its start-up leaves it, which the adapter builds from
-  Psion's files (`adapter/psionmem.c`); the engine copies its data out
-  of it, and the bytes of Psion's interface it reads (the key letters
-  and tables).
-- **The game:** Lang's game loop runs only while the adapter calls it.
-  Where Psion would wait for a key, the loop returns its state
-  (`PSION_GAME_INPUT`, `_SETUP`, `_OVER`, `_PROMOTION`, `_SEARCH`,
-  `_SEARCHED`), and the next call gives the key: `psion_game_new()`,
-  `psion_game_enter(square)` (Enter on a square: a move is two),
-  `psion_game_setup_put()`, `psion_game_take_back()` and the like. At
-  `PSION_GAME_SEARCH` the interactive mode calls `psion_game_search()`,
-  then `psion_game_play()` to play the move found. The UCI adapter uses
-  two calls instead (phase 10 of the [plan](porting/plan.md)):
-  `psion_game_set_position()` sets the game from scratch (directly;
-  `psion_game_replay_position()` through the game loop, for `Keep
-  State`), and
-  `psion_game_think()` returns Psion's move without playing it.
+- **The data:** `psion_engine_new()` gives the engine what Lang's data
+  (`data.c`) holds at the start; the engine needs nothing else.
+- **The game** (`game.c`) is a set of operations, and the adapter
+  decides what comes next (phase 12 of the [plan](porting/plan.md)):
+  - `psion_game_start()`, once;
+  - `psion_game_set_position()`: a new game, a FEN set up, the moves
+    played;
+  - `psion_game_think()`: Psion's move, not played;
+  - `psion_game_play()`, the user's move, and `psion_game_play_found()`,
+    Psion's: for a game that goes on from move to move (the interactive
+    mode);
+  - `psion_game_drawn()`: whether the last move made a draw as Psion
+    counts it. Mates and stalemates the adapter sees itself.
 - **During a search:** the engine polls the keyboard
   (`psion_host_poll()`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
   reports what the analysis follows (`struct psion_analysis`: the
   iteration, the window, the ply, the line shown, the time targets).
   The adapter runs Psion's clock (`psion_game_clock_tick()`).
-- **The game's end:** `psion_game_end()` says whether Psion considers
-  the game over, and how (checkmate, stalemate, a draw), from the game
-  loop's mode (`5A6A`). The UCI adapter asks it; it no longer follows
-  the messages for it.
-- **Out:** Psion's messages by number (`psion_host_message()`: the
-  interactive mode shows them), each
-  move made and each move recorded (`psion_trace_make()`,
+- **Out:** each move made and each move played (`psion_trace_make()`,
   `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a
   case Lang's code does not handle (`psion_notice()`).
 
 ## The data
 
-All of it is in C objects (`vars_*.h`, `views.c`), filled from the
-image at the start.
+All of it is in C objects (`vars_*.h`), 0 at the start but for the
+little that Lang's data gives (`psion_engine_new()`, `views.c`).
 
 ### The position
 
@@ -144,8 +133,8 @@ image at the start.
   reached by its handle, Lang's address: the lists keep his layout,
   because his code relies on it (a ply's list starts where its parent's
   ends, and the search writes just above that start), and so does their
-  capacity (bug 3 in [bugs.md](bugs.md)). The user's list (with the
-  hint) and the list kept between searches have buffers of their own.
+  capacity (bug 3 in [bugs.md](bugs.md)). The user's list has a
+  buffer of its own.
 - **The history** (`HIST(i)`): a word a ply, the game's moves and then
   the search's (`GAME(eng)->history_end` the next ply's index). The
   repetition test walks it back; the book compares it with its path.
@@ -160,7 +149,7 @@ beyond 12 share their words with the lines, as in Lang's memory, so
 these keep his layout. The bounds (`BOUND(p2)`), the per-ply routines
 (`PLY_ROUTINE(p2)`), the root moves' table (`ROOTS`) and the
 sub-search's sorted list are arrays of their own. `STATE` holds the
-search's and the game loop's state (the step, the side to move, the move
+search's state (the step, the side to move, the move
 made last as an entry, the time targets), `GAME` the game's (the level,
 the ply, the history's end).
 
@@ -203,18 +192,15 @@ of the three that has what it uses:
   board's helpers take it (85 functions).
 - **The search:** besides the position, the state, the per-ply
   routines, the search's variables, the game's variables and history,
-  the move lists (the user's too), the kept list, the bounds, the
+  the move lists (the user's too), the bounds, the
   sorted list, the root moves, the undo stack, the search's frames
   and the analysis's handlers. Make and unmake, the generator, the
   evaluation, the plies' search, the quiescence, the sub-searches, the
   repetitions and the time schedule take it (128 functions).
-- **The engine:** besides the search, the display's cursor,
-  the book and its path, the game's board and start position, the
-  interface's bytes and the game loop's own (`LOOPV`: its mode, where a
-  takeback stops, the user's side, two-player mode, the analysis
-  display, what the status line shows). The game loop, the
-  analysis's line, the book, set-up, the search's driver and the public calls
-  (`psion_game_*`) take it.
+- **The engine:** besides the search, the book and its path, the game's
+  board and start position, the move Psion's search found and whether
+  the game is drawn. The game, the analysis's line, the book, set-up,
+  the search's driver and the public calls (`psion_game_*`) take it.
 
 A function's part is its first argument, named by its type: `eng`
 for the engine, `sr` for the search, `pos` for the position. The
@@ -228,19 +214,18 @@ beyond them does not compile. The engine is built with
 its part where a larger one is wanted.
 
 Lang's state (`STATE`, 5A62..5A85) and game variables (`GAME`,
-7256..7269) mixed the three: their fields that are the position's
-(`struct pos_state`) or the game loop's (`struct loop_vars`) are in
-those parts, loaded from their addresses, and the two structures keep
-their places as `unused_` fields, so that Lang's addresses of the
-others (the move made last at 5A6E, the game loop's entry at 5A80) hold.
+7256..7269) mixed the position's fields (`struct pos_state`) and the
+game loop's with the search's: the position's are in that part, the
+loop's are gone, and the two structures keep their places as `unused_`
+fields, so that Lang's addresses of the others (the move made last at
+5A6E) hold.
 
-**Psion's variables** (members of the same names without `psion_`,
-filled from the image by `psion_engine_load()`):
+**Psion's variables** (members of the same names without `psion_`):
 
 | Object | Size | Lang's addresses | What it holds |
 |---|---|---|---|
 | `psion_posv` (`POSV`) | 32 | 5A42..5A61 | the position's variables |
-| `psion_state` (`STATE`) | 36 | 5A62..5A85 | the search's and the game loop's state |
+| `psion_state` (`STATE`) | 36 | 5A62..5A85 | the search's state |
 | `psion_routines` | 40 | 5A92..5AB9 | the per-ply routines |
 | `psion_o_board` | 1,606 | 5ABA..60FF | the board, the attack counts |
 | `psion_o_tables` | 3,328 | 6100..6DFF | the evaluation's tables |
@@ -252,12 +237,10 @@ filled from the image by `psion_engine_load()`):
 | `psion_game` (`GAME`) | 20 | 7256..7269 | the game's variables |
 | `psion_history` (`HIST`) | 2,190 | 7272..7AFF | the history |
 | `psion_o_lists` | 5,496 | 7B00..9077 | the search's move lists |
-| `psion_user_lists` | 3,960 | 9100..A077 | the user's move list |
-| `psion_kept` | 512 | | the list kept between searches |
+| `psion_user_lists` | 3,894 | 9100..A035 | the user's move list |
 | `psion_book_path` | 64 | 8878..88B7 | the book's path |
 | `psion_book` | 4 | 2640..2643 | the book's choice, the list's end |
 | `psion_o_game_board` | 66 | 5A00..5A41 | the game's board |
-| `psion_display` | 6 | 0352..0357 | the cursor's square |
 | `psion_sorted` | 44 | 03DC..0407 | the sub-search's sorted list |
 | `psion_scratch` | 14 | 06FC..0709 | the generator's and the evaluation's scratch |
 
@@ -268,39 +251,44 @@ that mapped every address to its region (`psion_region_of`,
 `psion_region_delta`) is gone since phase 11.
 
 **Once static to a file** (now members too, with macros of the old
-names in their files; the game loop's state is `loop_state`):
+names in their files):
 
 | Variable | File | Size | What it holds |
 |---|---|---|---|
 | `undo`, `nundo` | `makemove.c` | 8,192 + 4 | the undo stack (Lang's machine stack) |
 | `blocks`, `nblocks` | `makemove.c` | 2,048 + 4 | where each make's block starts |
 | `frames`, `nframes` | `search.c` | 1,024 + 4 | the search's frames (Lang's machine stack) |
-| `state` | `game.c` | 4 | the game loop's state (`PSION_GAME_...`) |
-| `typed`, `psion_entry`, `psion_found` | `game.c` | 2, 2, 4 | the move typed, Psion's move and whether it found one |
-| `prompt` | `game.c` | 12 | what Lang's code kept on the stack at the promotion prompt |
+| `found`, `drawn` | `game.c` | 2, 4 | the entry of the move Psion's search found; whether the game is drawn |
 | `an` | `analysis.c` | 8 | the adapter's analysis callbacks |
-| `image` | `views.c` | 8 | the constant start-up image the engine was loaded from: Psion's interface bytes (`psion_ui8()`) are read from it |
 
 **Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
-data), `regions` (`views.c`: the image's regions and their objects)
-and small tables in `attacks.c`, `movegen.c` and `setup.c`.
+data) and small tables in `attacks.c`, `movegen.c` and `setup.c`.
 
 In all about 30 KB written at run time (95 KB until the map of addresses went in phase 11).
 
-## The game loop
+## The game
 
-`game.c` is Lang's loop between searches, with his labels: a new game
-(the start position, `23B5`/`23D1`), a move played (`240B`): the
-repetition and fifty-move test (`41A1`), then whose turn it is. At
-Psion's turn the loop returns `PSION_GAME_SEARCH`. At the user's it
-generates the legal moves into the user's list, scores them with the
-sub-search (for the hint: the move expected, or the book's), and waits
-for a key (`2597`). A move is typed with Enter on its from- and
-to-square (`0599`), a promotion at its prompt (`0703`); set-up mode
-puts pieces on squares (`2621`) and sets the position up when it is
-left (`267A`); a takeback plays the game again from its start (`278D`).
-A key comes back as Lang's AL with his zero and sign flags (`struct
-key`), as his loop dispatched on them.
+`game.c` holds what is left of Lang's loop between searches: each
+operation is straight code, and none waits.
+
+- **A new game** (`new_game()`, `23D1`): the start position, the game's
+  variables. **A FEN** (`set_up()`) is put on the game's board as his
+  set-up mode does it (`2621`: a piece's code with its colour), then his
+  end of set-up mode (`267A`): the piece lists, the side to move, the
+  checks; his ILLEGAL POSITION is a failure to the caller.
+- **A move played** (`play()`): the user's (`2606`) found in the list of
+  the legal moves (`user_entry()`, `0599`; a promotion's piece `075C`),
+  or Psion's (`244D`); made, recorded in the history and on the game's
+  board, then the repetition and fifty-move test (`41A1`).
+- **Psion's move** (`psion_game_think()`): the search (`244A`).
+- **The user's turn** (`users_turn()`, `24AD`), only with `Keep State`:
+  the legal moves scored with the sub-search, and the hint looked for
+  (the move expected, or the book's). The hint is not used, but this
+  leaves the killers and the random number as the user's turn does in
+  Psion.
+
+Until phase 12 this was his loop with his labels, driven by keys, as
+psion-uci drives Psion.
 
 ## The search
 
@@ -350,7 +338,7 @@ same process, through new games too.
   in `lines.c`, from `new_bound()`), and between iterations the best
   line goes over the killers of the plies 2 to 6 (`copy_line()`,
   `1192`). Nothing clears them, not at a search's start and not at a
-  new game: only `psion_engine_load()` sets them, from the image. The
+  new game: they are 0 only when the engine is made. The
   first iteration of a search tries each ply's killer right after the
   recapture, if it can be played there (`move_possible()`, `1A51`). So
   the order of the moves, the tree and at times the move chosen depend
@@ -359,8 +347,8 @@ same process, through new games too.
   ([harness.md](porting/harness.md)), why `make validate` compares whole
   sessions ([uci.md](uci.md)), and why bug 1's crash could not be
   replayed ([bugs.md](bugs.md)).
-- **The random number** (`VARS(eng)->random`): counted up while the game
-  loop waits for input, by the book (`psion_random_next()`) and by the
+- **The random number** (`VARS(eng)->random`): counted up at each of the
+  user's turns (with `Keep State`), by the book (`psion_random_next()`) and by the
   time waited that the adapter adds (`psion_game_add_random()`; not
   under `$PSION_DETERMINISTIC`). It chooses among the book's moves and,
   at level 0, among the best moves.
@@ -369,17 +357,14 @@ same process, through new games too.
 - **The move lists' contents** (`psion_o_lists`): as the last search
   left them. Each ply's list is generated again before it is used, and
   no read of an old entry has been found; not checked in full.
-- **The kept list** (`psion_kept`): after Psion's move, the list below
-  it is kept, and a search that starts with no move entered since
-  takes its root list from it (`search_driver()`). That was for
-  Psion's own pondering, which this engine does not support: entering
-  the next move clears it (`KEPT_MARK`), so it does not reach a search
-  here.
+Lang's code also keeps the list below Psion's move for a search begun
+while pondering. The port does not ponder that way, never read it, and
+no longer keeps it (phase 12).
 
 Since phase 9 of the [plan](porting/plan.md) the UCI adapter by
 default sets the first two again before each search, before Psion
-looks in its book: the killers as in the start-up image
-(`psion_game_clear_killers()`: all 0) and the random number from the
+looks in its book: the killers cleared
+(`psion_game_clear_killers()`) and the random number from the
 position (`psion_game_set_random()`, a hash of the board and the side
 to move). A search then depends only on the position, the moves before
 it (the repetitions, the time used) and the settings. The UCI option
@@ -387,7 +372,7 @@ it (the repetitions, the time used) and the settings. The UCI option
 psion-uci ([uci.md](uci.md)).
 
 Set again by each search (or by the set-up before it), so not
-inherited: the root's line and the hint (`LINE(2)`), the score the
+inherited: the root's line (`LINE(2)`), the score the
 iterations start from, the time flags, the pawn structure's score and
 the evaluation's tables.
 
@@ -436,8 +421,7 @@ On purpose, where they are the data's own numbering:
   handles (his addresses + `2400h`);
 - the evaluation's tables (his data names them by address);
 - the values of BX after make and unmake (compared with moves);
-- the addresses of his constant data (`data8()`, `V_LEVEL_TIMES`) and
-  of Psion's interface bytes (`psion_ui8()`).
+- the addresses of his constant data (`data8()`, `V_LEVEL_TIMES`).
 
 ## Lang's bugs
 

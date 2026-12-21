@@ -25,8 +25,7 @@ struct psion_io_events {
     void *ctx;
 };
 
-/* Starts Psion (from the data the port carries, see psionmem.h) and a
- * new game (psion_game_...() go on from there). Returns 0 on failure. */
+/* Starts Psion and a new game (psion_game_...() go on from there). Returns 0 on failure. */
 int psion_io_start(const struct psion_io_events *events);
 
 /* Psion's clock: calls the clock routine (0B7B) as the timer interrupt

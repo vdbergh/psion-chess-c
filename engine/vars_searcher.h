@@ -13,8 +13,8 @@
 #include "vars_position.h"
 
 /* A move's entry (4 bytes), in a move list (the user's from 7C32 down,
- * the search's from 9074 down, the list kept at 7C78) or elsewhere (the
- * move made last at 5A6E, the game loop's at 5A80): the engine passes
+ * the search's from 9074 down) or elsewhere (the move made last at
+ * 5A6E): the engine passes
  * entries by their address, and reads them through this view. */
 struct entry {
     uint8_t to, from;       /* the move: the to- and from-square (the low
@@ -72,7 +72,7 @@ VIEW_CHECK(struct game_vars, time_used, 0x7268, 0x7256);
 _Static_assert(sizeof(struct game_vars) == 0x14, "game_vars");
 #define GAME(eng) (&psion_game(eng))
 
-/* The state of the search and the game loop (DS:5A62..5A85). */
+/* The state of the search (DS:5A62..5A85). */
 struct __attribute__((may_alias)) state {
     uint16_t unused_5a62;   /* 5A62, 5A64: the kings' values (the
                                position's: struct pos_state) */
@@ -279,8 +279,7 @@ static inline __attribute__((always_inline)) uint8_t *psion_place_searcher_(stru
                                          struct psion_position *: psion_place_position_)((x), (a)))
 
 /* An entry by its address: in the search's lists (7B00..9077), the
- * user's (9100..A035), or the state's two (5A6E, the move made last;
- * 5A80, the game loop's). */
+ * user's (9100..A035), or the state's (5A6E, the move made last). */
 static inline __attribute__((always_inline)) struct entry *entry_place(struct psion_searcher *sr, uint16_t a)
 {
     if (__builtin_constant_p(a))

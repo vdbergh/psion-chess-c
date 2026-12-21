@@ -19,8 +19,8 @@ extern "C" {
 #endif
 
 /* An engine: all its data (engine/vars_engine.h), passed to every call.
- * psion_engine_new() makes one (0 if there is no memory), to be loaded
- * with psion_engine_load() before psion_game_start(). */
+ * psion_engine_new() makes one (0 if there is no memory), for
+ * psion_game_start(). */
 struct psion_engine;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);
@@ -28,7 +28,7 @@ void psion_engine_free(struct psion_engine *eng);
 /* The game (engine/game.c): the operations between which the adapter
  * decides what comes next. None waits or loops. */
 
-/* The start (23B5), after psion_engine_load(): a new game. */
+/* The start (23B5), once, before all else: a new game. */
 void psion_game_start(struct psion_engine *eng);
 /* A game set from scratch: from the start position, or with `setup` the
  * position set up from a new game (as Psion's set-up mode sets it up: the
@@ -132,11 +132,6 @@ extern const uint8_t psion_engine_data[];
 /* The keyboard poll of the search (35CD): where the adapter reads its
  * input, and stops the search with psion_game_move_now(). */
 void psion_host_poll(void);
-
-/* The engine's memory from the image of Psion's data segment as its
- * start-up leaves it (64 KB, built by the adapter from Psion's files: see
- * adapter/psionmem.c). Before psion_game_start(). */
-void psion_engine_load(struct psion_engine *eng, const uint8_t *image);
 
 /* The engine cannot go on: Lang's code would go astray here (a list or
  * an address outside its data, a case it does not handle). Does not

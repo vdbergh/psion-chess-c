@@ -12,7 +12,7 @@ none of Psion's files.
 
 Psion's start-up leaves the engine's memory filled from two files:
 `Chess2.ovl`'s data segment, and a block of `Chess7.ovl` at `4038`.
-`tools/gendata.py` copies what the port needs into two generated files.
+`tools/gendata.py` copies what the port needs into a generated file.
 Which data is the engine's was found with a build of the program that
 records the engine's reads of bytes that still have their value from
 the file. That build ran psion-uci's integration tests, the seven test
@@ -24,46 +24,37 @@ positions to depth 6 and a 160-ply game with a clock, and read:
 | the rest of `Chess2.ovl`'s data segment (Psion's runtime data, file names, texts, buffers) | 3,142 | 1 byte (at `5A40`) |
 | the block of `Chess7.ovl` (texts, key letters) | 1,942 | 10 bytes (the key letters) |
 
-The first goes to `engine/data.c` (Lang's), the others to
-`adapter/psion_data.c` (Psion's). Together they give the very memory
-Psion's files gave, byte for byte.
+The first goes to `engine/data.c` (Lang's). The others were carried too
+(in `adapter/psion_data.c`) until phase 12: the key letters went with
+the keys, and the byte at `5A40` is the end mark of the game's board,
+which the engine now sets itself. So the program holds none of the data
+of Psion's own code.
 
 ## How it works
 
 psion-uci drives Psion with key presses, reads the game from Psion's
 memory and the rest from its screen, while DOSBox runs Psion in real
-time. The port keeps the keys but replaces the rest:
+time. The port has neither the keys nor the
+screen:
 
-- **The engine** includes Lang's game loop (`engine/game.c`, rewritten
-  by hand from the lifted code: see [harness.md](porting/harness.md#the-game-loop)).
-  It runs only while the adapter calls it. Where Psion would wait for a
-  key (its input loop, set-up mode, the end of a game, the promotion
-  prompt), the loop returns to the adapter. A search is a call
-  (`psion_game_think()`, since phase 10): what `C` and the loop do up
-  to the search (`244A`), and the search, which returns the move
-  without playing it (`244D` is not run); the next search sets the game
-  from scratch anyway.
-- **The keys** that remain are the ones psion-uci presses, given as calls at the
-  places where Psion waits for them (`psion_game_...()` in
-  `engine/psion_engine.h`): `$`, `2`, `C`, `E`, `L`, `T`, F3, and in
-  set-up mode `E`, `C`, `0` and the piece letters. A key goes through
-  Lang's own handling (its key table, the keys that act at once). The
-  cursor keys only move the cursor, which Psion's code keeps in the byte
-  `0352` (0 = a8 .. 63 = h1): `psion_game_enter()` and
-  `psion_game_setup_put()` take the square.
+- **The engine** (`engine/game.c`) sets a position, finds Psion's move
+  and plays a move, each a call that does it and returns
+  ([engine.md](engine.md#the-game)); there is no game loop, and no keys
+  (until phase 12 there were: Lang's loop, driven by the keys psion-uci
+  presses). A search (`psion_game_think()`) does what the key `C` and
+  Lang's loop do up to it, and returns the move without playing it: the
+  next search sets the game from scratch anyway.
 - **The game** is set from scratch for each new position and before
   each search (since phase 10 of the [plan](porting/plan.md)), by
   `psion_game_set_position()` (`engine/game.c`), directly: a new game,
   a FEN through set-up's routines (`267A`: the piece lists, the checks),
   then each move found among the legal ones and made and recorded as a
   typed move is (`2606`). A draw by repetition or the 50 moves ends the
-  game there, as in Psion. With `Keep State` the adapter calls
-  `psion_game_replay_position()` instead, which goes through the game
-  loop as the keys of psion-uci would (a new game (`$`), two-player mode
-  (`2`), set-up mode, the moves typed): the loop scores the user's moves
-  after each move and counts the random number up, as in psion-uci. Both
-  leave the same position, history and piece slots: with `Keep State`
-  off, the searches are the same either way.
+  game there, as in Psion. With `Keep State` the engine
+  also scores the user's moves after each move and counts the random
+  number up (`users_turn()`), as in psion-uci. Both leave the same
+  position, history and piece slots: with `Keep State` off, the searches
+  are the same either way.
   - A FEN is put on the game's board as set-up mode puts it: from a new
     game, the squares that keep the start position's piece keep its
     code, and so a king or rook its castling rights; the others get a
@@ -83,19 +74,14 @@ time. The port keeps the keys but replaces the rest:
   slots either way, and the searches the same makes (`make validate`).
   The adapter follows the game through the engine's recording of each
   move (`0C26`), not through the board, and after setting up a
-  position checks Psion's search board against the game. The other
-  keys (`E`, `L`) still go through the game loop, and so do the moves
-  of the interactive mode (F3 F3, Enter, Enter, `C`, the search and
-  Psion's move played, as psion-uci).
-- **The screen** is not drawn, and the engine keeps none of its state
-  but the cursor (the text line and the like are gone). Psion's
-  messages come from its message stub (`35C0`, message number in AL):
-  YOUR MOVE, THINKING, CHECKMATE, STALEMATE, DRAW, SET-UP POSITION
-  WHITE/BLACK, PROMOTE TO, ILLEGAL MOVE, and so on; the interactive
-  mode shows them. The texts are taken from `Chess7.ovl`. Whether the
-  game is over the adapter asks the engine (`psion_game_end()`). Two-player
-  mode, the level and easy mode come from the engine
-  (`psion_game_level()` and the like in `engine/psion_engine.h`).
+  position checks Psion's search board against the game. The
+  interactive mode plays the game on from move to move instead
+  (`psion_game_play()`, `psion_game_play_found()`), at Psion's own level
+  and with its account of the time used.
+- **The screen**, its messages and the cursor are gone. Whether the game
+  is a draw the adapter asks the engine (`psion_game_drawn()`); mates and
+  stalemates it sees itself (`GameOver()`). It sets the level and easy
+  mode (`psion_game_set_level()`, `psion_game_set_easy()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the engine
   reports the same writes, with their values, where Lang's code makes
@@ -120,8 +106,8 @@ time. The port keeps the keys but replaces the rest:
   - it runs Psion's clock;
   - it sends the `info` lines;
   - it decides on MOVE-NOW, which it gives at that poll with
-    `psion_game_move_now()` (what the key `M` did there, `0662`: no
-    longer two-player mode, and time up), with level 11 as psion-uci
+    `psion_game_move_now()` (what the key `M` did there, `0662`: time
+    up), with level 11 as psion-uci
     does.
 - **Psion's clock**: once per Psion's second (1.044 s divided by the
   clock factor, 300 by default as in psion-uci), the adapter calls the

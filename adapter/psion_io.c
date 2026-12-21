@@ -7,7 +7,6 @@
 #include "../engine/psion_engine.h"
 #include "host.h"
 #include "psion_io.h"
-#include "psionmem.h"
 
 static struct psion_io_events ev;
 struct psion_engine *psion_io_engine;
@@ -34,12 +33,10 @@ int psion_io_start(const struct psion_io_events *events)
 {
     if (events)
         ev = *events;
-    psion_load_memory();
     if (!psion_io_engine)
         psion_io_engine = psion_engine_new();
     if (!psion_io_engine)
         return 0;
-    psion_engine_load(psion_io_engine, psion_image);
     host_poll_hook = poll_hook;
     host_make_hook = make_hook;
     host_move_hook = move_hook;

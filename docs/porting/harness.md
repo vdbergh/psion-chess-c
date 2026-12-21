@@ -18,6 +18,9 @@ the same data from `engine/data.c` and `adapter/psion_data.c` (see
 their own objects (see [data.md](data.md#order-of-work), step 4); the
 validation's builds keep them in the segment.
 
+(Since phase 12 all of this is gone: `psion_engine_new()` sets the few
+bytes that are not 0. See [plan.md](plan.md).)
+
 - **The data segment** is the load image of `Chess2.ovl` from `9B80` on
   (`tools/extract.py` explains the offset).
 - **`4038`..`47CD`** is a block of `Chess7.ovl` (file offset `000C`,

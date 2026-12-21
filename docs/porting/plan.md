@@ -948,7 +948,7 @@ check, and are not in the source.
     evaluation can cost some percent unless it stays in a register. So
     the speed is measured after each step, not only at the end.
 
-12. **A readable game loop.** Planned 2026-12-21; steps 1 and 2 done.
+12. **A readable game loop.** Done 2026-12-21.
     `game.c`'s loop (`loop()`, about 210 lines) is Lang's code between
     searches as a state machine: one function entered at one of 14
     labels (`enum label`: `E_23FA`, `E_2606`, ...), with gotos between
@@ -1038,6 +1038,30 @@ check, and are not in the source.
        checked and explained, as in phase 10.
     4. **The docs.** `docs/engine.md`'s game loop and `docs/uci.md`'s
        interactive mode, as the code then is.
+
+    Done (2026-12-21), all four steps. How step 3 differs from the plan
+    above:
+    - The user's move and Psion's are two calls, `psion_game_play()` and
+      `psion_game_play_found()`; `psion_game_drawn()` replaces
+      `psion_game_end()`, since the adapter sees mates itself.
+    - The replay for `Keep State` is `psion_game_set_position()` with a
+      flag: the same code, with the user's turn after each step. The
+      random number's count is kept, so no book choice changes.
+    - Dead without the keys, and gone too: the list kept for the next
+      search (`psion_kept`: cleared before every search that could read
+      it), the hint, the takeback, the halving of the time used in
+      two-player mode.
+    - With the key letters gone, the engine needs none of Psion's
+      interface data: `adapter/psion_data.c`, `psionmem.c` and
+      `psion_engine_load()` are gone, and `psion_engine_new()` sets the
+      few bytes that are not 0.
+
+    `game.c` went from 1,235 lines to about 390. `make validate`, `make
+    equiv` and, with `Keep State` off, 300 game positions and 300 FENs
+    give the same makes as before; setting a position and searching take
+    the same time. The interactive mode, which could stop after a few
+    moves (pondering is not supported, and easy mode was set only for
+    UCI), now plays whole games.
 
     Steps 1 and 2 change nothing outside `game.c`. Step 3 is the
     architectural change: the engine's interface loses the keys and

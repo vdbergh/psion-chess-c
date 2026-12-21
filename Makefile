@@ -7,7 +7,7 @@
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
 #   make equiv        the equivalence check (tests/equiv.py)
-#   make data         regenerate engine/data.c and adapter/psion_data.c
+#   make data         regenerate engine/data.c
 #                     from Psion's files
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
 #                     posix threads); "make check TARGET=windows" runs
@@ -44,9 +44,7 @@ override CXXFLAGS += -std=gnu++11 -Wall
 ENGINE_FLAGS = -DPSION_TRACE -Werror=incompatible-pointer-types
 
 SUPPORT_OBJS = $(BUILD)/support/support.o
-IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o \
-	$(BUILD)/adapter/psionmem.o
-IO_OBJS += $(BUILD)/adapter/psion_data.o
+IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
 	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
 

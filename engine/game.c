@@ -347,7 +347,7 @@ void psion_game_set_random(struct psion_engine *eng, uint16_t n)
 
 void psion_game_clear_killers(struct psion_engine *eng)
 {
-    /* All 0 in the image (psion_engine_load()). */
+    /* As at the start (psion_engine_new()). */
     memset(SEARCH(eng)->killer, 0, sizeof SEARCH(eng)->killer);
 }
 

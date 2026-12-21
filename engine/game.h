@@ -1,4 +1,4 @@
-/* The game loop's helpers: the game's board and the opening book. The
+/* The game's helpers: the game's board and the opening book. The
  * numbers are the addresses of Lang's routines in Psion's code (segment
  * 0259).
  *
