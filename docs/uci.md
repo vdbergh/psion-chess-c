@@ -152,6 +152,14 @@ Differences from psion-uci that a GUI can see:
   its own writes of 0000 to the search board, not the difference of
   the halved totals, which could be one more or less. The option
   `Keep State` (a check, off by default) gives psion-uci's behaviour.
+- **Principal variations:** Lang's search keeps a line of 8 moves at
+  most, from each ply up to ply 8. By default the engine keeps longer
+  lines beside his, with the same writes, to the deepest ply
+  (`LONG_LINE()` in `engine/lines.c`; up to 20 moves), and the `info`
+  lines show them; their first 8 moves are his line. His lines, which
+  the search uses (the killers of the next iteration), are unchanged, so
+  the searches are the same. With `Keep State` the `info` lines show
+  his 8 moves, as psion-uci does.
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). By default the port takes the random number from
   the position instead, so the book's choice is the same each time in

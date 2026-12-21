@@ -1142,6 +1142,20 @@ check, and are not in the source.
     each run is the same: the UCI output of the old and the new program
     is the same but for the fail highs fixed.
 
+17. **Long principal variations.** *Done (2026-12-21).* Lang's lines stop
+    at 8 moves (ply 8). Beside them, the engine keeps long lines with the
+    same writes to the deepest ply (`LONG_LINE()`, up to 20 moves), and
+    reports them unless the adapter asks for his (`Keep State`, as
+    psion-uci). His lines, which feed the search, are unchanged.
+
+    Checked: the makes of `make equiv` (both ways) and of 560 random
+    positions at depth 5 the same; with `Keep State`, 300 sessions on the
+    clock counted in makes give the same UCI output; without it, the same
+    output with the lines cut to 8 moves, in a build that checks at each
+    line that the long line begins with Lang's (`-DPSION_CHECK_LINES`). In 100 of those
+    sessions, 408 of 4735 lines were longer than 8 moves (11 at most), none
+    cut or rejected by the adapter's check.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

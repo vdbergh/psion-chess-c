@@ -1,6 +1,8 @@
 #ifndef NODES_H
 #define NODES_H
 
+#include "../engine/psion_engine.h"
+
 namespace psion {
 
     // Counts the nodes of Psion's search by watching the board it searches
@@ -18,7 +20,7 @@ namespace psion {
 
     // Psion's principal variation, each time the search finds a new best
     // move at the root: the score (bias 8000, 24 per pawn, for the side to
-    // move) and up to 8 moves (high byte the from square, low byte the to
+    // move) and its moves (up to PSION_LINE_MAX; high byte the from square, low byte the to
     // square, as offsets on the search board; 0 ends the line). Each line
     // is queued, with the iteration's step and the deepest ply searched
     // so far; Nodes_TakePv() returns the oldest one not yet taken. The
@@ -32,7 +34,7 @@ namespace psion {
     enum PvKind { PV_LINE, PV_FAIL_LOW, PV_FAIL_HIGH };
     struct MemoryPv {
         unsigned short score;
-        unsigned short moves[8];
+        unsigned short moves[PSION_LINE_MAX + 1];
         unsigned char iteration;
         unsigned char max_ply;
         PvKind kind;

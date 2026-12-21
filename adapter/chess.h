@@ -226,10 +226,10 @@ namespace psion {
     };
     // The line from Psion's memory (see Nodes_TakePv()): score with bias
     // 8000 and 24 per pawn, moves as from and to squares on the search
-    // board, at most 8, ending at a 0. The score is not rounded to tenths
+    // board, ending at a 0. The score is not rounded to tenths
     // of a pawn as on Psion's analysis display. A mate score gives the
     // moves to the mate. False if there is no move.
-    bool MemoryAnalysis(unsigned short score, const unsigned short moves[8],
+    bool MemoryAnalysis(unsigned short score, const unsigned short *moves,
                         Analysis &a);
     // A score from Psion's memory (bias 8000, 24 per pawn) in centipawns,
     // or false if it is a mate score.

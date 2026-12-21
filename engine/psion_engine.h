@@ -74,6 +74,9 @@ void psion_game_set_level(struct psion_engine *eng, uint8_t level);
 /* Easy mode (no pondering) on or off, as 'E' sets it. */
 void psion_game_set_easy(struct psion_engine *eng, int on);
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */
+/* Lines to the deepest ply (on), or of 8 moves at most as Psion keeps
+ * them (off, the default). */
+void psion_game_set_long_lines(struct psion_engine *eng, int on);
 /* The deepest ply this search has reached. */
 unsigned psion_game_deepest(struct psion_engine *eng);
 /* The piece code on a square of the search board (file 0..7 = a..h,
@@ -100,6 +103,9 @@ void psion_game_give_times(struct psion_engine *eng, uint16_t target, uint16_t l
  * without a cap. */
 void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent);
 
+/* The most moves of a line the search reports. */
+#define PSION_LINE_MAX 20
+
 /* What the search reports to the adapter (engine/report.c), as it happens.
  * Scores are for the side to move, 24 a pawn, biased by 8000h. */
 struct psion_reports {
@@ -107,7 +113,8 @@ struct psion_reports {
     void (*iteration)(uint8_t step, uint16_t low, uint16_t high);
     /* The search of a root move begins. */
     void (*root_move)(void);
-    /* A new best line at the root: its score, and its moves, ending in 0. */
+    /* A new best line at the root: its score, and its moves, ending in 0
+     * (PSION_LINE_MAX at most). */
     void (*line)(uint16_t score, const uint16_t *moves);
     /* No root move got above the window's lower end, or this one reached its
      * upper end: the iteration is searched again without that end. */

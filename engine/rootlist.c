@@ -85,7 +85,7 @@ int best_first(struct psion_searcher *sr, uint16_t entry)
                 ROOTS(sr, k + 6) = ROOTS(sr, k);
         }
         /* The best line first. */
-        LINE(sr, 4)[0] = 0;
+        LINE(sr, 4)[0] = LONG_LINE(sr, 4)[0] = 0;
         for (int k = 0; k < 6; k++)
             ROOTS(sr, k) = LINE(sr, 2)[k];
         return 0;

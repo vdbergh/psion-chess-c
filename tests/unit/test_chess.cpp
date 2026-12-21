@@ -1232,7 +1232,7 @@ static void test_plan_sync(){
 // A line from Psion's memory as "cp|mate N pv...", "" if there is none.
 static std::string memory_analysis(unsigned short score,
 				   std::vector<unsigned short> moves){
-    unsigned short m[8]={0};
+    unsigned short m[32]={0};
     for(size_t i=0;i<moves.size();i++){
 	m[i]=moves[i];
     }

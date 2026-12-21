@@ -140,7 +140,8 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
 
 `SEARCH`: the killers (`KILLER(p2)`), the ply counter (`PLY2`, the ply
 times 2), the lists' bases, the lines (`LINE(p2)`: the best line found
-from each ply), the set-up's counts and `VARS` (the window, the depth
+from each ply; `LONG_LINE(p2)`, a copy to the deepest ply for the
+adapter), the set-up's counts and `VARS` (the window, the depth
 budget, the random number). The list bases of the plies
 beyond 12 share their words with the lines, as in Lang's memory, so
 these keep his layout. The bounds (`BOUND(p2)`), the per-ply routines

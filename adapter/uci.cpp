@@ -964,7 +964,16 @@ namespace psion {
             }
             a.depth = IterationDepth(p.iteration);
             a.seldepth = std::max(a.depth, (int)p.max_ply);
-            if (!CheckPv(uci.search_board, uci.search_white, a.pv)) {
+            // A long line (beyond Psion's 8 moves) that does not check
+            // is shown as far as Psion would show it.
+            std::vector<std::string> whole = a.pv;
+            bool ok = CheckPv(uci.search_board, uci.search_white, a.pv);
+            if (!ok && whole.size() > 8) {
+                a.pv.assign(whole.begin(), whole.begin() + 8);
+                ok = CheckPv(uci.search_board, uci.search_white, a.pv);
+                say("Long line cut to 8 moves: %04X ...\n", p.moves[0]);
+            }
+            if (!ok) {
                 say("Memory line not used: %04X ...\n", p.moves[0]);
                 continue;
             }
@@ -1312,6 +1321,8 @@ namespace psion {
         uci.last_info_sent = false;
         uci.clock_seconds = 0;
         start_search_state();
+        // Long lines, but as psion-uci with Keep State.
+        psion_game_set_long_lines(psion_io_engine, !keep_state);
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
         game_state.thinking = true;

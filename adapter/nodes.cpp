@@ -52,7 +52,7 @@ namespace psion {
                             unsigned short move) {
         MemoryPv &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i <= PSION_LINE_MAX; i++) {
             pv.moves[i] = 0;
         }
         pv.moves[0] = move;
@@ -65,7 +65,7 @@ namespace psion {
     static void queue_pv(uint16_t score, const uint16_t *moves) {
         MemoryPv &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
-        for (int i = 0, end = 0; i < 8; i++) {
+        for (int i = 0, end = 0; i <= PSION_LINE_MAX; i++) {
             end = end || moves[i] == 0;
             pv.moves[i] = end ? 0 : moves[i];
         }

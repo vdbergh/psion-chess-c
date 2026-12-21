@@ -155,6 +155,9 @@ struct psion_searcher {
     /* psion_game_give_times(): the adapter's times for the move (0: none),
      * and the most the time of the search counts to. */
     uint16_t given_normal, given_most, time_cap;
+    /* engine/lines.c: the long lines (LONG_LINE()). */
+    uint16_t long_lines[MAX_PLY2 / 2 + 2][PSION_LINE_MAX + 1];
+    int long_lines_on;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
     /* engine/report.c: the adapter's handlers of the reports. */
     const struct psion_reports *reports;
@@ -274,6 +277,9 @@ static inline uint16_t *root_word(struct psion_searcher *sr, int k)
 /* The bounds: BOUND(p2 + 2) is the ply's own; BOUND(2) the root's: minus the
  * window's upper end, BOUND(4) its score. */
 #define BOUND(eng, p2)      (psion_bounds(eng)[(p2) / 2])
+/* The long lines (engine/lines.c): a ply's line as LINE(), but to the deepest
+ * ply, for the adapter only. */
+#define LONG_LINE(eng, p2)  (PSION_SEARCH(eng)->long_lines[(p2) / 2])
 #define SCORE(eng)          BOUND(eng, 4)         /* the root's score */
 #define LIST_BASE(eng, p2)  (SEARCH(eng)->plies.w[(p2) / 2])  /* the base of its move
                                                                  list (the array's

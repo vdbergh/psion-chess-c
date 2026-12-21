@@ -384,13 +384,14 @@ static enum move_end move_scored(struct psion_engine *eng, uint16_t entry, uint1
     return ply == 2 ? new_best_root(eng, entry) : MOVE_NEXT;
 }
 
-/* The same for a score without a line from the ply below (at the counters
- * below 10h). */
+/* The same for a score without a line from the ply below (in Lang's lines,
+ * at the counters below 10h). */
 static enum move_end scored_without_line(struct psion_engine *eng, uint16_t entry, uint16_t score)
 {
     uint16_t ply = PLY2(eng);
     if (ply < 0x10)
         LINE(eng, ply + 2)[0] = 0;
+    LONG_LINE(eng, ply + 2)[0] = 0;
     return move_scored(eng, entry, score);
 }
 
@@ -842,6 +843,7 @@ static uint16_t random_move(struct psion_engine *eng, uint16_t root)
     /* The move chosen goes first. */
     best_first(sr, at);
     LINE(sr, 2)[1] = 0;
+    LONG_LINE(sr, 2)[1] = 0;
     search_keyboard();
     return at;
 }
@@ -908,8 +910,8 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     sr->deepest = 2;
     STATE(sr)->search_time = 0;
     VARS(sr)->pondered = 0;
-    LINE(sr, 2)[0] = 0;
-    LINE(sr, 2)[1] = 0;
+    LINE(sr, 2)[0] = LONG_LINE(sr, 2)[0] = 0;
+    LINE(sr, 2)[1] = LONG_LINE(sr, 2)[1] = 0;
     *entry = choose_move(eng, list);
     /* The search's time into the clock account; the
      * history's next word 0. */

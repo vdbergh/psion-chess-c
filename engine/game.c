@@ -43,6 +43,7 @@ static void record_move(struct psion_engine *eng, uint16_t move)
 static void turn_begins(struct psion_engine *eng)
 {
     LINE(eng, 2)[1] = 0;
+    LONG_LINE(eng, 2)[1] = 0;
     psion_stack_reset(eng);
 }
 
@@ -315,6 +316,7 @@ int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
 void psion_game_set_level(struct psion_engine *eng, uint8_t level) { GAME(eng)->level = level; }
 void psion_game_set_easy(struct psion_engine *eng, int on) { GAME(eng)->easy = on ? 0xFF : 0; }
 uint8_t psion_game_iteration(struct psion_engine *eng) { return STATE(eng)->step; }
+void psion_game_set_long_lines(struct psion_engine *eng, int on) { eng->sr.long_lines_on = on; }
 unsigned psion_game_deepest(struct psion_engine *eng) { return eng->sr.deepest / 2u; }
 
 uint8_t psion_game_square(struct psion_engine *eng, int file, int rank)

@@ -48,6 +48,7 @@ void keep_lines(struct psion_searcher *sr, uint16_t entry);
 /* engine/lines.c: the killer moves and the lines of the search. */
 void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
+void long_line_bound(struct psion_searcher *sr, uint16_t ply, uint16_t move);  /* new_bound()'s */
 
 /* engine/report.c: what the search reports to the adapter (see
  * struct psion_reports). */

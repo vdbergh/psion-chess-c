@@ -13,6 +13,11 @@
  * store_line() keeps the move as the ply's killer, and as the first move of
  * its line, followed by the next ply's line; store_move() the same, with
  * the move alone as the line.
+ *
+ * The long lines (LONG_LINE(), written for this project) get the same writes
+ * to the deepest ply, for the adapter: Lang's lines feed the search (the
+ * killers of the next iteration, the move expected), so that they stay as
+ * they are. The first 8 moves of a long line are Lang's line.
  */
 #include "psion_engine.h"
 #include "search.h"
@@ -28,9 +33,30 @@ static void killer(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 /* From the counter 11h on: the killer alone. */
 static int deep(uint16_t ply) { return !((uint8_t)((uint8_t)ply - 0x11) & 0x80); }
 
+/* The long line of the ply: the move, then the next ply's line. */
+static void long_line_store(struct psion_searcher *sr, uint16_t ply, uint16_t move)
+{
+    uint16_t *line = LONG_LINE(sr, ply);
+    const uint16_t *next = LONG_LINE(sr, ply + 2);
+    line[0] = move;
+    int k = 0;
+    if (ply < MAX_PLY2)
+        for (; k < PSION_LINE_MAX - 1 && next[k]; k++)
+            line[k + 1] = next[k];
+    line[k + 1] = 0;
+}
+
+void long_line_bound(struct psion_searcher *sr, uint16_t ply, uint16_t move)
+{
+    LONG_LINE(sr, ply)[0] = move;
+    LONG_LINE(sr, ply)[1] = 0;
+    LONG_LINE(sr, ply + 2)[0] = 0;
+}
+
 void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
     killer(sr, ply, entry);
+    long_line_store(sr, ply, entry_move(sr, entry));
     if (deep(ply))
         return;
     /* The move, then the next ply's line (9 words on). */
@@ -48,6 +74,7 @@ void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
     killer(sr, ply, entry);
+    LONG_LINE(sr, ply)[0] = entry_move(sr, entry);
     if (deep(ply))
         return;
     LINE(sr, ply)[0] = entry_move(sr, entry);
