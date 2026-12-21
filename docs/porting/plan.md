@@ -646,7 +646,9 @@ check, and are not in the source.
    `make equiv`, `make validate` and `tests/compare_depth.py` turn it
    on, and all pass. A new integration test (`test_stateless`) checks
    that a search after three others gives the lines of a new process.
-   The match against v4.3 is still to be played.
+   The match against v4.3 (2026-12-21, v4.3-12-gdec0db6, so with
+   phase 10's first steps too): 2054 ± 19, and −7 ± 17 Elo game by
+   game: no measurable change ([strength.md](../strength.md)).
 10. **A position and a search, as in Fruit.** Fruit and Stockfish run
     a UCI loop around a core that is a library: `position` sets a
     position object, `go` calls `search(position, limits)`, which

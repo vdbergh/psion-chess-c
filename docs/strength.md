@@ -5,11 +5,14 @@
 match, and psion-uci v3.6.3 1782 ± 23, measured the same way (psion-uci's
 [docs/strength.md](https://github.com/vdbergh/psion-chess/blob/main/docs/strength.md)).
 The search is Psion's in all four; the differences come from speed.
+A development version after v4.3 (v4.3-12-gdec0db6, below) rates
+2054 ± 19: no measurable change.
 
 ## The matches
 
-Three gauntlets, v4.0, v4.2.1 and v4.3, against four engines from the CCRL Blitz
-list of 28 November 2026, with the same settings:
+Four gauntlets, v4.0, v4.2.1, v4.3 and v4.3-12-gdec0db6 ("v4.3-12"
+below), against four engines from the CCRL Blitz list of 28 November
+2026, with the same settings:
 
 - **Games:** 300 against each opponent, 1,200 in all.
 - **Openings:** `8moves_v3.pgn`, 150 openings per opponent, each played
@@ -26,13 +29,13 @@ list of 28 November 2026, with the same settings:
 
 Each entry is the score, then the performance.
 
-| Opponent | CCRL Blitz | v4.3 | v4.2.1 | v4.0 |
-|---|---|---|---|---|
-| micro-Max 4.8 | 1853 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
-| Rustic Alpha 3.0.0 | 1792 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
-| Stash 14.0 | 2057 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
-| BBC 1.1 | 2018 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
-| All four | | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
+| Opponent | CCRL Blitz | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
+|---|---|---|---|---|---|
+| micro-Max 4.8 | 1853 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
+| Rustic Alpha 3.0.0 | 1792 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
+| Stash 14.0 | 2057 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
+| BBC 1.1 | 2018 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
+| All four | | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
 
 ## How the ratings were computed
 
@@ -44,13 +47,13 @@ Each entry is the score, then the performance.
   ± 20 on the CCRL list).
 - **Check with loose anchors:** Ordo 1.2.6, with each anchor loose with
   its own CCRL error (`-y`) and the draw rate taken from the games
-  (`-D`), gives 2061 ± 22 for v4.3, 2043 ± 22 for v4.2.1 and 1975 ± 21
-  for v4.0. Ordo treats the games as independent. The anchors move by
-  at most 10 Elo; in all three matches BBC goes down (to 2011, 2009 and
-  2008).
+  (`-D`), gives 2054 ± 22 for v4.3-12, 2061 ± 22 for v4.3, 2043 ± 22
+  for v4.2.1 and 1975 ± 21 for v4.0. Ordo treats the games as
+  independent. The anchors move by at most 10 Elo; in all four matches
+  BBC goes down (to 2011, 2011, 2009 and 2008).
 - **Agreement between opponents:** the four performances agree with one
   rating within their errors (about ± 40 each at 300 games). BBC's is
-  the highest in all three matches.
+  the highest in all four matches.
 
 ## v4.2.1 against v4.0
 
@@ -69,7 +72,29 @@ points, v4.2.1 771.5: **+18 ± 21 Elo** (95%, computed as above). This is
 not significant on its own, but it agrees with the two direct fits
 (2062 and 2043). 713 of the 1,200 games had the same result.
 
+## v4.3-12-gdec0db6 against v4.3
+
+This version (phases 9 and 10 of [the plan](porting/plan.md)) makes each
+search on its own: with Keep State off, the default, nothing is kept from
+the searches before it. The match (20 and 21 December 2026) was played to
+see whether that costs strength. It played the same games as v4.3's, and
+scored 788.5 points against v4.3's 799: **−7 ± 17 Elo** (95%, computed as
+above). There is no significant change. 869 of the 1,200 games had the
+same result.
+
 ## Games not decided on the board
+
+**v4.3-12-gdec0db6's match:** the opponents lost 15 games other than on
+the board:
+
+- BBC 1.1 lost 9 on time.
+- micro-Max lost 6 by a stalled connection.
+
+Psion lost one: game 378, against micro-Max, where it stopped with an
+engine fault with mate in one on the board: the user's move list
+overflowed (bug 4 in [bugs.md](bugs.md), fixed since; v4.3 has it too).
+Psion had no time losses, stalls or illegal moves. Without these 16
+games, the rating is 2051 ± 19 (Ordo with loose anchors: 2051 ± 21).
 
 **v4.3's match:** the opponents lost 16 games other than on the board:
 
