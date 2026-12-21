@@ -91,8 +91,8 @@ void psion_game_add_random(struct psion_engine *eng, uint16_t n);
 void psion_game_set_random(struct psion_engine *eng, uint16_t n);
 /* Clears the killers, as the start-up image has them. */
 void psion_game_clear_killers(struct psion_engine *eng);
-/* MOVE-NOW, the search's stop: what the key does at the keyboard poll: time up. From the poll,
- * or between polls for a search that does not poll. */
+/* Stops the search (MOVE-NOW: time up), from a poll or between polls for a
+ * search that does not poll. */
 void psion_game_move_now(struct psion_engine *eng);
 /* The time management of the searches to come, in Psion's seconds: the
  * target and the limit instead of those Psion computes (target 0: its own).
@@ -138,8 +138,8 @@ extern const uint8_t psion_engine_data[];
 
 /* Psion's own code, which the engine called through its stubs: of these only two matter here (the others draw). */
 
-/* The keyboard poll of the search: where the adapter reads its
- * input, and stops the search with psion_game_move_now(). */
+/* A poll of the search (where Psion read its keyboard): the adapter reads
+ * its input there, and stops the search with psion_game_move_now(). */
 void psion_host_poll(void);
 
 /* The engine cannot go on: Lang's code would go astray here (a list or

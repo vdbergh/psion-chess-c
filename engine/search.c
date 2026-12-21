@@ -716,7 +716,7 @@ static enum move_end search_first(struct psion_engine *eng, uint16_t *entry, enu
 static enum move_end generate_moves(struct psion_engine *eng, uint16_t *entry)
 {
     struct psion_searcher *sr = PSION_SEARCH(eng);
-    search_keyboard();                  /* MOVE-NOW */
+    poll_adapter();                     /* the search can be stopped */
     uint16_t skip1 = 0, skip2 = entry_move(sr, *entry + 4);
     if (skip2 != 0) {
         skip1 = entry_move(sr, *entry + 8);
@@ -834,7 +834,7 @@ static uint16_t random_move(struct psion_engine *eng, uint16_t root)
         evaluate_move(sr, at, &e);
         unmake_move(sr);
         if (!((uint16_t)(e.score + margin) & 0x8000)) {
-            search_keyboard();
+            poll_adapter();
             return root;
         }
         if (((uint8_t)VARS(sr)->random & bits) == 0)
@@ -844,7 +844,7 @@ static uint16_t random_move(struct psion_engine *eng, uint16_t root)
     best_first(sr, at);
     LINE(sr, 2)[1] = 0;
     LONG_LINE(sr, 2)[1] = 0;
-    search_keyboard();
+    poll_adapter();
     return at;
 }
 
@@ -856,7 +856,7 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
     int book = book_move(eng, list);
     uint16_t root = (uint16_t)(list - 4);
     if (book) {
-        search_keyboard();
+        poll_adapter();
         return root;
     }
     /* The root moves' table (for each move: its word, a 0, then 8 bytes),

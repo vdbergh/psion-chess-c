@@ -8,10 +8,10 @@
 extern "C" {
 #endif
 
-/* Keyboard polls of the search (psion_host_poll()) so far. */
+/* Polls of the search (psion_host_poll()) so far. */
 extern unsigned long host_polls;
 
-/* Called at each keyboard poll of the search (if set); MOVE-NOW is
+/* Called at each poll of the search (if set); MOVE-NOW is
  * psion_game_move_now(). */
 extern void (*host_poll_hook)(unsigned long poll);
 

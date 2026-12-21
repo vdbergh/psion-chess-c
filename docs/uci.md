@@ -97,7 +97,7 @@ screen:
   (`psion_board_zero_writes()`). Until 2026-12-14 the adapter watched
   the writes itself (the machine model's write watch over
   `5A67`..`7161`), and depended on where they were kept.
-- **During a search** the adapter takes over at every keyboard poll of
+- **During a search** the adapter takes over at every poll of
   the search (and every 1,024 makes, for a search that does not poll).
   There it does what psion-uci does at every tick:
   - it reads the input (`stop`, `ponderhit`, `isready`, `quit`; other

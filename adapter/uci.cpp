@@ -6,7 +6,7 @@
 // game and search are functions (engine/game.c, psion_game_...()): the
 // controller sets the position, asks for Psion's move, and decides what
 // comes next.
-// During a search the controller takes over at every keyboard poll of
+// During a search the controller takes over at every poll of
 // the search (and every 1024 makes): there it reads the input, runs
 // Psion's clock, sends the analysis and decides when to press MOVE-NOW,
 // as psion-uci does at each tick.
@@ -495,7 +495,7 @@ namespace psion {
         unsigned int search_start;   // when "go" was received
         unsigned int thinking_start; // when Psion started to think
         bool movenow_sent;
-        bool movenow_key;            // 'M' for the next poll
+        bool stop_pending;           // stop at the next poll
         bool below_window;
         unsigned short below_alpha;
         int below_depth;
@@ -562,13 +562,13 @@ namespace psion {
 
     const unsigned long BOOK_MOVE_NODES = 200;
 
-    // MOVE-NOW: 'M' at the next poll of the search, and level 11, so that
+    // MOVE-NOW: a stop at the next poll of the search, and level 11, so that
     // a search that does not poll ends too (as psion-uci does).
     static void press_move_now(unsigned int now) {
         (void)now;
         uci.below_window = Nodes_BelowWindow(uci.below_alpha);
         uci.below_depth = IterationDepth(Nodes_Iteration());
-        uci.movenow_key = true;
+        uci.stop_pending = true;
         set_level(LEVEL_11);
         uci.movenow_sent = true;
     }
@@ -1273,7 +1273,7 @@ namespace psion {
         return false;
     }
 
-    // MOVE-NOW at a poll of the search (as the key 'M' was).
+    // MOVE-NOW at a poll of the search, if pending.
     static void search_poll(unsigned long) {
         makes_begin();
         if (validate_stop()) {
@@ -1284,8 +1284,8 @@ namespace psion {
             return;
         }
         search_step();
-        if (uci.movenow_key) {
-            uci.movenow_key = false;
+        if (uci.stop_pending) {
+            uci.stop_pending = false;
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
@@ -1297,7 +1297,7 @@ namespace psion {
     // reason for level 11 at MOVE-NOW), MOVE-NOW by memory, as the key does.
     static void search_makes() {
         search_step();
-        if (uci.movenow_key && uci.movenow_sent) {
+        if (uci.stop_pending && uci.movenow_sent) {
             psion_game_move_now(psion_io_engine);
         }
     }
@@ -1331,7 +1331,7 @@ namespace psion {
         uci.info_depth = 0;
         uci.info_seldepth = 0;
         uci.movenow_sent = false;
-        uci.movenow_key = false;
+        uci.stop_pending = false;
         uci.below_window = false;
         uci.last_info_sent = false;
         uci.clock_seconds = 0;

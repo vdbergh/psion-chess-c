@@ -503,7 +503,7 @@ Lang's code: 23B5..2660, and what is noted below.
 | `psion_game_play_found` | 244D |  |
 | `psion_game_move_now` | 0662 |  |
 | `psion_game_clock_tick` | 0B7B |  |
-| `search_keyboard` | 0632 |  |
+| `poll_adapter` | 0632 | where Psion read its keyboard |
 
 | Address | What it does |
 |---|---|

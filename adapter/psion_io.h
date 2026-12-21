@@ -1,4 +1,4 @@
-/* Psion in-process: the engine's calls out (the keyboard poll of the search,
+/* Psion in-process: the engine's calls out (the polls of the search,
  * the moves made and played), around its game (engine/game.c, see
  * docs/uci.md). Written for this project. */
 #ifndef PSION_IO_H
@@ -15,7 +15,7 @@ extern struct psion_engine *psion_io_engine;
 
 /* What the controller is told while the engine runs. All are optional. */
 struct psion_io_events {
-    /* A keyboard poll by the search: the place to stop it, with
+    /* A poll of the search: the place to stop it, with
      * psion_game_move_now(). */
     void (*poll)(unsigned long poll, void *ctx);
     /* A make, with the move. */

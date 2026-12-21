@@ -79,8 +79,8 @@ from Psion's files by `tools/gendata.py`).
     mode);
   - `psion_game_drawn()`: whether the last move made a draw as Psion
     counts it. Mates and stalemates the adapter sees itself.
-- **During a search:** the engine polls the keyboard
-  (`psion_host_poll()`: there the adapter reads its input, and stops
+- **During a search:** the engine polls the adapter where Psion read
+  its keyboard (`psion_host_poll()`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
   reports what it does (`struct psion_reports`: an iteration or a
   root move begun, a new best line, a fail low or high).

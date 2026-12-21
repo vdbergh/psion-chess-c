@@ -248,7 +248,8 @@ void psion_game_start(struct psion_engine *eng)
         psion_fault("the start position not set up");
     new_game(eng);
     /* As psion-uci has it (for Keep State): the user's turn, and the
-     * key for two-player mode, after which the input loop counts too. */
+     * random number counted on as by psion-uci's key '2' (two-player
+     * mode), after which its input loop counts too. */
     users_turn(eng);
     VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);
 }
@@ -259,7 +260,7 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
     new_game(eng);
     if (keep_state) {
         users_turn(eng);
-        VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);  /* the key '2' */
+        VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);  /* psion-uci's key '2' */
     }
     if (setup) {
         if (!set_up(eng, setup))
@@ -383,9 +384,9 @@ void psion_game_clock_tick(struct psion_engine *eng)
         STATE(eng)->time_up = 1;
 }
 
-/* The keyboard poll of the search. The adapter reads its input there, and
- * calls psion_game_move_now() to stop the search. */
-void search_keyboard(void)
+/* A poll of the search, where Psion read its keyboard. The adapter reads its
+ * input there, and calls psion_game_move_now() to stop the search. */
+void poll_adapter(void)
 {
     psion_host_poll();
 }
