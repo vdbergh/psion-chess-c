@@ -18,6 +18,7 @@ struct psion_engine *psion_engine_new(void)
         return 0;
     psion_sorted(eng)[0] = 0xFFFF;      /* stops the sub-search's sort */
     eng->sr.time_cap = PSION_NO_CAP;
+    eng->sr.strict = 1;                 /* Psion 2.13 as it was */
     GAME_BOARD(eng, 0x40) = GAME_BOARD(eng, 0x41) = 0xFF;       /* its end mark */
     return eng;
 }

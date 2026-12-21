@@ -76,9 +76,11 @@ void psion_game_set_level(struct psion_engine *eng, uint8_t level);
 /* Easy mode (no pondering) on or off, as 'E' sets it. */
 void psion_game_set_easy(struct psion_engine *eng, int on);
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */
-/* Lines to the deepest ply (on), or of 8 moves at most as Psion keeps
- * them (off, the default). */
-void psion_game_set_long_lines(struct psion_engine *eng, int on);
+/* Strict: Psion 2.13 as it was, for the comparisons with psion-uci (the
+ * adapter's Keep State): lines of 8 moves at most, and none of the fixes of
+ * docs/bugs.md that change a search. Otherwise (the default for a new
+ * engine is strict) lines to the deepest ply and the fixes. */
+void psion_game_set_strict(struct psion_engine *eng, int strict);
 /* The deepest ply this search has reached. */
 unsigned psion_game_deepest(struct psion_engine *eng);
 /* The piece code on a square of the search board (file 0..7 = a..h,

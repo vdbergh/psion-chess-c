@@ -112,8 +112,16 @@ $(BUILD)/test_chess$(EXE): tests/unit/test_chess.cpp adapter/chess.cpp \
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -Iadapter -o $@ tests/unit/test_chess.cpp \
 		adapter/chess.cpp
 
-check: $(BUILD)/test_chess$(EXE)
+# The engine's own tests, of cases set up by hand (docs/bugs.md).
+$(BUILD)/test_engine$(EXE): tests/unit/test_engine.c support/support.c \
+		$(BUILD)/libpsionengine.a
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(LDFLAGS) -Iengine -Isupport -o $@ \
+		tests/unit/test_engine.c support/support.c -L$(BUILD) -lpsionengine
+
+check: $(BUILD)/test_chess$(EXE) $(BUILD)/test_engine$(EXE)
 	cd tests/unit && $(RUN) ../../$(BUILD)/test_chess$(EXE)
+	$(RUN) $(BUILD)/test_engine$(EXE)
 	python3 tools/check_addresses.py
 
 integration: psion$(EXE)

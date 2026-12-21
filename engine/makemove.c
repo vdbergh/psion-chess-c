@@ -353,6 +353,15 @@ static int king_attacked(struct psion_searcher *sr, uint16_t move, int black, st
     int other = !black;
     if (attacked_by_list(PSION_POS(sr), other, POSV(sr)->head[other], (uint16_t)to_sq, &w))
         return 1;
+    /* Fix (bug 2, docs/bugs.md): nor next to the other king, which the walk
+     * lets a king do onto a square it defends; a killer can bring such a
+     * move here. */
+    if (!sr->strict) {
+        uint8_t k = (uint8_t)PIECES(sr, other)->at[15];
+        int df = ((to_sq >> 1) & 7) - ((k >> 1) & 7), dr = (to_sq >> 5) - (k >> 5);
+        if (df >= -1 && df <= 1 && dr >= -1 && dr <= 1)
+            return 1;
+    }
     if (!(move & 0x0100))
         return 0;
     /* The square the king passes, by the colour on its new square. */

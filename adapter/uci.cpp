@@ -1094,6 +1094,9 @@ namespace psion {
         if (clock) {
             game_state.start = uci.target_start;
         }
+        // Psion 2.13 as it was with Keep State (psion-uci's behaviour);
+        // otherwise long lines and the fixes of docs/bugs.md.
+        psion_game_set_strict(psion_io_engine, keep_state);
         int played = psion_game_set_position(
             psion_io_engine, fen || clock ? &setup : 0, moves.data(),
             (int)moves.size(), keep_state);
@@ -1335,8 +1338,6 @@ namespace psion {
         uci.last_info_sent = false;
         uci.clock_seconds = 0;
         start_search_state();
-        // Long lines, but as psion-uci with Keep State.
-        psion_game_set_long_lines(psion_io_engine, !keep_state);
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
         game_state.thinking = true;

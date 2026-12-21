@@ -1,16 +1,18 @@
 # Bugs in Psion 2.13 and proposed fixes
 
-Bugs found in Lang's engine, with the fixes proposed for them. None that
-changes a search is applied yet: the engine plays as Psion 2.13 did,
-except for the crash handling of v4.1 (below), which does not change any
-search that does not crash, and the longer list of bug 4.
+Bugs found in Lang's engine, with their fixes. A fix that can change a
+search is on by default and off with the option `Keep State`, with
+which the engine is Psion 2.13 as it was (psion-uci's behaviour,
+`psion_game_set_strict()`). The crash handling of v4.1 (below) and the
+longer lists of bugs 3 and 4 change no search that did not crash, and
+are always on.
 
 The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
   no new evaluation terms);
 - it is minimal: a few lines in `engine/`, at the place of the bug;
-- it can be switched off at compile time, and with it off the program
-  is Psion 2.13's (`make equiv` and `make validate` hold);
+- it is off with `Keep State`, and then the program is Psion 2.13's
+  (`make equiv` and `make validate` hold);
 - it is listed here, in the release notes and in `--version` or the
   `id name` line;
 - a calibration match shows what it changes (searches that never meet the
@@ -43,7 +45,7 @@ Psion declares a draw that the rules do not (for example the first move
 of Psion's last line, or a search with the draw test bypassed). Less
 clean: the game then goes on with Psion's own record saying it is over.
 
-## 2. A king can move next to the other king (`1BD7`, `1E20`)
+## 2. A king can move next to the other king (`1BD7`, `1E20`; fixed)
 
 **Seen:** the Lichess bot (v4.0) stopped on 2026-12-13 with
 `engine fault at 5BCE: unknown host address`: a king had been captured
@@ -111,6 +113,16 @@ a safety net.
 
 **Priority:** low; since v4.1 it costs at most a few nodes on rare
 occasions.
+
+**The fix** (2026-12-21), as proposed, in `king_attacked()`
+(`engine/makemove.c`); off with `Keep State`. As no search was found to
+meet the bug, `tests/unit/test_engine.c` (in `make check`) sets the
+case up by hand: White Kd4, Pc4, Black Ke6, the list's entry of Kd4-c5
+made as Kd4-d5, as a killer would be. Strict, make takes the move (the
+bug: d5 is defended by the pawn, so the walk does not count the black
+king); with the fix it is taken back. The defender is indeed another
+piece: to the undefended e5 the king is refused either way. Searches
+are otherwise the same make by make (`make equiv`, random searches).
 
 ## 3. Nothing bounds the move lists (fixed in the port)
 

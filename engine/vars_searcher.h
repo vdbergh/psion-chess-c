@@ -161,7 +161,9 @@ struct psion_searcher {
     uint16_t given_normal, given_most, time_cap;
     /* engine/lines.c: the long lines (LONG_LINE()). */
     uint16_t long_lines[MAX_PLY2 / 2 + 2][PSION_LINE_MAX + 1];
-    int long_lines_on;
+    /* psion_game_set_strict(): Psion 2.13 as it was (the reports, the
+     * fixes). */
+    int strict;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
     /* engine/report.c: the adapter's handlers of the reports. */
     const struct psion_reports *reports;

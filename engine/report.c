@@ -64,5 +64,5 @@ void line_found(struct psion_searcher *sr)
     }
 #endif
     if (sr->reports && sr->reports->line)
-        sr->reports->line(SCORE(sr), sr->long_lines_on ? LONG_LINE(sr, 2) : LINE(sr, 2));
+        sr->reports->line(SCORE(sr), sr->strict ? LINE(sr, 2) : LONG_LINE(sr, 2));
 }
