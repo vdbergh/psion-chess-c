@@ -5,13 +5,14 @@
 match, and psion-uci v3.6.3 1782 ± 23, measured the same way (psion-uci's
 [docs/strength.md](https://github.com/vdbergh/psion-chess/blob/main/docs/strength.md)).
 The search is Psion's in all four; the differences come from speed.
-A development version after v4.3 (v4.3-12-gdec0db6, below) rates
-2054 ± 19: no measurable change.
+Two development versions after v4.3 (below) rate 2054 ± 19
+(v4.3-12-gdec0db6) and 2061 ± 19 (v4.3-30-gab7d05b): no measurable
+change.
 
 ## The matches
 
-Four gauntlets, v4.0, v4.2.1, v4.3 and v4.3-12-gdec0db6 ("v4.3-12"
-below), against four engines from the CCRL Blitz list of 28 November
+Five gauntlets, v4.0, v4.2.1, v4.3, v4.3-12-gdec0db6 and
+v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below), against four engines from the CCRL Blitz list of 28 November
 2026, with the same settings:
 
 - **Games:** 300 against each opponent, 1,200 in all.
@@ -29,13 +30,13 @@ below), against four engines from the CCRL Blitz list of 28 November
 
 Each entry is the score, then the performance.
 
-| Opponent | CCRL Blitz | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
-|---|---|---|---|---|---|
-| micro-Max 4.8 | 1853 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
-| Rustic Alpha 3.0.0 | 1792 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
-| Stash 14.0 | 2057 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
-| BBC 1.1 | 2018 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
-| All four | | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
+| Opponent | CCRL Blitz | v4.3-30 | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
+|---|---|---|---|---|---|---|
+| micro-Max 4.8 | 1853 | 74.7%, 2041 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
+| Rustic Alpha 3.0.0 | 1792 | 79.2%, 2024 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
+| Stash 14.0 | 2057 | 51.8%, 2070 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
+| BBC 1.1 | 2018 | 60.3%, 2091 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
+| All four | | 66.5%, **2061** | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
 
 ## How the ratings were computed
 
@@ -50,7 +51,8 @@ Each entry is the score, then the performance.
   (`-D`), gives 2054 ± 22 for v4.3-12, 2061 ± 22 for v4.3, 2043 ± 22
   for v4.2.1 and 1975 ± 21 for v4.0. Ordo treats the games as
   independent. The anchors move by at most 10 Elo; in all four matches
-  BBC goes down (to 2011, 2011, 2009 and 2008).
+  BBC goes down (to 2011, 2011, 2009 and 2008). This check was not run
+  for v4.3-30.
 - **Agreement between opponents:** the four performances agree with one
   rating within their errors (about ± 40 each at 300 games). BBC's is
   the highest in all four matches.
@@ -82,7 +84,27 @@ scored 788.5 points against v4.3's 799: **−7 ± 17 Elo** (95%, computed as
 above). There is no significant change. 869 of the 1,200 games had the
 same result.
 
+## v4.3-30-gab7d05b against v4.3
+
+This version (21 December 2026, before phase 12 of the plan) was played
+to catch bugs under game conditions rather than to measure strength. It
+predates the fix of the user's move list (bug 4) and the fixes of bugs 1
+to 3 of [bugs.md](bugs.md). It played the same games as v4.3's, and
+scored 798 points against v4.3's 799: **−0.7 ± 17 Elo** (95%, computed
+as above). 819 of the 1,200 games had the same result. It found no bug:
+Psion lost no game other than on the board, and cutechess reported no
+warning about it.
+
 ## Games not decided on the board
+
+**v4.3-30-gab7d05b's match:** the opponents lost 18 games other than on
+the board:
+
+- BBC 1.1 lost 8 on time.
+- micro-Max lost 9 by a stalled connection and 1 on time.
+
+Psion had no time losses, stalls or illegal moves. Without these 18
+games, the rating is 2057 ± 19.
 
 **v4.3-12-gdec0db6's match:** the opponents lost 15 games other than on
 the board:
@@ -124,7 +146,7 @@ BBC 11 on time; micro-Max 3 on time and 1 by a stalled connection.
 Psion had no time losses, stalls or illegal moves. Without these 15
 games, the rating is 1969 ± 19 (Ordo with loose anchors: 1970 ± 20).
 
-In both matches BBC also sent PVs with illegal moves, which cutechess
+In all the matches BBC also sent PVs with illegal moves, which cutechess
 reports as warnings and which don't affect the games.
 
 ## Why the ports are stronger
