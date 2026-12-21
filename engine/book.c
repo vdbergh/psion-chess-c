@@ -131,78 +131,85 @@ static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
     psion_random_next(eng);
 }
 
+/* The entries followed down from the book's start (Lang's stack). */
+struct book_walk {
+    uint16_t at;            /* DI: the entry reached */
+    int depth;              /* BX: the moves before it */
+    uint16_t up[0x20];      /* their entries */
+};
+
+/* 4285: from the entry at `at`, past the subtree after it, to the entry
+ * that closes it: the entries with 1000h set and 0100h clear open a
+ * level, those with 0100h set and 1000h clear close one. */
+static uint16_t past_subtree(uint16_t at)
+{
+    unsigned open = 1;
+    while (open) {
+        at = (uint16_t)(at + 2);
+        switch (data16(at) & 0x1100) {
+        case 0x1000:
+            open++;
+            break;
+        case 0x0100:
+            open--;
+            break;
+        }
+    }
+    return at;
+}
+
+/* 4272: the next entry (an alternative to the one at w->at, or to one
+ * before it), unless the choice says to stop (80h). Returns 0 at the end
+ * of the book. */
+static int next_entry(struct psion_engine *eng, struct book_walk *w)
+{
+    while (!(data16(w->at) & 0x1000) || (BOOK_VARS(eng)->choice & 0x80)) {
+        if (w->depth == 0)
+            return 0;
+        w->at = w->up[--w->depth];      /* the end of a list: back up */
+    }
+    if (!(data16(w->at) & 0x0100))
+        w->at = past_subtree(w->at);
+    w->at = (uint16_t)(w->at + 2);
+    return 1;
+}
+
+/* Whether the move was played in the game, at any ply. */
+static int was_played(struct psion_engine *eng, uint16_t move)
+{
+    for (int k = 0; k < GAME(eng)->ply; k++)
+        if ((HIST(eng, HISTORY_FIRST + k) & 0xEEEE) == move)
+            return 1;
+    return 0;
+}
+
 int book_move(struct psion_engine *eng, uint16_t list_end)
 {
     BOOK_VARS(eng)->choice = 0;
     if (GAME(eng)->ply > 0x18 || GAME(eng)->start_ply != 0)
-        return BOOK_VARS(eng)->choice != 0;
+        return 0;
     BOOK_VARS(eng)->list_end = list_end;
     BOOK_PATH(eng, 0) = 0xFFFF;
-    uint16_t up[0x20];      /* the entries followed down (Lang's stack) */
-    int depth = 0;          /* BX */
-    uint16_t at = BOOK;     /* DI */
-    uint16_t ply = GAME(eng)->ply;
-    goto entry;
-next:
-    /* 4272: the end of a list: back up. */
-    for (;;) {
-        uint16_t w = data16(at);
-        if (!(w & 0x1000) || (BOOK_VARS(eng)->choice & 0x80)) {
-            if (--depth < 0) {
-                return BOOK_VARS(eng)->choice != 0;
-            }
-            at = up[depth];
-            continue;
+    struct book_walk w = { .at = BOOK, .depth = 0 };
+    do {
+        /* 4299: down from the entry while its moves were played. */
+        uint16_t m = data16(w.at);
+        while (w.depth != GAME(eng)->ply && !(m & 0x0100)) {
+            BOOK_PATH(eng, 1 + w.depth) = m & 0xEEEE;
+            if (!was_played(eng, m & 0xEEEE))
+                break;
+            if (w.depth >= (int)(sizeof w.up / sizeof w.up[0]))
+                psion_fault(0x42CA, "book too deep");
+            w.up[w.depth++] = w.at;
+            w.at = (uint16_t)(w.at + 2);
+            m = data16(w.at);
         }
-        if (!(w & 0x0100)) {
-            /* 4285: past the subtree after this entry: the entries with
-             * 1000h set and 0100h clear open a level, those with 0100h
-             * set and 1000h clear close one. */
-            unsigned open = 1;
-            for (;;) {
-                at = (uint16_t)(at + 2);
-                uint8_t f = (uint8_t)(data16(at) >> 8) & 0x11;
-                if (psion_parity[f])
-                    continue;           /* 00 or 11 */
-                if (!(f & 0x01)) {
-                    open++;             /* 10 */
-                    continue;
-                }
-                if (!--open)            /* 01 */
-                    break;
-            }
-        }
-        break;
-    }
-    at = (uint16_t)(at + 2);
-entry:
-    /* 4299: the entry at `at`. */
-    for (;;) {
-        uint16_t m = data16(at);
-        if (ply == (uint16_t)depth) {
+        if (w.depth == GAME(eng)->ply && !(m & 0x0001)) {
             /* 42CD: a candidate. */
-            if (m & 0x0001)
-                goto next;
             int same = same_path(eng);
             if (same)
-                candidate(eng, at, same == 1 ? 0x00 : 0xFF);
-            goto next;
+                candidate(eng, w.at, same == 1 ? 0x00 : 0xFF);
         }
-        if (m & 0x0100)
-            goto next;
-        m &= 0xEEEE;
-        BOOK_PATH(eng, 1 + depth) = m;
-        int found = 0;
-        for (uint16_t k = 0; k < ply; k++)
-            if ((HIST(eng, HISTORY_FIRST + k) & 0xEEEE) == m) {
-                found = 1;
-                break;
-            }
-        if (!found)
-            goto next;
-        if (depth >= (int)(sizeof up / sizeof up[0]))
-            psion_fault(0x42CA, "book too deep");
-        up[depth++] = at;
-        at = (uint16_t)(at + 2);
-    }
+    } while (next_entry(eng, &w));
+    return BOOK_VARS(eng)->choice != 0;
 }

@@ -394,61 +394,58 @@ static int exchange(struct psion_searcher *sr, uint8_t value, uint16_t attackers
 {
     uint8_t att = (uint8_t)attackers, att2 = (uint8_t)(attackers >> 8);
     uint8_t def = (uint8_t)defenders, def2 = (uint8_t)(defenders >> 8);
-    uint8_t gain = value, best = value, floor = 0xFF, piece;
+    /* What the piece's side has lost so far, and the bounds of what it
+     * loses in the end (signed bytes). */
+    uint8_t loss = value, most = value, least = 0xFF;
     if ((def & 0xC0) == 0)
         *score = (uint16_t)(*score - VARS(sr)->phase);
-    piece = def;
-    if (piece == 0) {
-        piece = def2;
+    if (def == 0) {
+        def = def2;
         def2 = 0;
         *score = (uint16_t)(*score - 1);
     }
-    /* The least attacker takes. */
-    { uint8_t t = att; att = piece; piece = t; }
-    gain = (uint8_t)(gain - eval8(sr, (uint16_t)(0x6800 + piece)));
-    if (gain & 0x80)
-        goto next_attacker;
-lower_floor:
-    floor = gain;
-next_attacker:
-    piece = eval8(sr, (uint16_t)(0x6900 + piece));
-    if (piece == 0) {
-        piece = att2;
-        if (piece == 0)
-            goto settled;
-        att2 = 0;
-    }
-    *score = (uint16_t)(*score - 1);
-    /* The least defender takes back. */
-    { uint8_t t = att; att = piece; piece = t; }
-    gain = (uint8_t)(gain + eval8(sr, (uint16_t)(0x6800 + piece)));
-    if ((uint8_t)(gain - best) & 0x80) {
-        if ((uint8_t)(gain - floor) & 0x80)
-            goto settled;
-        best = gain;
-    }
-    piece = eval8(sr, (uint16_t)(0x6900 + piece));
-    if (piece == 0) {
-        piece = def2;
-        if (piece == 0) {
-            *threat = best;
+    /* The least attacker takes, and may be taken back. */
+    loss = (uint8_t)(loss - eval8(sr, (uint16_t)(0x6800 + att)));
+    if (!(loss & 0x80))
+        least = loss;
+    for (;;) {
+        att = eval8(sr, (uint16_t)(0x6900 + att));
+        if (att == 0) {
+            att = att2;
+            att2 = 0;
+            if (att == 0)
+                break;                  /* no attacker left */
+        }
+        *score = (uint16_t)(*score - 1);
+        /* The least defender takes back, and is taken. */
+        loss = (uint8_t)(loss + eval8(sr, (uint16_t)(0x6800 + def)));
+        if ((uint8_t)(loss - most) & 0x80) {
+            if ((uint8_t)(loss - least) & 0x80)
+                break;
+            most = loss;
+        }
+        def = eval8(sr, (uint16_t)(0x6900 + def));
+        if (def == 0) {
+            def = def2;
+            def2 = 0;
+            if (def == 0) {
+                *threat = most;         /* no defender left */
+                return 1;
+            }
+            *score = (uint16_t)(*score - 1);
+        }
+        /* The next attacker is taken back. */
+        loss = (uint8_t)(loss - eval8(sr, (uint16_t)(0x6800 + att)));
+        if ((uint8_t)(loss - least) & 0x80)
+            continue;
+        if (!((uint8_t)(loss - most) & 0x80)) {
+            *threat = most;
             return 1;
         }
-        def2 = 0;
-        *score = (uint16_t)(*score - 1);
+        least = loss;
     }
-    /* The next attacker takes again. */
-    { uint8_t t = att; att = piece; piece = t; }
-    gain = (uint8_t)(gain - eval8(sr, (uint16_t)(0x6800 + piece)));
-    if ((uint8_t)(gain - floor) & 0x80)
-        goto next_attacker;
-    if ((uint8_t)(gain - best) & 0x80)
-        goto lower_floor;
-    *threat = best;
-    return 1;
-settled:
-    *threat = floor;
-    return !(floor & 0x80);
+    *threat = least;
+    return !(least & 0x80);
 }
 
 /* 2BE4..2C48: keep the threat among the two largest of the side (702/703
@@ -534,8 +531,7 @@ static uint16_t exchanges(struct psion_searcher *sr, uint16_t score, int black)
  * below it. */
 static void score(struct psion_searcher *sr, struct eval *e, uint16_t bp)
 {
-    uint16_t mine = (uint16_t)(SCRATCH(sr)->mine[0] | SCRATCH(sr)->mine[1] << 8);
-    uint16_t theirs = (uint16_t)(SCRATCH(sr)->theirs[0] | SCRATCH(sr)->theirs[1] << 8);
+    const uint8_t *mine = SCRATCH(sr)->mine, *theirs = SCRATCH(sr)->theirs;
     uint16_t flags = (uint16_t)(SCRATCH(sr)->mark | SCRATCH(sr)->marks << 8);
     if (flags & 0x10) {
         flags = (uint16_t)(flags & 0xFFEF);
@@ -544,45 +540,31 @@ static void score(struct psion_searcher *sr, struct eval *e, uint16_t bp)
     uint16_t before = bp;
     uint16_t entry_flags = (flags & 0x8000) ? flags
                          : (uint16_t)((flags & 0xFF00) | SCRATCH(sr)->threat_sq);
-    uint16_t di;
-    uint8_t largest = (uint8_t)mine;
-    if (largest == 0) {
-        di = bp;
-        if ((uint8_t)theirs == 0)
-            goto done;
-        if (flags & 0x8000)
-            bp = (uint16_t)(bp + 1);
-        di = (uint16_t)(di + 2 * (uint8_t)theirs);
-        goto more;
+    if (mine[0] != 0) {
+        /* The side to move's largest threat counts twice, the second once. */
+        bp = (uint16_t)(bp - 2 * mine[0] - mine[1]);
+        entry_flags |= 0x10;
     }
-    /* The side to move's largest threat counts twice, the second once. */
-    bp = (uint16_t)(bp - 2 * largest);
-    entry_flags |= 0x10;
-    bp = (uint16_t)(bp - (uint8_t)(mine >> 8));
-    di = bp;
-    if ((uint8_t)theirs == 0)
-        goto done;
-    di = (uint16_t)(di + 2 * (uint8_t)theirs);
-    if (entry_flags & 0x4000) {
+    uint16_t threats = (uint16_t)(bp + 2 * theirs[0]);
+    if (theirs[0] != 0) {
+        int again = 0;                  /* 2000h stays */
         entry_flags |= 0x3000;
-        goto last_move;
+        if (mine[0] == 0 && (flags & 0x8000))
+            bp = (uint16_t)(bp + 1);
+        if (mine[0] == 0 || !(flags & 0x4000)) {
+            bp = (uint16_t)(bp + 2);
+            if (theirs[1] != 0) {
+                bp = (uint16_t)(bp + 3);
+                if (!((uint8_t)(theirs[1] - 0x10) & 0x80))
+                    bp = (uint16_t)(bp + 2);
+                again = (STATE(sr)->last.flags & 0xB0) != 0;
+            }
+        }
+        if (!again && (STATE(sr)->last.target & 0x10))
+            entry_flags &= 0xDFFF;
     }
-more:
-    bp = (uint16_t)(bp + 2);
-    entry_flags |= 0x3000;
-    if ((theirs >> 8) == 0)
-        goto last_move;
-    bp = (uint16_t)(bp + 3);
-    if (!((uint8_t)((theirs >> 8) - 0x10) & 0x80))
-        bp = (uint16_t)(bp + 2);
-    if (STATE(sr)->last.flags & 0xB0)
-        goto done;
-last_move:
-    if (STATE(sr)->last.target & 0x10)
-        entry_flags &= 0xDFFF;
-done:
     e->score = bp;
-    e->threats = di;
+    e->threats = threats;
     e->before = before;
     ENTRY(sr, e->entry)->target = (uint8_t)entry_flags;
     ENTRY(sr, e->entry)->flags |= (uint8_t)(entry_flags >> 8);

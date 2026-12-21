@@ -1092,6 +1092,18 @@ check, and are not in the source.
     The even steps, which the engine does not support, are checked by
     reading only.
 
+14. **The other files without gotos.** *Done (2026-12-21).* The last 33,
+    in `evalend.c` (the exchange, the score), `makemove.c` (make: now
+    `capture()`, `move_piece()`, `promote()`, `king_attacked()`,
+    `line_opened()`, `record_move()`), `sliders.c`, `book.c`, `pawns.c`
+    and `repeat.c`. The engine has no `goto` and no label left, and
+    `-Wno-unused-label` is gone from the Makefile.
+
+    Checked as phase 13: `make equiv`, also with `Keep State` off, and
+    1,120 random positions at depths 4 to 6 (72 million makes; among
+    them castling, promotions and few-piece endings) are the same make
+    by make, and `make validate` passes. The speed is the same.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

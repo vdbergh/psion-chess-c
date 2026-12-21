@@ -30,55 +30,55 @@
 /* --- Readable C, for the search and the game loop (the same effects
  *     on memory). --- */
 
-/* The test of 41C0: back from the move before *pos in the history of
- * moves (a word each, from-square high, to-square low), up to the last
- * irreversible move (any of the bits 1111h), following at most four
- * pieces: each one's original square (low byte) and its square now
- * (high byte), or 1 for none. Walking back, a move whose to-square is a
- * followed piece's square now moves it to the move's from-square; when it
- * is back on its original square it is no longer followed. When none is,
- * the position repeats the one at *pos; a repetition counts only with the
- * same side to move (the parity of the history index against parity's:
- * in Lang's code bit 1 of the history's addresses),
- * else the walk goes on. Returns 1 for a repetition (*pos at it). */
-static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity)
+/* Back from the move before *pos in the history of moves (a word each,
+ * from-square high, to-square low) until the pieces moved are back where
+ * they were, following at most four: each one's original square (low
+ * byte) and its square now (high byte), or 1 for none. Walking back, a
+ * move whose to-square is a followed piece's square now moves it to the
+ * move's from-square; when it is back on its original square it is no
+ * longer followed. When none is, the position repeats the one at *pos: 1.
+ * 0 at an irreversible move (any of the bits 1111h), or a fifth piece. */
+static int pieces_back(struct psion_searcher *sr, uint16_t *pos)
 {
-    uint16_t piece[4];
-restart:
-    piece[0] = piece[1] = piece[2] = piece[3] = 1;
+    uint16_t piece[4] = { 1, 1, 1, 1 };
     for (;;) {
         *pos = (uint16_t)(*pos - 1);
         uint16_t move = HIST(sr, *pos);
         if (move & 0x1111)
             return 0;                   /* irreversible */
         uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
-        int k;
-        for (k = 0; k < 4; k++) {
-            if (piece[k] == 1)
-                break;                  /* a new piece */
-            if (to == (uint8_t)(piece[k] >> 8))
-                break;                  /* a followed piece */
-            if (k == 3)
-                return 0;               /* a fifth piece */
-        }
+        int k = 0;
+        while (k < 4 && piece[k] != 1 && to != (uint8_t)(piece[k] >> 8))
+            k++;
+        if (k == 4)
+            return 0;                   /* a fifth piece */
         if (piece[k] == 1) {
-            piece[k] = move;
+            piece[k] = move;            /* a new piece */
             continue;
         }
-        int back = from == (uint8_t)piece[k];
         piece[k] = (uint16_t)(from << 8 | (uint8_t)piece[k]);
-        if (!back)
+        if (from != (uint8_t)piece[k])
             continue;
-        if (k == 0 && piece[1] == 1) {
-            /* All pieces back. */
-            if (((*pos ^ parity) & 1) == 0)
-                return 1;
-            goto restart;
-        }
+        /* This one is back: the others move up. */
         for (int j = k; j < 3; j++)
             piece[j] = piece[j + 1];
         piece[3] = 1;
+        if (piece[0] == 1)
+            return 1;
     }
+}
+
+/* The test of 41C0: whether the position at *pos in the history repeats
+ * one since the last irreversible move, with the same side to move (the
+ * parity of the history index against parity's: in Lang's code bit 1 of
+ * the history's addresses). Returns 1 for a repetition (*pos at it). */
+static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity)
+{
+    do {
+        if (!pieces_back(sr, pos))
+            return 0;
+    } while ((*pos ^ parity) & 1);
+    return 1;
 }
 
 /* 41B5: whether the position after the current ply's move repeats one

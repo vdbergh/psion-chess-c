@@ -288,56 +288,32 @@ void setup_pawn_file(struct psion_position *pos, int sq, uint16_t table, uint8_t
         add8(pos, (uint16_t)(table + sq - 2), v);
 }
 
-/* 4148 */
+/* The first pawn of a mask (a bit per file) from file f on; 8 if none. */
+static unsigned pawn_from(unsigned mask, unsigned f)
+{
+    while (f < 8 && !(mask >> f & 1))
+        f++;
+    return f;
+}
+
+/* 4148: the table by the masks: the sum of the files' values, less, for
+ * each pawn alone (no pawn on the next file), the gap's by that file,
+ * and 1 more from the second on; 0 if negative. */
 static void file_groups(struct psion_position *pos, uint16_t table, uint16_t values, uint16_t gaps)
 {
-    for (unsigned c = 0; c < 256; c++) {
-        uint8_t bits = (uint8_t)c, sum = 0, gap = 0;
-        uint16_t f = 0;
-        int out;
-#define SHIFT() (out = bits & 1, bits = (uint8_t)(bits >> 1))
-        for (;;) {
-            /* 4151: skip the clear bits */
-            SHIFT();
-            if (out)
-                break;
-            if (!bits)
-                goto done;
-            f++;
-        }
-        for (;;) {
-            /* 415A: a group: its first file */
-            sum = (uint8_t)(sum + data8((uint16_t)(values + f)));
-            f++;
-            SHIFT();
-            if (out) {
-                /* 416A: its other files */
-                do {
-                    sum = (uint8_t)(sum + data8((uint16_t)(values + f)));
-                    f++;
-                    SHIFT();
-                } while (out);
-                if (!bits)
-                    goto done;
-                f++;                    /* 4157 */
-            } else {
-                /* the gap after a single file */
+    for (unsigned mask = 0; mask < 256; mask++) {
+        uint8_t sum = 0, gap = 0;
+        for (unsigned f = pawn_from(mask, 0); f < 8; f = pawn_from(mask, f)) {
+            unsigned first = f;
+            do
+                sum = (uint8_t)(sum + data8((uint16_t)(values + f++)));
+            while (mask >> f & 1);
+            if (f == first + 1) {
                 sum = (uint8_t)(sum - gap - data8((uint16_t)(gaps + f)));
                 gap = 1;
-                f++;
-            }
-            for (;;) {
-                SHIFT();
-                if (out)
-                    break;
-                if (!bits)
-                    goto done;
-                f++;
             }
         }
-#undef SHIFT
-done:
-        set_eval8(pos, (uint16_t)(table + c), (sum & 0x80) ? 0 : sum);
+        set_eval8(pos, (uint16_t)(table + mask), (sum & 0x80) ? 0 : sum);
     }
 }
 

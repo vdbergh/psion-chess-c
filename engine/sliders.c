@@ -46,7 +46,7 @@ struct scan {
     struct eval *e;
     int black;          /* which side's piece */
     uint8_t king;       /* the enemy king's square */
-    uint16_t ax, cx, bp;
+    uint16_t cx, bp;
     int sq;             /* BX: the square reached */
     uint8_t dl, dh;
     int di;             /* the piece's square */
@@ -87,13 +87,40 @@ static uint8_t next_piece(struct psion_position *pos, struct scan *s, int d, int
     }
 }
 
+/* 2E61: on through a piece (its contents `al`) as long as it is of a type
+ * in DL: an x-ray to the next. */
+static void xray(struct psion_position *pos, struct scan *s, int d, uint8_t al)
+{
+    while (al & s->dl) {
+        count(s);
+        al = next_piece(pos, s, d, 1);
+        if (EVEN(al))
+            return;                     /* the border */
+        add_attack(pos, s, 1);
+    }
+}
+
+/* The bonus for a pin or a skewer. */
+static void bonus(struct psion_position *pos, struct scan *s)
+{
+    s->bp = (uint16_t)(s->black ? s->bp - 2 : s->bp + 2);
+    SCRATCH(pos)->slider = (uint16_t)(SCRATCH(pos)->slider + (s->black ? -2 : 2));
+}
+
+/* An item for the end of the evaluation: the pinned piece's square and
+ * the step. */
+static void add_pin(struct scan *s, uint8_t pinned)
+{
+    if (s->e->nitems >= EVAL_ITEMS)
+        psion_fault(0x2EC7, "evaluation: too many pins");
+    s->e->items[s->e->nitems++] = (uint16_t)(pinned << 8 | (uint8_t)s->cx);
+}
+
 /* One half-line from the piece's square, in direction d. */
 static void half_line(struct psion_position *pos, struct scan *s, int d)
 {
-    uint8_t al, ah;
-    s->ax = 0;
     s->sq = s->di + d;
-    al = CELL(pos, s->sq).piece;
+    uint8_t al = CELL(pos, s->sq).piece;
     if (al == 0) {
         count(s);
         al = next_piece(pos, s, d, 1);
@@ -101,95 +128,60 @@ static void half_line(struct psion_position *pos, struct scan *s, int d)
     if (EVEN(al))
         return;                         /* the border */
     add_attack(pos, s, 0);
-    if (own(s, al))
-        goto xray;
+    if (own(s, al)) {
+        xray(pos, s, d, al);
+        return;
+    }
 
     /* An enemy piece. */
-    ah = (uint8_t)s->sq;
-    s->ax = (uint16_t)(ah << 8 | al);
-    al &= s->dl;
-    if (al != 0) {
-        /* X-ray through it (2EA2). */
-        al = 0;
+    uint8_t enemy = (uint8_t)s->sq;
+    if (al & s->dl) {
+        /* 2EA2: x-ray through it. */
         count(s);
         al = next_piece(pos, s, d, 1);
-        s->ax = (uint16_t)(ah << 8 | al);
         if (EVEN(al))
             return;
-        if (own(s, al)) {
-            add_attack(pos, s, 1);
-            goto xray;
-        }
         add_attack(pos, s, 1);
-        if (al & s->dl)
-            goto xray_on;
-        if (!(al & 1))
-            return;
-        goto item;
+        if (own(s, al) || (al & s->dl)) {
+            xray(pos, s, d, al);
+        } else if (al & 1) {
+            add_pin(s, enemy);
+            bonus(pos, s);
+        }
+        return;
     }
-    /* What is behind it (2E80). */
+    /* 2E80: what is behind it. */
     al = next_piece(pos, s, d, 0);
-    s->ax = (uint16_t)(ah << 8 | al);
     if (EVEN(al) || own(s, al))
         return;
-    if (ah == s->king) {
-        /* The first piece is the king: a skewer. */
-        add_attack(pos, s, 0);
-        goto bonus;
-    }
-    /* ror al,1 twice: bits 0 and 1 of the piece behind. */
-    if (!(al & 1))
-        return;
-    if ((al & 2) && s->dh == 0x04)
-        goto bonus;
-item:
-    /* An item for the end of the evaluation: the first piece's square
-     * and the step. */
-    s->ax = (uint16_t)(ah << 8 | (uint8_t)s->cx);
-    if (s->e->nitems >= EVAL_ITEMS)
-        psion_fault(0x2EC7, "evaluation: too many pins");
-    s->e->items[s->e->nitems++] = s->ax;
-bonus:
-    s->bp = (uint16_t)(s->black ? s->bp - 2 : s->bp + 2);
-    SCRATCH(pos)->slider = (uint16_t)(SCRATCH(pos)->slider + (s->black ? -2 : 2));
-    return;
-
-xray:
-    /* Own piece (2E61): go on through it if it is of a type in DL. */
-    while (al & s->dl) {
-xray_on:
-        s->ax = 0;
-        count(s);
-        al = next_piece(pos, s, d, 1);
-        s->ax = al;
-        if (EVEN(al))
-            return;
-        add_attack(pos, s, 1);
+    if (enemy == s->king) {
+        add_attack(pos, s, 0);          /* the king: a skewer */
+        bonus(pos, s);
+    } else if (al & 1) {
+        if (!((al & 2) && s->dh == 0x04))
+            add_pin(s, enemy);
+        bonus(pos, s);
     }
 }
 
 /* The common part: the lines in turn, as the step in CX, the types to
  * x-ray through in DL and the attack weight in DH say. */
 static void scan(struct psion_position *pos, struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
-                 int save_bp, uint16_t handler)
+                 int save_bp)
 {
     struct scan s;
     s.e = e;
     s.black = black;
     s.king = (uint8_t)SQUARE_OF(pos, !black, 15);
-    s.ax = handler;             /* Lang's AX: the handler's address */
     s.sq = 0;
     s.bp = e->score;
     s.dl = (uint8_t)dx;
     s.dh = (uint8_t)(dx >> 8);
     s.cx = cx;
     if (save_bp) {
-        /* xchg bp,ax: along the rank, BP counts from the handler's
-         * address (the count is dropped); the real BP is kept at 700. */
-        uint16_t t = s.bp;
-        s.bp = s.ax;
-        s.ax = t;
-        SCRATCH(pos)->slider = s.ax;
+        /* Along the rank, the count is dropped (Lang's starts from the
+         * handler's address); the real BP is kept at 700. */
+        SCRATCH(pos)->slider = s.bp;
     }
     s.di = SQUARE_OF(pos, black, n);
 
@@ -206,9 +198,7 @@ static void scan(struct psion_position *pos, struct eval *e, int n, int black, u
         if (!EVEN(s.cx)) {
             /* After the rank: the file, with the real BP back. */
             s.cx = 0xFFE0;
-            uint16_t t = SCRATCH(pos)->slider;
-            s.ax = s.bp;
-            s.bp = t;
+            s.bp = SCRATCH(pos)->slider;
             continue;
         }
         /* After the file: the queen goes on with the diagonals. */
@@ -224,13 +214,13 @@ void scan_slider(struct psion_position *pos, struct eval *e, int n, int black, e
 {
     switch (kind) {
     case BISHOP:
-        scan(pos, e, n, black, 0x0110, 0x22, 0, black ? 0x2F6F : 0x2E2E);
+        scan(pos, e, n, black, 0x0110, 0x22, 0);
         break;
     case QUEEN:
-        scan(pos, e, n, black, 0x0402, 0x02, 1, black ? 0x2F77 : 0x2E36);
+        scan(pos, e, n, black, 0x0402, 0x02, 1);
         break;
     case ROOK:
-        scan(pos, e, n, black, 0x1002, 0x02, 1, black ? 0x2F7C : 0x2E3B);
+        scan(pos, e, n, black, 0x1002, 0x02, 1);
         break;
     }
 }

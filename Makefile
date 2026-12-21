@@ -36,7 +36,7 @@ LIBS = -lpthread
 endif
 CFLAGS ?= -O2 -g
 CXXFLAGS ?= -O2 -g
-override CFLAGS += -std=gnu99 -Wall -Wno-unused-label
+override CFLAGS += -std=gnu99 -Wall
 override CXXFLAGS += -std=gnu++11 -Wall
 
 # The engine for the UCI program: with the trace hooks (make, moves
