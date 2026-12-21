@@ -1,9 +1,9 @@
 # Bugs in Psion 2.13 and proposed fixes
 
-Bugs found in Lang's engine, with the fixes proposed for them. None is
-applied yet: the engine plays as Psion 2.13 did, except for the crash
-handling of v4.1 (below), which does not change any search that does not
-crash.
+Bugs found in Lang's engine, with the fixes proposed for them. None that
+changes a search is applied yet: the engine plays as Psion 2.13 did,
+except for the crash handling of v4.1 (below), which does not change any
+search that does not crash, and the longer list of bug 4.
 
 The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
@@ -141,3 +141,23 @@ other change), or, keeping his size, a clean end before the buffer's end
 first is simpler and changes no search that fits in Lang's buffer.
 
 **Priority:** low; never seen.
+
+## 4. The user's move list has room for 76 entries (fixed in the port)
+
+**Seen:** the match of v4.3-12-gdec0db6, 2026-12-20, game 378 (micro-Max
+against Psion): with three queens and mate in one Psion stopped with
+`engine fault at 90FE: not an address of the move lists`, a loss. v4.3
+does the same.
+
+**The cause:** the list of the user's legal moves grows down from `7C32`,
+and `7B00` is 76 entries below. In Lang's memory a longer list (a side
+with several queens) runs into the far end of the history (`7AFF` down),
+which only a game of many hundreds of plies uses, so it is harmless
+there. The port gave the list a buffer of its own of the same size, and
+faulted where it ended. The list is made for each move of the UCI
+`position` command and, with Keep State, at each turn of the user.
+
+**The fix:** a buffer with room for 972 entries (`USER_LISTS`,
+`engine/vars_searcher.h`); 16 pieces have at most 432 moves. No search
+changes, so there is no switch for it. Test: `test_many_moves` in
+`tests/uci_test.py`.

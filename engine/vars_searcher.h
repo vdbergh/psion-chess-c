@@ -222,7 +222,7 @@ struct psion_searcher {
     uint16_t routines[20];
     struct search_vars search;
     struct game_vars game;
-    uint8_t user_lists[0x178];
+    uint8_t user_lists[0xF78];
     uint16_t kept[KEPT_WORDS];
     uint16_t history[HISTORY_WORDS];
     uint8_t o_lists[0x1578] __attribute__((aligned(16)));
@@ -273,7 +273,7 @@ PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *sr) { return sr->root
 #define LISTS_PLACE(eng, a) PLACE(psion_o_lists(eng), 0x7B00, a)   /* 7B00..9077 */
 #define PSION_REGIONS_SEARCHER(eng, X) \
     X(psion_o_lists(eng), 0x7B00, 0x7B00, 0x9077) \
-    X(psion_user_lists(eng), 0x9100, 0x9100, 0x9277) \
+    X(psion_user_lists(eng), 0x9100, 0x9100, 0xA077) \
     X((uint8_t *)&psion_state(eng), 0x5A62, 0x5A62, 0x5A85) \
     X((uint8_t *)&psion_game(eng), 0x7256, 0x7256, 0x7269)
 static inline __attribute__((always_inline)) uint8_t *psion_place_searcher_(struct psion_searcher *sr, uint16_t a)
@@ -289,7 +289,7 @@ static inline __attribute__((always_inline)) uint8_t *psion_place_searcher_(stru
                                          struct psion_position *: psion_place_position_)((x), (a)))
 
 /* An entry by its address: in the search's lists (7B00..9077), the
- * user's (9100..9277), or the state's two (5A6E, the move made last;
+ * user's (9100..A077), or the state's two (5A6E, the move made last;
  * 5A80, the game loop's). */
 static inline __attribute__((always_inline)) struct entry *entry_place(struct psion_searcher *sr, uint16_t a)
 {
@@ -297,7 +297,7 @@ static inline __attribute__((always_inline)) struct entry *entry_place(struct ps
         return VIEW(sr, struct entry, a);
     if (__builtin_expect(IN(a, 0x7B00, 0x9077), 1))
         return (struct entry *)(void *)PLACE(psion_o_lists(sr), 0x7B00, a);
-    if (IN(a, 0x9100, 0x9277))
+    if (IN(a, 0x9100, 0xA077))
         return (struct entry *)(void *)PLACE(psion_user_lists(sr), 0x9100, a);
     if (IN(a, 0x5A62, 0x5A85))
         return (struct entry *)(void *)PLACE((uint8_t *)&psion_state(sr), 0x5A62, a);
@@ -331,7 +331,9 @@ static inline uint16_t *hist_word(struct psion_searcher *sr, unsigned i)
  *   docs/bugs.md);
  * - the user's list (Lang's 7B00..7C77: the list from 7C32 down, the hint
  *   at 7C34, the board kept at 7C38), in a buffer of its own, by handles
- *   1600h above his addresses (USER_LISTS);
+ *   2400h above his addresses (USER_LISTS). It has room for 972 entries,
+ *   more than 16 pieces can have moves; Lang's has 76 before it runs into
+ *   the history's far end (bug 4, docs/bugs.md);
  * - the list kept between searches (Lang's 7C78..7E77), an array of its
  *   own (KEPT).
  * In Lang's buffer a deep search's lists run over the kept list and the
@@ -339,7 +341,8 @@ static inline uint16_t *hist_word(struct psion_searcher *sr, unsigned i)
  * list is read only at a search's start, and written after Psion's move
  * (or its mark reset, 240E) before any later read; the user's list is
  * made and used at the user's turn. */
-#define USER_LISTS 0x1600
+#define USER_LISTS 0x2400
+#define USER_LISTS_START 0x9100         /* the buffer's first handle */
 #define USER_LIST_TOP (0x7C32 + USER_LISTS)     /* the user's list's start */
 #define USER_HINT (0x7C34 + USER_LISTS)         /* the hint */
 #define USER_BOARD (0x7C38 + USER_LISTS)        /* the board kept (64 bytes) */
@@ -347,8 +350,8 @@ static inline uint8_t *ml_at(struct psion_searcher *sr, uint16_t a)
 {
     if ((uint16_t)(a - 0x7B00) <= 0x9077 - 0x7B00)
         return LISTS_PLACE(sr, a);
-    if ((uint16_t)(a - (0x7B00 + USER_LISTS)) < 0x178)
-        return psion_user_lists(sr) + (a - (0x7B00 + USER_LISTS));
+    if ((uint16_t)(a - USER_LISTS_START) < sizeof sr->user_lists)
+        return psion_user_lists(sr) + (a - USER_LISTS_START);
     psion_fault(a, "not an address of the move lists");
 }
 /* The list kept between searches: words, its mark (FFFFh: none) at

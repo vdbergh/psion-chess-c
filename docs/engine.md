@@ -252,7 +252,7 @@ filled from the image by `psion_engine_load()`):
 | `psion_game` (`GAME`) | 20 | 7256..7269 | the game's variables |
 | `psion_history` (`HIST`) | 2,190 | 7272..7AFF | the history |
 | `psion_o_lists` | 5,496 | 7B00..9077 | the search's move lists |
-| `psion_user_lists` | 376 | 9100..9277 | the user's move list |
+| `psion_user_lists` | 3,960 | 9100..A077 | the user's move list |
 | `psion_kept` | 512 | | the list kept between searches |
 | `psion_book_path` | 64 | 8878..88B7 | the book's path |
 | `psion_book` | 4 | 2640..2643 | the book's choice, the list's end |
@@ -433,7 +433,7 @@ results go to the ply's routine (`struct eval`).
 On purpose, where they are the data's own numbering:
 
 - the move entries' handles and `LIST_BASE`, and the user's list's
-  handles (his addresses + `1600h`);
+  handles (his addresses + `2400h`);
 - the evaluation's tables (his data names them by address);
 - the values of BX after make and unmake (compared with moves);
 - the addresses of his constant data (`data8()`, `V_LEVEL_TIMES`) and
