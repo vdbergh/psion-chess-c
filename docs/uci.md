@@ -87,10 +87,13 @@ time. The port keeps the keys but replaces the rest:
   keys (`E`, `L`) still go through the game loop, and so do the moves
   of the interactive mode (F3 F3, Enter, Enter, `C`, the search and
   Psion's move played, as psion-uci).
-- **The screen** is not drawn. Psion's messages come from its message
-  stub (`35C0`, message number in AL): YOUR MOVE, THINKING, CHECKMATE,
-  STALEMATE, DRAW, SET-UP POSITION WHITE/BLACK, PROMOTE TO, ILLEGAL
-  MOVE, and so on. The texts are taken from `Chess7.ovl`. Two-player
+- **The screen** is not drawn, and the engine keeps none of its state
+  but the cursor (the text line and the like are gone). Psion's
+  messages come from its message stub (`35C0`, message number in AL):
+  YOUR MOVE, THINKING, CHECKMATE, STALEMATE, DRAW, SET-UP POSITION
+  WHITE/BLACK, PROMOTE TO, ILLEGAL MOVE, and so on; the interactive
+  mode shows them. The texts are taken from `Chess7.ovl`. Whether the
+  game is over the adapter asks the engine (`psion_game_end()`). Two-player
   mode, the level and easy mode come from the engine
   (`psion_game_level()` and the like in `engine/psion_engine.h`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits

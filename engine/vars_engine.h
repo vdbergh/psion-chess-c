@@ -23,12 +23,13 @@ struct loop_vars {
 #define LOOPV(eng) (&psion_loopv(eng))
 
 /* What the engine keeps of Psion's display: the cursor's square (0352:
- * 0 = a8 .. 63 = h1), the flag that the board is to be shown again
- * (0357), the text line (039B..03DA) and whether it is in use (71A3). */
+ * 0 = a8 .. 63 = h1), where the interactive mode's keys enter a move.
+ * (The rest of the screen's state, the text line at 039B and the flag
+ * to draw the board again, is gone: nothing read it.) */
 struct display_vars {
     uint8_t cursor;         /* 0352 */
     uint8_t unused_0353[4];
-    uint8_t redraw;         /* 0357 */
+    uint8_t unused_0357;    /* 0357: the board to be drawn again */
 };
 #define DISPLAY(eng) (&psion_display(eng))
 
@@ -56,10 +57,8 @@ struct psion_engine {
     struct loop_vars loopv;
     uint16_t book_path[BOOK_PATH_WORDS];
     struct display_vars display;
-    uint8_t text[0x40];
     struct book_vars book;
     uint8_t o_game_board[0x42] __attribute__((aligned(16)));
-    uint8_t text_in_use;
     uint8_t o_start_position[0x40] __attribute__((aligned(16)));
     /* engine/views.c: the bytes of Psion's interface the game loop reads. */
     const uint8_t *image;     /* the start-up image the engine was loaded
@@ -86,18 +85,14 @@ PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng) {
 PSION_ACCESS struct loop_vars *psion_loopv_(struct psion_engine *eng) { return &eng->loopv; }
 PSION_ACCESS uint16_t *psion_book_path_(struct psion_engine *eng) { return eng->book_path; }
 PSION_ACCESS struct display_vars *psion_display_(struct psion_engine *eng) { return &eng->display; }
-PSION_ACCESS uint8_t *psion_text_(struct psion_engine *eng) { return eng->text; }
 PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng) { return &eng->book; }
 PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng) { return eng->o_game_board; }
-PSION_ACCESS uint8_t *psion_text_in_use_(struct psion_engine *eng) { return &eng->text_in_use; }
 PSION_ACCESS uint8_t *psion_o_start_position_(struct psion_engine *eng) { return eng->o_start_position; }
 #define psion_loopv(eng) (*psion_loopv_(eng))
 #define psion_book_path(eng) (psion_book_path_(eng))
 #define psion_display(eng) (*psion_display_(eng))
-#define psion_text(eng) (psion_text_(eng))
 #define psion_book(eng) (*psion_book_(eng))
 #define psion_o_game_board(eng) (psion_o_game_board_(eng))
-#define psion_text_in_use(eng) (*psion_text_in_use_(eng))
 #define psion_o_start_position(eng) (psion_o_start_position_(eng))
 
 #define PSION_REGIONS_ENGINE(eng, X) \

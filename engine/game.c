@@ -43,6 +43,84 @@
 
 #define RB(eng, a) psion_ui8(eng, (uint16_t)(a))
 
+/* What is left of Lang's display routines (0416..0CCA): the drawing is
+ * gone, and so is the screen's state (the text line, the flag to draw
+ * the board again), which nothing read. These remain for their effects
+ * on the game, and for Psion's messages (35C0), which the interactive
+ * mode shows. */
+
+/* 0494, without the text line: the line shown for the analysis
+ * cleared. */
+static void clear_line(struct psion_engine *eng)
+{
+    VARS(eng)->shown_line[0] = 0;
+}
+
+/* 04CD: the status line: YOUR MOVE, THINKING, set-up mode, ILLEGAL
+ * POSITION, the end of the game. */
+static void show_status(struct psion_engine *eng)
+{
+    uint8_t mode = LOOPV(eng)->mode;
+    if (mode == 0) {
+        if (STATE(eng)->own_search & 0x80)
+            psion_host_message(1);      /* THINKING */
+        else if (VARS(eng)->replay & 0x80)
+            psion_host_message(7);
+        else
+            psion_host_message(0);      /* YOUR MOVE */
+        return;
+    }
+    if (!(mode & 0x80)) {
+        /* Set-up mode: SET-UP POSITION WHITE or BLACK; 1, ILLEGAL
+         * POSITION. */
+        psion_host_message(COUNTS(eng)->style & 0x80 ? 6 : 5);
+        if (mode == 1)
+            psion_host_message(8);
+        return;
+    }
+    if (VARS(eng)->replay & 0x80) {
+        psion_host_message(7);
+        return;
+    }
+    /* The end of the game (psion_game_end()). */
+    psion_host_message((uint8_t)psion_game_end(eng));
+    clear_line(eng);
+}
+
+/* 0BC3: no from-square chosen (7144). */
+static void unselect(struct psion_searcher *sr)
+{
+    VARS(sr)->chosen = 0;
+}
+
+/* 0987: a move typed: no from-square chosen, and the default time per
+ * move (7266) moved towards the time the user took (5A7C). */
+static void move_typed(struct psion_searcher *sr)
+{
+    unselect(sr);
+    uint16_t t = GAME(sr)->time_default;
+    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE(sr)->search_time);
+    a >>= 3;
+    GAME(sr)->time_default = (uint16_t)(a ? a : 1);
+}
+
+/* 0C26: a move played: the game's board (5A00) from the search board,
+ * or, while Psion ponders, from the board kept (7C38). */
+static void record_move(struct psion_engine *eng, uint16_t move)
+{
+#ifdef PSION_TRACE
+    psion_trace_move(move);
+#endif
+    (void)move;
+    uint8_t m = STATE(eng)->own_search;
+    if (m && !(m & 0x80)) {
+        for (int k = 0; k < 0x40; k++)
+            GAME_BOARD(eng, k) = ml8(PSION_SEARCH(eng), (uint16_t)(USER_BOARD + k));
+    } else {
+        copy_board(PSION_POS(eng), psion_o_game_board(eng));
+    }
+}
+
 /* Psion's keys, as its keyboard routine gives them (5B2C: letters in
  * upper case). */
 #define KEY_ENTER 0x1E
@@ -88,7 +166,6 @@ static int game_over_wait(struct psion_engine *eng)
         king = (uint8_t)SQUARE_OF(eng, 1, 15);
     }
     game_board_clear(eng, king);
-    show_board(eng);
     /* 0D55: a pause (713F = 0 all the while), then the poll (055C). */
     VARS(eng)->clock_on = 0;
     return PSION_GAME_OVER;
@@ -108,15 +185,12 @@ static void new_game(struct psion_engine *eng)
     if (GAME(eng)->start_ply != 0)
         HIST(eng, HISTORY_FIRST) = 0;
     VARS(eng)->replay = 0;
-    DISPLAY(eng)->redraw = 1;
 }
 
 /* 0861: the keys that act at once. Of these only '$' (403C, a new game:
  * 08DC, which goes on at 23D1) is used; returns 1 for it. */
 static int key_at_once(struct psion_engine *eng, uint8_t k)
 {
-    if (psion_text_in_use(eng))
-        clear_text(eng);
     if (k == RB(eng, 0x403C)) {
         new_game(eng);
         return 1;
@@ -146,8 +220,7 @@ static enum input none(struct key *r)
 /* 0606: ILLEGAL MOVE */
 static enum input illegal(struct psion_engine *eng, struct key *r)
 {
-    clear_text(eng);
-    show_message(eng, 0x0A);
+    psion_host_message(0x0A);                /* ILLEGAL MOVE */
     return none(r);
 }
 
@@ -170,14 +243,12 @@ static enum input promotion_prompt(struct psion_engine *eng, uint16_t first, uin
     eng->prompt.first = first;
     eng->prompt.search_time = STATE(eng)->search_time;
     unselect(PSION_SEARCH(eng));
-    clear_text(eng);
     int to = square_index((uint8_t)move);
     int from = square_index((uint8_t)(move >> 8));
     eng->prompt.to = to;
     eng->prompt.piece = GAME_BOARD(eng, to);
     GAME_BOARD(eng, to) = (uint8_t)((GAME_BOARD(eng, from) & 0x80) | 0x08);
-    show_board(eng);
-    show_message(eng, 0x0B);                 /* PROMOTE TO Q,R,B,N ? */
+    psion_host_message(0x0B);                /* PROMOTE TO Q,R,B,N ? */
     return IN_PROMPT;
 }
 
@@ -338,7 +409,6 @@ static enum label setup_mode(struct psion_engine *eng)
 static enum label setup_changed(struct psion_engine *eng)
 {
     COUNTS(eng)->changed = 3;
-    show_board(eng);
     LOOPV(eng)->mode = 3;
     return E_25D4;
 }
@@ -441,7 +511,7 @@ static void replayed(struct psion_engine *eng, uint16_t entry)
         uint16_t move = entry_move(eng, entry);  /* Lang's code reads it
                                                through the history's
                                                address register: 5A80 */
-        record_move(eng, entry, move);
+        record_move(eng, move);
     }
 }
 
@@ -496,7 +566,6 @@ static enum label take_back(struct psion_engine *eng)
     if (COUNTS(eng)->style & 0x80) {
         LOOPV(eng)->user = (PSTATE(eng)->side & 0x80) ? 0 : 0xFF;
         copy_board(PSION_POS(eng), psion_o_game_board(eng));
-        show_board(eng);
         return E_241D;
     }
     LOOPV(eng)->user = (PSTATE(eng)->side & 0x80) ? 0xFF : 0;
@@ -596,7 +665,6 @@ L23FA:
     PSTATE(eng)->reversible = 0;
 L2405:
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
-    show_board(eng);
 L240B:
     /* A move has been played. */
     clear_line(eng);
@@ -622,7 +690,7 @@ L241D:
     STATE(eng)->unused_5a7e = 0x46;
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
-    show_thinking(eng);
+    show_status(eng);
     return PSION_GAME_SEARCH;
 L244D:
     /* The search has returned: Psion plays its move. */
@@ -639,13 +707,13 @@ L244D:
         uint16_t tried;
         make_move(PSION_SEARCH(eng), si, entry_move(eng, si), &tried);
         HIST(eng, next_ply(PSION_SEARCH(eng), si)) = 0;
-        record_move(eng, si, entry_move(eng, si));
+        record_move(eng, entry_move(eng, si));
     }
     goto L241D;
 L247A:
     /* No move. */
     if (!(STATE(eng)->step & 3)) {
-        show_message_0C();
+        psion_host_message(0x0C);
         LOOPV(eng)->user = (uint8_t)(~LOOPV(eng)->user);
         goto L240E;
     }
@@ -738,7 +806,7 @@ L2606:
         struct eval ev;
         evaluation(PSION_SEARCH(eng), si, &ev);
         HIST(eng, next_ply(PSION_SEARCH(eng), si)) = 0;
-        record_move(eng, si, entry_move(eng, si));
+        record_move(eng, entry_move(eng, si));
     }
     goto L240B;
 L25D4:
@@ -778,7 +846,6 @@ static int key(struct psion_engine *eng, uint8_t k)
         /* 0D66 .. 0D48: the board shown again, back to 25A1 with AH 0
          * (the sign flag clear). */
         copy_board(PSION_POS(eng), psion_o_game_board(eng));
-        show_board(eng);
         r.sf = 0;
         return eng->loop_state = input_done(eng, r);
     case PSION_GAME_PROMOTION: {
@@ -1034,7 +1101,7 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
         struct eval ev;
         evaluation(PSION_SEARCH(eng), entry, &ev);
         HIST(eng, next_ply(PSION_SEARCH(eng), entry)) = 0;
-        record_move(eng, entry, entry_move(eng, entry));
+        record_move(eng, entry_move(eng, entry));
         stack_reset(eng);
         LOOPV(eng)->user = (uint8_t)~LOOPV(eng)->user;
         if (repeated_twice(PSION_SEARCH(eng))) {
@@ -1058,7 +1125,6 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
     if (eng->loop_state == PSION_GAME_OVER) {
         /* 0D48: the board shown again, as for any key there. */
         copy_board(PSION_POS(eng), psion_o_game_board(eng));
-        show_board(eng);
     }
     /* 'C' (273B). */
     eng->loop_state = loop(eng, compute(eng));
@@ -1093,6 +1159,17 @@ void psion_game_set_level(struct psion_engine *eng, uint8_t level) { GAME(eng)->
 int psion_game_easy_on(struct psion_engine *eng) { return GAME(eng)->easy != 0; }
 void psion_game_set_easy(struct psion_engine *eng, int on) { GAME(eng)->easy = on ? 0xFF : 0; }
 int psion_game_two_player_on(struct psion_engine *eng) { return LOOPV(eng)->two_player == 0x80; }
+
+/* The end of the game, from the game loop's mode (5A6A: FFh a draw,
+ * 80h/82h checkmate, 81h/83h stalemate), as 04CD shows it. */
+enum psion_game_end psion_game_end(struct psion_engine *eng)
+{
+    uint8_t mode = LOOPV(eng)->mode;
+    if (!(mode & 0x80))
+        return PSION_END_NONE;
+    uint8_t next = (uint8_t)(mode + 1);
+    return next == 0 ? PSION_END_DRAW : (next & 1) ? PSION_END_CHECKMATE : PSION_END_STALEMATE;
+}
 uint16_t psion_game_ply(struct psion_engine *eng) { return GAME(eng)->ply; }
 uint8_t psion_game_iteration(struct psion_engine *eng) { return STATE(eng)->step; }
 

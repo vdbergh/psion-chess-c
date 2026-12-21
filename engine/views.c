@@ -50,14 +50,12 @@ static const struct region {
                                        counts in Lang's code: stored
                                        after them) */
     { offsetof(struct psion_engine, book_path), 0x8878, 0x88B7 }, /* the book's path */
-    { offsetof(struct psion_engine, display), 0x0352, 0x0357 },  /* the display's state */
-    { offsetof(struct psion_engine, text), 0x039B, 0x03DA },                 /* the text line */
+    { offsetof(struct psion_engine, display), 0x0352, 0x0357 },  /* the cursor */
     { offsetof(struct psion_engine, sr.sorted), 0x03DC, 0x0407 },    /* the sub-search's sorted list */
     { offsetof(struct psion_engine, sr.pos.scratch), 0x06FC, 0x0709 },  /* the generator's, the evaluation's */
     { offsetof(struct psion_engine, book), 0x2640, 0x2643 },     /* the book's choice, the list end */
     R(game_board, 0x5A00, 0x5A41),  /* the game's board */
     { offsetof(struct psion_engine, sr.roots), 0x6E00, 0x6FFB },     /* the root moves' table */
-    { offsetof(struct psion_engine, text_in_use), 0x71A3, 0x71A3 },         /* the text line in use */
     R(start_position, 0x7216, 0x7255), /* the game's start position */   /* the book's path (over the lists'
                                        memory in Lang's code: stored
                                        after them) */

@@ -74,7 +74,7 @@ are linked together at the end (see
 
 | Directory | Contents |
 |---|---|
-| `engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `display.c`), the game loop (`game.c`), its data (`data.c`, from `tools/gendata.py`), and its interface header |
+| `engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`), the game loop (`game.c`), its data (`data.c`, from `tools/gendata.py`), and its interface header |
 | `support/` | Support for the engine: the parity of a byte, the node count (until phase 8 `machine/`, the model of the 8086) |
 | `adapter/` | The UCI front end, the host functions for Psion's user interface (`host.c`, `psion_io.c`) |
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |

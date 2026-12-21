@@ -108,6 +108,15 @@ void psion_game_set_level(struct psion_engine *eng, uint8_t level);
 void psion_game_set_easy(struct psion_engine *eng, int on);
 int psion_game_easy_on(struct psion_engine *eng);            /* 725E */
 int psion_game_two_player_on(struct psion_engine *eng);      /* 7262 = 80h */
+/* Whether the game is over, and how (5A6A): the numbers are those of
+ * Psion's messages (psion_host_message()) for it. */
+enum psion_game_end {
+    PSION_END_NONE = 0,
+    PSION_END_CHECKMATE = 2,
+    PSION_END_STALEMATE = 3,
+    PSION_END_DRAW = 4
+};
+enum psion_game_end psion_game_end(struct psion_engine *eng);
 uint16_t psion_game_ply(struct psion_engine *eng);           /* 7260: plies played (from 14h
                                             or 15h after a set-up) */
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* 5A67: the iteration counter */

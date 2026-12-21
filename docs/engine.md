@@ -24,7 +24,7 @@ which his code uses to tell piece codes apart, and the node count).
 | Part | Files | Lang's routines |
 |---|---|---|
 | The interface | `psion_engine.h` | |
-| The game loop | `game.c`, `helpers.c`, `display.c` | `23B5..28CF`, `055C..079F`, `0416..0C26` |
+| The game loop | `game.c`, `helpers.c` | `23B5..28CF`, `055C..079F`, `0416..0C26` |
 | The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c` | `0D92..1A51`, `0E84..0FFC`, `41A1..423E` |
 | Make and unmake | `makemove.c`, `attacks.c` | `1BEE..2069`, `1EA4..1FB7` |
 | The move generator | `movegen.c` | `30B0..33D8` |
@@ -43,7 +43,7 @@ The routines the files call of each other are declared by subsystem:
 | `eval.h` | the evaluation and the set-up of its tables (`evaluate.c`, `sliders.c`, `evalend.c`, `setup.c`, `tables.c`, `kings.c`, `pawns.c`) |
 | `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the writes the analysis follows (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `analysis.c`) |
 | `schedule.h` | the time per move, the iterations, the time used (`schedule.c`) |
-| `game.h` | the game's board, the opening book, the display (`helpers.c`, `book.c`, `display.c`) |
+| `game.h` | the game's board, the opening book (`helpers.c`, `book.c`) |
 
 The data is declared in three headers, one for each part of the engine
 (see [The globals](#the-globals)), each including the one before:
@@ -52,7 +52,7 @@ The data is declared in three headers, one for each part of the engine
 A file includes the smallest that it compiles with, so its includes
 say which part it works on: `attacks.c`, `kings.c` and `sliders.c`
 see the position only; the evaluation, the move generator and the
-per-ply search the search's part; the game loop, the display, the book,
+per-ply search the search's part; the game loop, the analysis, the book,
 the search's driver and the time the whole engine.
 
 `data.c` is Lang's constant data (the tables and the book, generated
@@ -91,7 +91,12 @@ from Psion's files by `tools/gendata.py`).
   reports what the analysis follows (`struct psion_analysis`: the
   iteration, the window, the ply, the line shown, the time targets).
   The adapter runs Psion's clock (`psion_game_clock_tick()`).
-- **Out:** Psion's messages by number (`psion_host_message()`), each
+- **The game's end:** `psion_game_end()` says whether Psion considers
+  the game over, and how (checkmate, stalemate, a draw), from the game
+  loop's mode (`5A6A`). The UCI adapter asks it; it no longer follows
+  the messages for it.
+- **Out:** Psion's messages by number (`psion_host_message()`: the
+  interactive mode shows them), each
   move made and each move recorded (`psion_trace_make()`,
   `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a
   case Lang's code does not handle (`psion_notice()`).
@@ -203,12 +208,12 @@ of the three that has what it uses:
   and the analysis's handlers. Make and unmake, the generator, the
   evaluation, the plies' search, the quiescence, the sub-searches, the
   repetitions and the time schedule take it (128 functions).
-- **The engine:** besides the search, the display and the text line,
+- **The engine:** besides the search, the display's cursor,
   the book and its path, the game's board and start position, the
   interface's bytes and the game loop's own (`LOOPV`: its mode, where a
   takeback stops, the user's side, two-player mode, the analysis
   display, what the status line shows). The game loop, the
-  display, the book, set-up, the search's driver and the public calls
+  analysis's line, the book, set-up, the search's driver and the public calls
   (`psion_game_*`) take it.
 
 A function's part is its first argument, named by its type: `eng`
@@ -252,9 +257,7 @@ filled from the image by `psion_engine_load()`):
 | `psion_book_path` | 64 | 8878..88B7 | the book's path |
 | `psion_book` | 4 | 2640..2643 | the book's choice, the list's end |
 | `psion_o_game_board` | 66 | 5A00..5A41 | the game's board |
-| `psion_display` | 6 | 0352..0357 | the display's state |
-| `psion_text` | 64 | 039B..03DA | the text line |
-| `psion_text_in_use` | 1 | 71A3 | the text line in use |
+| `psion_display` | 6 | 0352..0357 | the cursor's square |
 | `psion_sorted` | 44 | 03DC..0407 | the sub-search's sorted list |
 | `psion_scratch` | 14 | 06FC..0709 | the generator's and the evaluation's scratch |
 

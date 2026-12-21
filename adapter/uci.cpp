@@ -235,10 +235,6 @@ namespace psion {
 
     const unsigned char LEVEL_11 = 0x0B, LEVEL_INFINITE = 0x0D;
 
-    // Psion's messages (psion_io_message()): the status line.
-    const int MSG_YOUR_MOVE = 0, MSG_CHECKMATE = 2, MSG_STALEMATE = 3,
-              MSG_DRAW = 4, MSG_SETUP_WHITE = 5, MSG_SETUP_BLACK = 6;
-
     struct GameState {
         StartPosition start;            // the position the game started from
         std::vector<std::string> moves; // from start
@@ -246,19 +242,18 @@ namespace psion {
     };
     static GameState game_state;
 
-    static int status_message = MSG_YOUR_MOVE; // the status line shown
     static bool illegal_move_seen = false;     // "ILLEGAL MOVE"
-    static bool illegal_position_seen = false; // "ILLEGAL POSITION"
 
     static bool two_player_mode() { return psion_game_two_player_on(psion_io_engine) != 0; }
     static void set_level(unsigned char level) { psion_game_set_level(psion_io_engine, level); }
 
+    // Whether Psion considers the game over (psion_game_end()), and its
+    // message for the end: CHECKMATE, STALEMATE or DRAW.
     static bool game_over_shown() {
-        return status_message == MSG_CHECKMATE ||
-               status_message == MSG_STALEMATE || status_message == MSG_DRAW;
+        return psion_game_end(psion_io_engine) != PSION_END_NONE;
     }
     static std::string game_over_result() {
-        return psion_io_message(status_message);
+        return psion_io_message(psion_game_end(psion_io_engine));
     }
 
     // The board on Psion's search board (which holds the game position
@@ -371,14 +366,9 @@ namespace psion {
 
     static void ev_message(int index, void *) {
         std::string text = psion_io_message(index);
-        if (index <= 7) {
-            status_message = index;
-        }
         if (text == "ILLEGAL MOVE") {
             say("Illegal move!\n");
             illegal_move_seen = true;
-        } else if (text.compare(0, 16, "ILLEGAL POSITION") == 0) {
-            illegal_position_seen = true;
         }
     }
 
@@ -1132,11 +1122,7 @@ namespace psion {
             game_state.start = uci.target_start;
         }
         // Directly; with Keep State as psion-uci's keys would (through
-        // the game loop, which scores the user's moves after each). Set
-        // directly, the game shows no status: a game over before it is
-        // gone (the search finds one where there is: psion_game_think()).
-        if (!keep_state)
-            status_message = MSG_YOUR_MOVE;
+        // the game loop, which scores the user's moves after each).
         int played = (keep_state ? psion_game_replay_position : psion_game_set_position)(
             psion_io_engine, fen ? &setup : 0, moves.data(), (int)moves.size());
         if (played < 0) {

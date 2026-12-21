@@ -66,5 +66,6 @@ void set_time_normal(struct psion_searcher *sr, uint16_t v);       /* 5A78: the 
 void set_time_most(struct psion_searcher *sr, uint16_t v);         /* 5A7A: the same */
 void set_search_time(struct psion_searcher *sr, uint16_t v);       /* 5A7C: the adapter may cap it */
 void line_shown(struct psion_searcher *sr);                  /* after 7150..7161 are written */
+void show_search_line(struct psion_engine *eng);            /* 0AEF: the line found */
 
 #endif
