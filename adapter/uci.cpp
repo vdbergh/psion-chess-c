@@ -736,7 +736,7 @@ namespace psion {
     static void UciPosition(const std::vector<std::string> &tokens) {
         PositionRequest req = ParsePosition(tokens);
         if (keep_state) {
-            req.start.halfmoves = 0; // set-up mode has no clock (psion-uci)
+            req.start.halfmoves = 0; // as psion-uci, which ignores it
         }
         uci.has_target = true;
         uci.unsupported = !req.supported;
@@ -1055,7 +1055,6 @@ namespace psion {
             }
         }
         s.white = start.white;
-        s.halfmoves = start.halfmoves;
     }
 
     // Sets Psion's game to the position the GUI asked for, from scratch
@@ -1074,13 +1073,6 @@ namespace psion {
         bool fen = !uci.target_start.standard;
         if (fen) {
             setup_squares(uci.target_start, setup);
-        } else if (uci.target_start.halfmoves > 0) {
-            // The start position with a halfmove clock: set-up mode with
-            // nothing changed, for the clock.
-            memset(setup.piece, 0, sizeof(setup.piece));
-            memset(setup.keep, 1, sizeof(setup.keep));
-            setup.white = 1;
-            setup.halfmoves = uci.target_start.halfmoves;
         }
         std::vector<struct psion_move> moves;
         for (size_t i = 0; i < uci.target.size(); i++) {
@@ -1089,16 +1081,14 @@ namespace psion {
         if (fen) {
             // The moves are recorded as they are played (ev_move).
             game_state.start = uci.target_start;
-        }
-        bool clock = !fen && uci.target_start.halfmoves > 0;
-        if (clock) {
-            game_state.start = uci.target_start;
+        } else {
+            game_state.start.halfmoves = uci.target_start.halfmoves;
         }
         // Psion 2.13 as it was with Keep State (psion-uci's behaviour);
         // otherwise long lines and the fixes of docs/bugs.md.
         psion_game_set_strict(psion_io_engine, keep_state);
         int played = psion_game_set_position(
-            psion_io_engine, fen || clock ? &setup : 0, moves.data(),
+            psion_io_engine, fen ? &setup : 0, moves.data(),
             (int)moves.size(), keep_state);
         if (played < 0) {
             game_state.start = StandardStart();
@@ -1394,9 +1384,15 @@ namespace psion {
             uci.go_pending = false;
             uci_send("bestmove 0000\n");
         }
-        std::string over = uci.go_pending && uci.has_target && !uci.unsupported
-                               ? GameOver(uci.target_start, uci.target)
-                               : "";
+        // The end of the game: with Keep State as psion-uci (mates and
+        // stalemates by the rules, draws as Psion counts them); otherwise
+        // all by the rules, draws with the en passant and castling rights
+        // and the FEN's halfmove clock (docs/bugs.md, bug 1).
+        std::string over;
+        if (uci.go_pending && uci.has_target && !uci.unsupported) {
+            over = keep_state ? GameOver(uci.target_start, uci.target)
+                              : GameEnd(uci.target_start, uci.target);
+        }
         if (uci.go_pending && (!over.empty() || psion_draw())) {
             uci.go_pending = false;
             uci.info_move.clear();
@@ -1407,7 +1403,10 @@ namespace psion {
                 uci_send("info string Game over (Psion shows DRAW)\n");
             } else {
                 uci_send("info string Game over (%s)\n",
-                         over == "CHECKMATE" ? "checkmate" : "stalemate");
+                         over == "CHECKMATE"    ? "checkmate"
+                         : over == "STALEMATE"  ? "stalemate"
+                         : over == "REPETITION" ? "threefold repetition"
+                                                : "fifty-move rule");
             }
             uci.thinking_start = GetTicks();
             report_move("0000");

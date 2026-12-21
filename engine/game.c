@@ -227,9 +227,12 @@ static void play(struct psion_engine *eng, uint16_t entry, int users)
     HIST(eng, next_ply(PSION_SEARCH(eng), entry)) = 0;
     record_move(eng, move);
     psion_stack_reset(eng);
-    /* By repetition, or the 50 moves. */
+    /* By repetition, or the 50 moves; but not strict, the adapter decides
+     * by the rules (bug 1, docs/bugs.md: Psion's test ignores the en
+     * passant and castling rights). */
     if (repeated_twice(PSION_SEARCH(eng))) {
-        eng->drawn = 1;
+        if (eng->sr.strict)
+            eng->drawn = 1;
         STATE(eng)->own_search = 0;
     }
 }
@@ -267,13 +270,6 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
             return -1;
         if (keep_state)
             users_turn(eng);
-        /* The 50 moves counted from the FEN's clock, which set-up mode
-         * does not have: a draw already at 100 plies. */
-        if (setup->halfmoves > 0) {
-            PSTATE(eng)->reversible = (uint8_t)(setup->halfmoves < 0x64 ? setup->halfmoves : 0x64);
-            if (PSTATE(eng)->reversible >= 0x64)
-                eng->drawn = 1;
-        }
     }
     psion_stack_reset(eng);
     for (int i = 0; i < n; i++) {

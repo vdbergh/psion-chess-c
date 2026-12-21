@@ -1167,6 +1167,16 @@ check, and are not in the source.
     clock counted in makes (their FENs with python-chess's clocks, none
     reaching the draw) give the same UCI output.
 
+19. **The bugs of docs/bugs.md.** *Done (2026-12-21).* With `Keep State`
+    as the strict mode (Psion 2.13 as it was, `psion_game_set_strict()`),
+    the fixes are on by default: bug 1 (draws by the rules, decided by the
+    adapter; the engine's count of the FEN's halfmove clock of phase 18
+    is gone again, as the adapter counts it), bug 2 (a king next to the
+    other king, with a test that sets the case up by hand,
+    `tests/unit/test_engine.c`), bug 3 (a larger buffer for the search's
+    lists, always). Checked: the makes of `make equiv` and of random
+    searches the same, `make validate`, the clock counted in makes.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

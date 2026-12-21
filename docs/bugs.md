@@ -18,7 +18,7 @@ The rules for a fix, when one is made:
 - a calibration match shows what it changes (searches that never meet the
   bug should be the same make by make).
 
-## 1. The repetition test ignores en passant and castling rights
+## 1. The repetition test ignores en passant and castling rights (fixed)
 
 **Seen:** CCRL calibration gauntlet of v4.2.1, 2026-12-14, game 54
 (Stash 14.0 against Psion). After 43. e4 Kd6 ... the position Kd6/Kc4
@@ -44,6 +44,18 @@ repetition test (`1E68`, the move back) needs the same.
 Psion declares a draw that the rules do not (for example the first move
 of Psion's last line, or a search with the draw test bypassed). Less
 clean: the game then goes on with Psion's own record saying it is over.
+
+**The fix** (2026-12-21), off with `Keep State`: since the game is set
+from scratch for each search, the end of the game no longer needs
+Psion's record. The engine does not declare the draw unless strict
+(`play()` in `engine/game.c`), and the adapter decides by the rules
+(`GameEnd()` in `adapter/chess.cpp`, which compares the en passant and
+castling rights, and counts the 50 moves from the FEN's halfmove clock).
+The search's own repetition test (the move back) is unchanged: there a
+repetition scored as a draw where the rights differ is a slip of the
+evaluation, not a lost game. Test: `test_repetition_with_en_passant` in
+`tests/uci_test.py`, the case of the game above set up from a FEN. The
+makes of all searches are the same.
 
 ## 2. A king can move next to the other king (`1BD7`, `1E20`; fixed)
 

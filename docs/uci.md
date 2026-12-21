@@ -49,8 +49,10 @@ screen:
   `psion_game_set_position()` (`engine/game.c`), directly: a new game,
   a FEN through set-up's routines (`267A`: the piece lists, the checks),
   then each move found among the legal ones and made and recorded as a
-  typed move is (`2606`). A draw by repetition or the 50 moves ends the
-  game there, as in Psion. With `Keep State` the engine
+  typed move is (`2606`). With `Keep State` a draw by repetition or the
+  50 moves as Psion counts them ends the game there, as in Psion
+  (otherwise the adapter decides by the rules: "The end of the game",
+  below). With `Keep State` the engine
   also scores the user's moves after each move and counts the random
   number up (`users_turn()`), as in psion-uci. Both leave the same
   position, history and piece slots: with `Keep State` off, the searches
@@ -160,16 +162,20 @@ Differences from psion-uci that a GUI can see:
   the search uses (the killers of the next iteration), are unchanged, so
   the searches are the same. With `Keep State` the `info` lines show
   his 8 moves, as psion-uci does.
-- **The 50 moves** are counted by Psion from the last capture or pawn
-  move (`reversible`); it ends the game as a draw at 100 plies after a
-  move, but its search does not know the rule. Set-up mode starts the
-  count at 0, so psion-uci ignores a FEN's halfmove clock. By default the
-  engine starts the count from it (`halfmoves` of `struct psion_setup`),
-  so that the draw comes at the right move, and at 100 or more the game
-  is drawn already (`info string Game over (Psion shows DRAW)`,
-  `bestmove 0000`); a FEN of the start position with a clock goes through
-  set-up mode with nothing changed. With `Keep State` the clock is
-  ignored, as in psion-uci.
+- **The end of the game.** Psion declares a draw after a move that
+  repeats a position the third time, or after 100 plies without a
+  capture or pawn move (`repeated_twice()`); its search does not know
+  the 50-move rule. Its count of repetitions ignores the en passant and
+  castling rights (bug 1 of [bugs.md](bugs.md)), and its set-up mode
+  starts the 50 moves at 0, so that psion-uci ignores a FEN's halfmove
+  clock. With `Keep State` that is how the port ends a game
+  (`info string Game over (Psion shows DRAW)`, `bestmove 0000`). By
+  default Psion's verdict is ignored (`psion_game_drawn()` is 0 unless
+  strict) and the adapter decides by the rules (`GameEnd()`,
+  `chess.cpp`): a position the third time with the same side to move
+  and the same en passant and castling rights, or 100 plies from the
+  FEN's halfmove clock on (`Game over (threefold repetition)`,
+  `Game over (fifty-move rule)`).
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). By default the port takes the random number from
   the position instead, so the book's choice is the same each time in

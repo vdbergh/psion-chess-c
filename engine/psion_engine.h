@@ -45,8 +45,6 @@ struct psion_setup {
     char piece[64];
     uint8_t keep[64];
     int white;                      /* White to move */
-    int halfmoves;                  /* the plies since the last capture or
-                                       pawn move (the FEN's halfmove clock) */
 };
 struct psion_move {
     uint8_t from, to;               /* 0 = a8, ..., 63 = h1 */
@@ -63,7 +61,8 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move);
 /* The move psion_game_think() found played. */
 void psion_game_play_found(struct psion_engine *eng);
 /* Whether the last move played made a draw, by repetition or the 50
- * moves, as Psion counts them. */
+ * moves, as Psion counts them; only when strict (psion_game_set_strict()):
+ * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
 int psion_game_drawn(struct psion_engine *eng);
 /* Psion's clock, as the timer interrupt calls it once per Psion's
  * second: during a search. */

@@ -767,11 +767,13 @@ class UciTest(unittest.TestCase):
         self.assertNotEqual(line, 'bestmove 0000')
 
     def test_draw_during_entry(self):
-        # Psion ends the game at the threefold repetition (ply 8) and takes
-        # no more moves: reported as soon as it shows DRAW, not after the
-        # retries (20 s).
+        # With Keep State Psion ends the game at the threefold repetition
+        # (ply 8) and takes no more moves: reported as soon as it shows
+        # DRAW, not after the retries (20 s). By default the engine takes
+        # them, and the rules end the game.
         e = self.engine
         start = time.time()
+        e.send('setoption name Keep State value true')
         e.send('position startpos moves ' + 'g1f3 b8c6 f3g1 c6b8 ' * 4)
         e.send('go movetime 500')
         line, before = e.expect('bestmove', 30)
@@ -779,6 +781,12 @@ class UciTest(unittest.TestCase):
         self.assertIn('info string Psion does not accept g1f3: game over '
                       '(Psion shows DRAW)', before)
         self.assertLess(time.time() - start, 10)
+        e.send('setoption name Keep State value false')
+        e.send('position startpos moves ' + 'g1f3 b8c6 f3g1 c6b8 ' * 4)
+        e.send('go movetime 500')
+        line, before = e.expect('bestmove', 30)
+        self.assertEqual(line, 'bestmove 0000')
+        self.assertIn('info string Game over (threefold repetition)', before)
         e.send('position startpos moves e2e4')
         e.send('go movetime 300')
         line, _ = e.expect('bestmove', 30)
@@ -826,7 +834,8 @@ class UciTest(unittest.TestCase):
             'e1f1 b3c5 h5f6 d8e8 h1g1 d5c3 f6g8 c3e4 a1b1 e8d8 f1e1 c5e6 a6b4 '
             'e6d4 g8h6 e4f6 b4d3 d4e6 h6g8 f8e8 d3f4 e6f8').split()
         e = self.engine
-        for keep, plies in (('false', 10), ('true', 100)):
+        for keep, plies, why in (('false', 10, 'fifty-move rule'),
+                                 ('true', 100, 'Psion shows DRAW')):
             e.send('setoption name Keep State value ' + keep)
             e.send('position fen %s moves %s'
                    % (fen, ' '.join(moves[:plies - 1])))
@@ -838,7 +847,33 @@ class UciTest(unittest.TestCase):
             e.send('go movetime 300')
             line, before = e.expect('bestmove', 60)
             self.assertEqual(line, 'bestmove 0000')
-            self.assertIn('info string Game over (Psion shows DRAW)', before)
+            self.assertIn('info string Game over (%s)' % why, before)
+
+    def test_repetition_with_en_passant(self):
+        # docs/bugs.md, bug 1 (a game of the CCRL gauntlet of v4.2.1): the
+        # position after e2e4, where Black can take en passant, is not the
+        # same by the rules as when it comes back without that right.
+        # Psion counts it the third time after two rounds of the kings;
+        # by the rules it is the second. With Keep State Psion ends the
+        # game as psion-uci; by default the engine plays on, and the
+        # rules end it a round later.
+        fen = '8/8/8/8/5p2/8/4P3/K6k w - - 0 1'
+        rounds = ['h1h2 a1a2 h2h1 a2a1'] * 3
+        e = self.engine
+        for keep, n, drawn in (('true', 2, True), ('false', 2, False),
+                               ('false', 3, True)):
+            e.send('setoption name Keep State value ' + keep)
+            e.send('position fen %s moves e2e4 %s'
+                   % (fen, ' '.join(rounds[:n])))
+            e.send('go depth 3')
+            line, before = e.expect('bestmove', 60)
+            if drawn:
+                self.assertEqual(line, 'bestmove 0000')
+                self.assertIn('info string Game over (%s)'
+                              % ('Psion shows DRAW' if keep == 'true'
+                                 else 'threefold repetition'), before)
+            else:
+                self.assertNotEqual(line, 'bestmove 0000')
 
     def fen_search(self, fen, timeout=30):
         """Set up the FEN position, search; return the move and the lines
