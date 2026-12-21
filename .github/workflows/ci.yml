@@ -26,12 +26,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Statically linked, so that the executable runs on any x86-64 Linux.
+      # Statically linked, so that the executable runs on any x86-64 Linux;
+      # with link-time optimisation (about 6% faster).
       - name: Build
-        run: make -j"$(nproc)" LDFLAGS=-static
+        run: make -j"$(nproc)" LTO=1 LDFLAGS=-static
 
       - name: Unit tests
-        run: make check
+        run: make LTO=1 LDFLAGS=-static check
 
       # A UCI session without timing, every make and info line against
       # tests/equiv.expected (tests/equiv.py).
@@ -48,13 +49,6 @@ jobs:
           cp docs/*.md "$name/docs/"
           tar czf "$name.tar.gz" "$name"
 
-      # The build option LTO=1 (with gcc), after the package.
-      - name: Build with LTO
-        run: |
-          make clean
-          make -j"$(nproc)" LTO=1
-          make LTO=1 check
-          tests/equiv.py ./psion
       - uses: actions/upload-artifact@v4
         with:
           name: psion-chess-c-linux-x86_64
@@ -153,10 +147,11 @@ jobs:
           apt="sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30"
           $apt update && $apt install -y g++-mingw-w64-x86-64
 
+      # With link-time optimisation, as the Linux build.
       - name: Build
         run: |
-          make -j"$(nproc)" TARGET=windows
-          make TARGET=windows build-windows/test_chess.exe
+          make -j"$(nproc)" TARGET=windows LTO=1
+          make TARGET=windows LTO=1 build-windows/test_chess.exe
 
       - name: Package
         run: |
