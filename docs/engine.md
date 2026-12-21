@@ -252,7 +252,7 @@ names in their files; the game loop's state is `loop_state`):
 | `typed`, `psion_entry`, `psion_found` | `game.c` | 2, 2, 4 | the move typed, Psion's move and whether it found one |
 | `prompt` | `game.c` | 12 | what Lang's code kept on the stack at the promotion prompt |
 | `an` | `analysis.c` | 8 | the adapter's analysis callbacks |
-| `ui_letters`, `ui_tables`, `ui_keys` | `views.c` | 24, 110, 40 | Psion's interface bytes (`psion_ui8()`), from the image |
+| `image` | `views.c` | 8 | the constant start-up image the engine was loaded from: Psion's interface bytes (`psion_ui8()`) are read from it |
 
 **Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
 data), `regions` (`views.c`: the image's regions and their objects)

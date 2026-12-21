@@ -884,6 +884,16 @@ check, and are not in the source.
        loop's data now: eight functions that read it (`compute()`,
        `two_player()`, `show_line()` and others) take the engine. Same
        makes and speed; `make validate` passes.
+
+       Step 4 (2026-12-21): the constant data. Lang's tables
+       (`psion_engine_data`, through `data8()`) were constant already.
+       The start-up image is now built once by the adapter and given
+       once (`psion_engine_load()`): the engine copies its structures'
+       start values from it and keeps a pointer to it, reading the
+       interface's bytes (`psion_ui8()`) there instead of from copies
+       of its own. The image's two sources stay as they are (Lang's
+       engine data and Psion's interface data are under different
+       terms). Same makes; `make validate` passes.
     2. **One structure.** The objects and the statics are gathered in a
        `struct psion_engine`, passed by pointer from the engine's entry
        points. The old names stay for now, as macros over that pointer:

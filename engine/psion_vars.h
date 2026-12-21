@@ -874,9 +874,9 @@ struct psion_engine {
     uint8_t text_in_use;
     uint8_t o_start_position[0x40] __attribute__((aligned(16)));
     /* engine/views.c: the bytes of Psion's interface the game loop reads. */
-    uint8_t ui_letters[0x0370 - 0x0358];     /* 0358..036F */
-    uint8_t ui_tables[0x06F0 - 0x0682];      /* 0682..06EF */
-    uint8_t ui_keys[0x4060 - 0x4038];        /* 4038..405F */
+    const uint8_t *image;     /* the start-up image the engine was loaded
+                                 from (constant): 0358..036F, 0682..06EF,
+                                 4038..405F are read from it */
     /* engine/game.c: the game loop's state, the move typed, Psion's move
      * and whether the search found one, the promotion prompt's. */
     int loop_state;

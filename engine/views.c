@@ -80,23 +80,17 @@ void psion_engine_free(struct psion_engine *eng)
 #define NREGIONS (sizeof regions / sizeof regions[0])
 
 
-/* The bytes of Psion's interface the game loop reads (psion_ui8()). */
-#define ui_letters (eng->ui_letters)
-#define ui_tables (eng->ui_tables)
-#define ui_keys (eng->ui_keys)
-
+/* The bytes of Psion's interface the game loop reads (psion_ui8()):
+ * from the constant start-up image, given once (psion_engine_load()). */
 uint8_t psion_ui8(struct psion_engine *eng, uint16_t a)
 {
-    if (IN(a, 0x0358, 0x036F))
-        return ui_letters[a - 0x0358];
-    if (IN(a, 0x0682, 0x06EF))
-        return ui_tables[a - 0x0682];
-    if (IN(a, 0x4038, 0x405F))
-        return ui_keys[a - 0x4038];
+    if (IN(a, 0x0358, 0x036F) || IN(a, 0x0682, 0x06EF) || IN(a, 0x4038, 0x405F))
+        return eng->image[a];
     psion_fault(a, "not an address of Psion's interface data");
 }
 
-/* From the start-up image: the structures, and the interface's bytes.
+/* From the start-up image: the structures are copied; the image is kept
+ * for the interface's bytes, so it must stay while the engine is used.
  * The image's bytes are copied as they are: the regions of word fields
  * are all 0 in it (or, the sub-search's stop word, FFFFh), so that the
  * byte order does not matter; the others are bytes. */
@@ -106,9 +100,7 @@ void psion_engine_load(struct psion_engine *eng, const uint8_t *image)
         const struct region *r = &regions[k];
         memcpy((uint8_t *)eng + r->off, image + r->lo, (unsigned)(r->hi - r->lo + 1));
     }
-    memcpy(ui_letters, image + 0x0358, sizeof ui_letters);
-    memcpy(ui_tables, image + 0x0682, sizeof ui_tables);
-    memcpy(ui_keys, image + 0x4038, sizeof ui_keys);
+    eng->image = image;
 }
 
 void psion_place_fault(uint16_t a)

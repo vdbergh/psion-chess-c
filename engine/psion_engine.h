@@ -170,8 +170,9 @@ void psion_host_message(uint8_t m);
 /* The engine's memory from the image of Psion's data segment as its
  * start-up leaves it (64 KB, built by the adapter from Psion's files: see
  * adapter/psionmem.c): its structures, and the bytes of Psion's
- * interface it reads (the key letters and tables). Before
- * psion_game_start(). */
+ * interface it reads (the key letters and tables), which it reads from
+ * the image: the image is constant, given once, and must stay while the
+ * engine is used. Before psion_game_start(). */
 void psion_engine_load(struct psion_engine *eng, const uint8_t *image);
 
 /* The engine cannot go on: Lang's code would go astray here (a list or

@@ -10,6 +10,10 @@ uint8_t psion_image[65536];
 
 void psion_load_memory(void)
 {
+    static int loaded;
+    if (loaded)
+        return;
+    loaded = 1;
     memset(psion_image, 0, sizeof psion_image);
     /* Chess2.ovl's data segment: Psion's part, then the engine's. */
     for (const struct psion_data_run *r = psion_ui_runs; r->size; r++)
