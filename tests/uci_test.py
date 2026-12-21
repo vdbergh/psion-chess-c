@@ -1106,6 +1106,41 @@ class QuitTest(unittest.TestCase):
             self.assertEqual(out.returncode, 2)
             self.assertIn('psion: ', out.stderr.decode())
 
+    def test_many_moves(self):
+        """A side with more than 76 moves (several queens): the user's
+        list overflowed, and the engine stopped (docs/bugs.md, 4)."""
+        # The end of the game that showed it, then positions where the
+        # side to move, or the other side, has 84 to 119 moves.
+        positions = [
+            'position fen 8/6K1/2q5/5B2/1q6/6k1/8/5q2 b - - 0 79 '
+            'moves f1f5 g7g8',
+            'position fen 2q5/2QK3Q/8/8/6Q1/Q7/3k4/8 w - - 0 1 moves d7c8',
+            'position fen 1Q5Q/q7/3Q4/Q1Q5/8/5k2/3Q4/7K w - - 0 1 '
+            'moves h8g8',
+            'position fen 1Q6/q3QK2/1qk4q/5B2/1R6/5q1q/8/1q6 b - - 0 1 '
+            'moves a7b8',
+            'position fen 1Q5Q/q7/3Q4/Q1Q5/8/5k2/3Q4/7K w - - 0 1',
+            'position fen Q7/2QQQ1Q1/7Q/Q7/k7/8/8/K7 b - - 0 1',
+            # The most moves possible (218).
+            'position fen R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 '
+            'w - - 0 1',
+            'position fen R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 '
+            'w - - 0 1 moves f1e1',
+        ]
+        for pos in positions:
+            with self.subTest(position=pos):
+                e = Engine()
+                try:
+                    e.send('uci')
+                    e.expect('uciok', 10)
+                    e.send(pos)
+                    e.send('go movetime 200')
+                    self.assertRegex(bestmove(e, 15),
+                                     r'^([a-h][1-8]){2}[qrbn]?$|^0000$')
+                    e.ready()
+                finally:
+                    e.close()
+
     def test_go_without_position(self):
         """Before any "position", every "go" searches the start position."""
         e = Engine()

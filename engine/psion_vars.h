@@ -55,7 +55,7 @@ extern struct game_vars psion_game;
  * address wins): the object, its base address, the region's range. */
 #define PSION_REGIONS(X) \
     X(psion_o_lists, 0x7B00, 0x7B00, 0x9077) \
-    X(psion_user_lists, 0x9100, 0x9100, 0x9277) \
+    X(psion_user_lists, 0x9100, 0x9100, 0xA077) \
     X(psion_o_board, 0x5ABA, 0x5ABA, 0x60FF) \
     X((uint8_t *)psion_pieces, 0x6700, 0x6700, 0x67FF) \
     X(psion_o_tables, 0x6100, 0x6100, 0x6DFF) \
@@ -420,7 +420,9 @@ extern struct pos_vars psion_posv;
  *   docs/bugs.md);
  * - the user's list (Lang's 7B00..7C77: the list from 7C32 down, the hint
  *   at 7C34, the board kept at 7C38), in a buffer of its own, by handles
- *   1600h above his addresses (USER_LISTS);
+ *   2400h above his addresses (USER_LISTS). It has room for 972 entries,
+ *   more than 16 pieces can have moves; Lang's has 76 before it runs into
+ *   the history's far end (bug 4, docs/bugs.md);
  * - the list kept between searches (Lang's 7C78..7E77), an array of its
  *   own (KEPT).
  * In Lang's buffer a deep search's lists run over the kept list and the
@@ -428,17 +430,18 @@ extern struct pos_vars psion_posv;
  * list is read only at a search's start, and written after Psion's move
  * (or its mark reset, 240E) before any later read; the user's list is
  * made and used at the user's turn. */
-#define USER_LISTS 0x1600
+#define USER_LISTS 0x2400
+#define USER_LISTS_START 0x9100         /* the buffer's first handle */
 #define USER_LIST_TOP (0x7C32 + USER_LISTS)     /* the user's list's start */
 #define USER_HINT (0x7C34 + USER_LISTS)         /* the hint */
 #define USER_BOARD (0x7C38 + USER_LISTS)        /* the board kept (64 bytes) */
-extern uint8_t psion_user_lists[0x178];
+extern uint8_t psion_user_lists[0xF78];
 static inline uint8_t *ml_at(uint16_t a)
 {
     if ((uint16_t)(a - 0x7B00) <= 0x9077 - 0x7B00)
         return LISTS_PLACE(a);
-    if ((uint16_t)(a - (0x7B00 + USER_LISTS)) < sizeof psion_user_lists)
-        return psion_user_lists + (a - (0x7B00 + USER_LISTS));
+    if ((uint16_t)(a - USER_LISTS_START) < sizeof psion_user_lists)
+        return psion_user_lists + (a - USER_LISTS_START);
     psion_fault(a, "not an address of the move lists");
 }
 /* The list kept between searches: words, its mark (FFFFh: none) at

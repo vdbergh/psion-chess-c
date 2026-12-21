@@ -238,7 +238,7 @@ results go to the ply's routine (`struct eval`).
 On purpose, where they are the data's own numbering:
 
 - the move entries' handles and `LIST_BASE`, and the user's list's
-  handles (his addresses + `1600h`);
+  handles (his addresses + `2400h`);
 - the evaluation's tables (his data names them by address);
 - the values of BX after make and unmake (compared with moves);
 - the addresses of his constant data (`data8()`, `V_LEVEL_TIMES`) and
