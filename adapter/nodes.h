@@ -12,7 +12,7 @@ namespace psion {
     // The writes of 0 behind Nodes_Count().
     unsigned long long Nodes_Writes();
 
-    // Gives the engine the analysis's handlers (psion_set_analysis()):
+    // Gives the engine the analysis's handlers (psion_set_reports()):
     // once, after the engine has been started.
     void Nodes_Start();
 

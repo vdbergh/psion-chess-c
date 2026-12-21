@@ -1,7 +1,7 @@
 /* The engine's data, by name (2 of 3): the search's part (struct
  * psion_searcher), which holds the position (vars_position.h): the
  * search's variables, the move lists, the bounds, the state, the game's
- * variables and history, the undo stack, the analysis's
+ * variables and history, the undo stack, the adapter's
  * handlers.
  *
  * Freely distributable by permission of Richard Lang; not under this
@@ -156,8 +156,8 @@ struct psion_searcher {
      * and the most the time of the search counts to. */
     uint16_t given_normal, given_most, time_cap;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
-    /* engine/analysis.c: the analysis's handlers. */
-    const struct psion_analysis *an;
+    /* engine/report.c: the adapter's handlers of the reports. */
+    const struct psion_reports *reports;
 };
 
 PSION_ACCESS struct psion_position *psion_pos_of_search_(struct psion_searcher *sr) { return &sr->pos; }

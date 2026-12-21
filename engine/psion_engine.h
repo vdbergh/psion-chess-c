@@ -100,9 +100,9 @@ void psion_game_give_times(struct psion_engine *eng, uint16_t target, uint16_t l
  * without a cap. */
 void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent);
 
-/* What the search reports to the adapter (engine/analysis.c), as it happens.
+/* What the search reports to the adapter (engine/report.c), as it happens.
  * Scores are for the side to move, 24 a pawn, biased by 8000h. */
-struct psion_analysis {
+struct psion_reports {
     /* An iteration begins: its step, and the window of its scores. */
     void (*iteration)(uint8_t step, uint16_t low, uint16_t high);
     /* The search of a root move begins. */
@@ -114,7 +114,7 @@ struct psion_analysis {
     void (*fail_low)(uint16_t low);
     void (*fail_high)(uint16_t high, uint16_t move);
 };
-void psion_set_analysis(struct psion_engine *eng, const struct psion_analysis *a);
+void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a);
 /* The writes of 0 to the search board since the start: two per node. */
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 

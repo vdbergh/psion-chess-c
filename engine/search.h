@@ -1,5 +1,5 @@
 /* The search: its driver, the per-ply routines and their helpers, the root
- * moves and their lines, the killers, and the writes the analysis follows.
+ * moves and their lines, the killers, and the reports to the adapter.
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
@@ -49,8 +49,8 @@ void keep_lines(struct psion_searcher *sr, uint16_t entry);
 void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 
-/* engine/analysis.c: what the search reports to the adapter (see
- * struct psion_analysis). */
+/* engine/report.c: what the search reports to the adapter (see
+ * struct psion_reports). */
 void iteration_begins(struct psion_searcher *sr);
 void root_move_begins(struct psion_searcher *sr);
 void line_found(struct psion_searcher *sr);      /* a new best line at the root */

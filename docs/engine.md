@@ -40,7 +40,7 @@ The routines the files call of each other are declared by subsystem:
 | `board.h` | the attack tables' updates, the attack test, the squares' numbering, the search board from the game's (`attacks.c`, `attacked.c`, `helpers.c`, `board.c`) |
 | `moves.h` | the move generator, make and unmake, the replies to a check, the history, repetitions and the random number (`movegen.c`, `makemove.c`, `escape.c`, `helpers.c`, `repeat.c`) |
 | `eval.h` | the evaluation and the set-up of its tables (`evaluate.c`, `sliders.c`, `evalend.c`, `setup.c`, `tables.c`, `kings.c`, `pawns.c`) |
-| `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the reports to the adapter (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `analysis.c`) |
+| `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the reports to the adapter (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `report.c`) |
 | `schedule.h` | the time per move, the iterations, the time used (`schedule.c`) |
 | `game.h` | the game's board, the opening book (`helpers.c`, `book.c`) |
 
@@ -51,7 +51,7 @@ The data is declared in three headers, one for each part of the engine
 A file includes the smallest that it compiles with, so its includes
 say which part it works on: `attacks.c`, `kings.c` and `sliders.c`
 see the position only; the evaluation, the move generator and the
-per-ply search the search's part; the game, the analysis, the book,
+per-ply search the search's part; the game, the reports, the book,
 the search's driver and the time the whole engine.
 
 `data.c` is Lang's constant data (the tables and the book, generated
@@ -82,7 +82,7 @@ from Psion's files by `tools/gendata.py`).
 - **During a search:** the engine polls the keyboard
   (`psion_host_poll()`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
-  reports what it does (`struct psion_analysis`: an iteration or a
+  reports what it does (`struct psion_reports`: an iteration or a
   root move begun, a new best line, a fail low or high).
   The adapter runs Psion's clock (`psion_game_clock_tick()`).
 - **Out:** each move made and each move played (`psion_trace_make()`,
@@ -191,13 +191,13 @@ of the three that has what it uses:
 - **The search:** besides the position, the state, the per-ply
   routines, the search's variables, the game's variables and history,
   the move lists (the user's too), the bounds, the
-  sorted list, the root moves, the undo stack and the analysis's
-  handlers. Make and unmake, the generator, the
+  sorted list, the root moves, the undo stack and the adapter's
+  handlers of the reports. Make and unmake, the generator, the
   evaluation, the plies' search, the quiescence, the sub-searches, the
   repetitions and the time schedule take it (128 functions).
 - **The engine:** besides the search, the book and its path, the game's
   board and start position, the move Psion's search found and whether
-  the game is drawn. The game, the analysis's line, the book, set-up,
+  the game is drawn. The game, the reports, the book, set-up,
   the search's driver and the public calls (`psion_game_*`) take it.
 
 A function's part is its first argument, named by its type: `eng`
@@ -241,7 +241,7 @@ names in their files):
 | `undo`, `nundo` | `makemove.c` | 8,192 + 4 | the undo stack (Lang's machine stack) |
 | `blocks`, `nblocks` | `makemove.c` | 2,048 + 4 | where each make's block starts |
 | `found`, `drawn` | `game.c` | 2, 4 | the entry of the move Psion's search found; whether the game is drawn |
-| `an` | `analysis.c` | 8 | the adapter's analysis callbacks |
+| `reports` | `report.c` | 8 | the adapter's handlers of the reports |
 
 **Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
 data) and small tables in `attacks.c`, `movegen.c` and `setup.c`.

@@ -83,15 +83,14 @@ screen:
   stalemates it sees itself (`GameOver()`). It sets the level and easy
   mode (`psion_game_set_level()`, `psion_game_set_easy()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
-  in a DOSBox page handler that sees Psion's writes. Here the engine
-  reports the same writes, with their values, where Lang's code makes
-  them (`struct psion_analysis`, `engine/analysis.c`):
-  - the PV Psion copies for its display;
-  - the iteration counter;
-  - the root window (fail lows and highs);
-  - the ply counter (seldepth), with the move made last;
-  - Psion's time targets and the time of the search, which the adapter
-    replaces or caps.
+  in a DOSBox page handler that sees Psion's writes. Here the search
+  reports what happens (`struct psion_reports`, `engine/report.c`): an
+  iteration begun, with its step and window; a root move begun; a new
+  best line at the root; a fail low or high. The deepest ply reached
+  (seldepth) the adapter asks for (`psion_game_deepest()`). For its own
+  time management it gives the engine its target and limit, and while
+  pondering a cap on the time of the search, before the search
+  (`psion_game_give_times()`).
 
   The node count, as in psion-uci, is the writes of 0 to the search
   board, two per node; the engine counts them

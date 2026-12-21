@@ -513,9 +513,9 @@ Lang's code: 23B5..2660, and what is noted below.
 | 2621, 267A | set-up mode: a piece put, the end |
 | 0B7B | during a search: the clock |
 
-### `analysis.c`
+### `report.c`
 
-Lang's code: 043E, 0AEF.
+Where Lang's code wrote what the reports now tell: 043E, 0AEF.
 
 | Function | Address | Places inside |
 |---|---|---|

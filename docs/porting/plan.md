@@ -1124,6 +1124,24 @@ check, and are not in the source.
     times, and a build with the address and undefined-behaviour
     sanitizers. The speed is about the same.
 
+16. **The reports.** *Done (2026-12-21).* What the engine tells the
+    adapter during a search was the writes of the variables psion-uci
+    watched; now it is events (`engine/report.c`, until then
+    `analysis.c`): an iteration or a root move begun, a new best line
+    (from the search's own line, Psion's display copy gone), a fail low or
+    high. The adapter gives its times before the search
+    (`psion_game_give_times()`) instead of replacing Psion's writes. The
+    lower bound of a fail high named the move searched deeper last, not
+    the one that failed high, when that one was not searched deeper (a
+    repetition): fixed.
+
+    Checked: `make equiv`, also with `Keep State` off, the same; and 600
+    sessions of 12 searches each (timed games with Psion's own time
+    management, pondering with `ponderhit` and `stop`, `movetime`,
+    `nodes`, `depth`, `go infinite`) on a clock counted in makes, so that
+    each run is the same: the UCI output of the old and the new program
+    is the same but for the fail highs fixed.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

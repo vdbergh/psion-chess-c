@@ -5,7 +5,7 @@
 #include "psion_io.h"
 
 /*
- * What the engine reports of a search (struct psion_analysis in
+ * What the engine reports of a search (struct psion_reports in
  * engine/psion_engine.h, set by Nodes_Start()), kept for the UCI side.
  *
  * The nodes are counted as in psion-uci's nodes.cpp (the same author).
@@ -79,7 +79,7 @@ namespace psion {
         push_pv();
     }
 
-    // The engine's reports (struct psion_analysis).
+    // The engine's reports (struct psion_reports).
     static void on_iteration(uint8_t step, uint16_t low, uint16_t) {
         // Psion repeats its last iteration at level Infinite: one that
         // goes on.
@@ -116,11 +116,11 @@ namespace psion {
         }
     }
 
-    static const struct psion_analysis analysis = {
+    static const struct psion_reports analysis = {
         on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high};
 
     void Nodes_Start() {
-        psion_set_analysis(psion_io_engine, &analysis);
+        psion_set_reports(psion_io_engine, &analysis);
     }
 
     bool Nodes_TakePv(MemoryPv &pv) {
