@@ -22,8 +22,8 @@
  * named after the registers Lang's code leaves them in.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "eval.h"
+#include "vars_searcher.h"
 
 /* A king has been captured: a case Lang's code does not handle. Psion
  * lets a king move next to the other king when the square is defended

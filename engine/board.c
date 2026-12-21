@@ -21,8 +21,8 @@
  * here setup_board() returns 0, and the game loop goes there.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "vars_engine.h"
 
 /* The game's board and the search board. */
 

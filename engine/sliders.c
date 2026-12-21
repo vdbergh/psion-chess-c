@@ -35,8 +35,8 @@
  * Only the evaluation (engine/evaluate.c) calls these.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "eval.h"
+#include "vars_position.h"
 
 /* PF after an operation with this 8-bit result: set if even parity. The
  * board's border squares have even parity, pieces odd. */

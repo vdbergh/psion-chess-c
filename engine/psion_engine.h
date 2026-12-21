@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-/* An engine: all its data (engine/psion_vars.h), passed to every call.
+/* An engine: all its data (engine/vars_engine.h), passed to every call.
  * psion_engine_new() makes one (0 if there is no memory), to be loaded
  * with psion_engine_load() before psion_game_start(). */
 struct psion_engine;

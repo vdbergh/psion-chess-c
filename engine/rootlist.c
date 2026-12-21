@@ -22,8 +22,8 @@
  * Only the search and its driver call these.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "search.h"
+#include "vars_searcher.h"
 
 /* 1166: returns where it ended in the table (DI). */
 static int keep_line_at(struct psion_searcher *sr, uint16_t entry)

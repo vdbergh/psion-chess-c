@@ -8,7 +8,7 @@
  * move, as described in docs/porting/stack.md (pattern 1):
  *
  * - The list is an array of 4-byte entries {move, info} (the move
- *   lists, psion_vars.h). It is filled downwards from the ply's base
+ *   lists, vars_searcher.h). It is filled downwards from the ply's base
  *   (LIST_BASE) and ends with {0, 0}. Where it ends becomes the next
  *   ply's base. Lang's code points SP at the list and pushes the
  *   entries; here `list` plays the role of SP.
@@ -28,8 +28,8 @@
  * against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "moves.h"
+#include "vars_searcher.h"
 
 /* PF after an operation with this 8-bit result: set if even parity. */
 #define EVEN(x) (psion_parity[(uint8_t)(x)])

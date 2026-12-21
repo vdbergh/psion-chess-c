@@ -23,8 +23,9 @@
  * game loop (time_used()), the other three for the search's driver.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "search.h"
+#include "schedule.h"
+#include "vars_engine.h"
 
 /* 0E84's effect: the time the level's schedule says has been used (7268):
  * the level's time per move times the moves played less two, or 0. */

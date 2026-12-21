@@ -28,14 +28,14 @@
  *   1934  a margin of 96, likewise
  *
  * The decisions are plain C (struct ply_eval in, enum ply_decision out,
- * engine/handwritten.h); ply_decide() takes a routine by its address at
+ * engine/search.h); ply_decide() takes a routine by its address at
  * its entry + 3 (the evaluation done). The search (engine/search.c,
  * ply_step) evaluates first for the routines at their entry, and has the
  * routines that can end a ply's search (175A, 1778, 1796).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "search.h"
+#include "vars_searcher.h"
 
 static uint8_t move_flags(struct psion_searcher *sr, const struct ply_eval *p) { return ENTRY(sr, p->entry)->flags; }
 

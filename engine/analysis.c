@@ -9,8 +9,8 @@
  * project's MIT licence (see LICENSE).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "search.h"
+#include "vars_engine.h"
 
 
 void psion_set_analysis(struct psion_engine *eng, const struct psion_analysis *a)

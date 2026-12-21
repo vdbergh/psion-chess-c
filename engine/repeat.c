@@ -24,8 +24,8 @@
  * code.)
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "moves.h"
+#include "vars_engine.h"
 
 /* --- Readable C, for the search and the game loop (the same effects
  *     on memory). --- */

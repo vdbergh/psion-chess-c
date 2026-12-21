@@ -28,8 +28,13 @@
  * move and its entry to the game loop.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "moves.h"
+#include "eval.h"
+#include "search.h"
+#include "schedule.h"
+#include "game.h"
+#include "vars_engine.h"
 
 /* The sub-search's list (03E0..0407): the moves sent deeper, a score
  * and the move's entry each, the best first, ten at most; the word at

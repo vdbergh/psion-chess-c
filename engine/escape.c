@@ -28,10 +28,11 @@
  * reply or 0).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "moves.h"
+#include "vars_searcher.h"
 
-/* The squares are int offsets from a8 (psion_vars.h); the attack test
+/* The squares are int offsets from a8 (vars_position.h); the attack test
  * (engine/attacked.c) still takes Lang's board addresses. */
 #define ADDR(s) ((uint16_t)(s))
 

@@ -27,8 +27,8 @@
  * their callers, which read it).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "vars_position.h"
 
 /* The pieces' attacks on the squares around s: the steps (the king's
  * and its neighbours, the odd byte) and the knight's jumps (the even

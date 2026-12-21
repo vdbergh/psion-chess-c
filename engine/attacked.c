@@ -31,8 +31,8 @@
  * attacks).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "vars_searcher.h"
 
 /* One step of the walk: what Lang's code keeps in its registers, by name. */
 struct walker {

@@ -31,8 +31,8 @@
  * Only the search's driver (0FFD) calls 3679 (setup_evaluation()).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "eval.h"
+#include "vars_searcher.h"
 
 static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(pos, a, (uint8_t)(eval8(pos, a) + v)); }
 

@@ -22,8 +22,8 @@
  * Only the search calls 15CE and 15FF (store_line(), store_move()).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "search.h"
+#include "vars_searcher.h"
 
 /* The killer, for a quiet move. */
 static void killer(struct psion_searcher *sr, uint16_t ply, uint16_t entry)

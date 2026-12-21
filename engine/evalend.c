@@ -30,8 +30,9 @@
  * Lang's code leaves them in: see score()), are those of Lang's code.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "eval.h"
+#include "vars_searcher.h"
 
 /* PF after an operation with this 8-bit result: set if even parity. The
  * board's border squares have even parity, pieces odd. */

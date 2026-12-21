@@ -33,8 +33,10 @@
  * 0D6C, the moves' animation 0C80) only draw, and are gone.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "search.h"
+#include "game.h"
+#include "vars_engine.h"
 
 /* A message (35C0, the number in AL). */
 static void message(uint8_t m)
@@ -51,7 +53,7 @@ void show_board(struct psion_engine *eng)
     DISPLAY(eng)->redraw = 0;
 }
 
-void show_line(struct psion_engine *eng, uint16_t score)
+static void show_line(struct psion_engine *eng, uint16_t score)
 {
     if (!GAME(eng)->level)
         return;

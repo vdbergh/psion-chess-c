@@ -35,8 +35,9 @@
  * returns it in ZF (clear), with SI kept.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "moves.h"
+#include "game.h"
+#include "vars_engine.h"
 
 #define BOOK 0x095C
 

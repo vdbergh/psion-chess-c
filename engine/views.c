@@ -1,14 +1,13 @@
 /* The engine's data objects, filled from the image of Psion's data
  * segment (psion_engine_load()), the bytes of Psion's interface the game
  * loop reads, and the table that maps Lang's addresses to the objects
- * (psion_place(), engine/psion_vars.h; docs/porting/data.md).
+ * (psion_place(), engine/vars_*.h; docs/porting/data.md).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "vars_engine.h"
 #include <string.h>
 #include <stddef.h>
 #include <stdlib.h>

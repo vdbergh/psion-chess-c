@@ -32,8 +32,10 @@
  * before).
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "moves.h"
+#include "search.h"
+#include "vars_engine.h"
 
 #define EVEN(x) (psion_parity[(uint8_t)(x)])
 

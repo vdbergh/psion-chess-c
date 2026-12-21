@@ -21,8 +21,8 @@
  * call against the lifted code until phase 8.)
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "search.h"
+#include "vars_searcher.h"
 
 /* jbe and ja, after a cmp */
 /* 17BC: a score (minus `score`) better than the bound BOUND(bound_p2):

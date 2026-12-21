@@ -5,7 +5,7 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  *
- * The squares are Lang's square bytes (psion_vars.h: in his code their
+ * The squares are Lang's square bytes (vars_position.h: in his code their
  * addresses in the word board at 5B00), and the tables are reached at
  * their base + the square (see engine/tables.c); `side` is 00h for white
  * and E0h for black, xored into a white square to get black's.
@@ -39,8 +39,8 @@
  * Only the set-up (engine/setup.c) calls these.
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "eval.h"
+#include "vars_position.h"
 
 static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(pos, a, (uint8_t)(eval8(pos, a) + v)); }
 

@@ -32,9 +32,29 @@ which his code uses to tell piece codes apart, and the node count).
 | The evaluation | `evaluate.c`, `sliders.c`, `evalend.c` | `2974..30AF` |
 | The set-up before a search | `setup.c`, `tables.c`, `kings.c`, `pawns.c`, `board.c` | `3407..3510`, `3679..4185` |
 | The opening book | `book.c` | `4249..4372` |
-| The data | `psion_vars.h`, `views.c`, `data.c` | |
+| The data | `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `views.c`, `data.c` | |
 
-`handwritten.h` declares the routines the files call of each other;
+The routines the files call of each other are declared by subsystem:
+
+| Header | What it declares |
+|---|---|
+| `board.h` | the attack tables' updates, the attack test, the squares' numbering, the search board from the game's (`attacks.c`, `attacked.c`, `helpers.c`, `board.c`) |
+| `moves.h` | the move generator, make and unmake, the replies to a check, the history, repetitions and the random number (`movegen.c`, `makemove.c`, `escape.c`, `helpers.c`, `repeat.c`) |
+| `eval.h` | the evaluation and the set-up of its tables (`evaluate.c`, `sliders.c`, `evalend.c`, `setup.c`, `tables.c`, `kings.c`, `pawns.c`) |
+| `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the writes the analysis follows (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `analysis.c`) |
+| `schedule.h` | the time per move, the iterations, the time used (`schedule.c`) |
+| `game.h` | the game's board, the opening book, the display (`helpers.c`, `book.c`, `display.c`) |
+
+The data is declared in three headers, one for each part of the engine
+(see [The globals](#the-globals)), each including the one before:
+`vars_position.h` (the position, and what the parts share),
+`vars_searcher.h` (the search's part), `vars_engine.h` (the engine's).
+A file includes the smallest that it compiles with, so its includes
+say which part it works on: `attacks.c`, `kings.c` and `sliders.c`
+see the position only; the evaluation, the move generator and the
+per-ply search the search's part; the game loop, the display, the book,
+the search's driver and the time the whole engine.
+
 `data.c` is Lang's constant data (the tables and the book, generated
 from Psion's files by `tools/gendata.py`).
 
@@ -78,7 +98,7 @@ from Psion's files by `tools/gendata.py`).
 
 ## The data
 
-All of it is in C objects (`psion_vars.h`, `views.c`), filled from the
+All of it is in C objects (`vars_*.h`, `views.c`), filled from the
 image at the start.
 
 ### The position
@@ -158,7 +178,7 @@ others.
 ### The globals
 
 All of the engine's data is in one structure, `struct psion_engine`
-(end of `psion_vars.h`, 26.6 KB), made by `psion_engine_new()` and
+(`vars_engine.h`, 26.6 KB), made by `psion_engine_new()` and
 passed to every function that uses it, directly or through a callee,
 as its first argument `eng` (phase 11 of the
 [plan](porting/plan.md)). The old names below are accessors that take

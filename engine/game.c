@@ -33,8 +33,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "moves.h"
+#include "eval.h"
+#include "search.h"
+#include "schedule.h"
+#include "game.h"
+#include "vars_engine.h"
 
 #define RB(eng, a) psion_ui8(eng, (uint16_t)(a))
 

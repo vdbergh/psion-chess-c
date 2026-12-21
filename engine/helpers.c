@@ -27,8 +27,12 @@
  * by call against the lifted code.)
  */
 #include "psion_engine.h"
-#include "handwritten.h"
-#include "psion_vars.h"
+#include "board.h"
+#include "moves.h"
+#include "eval.h"
+#include "search.h"
+#include "game.h"
+#include "vars_engine.h"
 
 /* 0D80: a square of the word board (Lang's byte) as 0..63. */
 int square_index(uint8_t sq)
