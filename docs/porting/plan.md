@@ -1285,6 +1285,17 @@ so `make validate` and `make equiv` hold at each step.
     earlier phases and the notes of past releases, which describe the
     layout of their time.
 
+30. **The book's choice random again** *(2026-12-22)*. From phase 9 on
+    the random number was a hash of the position, so the book chose the
+    same move each time in a position, which is not what a book is for.
+    Now it is a fresh number before each search (splitmix64, seeded from
+    the clock and the process, mixed with the position's hash); the hash
+    alone under `$PSION_DETERMINISTIC`. The random number decides only
+    the book's choice (and level 0, not used by the adapter), so the
+    searches still stand on their own. Checked: `make equiv` both ways
+    the same, `make integration` (three runs), `make validate`; from the
+    start position six runs gave four different book moves.
+
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
 is Psion's strength); `go movetime` at the level *Infinite* (it searches

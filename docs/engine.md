@@ -384,10 +384,15 @@ no longer keeps it (phase 12).
 Since phase 9 of the [plan](porting/plan.md) the UCI adapter by
 default sets the first two again before each search, before Psion
 looks in its book: the killers cleared
-(`psion_game_clear_killers()`) and the random number from the
-position (`psion_game_set_random()`, a hash of the board and the side
-to move). A search then depends only on the position, the moves before
-it (the repetitions, the time used) and the settings. The command line
+(`psion_game_clear_killers()`) and the random number set
+(`psion_game_set_random()`): a fresh one each search, from a generator
+seeded from the clock (since phase 30; from 9 to 29 a hash of the
+position, which made the book's choice the same each time). The random
+number decides only the book's choice (and at level 0, which the adapter
+does not use), so apart from that a search depends only on the
+position, the moves before it (the repetitions, the time used) and the
+settings. Under `$PSION_DETERMINISTIC` (the equivalence checks) it is
+the position's hash. The command line
 option `--strict` leaves them as Lang's code does, for the comparisons with
 psion-uci ([uci.md](uci.md)).
 

@@ -17,8 +17,8 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 
 | | Default | `--strict` (Psion 2.13) |
 |---|---|---|
-| A search | stands on its own: the same `position` and `go` give the same search whatever came before | depends on the searches before it in the process, even through new games |
-| The opening book's choice | depends only on the position | random |
+| A search | stands on its own: the same `position` and `go` give the same search whatever came before (the book's choice aside, which is random) | depends on the searches before it in the process, even through new games |
+| The opening book's choice | random: a fresh random number before each search | random: Psion's random number, counted on from search to search and by the time waited |
 | A FEN's move number | counts: the evaluation's opening term (the first ten moves) is on for a FEN up to move 10 (move 1 is taken as not known) | ignored: Psion's set-up mode takes every position as at move 11, so a FEN in the opening is searched without its opening term |
 | The book after a FEN | used when the position is in the book (set up as the start position and the book's moves to it) | not used |
 | `go searchmoves` | the move is one of those given | ignored |
@@ -41,9 +41,10 @@ number carry over from one search to the next, so a search depends on
 everything the program did before it. In strict mode they do, and the
 engine also does what Psion does while it waits for the user's move
 (it scores the legal moves and looks for a hint). By default each search
-starts from empty killers and a random number taken from the position.
-The random number decides among the book's moves, which is why the
-book's choice is then the same each time in a position. See
+starts from empty killers and a fresh random number. The random number
+decides only among the book's moves (and at Psion's level 0, which the
+UCI program does not use), so apart from the book's choice a search
+depends only on what it is given. See
 [engine.md](engine.md#what-a-search-inherits).
 
 **Principal variations.** Lang's search keeps a line of at most 8 moves.

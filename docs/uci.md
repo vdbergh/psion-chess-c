@@ -156,9 +156,10 @@ Differences from psion-uci that a GUI can see:
   search depends on the ones before it in the process, through new
   games too ([engine.md](engine.md#what-a-search-inherits)). The port
   by default starts each search with the killers of the start-up image
-  (all empty) and a random number taken from the position (the board
-  and the side to move), so that the same `position` and `go` give the
-  same search whatever came before. The command line
+  (all empty) and a fresh random number, so that the same `position`
+  and `go` give the same search whatever came before, but for the
+  book's choice, which stays random (since phase 30; before it the
+  random number was taken from the position). The command line
   option `--strict` gives psion-uci's behaviour. (Until 2026-12-22 it
   was the UCI option `Keep State`: as a command line option it holds for
   the whole process, and a GUI does not offer it to users who would
@@ -206,11 +207,12 @@ Differences from psion-uci that a GUI can see:
   the book is used as after those moves, and the halfmove clock is the
   moves'.
 - **Book moves** depend on the time Psion waited for the last key (the
-  counter `714E`). By default the port takes the random number from
-  the position instead, so the book's choice is the same each time in
-  a position. With `--strict` the port adds the time the adapter
-  waited to it, so its book choices are random too, though not the
-  same as psion-uci's. With `--strict`, the random number also
+  counter `714E`). By default the port takes a fresh random number
+  before each search (from a generator seeded from the clock; the
+  position's hash under `$PSION_DETERMINISTIC`), so the book's choices
+  are random. With `--strict` the port adds the time the adapter
+  waited to Psion's number, so its book choices are random too, though
+  not the same as psion-uci's. With `--strict`, the random number also
   counts the passes of the input loop, which are not psion-uci's since
   the game is set from scratch without keys; so are the writes of 0000
   behind the node count, which can then differ from psion-uci's by

@@ -18,6 +18,7 @@
 #include <string.h>
 #include <time.h>
 #include <algorithm>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -398,10 +399,11 @@ namespace psion {
     // psion-uci's behaviour. The killers and the random number go on from
     // search to search, as in Lang's code and psion-uci, so that a search
     // depends on the ones before it in the process. Otherwise each search
-    // starts from the killers of the start-up image and a random number
-    // taken from the position, so that it depends only on the position,
-    // the moves before it and the settings (docs/engine.md, "What a search
-    // inherits"). Set once, before the first command.
+    // starts from the killers of the start-up image and a fresh random
+    // number, so that it depends only on the position, the moves before it
+    // and the settings, but for the book's choice, which is random as a
+    // book's should be (docs/engine.md, "What a search inherits"). Set
+    // once, before the first command.
     static bool strict = false;
 
     void SetStrict(bool on) { strict = on; }
@@ -421,6 +423,25 @@ namespace psion {
         return (uint16_t)(h ^ (h >> 16));
     }
 
+    // A fresh random number for each search: a generator (splitmix64)
+    // seeded from the clock and this process, mixed with the position. It
+    // decides only the book's choice (and at level 0, which UCI does not
+    // use, among the best moves). With $PSION_DETERMINISTIC, the
+    // position's only.
+    static uint16_t search_random(uint16_t position) {
+        if (deterministic()) {
+            return position;
+        }
+        static uint64_t state = (uint64_t)std::chrono::high_resolution_clock::
+            now().time_since_epoch().count() ^
+            ((uint64_t)(uintptr_t)&state << 16) ^ (uint64_t)getpid();
+        uint64_t z = (state += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        z ^= z >> 31;
+        return (uint16_t)(position ^ z ^ (z >> 16) ^ (z >> 32) ^ (z >> 48));
+    }
+
     // Before Psion is asked to move (and so before its book).
     static void start_search_state() {
         if (strict) {
@@ -433,7 +454,8 @@ namespace psion {
         bool white = game_state.start.white ==
                      (game_state.moves.size() % 2 == 0);
         psion_game_clear_killers(psion_io_engine);
-        psion_game_set_random(psion_io_engine, position_random(board, white));
+        psion_game_set_random(psion_io_engine,
+                              search_random(position_random(board, white)));
     }
 
     /* UCI */

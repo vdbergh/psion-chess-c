@@ -113,10 +113,10 @@ Psion does.
 ### Opening book
 
 Psion comes with its own opening book of 3,691 moves, with lines up to
-23 plies deep. It is part of the engine's data. The book's choice
-depends only on the position (in Psion it is random; see
-[docs/strict-mode.md](docs/strict-mode.md)). A position given as a FEN
-that is in the book gets its book moves too.
+23 plies deep. It is part of the engine's data. Where the book has
+several moves, it chooses among them at random, as in Psion, some moves
+more often than others, so games vary. A position given as a FEN that
+is in the book gets its book moves too.
 
 ### Speed
 
