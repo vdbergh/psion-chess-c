@@ -15,9 +15,6 @@ static void usage(FILE *f) {
     fprintf(f, "usage: psion [options]\n"
                "\n"
                "  -V, --verbose   write diagnostics to stderr\n"
-               "  --tm-options    offer the UCI options for tuning the time "
-               "Psion is\n"
-               "                  given for a move\n"
                "  -v, --version   print the version and exit\n"
                "  -h, --help      print this help and exit\n");
 }
@@ -41,6 +38,8 @@ int main(int argc, char *argv[]) {
         } else if (arg == "-V" || arg == "--verbose") {
             psion::SetVerbose(true);
         } else if (arg == "--tm-options") {
+            // Not in the help: the UCI options for tuning the time Psion
+            // is given for a move (docs/uci.md), for development.
             psion::SetTimeOptions(true);
         } else if (arg == "--clock-factor") {
             // Not in the help: Psion's clock K times faster than the wall

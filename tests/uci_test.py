@@ -1135,9 +1135,10 @@ class QuitTest(unittest.TestCase):
         for option in ('--help', '-h'):
             out = self.run_options(option)
             self.assertEqual(out.returncode, 0)
-            for name in ('--verbose', '--tm-options',
-                         '--version', '--help'):
+            for name in ('--verbose', '--version', '--help'):
                 self.assertIn(name, out.stdout.decode())
+            for name in ('--tm-options', '--clock-factor'):
+                self.assertNotIn(name, out.stdout.decode())
 
     def test_invalid_option(self):
         for args in (('-x',), ('--cycles',), ('-c', '0'), ('--speed',),

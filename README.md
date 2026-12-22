@@ -47,18 +47,8 @@ not affected by this restriction. See [Building](#building).
 
 - `-v`, `--version`: print the version and exit.
 - `-h`, `--help`: list the options and exit.
-
-<details>
-<summary>More options</summary>
-
 - `-V`, `--verbose`: augment the UCI output with lots of diagnostics
   written to stderr. Equivalent to issuing the UCI command `debug on`.
-- `--tm-options`: expose the UCI options that tune the time Psion is
-  given for a move (`TM Moves`, `TM Moves Sudden Death`, `TM Moves
-  Slope`, `TM Moves Min`, `TM Increment`, `TM Scale`, `TM Target`, `TM
-  Max Share`; see [docs/uci.md](docs/uci.md)).
-
-</details>
 
 ### Supported UCI commands
 
