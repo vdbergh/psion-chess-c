@@ -1,5 +1,10 @@
 # Psion Chess as a UCI engine, in C
 
+<p align="center">
+  <img src="screenshot.png" alt="Psion Chess 2.13 for MS-DOS"><br>
+  <em>The original program (this project keeps only its engine)</em>
+</p>
+
 Psion Chess (Richard Lang, 1985) was one of the strongest chess programs
 of its time. This project is the chess engine of Psion Chess 2.13 for
 MS-DOS, translated to portable C, with a front end that speaks the UCI
