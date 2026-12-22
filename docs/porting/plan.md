@@ -1190,9 +1190,15 @@ The README's limitations, those reasonable to fix (planned 2026-12-22).
 All in the default mode only: with `--strict` the engine stays psion-uci,
 so `make validate` and `make equiv` hold at each step.
 
-21. **A ponder move after a book move or a fail high.** After a book
-    move, the book's reply; after a fail high, the second move of the
-    previous iteration's line if it began with the same move.
+21. **A ponder move after a book move or a fail high.** *Done
+    (2026-12-22).* After a book move, the book's reply
+    (`psion_game_book_reply()`: the move played, and the book asked as at
+    the user's turn); otherwise the second move of the last line of the
+    search that began with the move played. In the positions of `make
+    equiv` (with a clock, and `go nodes`), every `bestmove` has a move to
+    ponder on but the mates in one and the games over. Checked: `make
+    equiv` (strict) the same; without `--strict` against phase 20 the
+    same makes, the book moves with a ponder move.
 22. **Draws by insufficient material** (`GameEnd()`): K v K, K and a
     minor piece v K, K+B v K+B with the bishops on one colour. Psion's
     evaluation is left as it is.

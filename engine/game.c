@@ -297,6 +297,7 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
     if (eng->drawn)
         return -1;
     turn_begins(eng);
+    eng->from_book = 0;
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
     int found = search_driver(eng, &eng->found);
@@ -314,6 +315,21 @@ void psion_game_play_found(struct psion_engine *eng)
     if (eng->found)
         play(eng, eng->found, 0);
     eng->found = 0;
+}
+
+int psion_game_book_reply(struct psion_engine *eng, uint16_t *move)
+{
+    if (!eng->found || !eng->from_book)
+        return 0;
+    psion_game_play_found(eng);
+    eng->from_book = 0;
+    if (eng->drawn)
+        return 0;
+    uint16_t list = user_moves(eng);
+    if (!book_move(eng, list))
+        return 0;
+    *move = entry_move(eng, (uint16_t)(list - 4));
+    return 1;
 }
 
 int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }

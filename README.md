@@ -113,9 +113,6 @@ Psion does.
   control. This depth limit, which inherently limits Psion's ability to
   understand certain positions, is part of Psion's program and is left
   as it is.
-- The move to ponder on (`bestmove ... ponder ...`) is the second move
-  of Psion's principal variation, so there is none after a book move or
-  a fail high.
 - Psion does not recognise insufficient material. It plays on and even
   scores a lone bishop or knight against a bare king as about three
   pawns up. GUIs should end such games themselves.

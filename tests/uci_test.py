@@ -398,7 +398,9 @@ class UciTest(unittest.TestCase):
         e.send('stop')
         line, before = e.expect('bestmove', 2)
         self.assertEqual(before, [])
-        self.assertEqual(line, 'bestmove ' + move)
+        # With the book's reply as the move to ponder on.
+        self.assertRegex(line, '^bestmove %s ponder [a-h][1-8][a-h][1-8]$'
+                         % move)
 
     def test_stop_for_waiting_go(self):
         """A "stop" after a waiting "go" stops that search, not the one
@@ -864,6 +866,23 @@ class UciTest(unittest.TestCase):
             line, before = e.expect('bestmove', 60)
             self.assertEqual(line, 'bestmove 0000')
             self.assertIn('info string Game over (%s)' % why, before)
+
+    def test_ponder_after_book_move(self):
+        # A book move has no line; the move to ponder on is the book's
+        # reply (a legal move after it). With --strict there is none, as
+        # in psion-uci.
+        for strict in (False, True):
+            e = self.engine_for(strict)
+            e.send('position startpos moves e2e4 c7c5')
+            e.send('go wtime 60000 btime 60000')
+            line, _ = e.expect('bestmove', 30)
+            t = line.split()
+            if strict:
+                self.assertEqual(len(t), 2, line)
+            else:
+                self.assertEqual(t[2], 'ponder', line)
+                moves = ['e2e4', 'c7c5', t[1]]
+                self.assertTrue(Board(moves).plausible(t[3]), line)
 
     def test_repetition_with_en_passant(self):
         # docs/bugs.md, bug 1 (a game of the CCRL gauntlet of v4.2.1): the

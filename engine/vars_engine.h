@@ -31,6 +31,8 @@ struct psion_engine {
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;
+    /* Whether the move found is the book's (psion_game_book_reply()). */
+    int from_book;
 };
 
 PSION_ACCESS struct psion_position *psion_pos_of_(struct psion_engine *eng) { return &eng->sr.pos; }

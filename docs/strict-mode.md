@@ -20,6 +20,7 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 | A search | stands on its own: the same `position` and `go` give the same search whatever came before | depends on the searches before it in the process, even through new games |
 | The opening book's choice | depends only on the position | random |
 | The principal variation | to the deepest ply searched (up to 20 moves) | 8 moves at most |
+| The move to ponder on | the second move of the line of the move played (of an earlier iteration after a fail high), or the book's reply to a book move | the second move of Psion's last line: none after a book move or a fail high |
 | A threefold repetition | by the rules: the same position, side to move, and castling and en passant rights | the same position and side to move, whatever the rights |
 | The fifty-move rule | counted from the halfmove clock of a FEN | counted from 0 after a FEN |
 | At the end of the game | the engine says why (`info string Game over (threefold repetition)` or `(fifty-move rule)`) | Psion declares the draw itself and refuses to play on: `info string Game over (Psion shows DRAW)` |

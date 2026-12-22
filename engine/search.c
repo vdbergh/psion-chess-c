@@ -856,6 +856,7 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
     int book = book_move(eng, list);
     uint16_t root = (uint16_t)(list - 4);
     if (book) {
+        eng->from_book = 1;
         poll_adapter();
         return root;
     }

@@ -60,6 +60,12 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 int psion_game_think(struct psion_engine *eng, uint16_t *move);
 /* The move psion_game_think() found played. */
 void psion_game_play_found(struct psion_engine *eng);
+/* When the move psion_game_think() found is the book's: plays it, and gives
+ * the book's reply to it (as psion_game_think() gives a move), for the move
+ * to ponder on. 0 if the move was not the book's or the book has no reply.
+ * The game is then a move on, and the random number drawn on: the next
+ * search sets the position again. */
+int psion_game_book_reply(struct psion_engine *eng, uint16_t *move);
 /* Whether the last move played made a draw, by repetition or the 50
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):
  * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
