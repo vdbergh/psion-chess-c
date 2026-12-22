@@ -1201,7 +1201,10 @@ so `make validate` and `make equiv` hold at each step.
     same makes, the book moves with a ponder move.
 22. **Draws by insufficient material** (`GameEnd()`): K v K, K and a
     minor piece v K, K+B v K+B with the bishops on one colour. Psion's
-    evaluation is left as it is.
+    evaluation is left as it is. *Done (2026-12-22).* Checked: unit tests
+    (`test_insufficient_material`), a UCI test, `make equiv` (strict) the
+    same; without `--strict` against phase 21 the same but for the
+    session's position with a lone bishop, now a draw.
 23. **`go searchmoves`:** the root list limited to the moves given, no
     book.
 24. **The node count:** the makes, counted exactly, instead of half the

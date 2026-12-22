@@ -867,6 +867,22 @@ class UciTest(unittest.TestCase):
             self.assertEqual(line, 'bestmove 0000')
             self.assertIn('info string Game over (%s)' % why, before)
 
+    def test_insufficient_material(self):
+        # A lone bishop against a bare king: by the rules the game is
+        # drawn. With --strict Psion plays on, as in psion-uci.
+        fen = '8/8/4k3/8/8/3KB3/8/8 w - - 0 1'
+        for strict in (False, True):
+            e = self.engine_for(strict)
+            e.send('position fen ' + fen)
+            e.send('go movetime 300')
+            line, before = e.expect('bestmove', 30)
+            if strict:
+                self.assertNotEqual(line, 'bestmove 0000')
+            else:
+                self.assertEqual(line, 'bestmove 0000')
+                self.assertIn('info string Game over (insufficient '
+                              'material)', before)
+
     def test_ponder_after_book_move(self):
         # A book move has no line; the move to ponder on is the book's
         # reply (a legal move after it). With --strict there is none, as

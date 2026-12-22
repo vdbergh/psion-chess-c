@@ -535,6 +535,34 @@ static void test_game_over(){
     CHECK_EQ(GameOver(req.start,req.moves),std::string("CHECKMATE"));
 }
 
+static void test_insufficient_material(){
+    const char *dead[]={
+        "8/8/4k3/8/8/3K4/8/8 w - - 0 1",            // kings only
+        "8/8/4k3/8/8/3KN3/8/8 b - - 0 1",           // a knight
+        "8/8/4kb2/8/8/3K4/8/8 w - - 0 1",           // a bishop
+        "8/8/4kb2/8/8/3K4/7B/8 w - - 0 1",          // bishops on one colour (f6, h2)
+        "8/2b5/4kb2/8/8/3K4/7B/8 w - - 0 1"};
+    const char *alive[]={
+        "8/8/4k3/8/8/3K4/7P/8 w - - 0 1",           // a pawn
+        "8/8/4k3/8/8/3KNN2/8/8 w - - 0 1",          // two knights
+        "8/8/4kn2/8/8/3K4/6B1/8 w - - 0 1",         // a knight and a bishop
+        "8/8/4kb2/8/8/3K4/6B1/8 w - - 0 1",         // bishops on both colours (f6, g2)
+        "8/8/4k3/8/8/3K4/6R1/8 w - - 0 1"};
+    for(const char *f:dead){
+        PositionRequest req=ParsePosition(split((std::string("position fen ")+f).c_str()));
+        CHECK(req.supported);
+        CHECK_EQ(GameEnd(req.start,req.moves),std::string("MATERIAL"));
+        CHECK_EQ(GameOver(req.start,req.moves),std::string(""));
+    }
+    for(const char *f:alive){
+        PositionRequest req=ParsePosition(split((std::string("position fen ")+f).c_str()));
+        CHECK_EQ(GameEnd(req.start,req.moves),std::string(""));
+    }
+    // by a capture: Kxe2 leaves kings only
+    PositionRequest req=ParsePosition(split("position fen 8/8/8/8/8/8/4R3/3k3K b - - 0 1 moves d1e2"));
+    CHECK_EQ(GameEnd(req.start,req.moves),std::string("MATERIAL"));
+}
+
 static void test_game_end(){
     StartPosition start=StandardStart();
     CHECK_EQ(GameEnd(start,split("f2f3 e7e5 g2g4 d8h4")),std::string("CHECKMATE"));
@@ -1462,6 +1490,7 @@ int main(){
     test_depth_reached();
     test_game_over();
     test_game_end();
+    test_insufficient_material();
     test_set_option();
     test_elo_cycles();
     test_parse_position();

@@ -113,9 +113,10 @@ Psion does.
   control. This depth limit, which inherently limits Psion's ability to
   understand certain positions, is part of Psion's program and is left
   as it is.
-- Psion does not recognise insufficient material. It plays on and even
-  scores a lone bishop or knight against a bare king as about three
-  pawns up. GUIs should end such games themselves.
+- Psion's evaluation does not know insufficient material: it scores a
+  lone bishop or knight against a bare king as about three pawns up. The
+  engine does end such games, by the rules (`info string Game over
+  (insufficient material)`).
 
 ### Opening book
 

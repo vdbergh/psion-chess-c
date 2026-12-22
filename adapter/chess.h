@@ -202,9 +202,11 @@ namespace psion {
     std::string GameOver(const StartPosition &start,
                          const std::vector<std::string> &moves);
 
-    // As GameOver, or "REPETITION" (the position the third time) or
+    // As GameOver, or "REPETITION" (the position the third time),
     // "FIFTY" (50 moves by each side without a capture or a pawn move,
-    // counted from start): draws a GUI ends the game with.
+    // counted from start) or "MATERIAL" (neither side can mate: kings
+    // only, or with one minor piece, or bishops on one colour): draws a
+    // GUI ends the game with.
     std::string GameEnd(const StartPosition &start,
                         const std::vector<std::string> &moves);
 

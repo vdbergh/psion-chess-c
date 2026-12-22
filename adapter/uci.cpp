@@ -1432,6 +1432,7 @@ namespace psion {
                          over == "CHECKMATE"    ? "checkmate"
                          : over == "STALEMATE"  ? "stalemate"
                          : over == "REPETITION" ? "threefold repetition"
+                         : over == "MATERIAL"   ? "insufficient material"
                                                 : "fifty-move rule");
             }
             uci.thinking_start = GetTicks();

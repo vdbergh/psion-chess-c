@@ -177,8 +177,9 @@ Differences from psion-uci that a GUI can see:
   strict) and the adapter decides by the rules (`GameEnd()`,
   `chess.cpp`): a position the third time with the same side to move
   and the same en passant and castling rights, or 100 plies from the
-  FEN's halfmove clock on (`Game over (threefold repetition)`,
-  `Game over (fifty-move rule)`).
+  FEN's halfmove clock on, or a position in which neither side can
+  mate by the material (`Game over (threefold repetition)`, `Game over
+  (fifty-move rule)`, `Game over (insufficient material)`).
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). By default the port takes the random number from
   the position instead, so the book's choice is the same each time in

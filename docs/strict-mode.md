@@ -23,7 +23,8 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 | The move to ponder on | the second move of the line of the move played (of an earlier iteration after a fail high), or the book's reply to a book move | the second move of Psion's last line: none after a book move or a fail high |
 | A threefold repetition | by the rules: the same position, side to move, and castling and en passant rights | the same position and side to move, whatever the rights |
 | The fifty-move rule | counted from the halfmove clock of a FEN | counted from 0 after a FEN |
-| At the end of the game | the engine says why (`info string Game over (threefold repetition)` or `(fifty-move rule)`) | Psion declares the draw itself and refuses to play on: `info string Game over (Psion shows DRAW)` |
+| Insufficient material (kings only, or with one minor piece, or bishops on one colour) | a draw | Psion plays on |
+| At the end of the game | the engine says why (`info string Game over (threefold repetition)`, `(fifty-move rule)` or `(insufficient material)`) | Psion declares the draw itself and refuses to play on: `info string Game over (Psion shows DRAW)` |
 | The bugs of [bugs.md](bugs.md) that change a search | fixed | as in Psion |
 
 In both modes a GUI that asks for a move after the game has ended gets

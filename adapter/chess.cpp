@@ -914,6 +914,27 @@ namespace psion {
                castling + (char)('a' + ep_file);
     }
 
+    // Whether neither side can mate, whatever is played (a dead position
+    // by the material): kings only, or with one knight or bishop, or with
+    // bishops only, all on squares of one colour.
+    static bool insufficient_material(const Board b) {
+        int knights = 0, bishops = 0, colours = 0;
+        for (int f = 0; f < 8; f++) {
+            for (int r = 0; r < 8; r++) {
+                char c = (char)toupper(b[f][r]);
+                if (c == 'P' || c == 'R' || c == 'Q') {
+                    return false;
+                } else if (c == 'N') {
+                    knights++;
+                } else if (c == 'B') {
+                    bishops++;
+                    colours |= (f + r) % 2 ? 1 : 2;
+                }
+            }
+        }
+        return knights + bishops <= 1 || (knights == 0 && colours != 3);
+    }
+
     // Whether moves are legal from start. If not, error says which move
     // is not, and why when the game was already over. If they are, over
     // says whether the game is over after them: "CHECKMATE", "STALEMATE"
@@ -977,6 +998,8 @@ namespace psion {
                     *over = "REPETITION";
                 } else if (halfmoves >= 100) {
                     *over = "FIFTY";
+                } else if (insufficient_material(b)) {
+                    *over = "MATERIAL";
                 }
             }
         }
