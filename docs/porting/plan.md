@@ -1186,6 +1186,34 @@ check, and are not in the source.
     `make equiv` (both ways, and against the build before), `make
     integration`, `make validate`.
 
+The README's limitations, those reasonable to fix (planned 2026-12-22).
+All in the default mode only: with `--strict` the engine stays psion-uci,
+so `make validate` and `make equiv` hold at each step.
+
+21. **A ponder move after a book move or a fail high.** After a book
+    move, the book's reply; after a fail high, the second move of the
+    previous iteration's line if it began with the same move.
+22. **Draws by insufficient material** (`GameEnd()`): K v K, K and a
+    minor piece v K, K+B v K+B with the bishops on one colour. Psion's
+    evaluation is left as it is.
+23. **`go searchmoves`:** the root list limited to the moves given, no
+    book.
+24. **The node count:** the makes, counted exactly, instead of half the
+    writes of 0 to the search board.
+25. **The book after a FEN:** a FEN position that is in the book is set up
+    as the start position and the book's moves to it.
+26. **Canonical piece lists:** before each search the piece lists are
+    rebuilt from the board in set-up mode's order, so that a search
+    depends only on the position (and the game's moves only for the
+    repetitions, the fifty moves and the book), and a FEN searches as the
+    same position reached by moves. Every search changes: a match
+    against v4.4 checks the strength.
+
+Not fixed: Chess960; the even depths; the score's resolution; the depth
+reported for the iterations with two extra plies; the maximum depth (it
+is Psion's strength); `go movetime` at the level *Infinite* (it searches
+about the time asked for, as it should).
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this
