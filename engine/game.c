@@ -351,6 +351,8 @@ void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *
     eng->search_n = n;
 }
 
+void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on; }
+
 int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
 void psion_game_set_level(struct psion_engine *eng, uint8_t level) { GAME(eng)->level = level; }
 void psion_game_set_easy(struct psion_engine *eng, int on) { GAME(eng)->easy = on ? 0xFF : 0; }

@@ -38,6 +38,8 @@ struct psion_engine {
      * the from-square a promotion's piece; 0 moves: all. */
     uint16_t search_moves[PSION_SEARCH_MOVES_MAX];
     int search_n;
+    /* The book off for the search (psion_game_set_book()). */
+    int no_book;
 };
 
 PSION_ACCESS struct psion_position *psion_pos_of_(struct psion_engine *eng) { return &eng->sr.pos; }

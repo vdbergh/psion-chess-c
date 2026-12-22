@@ -958,6 +958,32 @@ class UciTest(unittest.TestCase):
             else:
                 self.assertEqual(out[0], out[1])
 
+    def test_own_book(self):
+        # OwnBook (on by default): off, Psion searches in the book's
+        # positions too, also after a FEN that is in the book.
+        e = self.engine
+        e.send('uci')
+        _, before = e.expect('uciok', 10)
+        self.assertIn('option name OwnBook type check default true', before)
+        fen = ('position fen r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/'
+               'RNBQKB1R w KQkq - 2 3')
+        try:
+            for own, pos in (('true', 'position startpos'),
+                             ('false', 'position startpos'),
+                             ('false', fen), ('true', fen)):
+                e.send('setoption name OwnBook value ' + own)
+                e.send(pos)
+                e.send('go wtime 60000 btime 60000')
+                _, before = e.expect('bestmove', 30)
+                book = [l for l in before
+                        if l.startswith('info depth 1 ') and ' nodes 1 ' in l]
+                self.assertEqual(len(book), 1 if own == 'true' else 0,
+                                 (own, pos, before))
+            e.send('setoption name OwnBook value maybe')
+            line, _ = e.expect('info string OwnBook', 10)
+        finally:
+            e.send('setoption name OwnBook value true')
+
     def test_ponder_after_book_move(self):
         # A book move has no line; the move to ponder on is the book's
         # reply (a legal move after it). With --strict there is none, as

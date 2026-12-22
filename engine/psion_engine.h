@@ -74,6 +74,9 @@ int psion_game_book_reply(struct psion_engine *eng, uint16_t *move);
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
  * With moves given the book is not asked. Not Psion's. */
 #define PSION_SEARCH_MOVES_MAX 256
+/* Whether the search plays the book's moves (UCI's OwnBook; on for a new
+ * engine). Not Psion's. */
+void psion_game_set_book(struct psion_engine *eng, int on);
 /* Every entry of the opening book, depth first: visit() with the moves from
  * the start position to it, its own the last (from-square high, to-square
  * low, as on the board of psion_game_square(): a8 = 00h, h1 = EEh), and

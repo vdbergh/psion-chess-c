@@ -416,6 +416,9 @@ namespace psion {
 
     void SetStrict(bool on) { strict = on; }
 
+    // OwnBook (on by default): whether Psion plays its book's moves.
+    static bool own_book = true;
+
     // A 16-bit number from the board and the side to move (FNV-1a).
     static uint16_t position_random(const Board board, bool white) {
         uint32_t h = 2166136261u;
@@ -840,7 +843,7 @@ namespace psion {
         PositionRequest req = ParsePosition(tokens);
         if (strict) {
             req.start.halfmoves = 0; // as psion-uci, which ignores it
-        } else {
+        } else if (own_book) {
             book_start(req);
         }
         uci.has_target = true;
@@ -896,6 +899,7 @@ namespace psion {
             uci_send("id name Psion Chess 2.13 (1985)\n");
             uci_send("id author Richard Lang\n");
             uci_send("option name Ponder type check default false\n");
+            uci_send("option name OwnBook type check default true\n");
             uci_send("option name Move Overhead type spin default %u min 0 "
                      "max %u\n",
                      DEFAULT_MOVE_OVERHEAD_MS, MAX_MOVE_OVERHEAD_MS);
@@ -968,7 +972,14 @@ namespace psion {
             if (!ParseSetOption(tokens, name, value)) {
                 return;
             }
-            if (SameOptionName(name, "Move Overhead")) {
+            if (SameOptionName(name, "OwnBook")) {
+                if (value == "true" || value == "false") {
+                    own_book = value == "true";
+                    psion_game_set_book(psion_io_engine, own_book);
+                } else {
+                    uci_send("info string OwnBook must be true or false\n");
+                }
+            } else if (SameOptionName(name, "Move Overhead")) {
                 char *end;
                 long v = strtol(value.c_str(), &end, 10);
                 if (value.empty() || *end || v < 0 ||

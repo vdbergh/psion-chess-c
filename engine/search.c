@@ -853,7 +853,7 @@ static uint16_t random_move(struct psion_engine *eng, uint16_t root)
  * the move chosen, or 0 after an iteration of the even steps. */
 static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
 {
-    int book = !eng->search_n && book_move(eng, list);
+    int book = !eng->search_n && !eng->no_book && book_move(eng, list);
     uint16_t root = (uint16_t)(list - 4);
     if (book) {
         eng->from_book = 1;

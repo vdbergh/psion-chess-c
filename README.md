@@ -63,6 +63,8 @@ search), `searchmoves` (then the book is not used), `ponderhit`, `stop`, `setopt
 ### UCI options
 
 - `Ponder`: for GUIs that only let an engine ponder if it offers it.
+- `OwnBook` (default true): whether the engine plays the moves of
+  Psion's opening book (see [Opening book](#opening-book)).
 - `Move Overhead` (ms, default 10): the estimated _average_ time between
   the moment that the engine stops searching and the moment that the
   opponent actually sees the move via the GUI or the network. Increase
