@@ -1,0 +1,64 @@
+# Strict mode
+
+Started with `--strict`, the engine plays exactly as Psion Chess 2.13,
+including the small bugs found during porting. It then behaves as
+psion-uci, the earlier project that ran the original program under
+DOSBox. The port is checked against psion-uci in this mode (`make
+validate`, [uci.md](uci.md#validation)).
+
+Without `--strict` (the default) the engine differs from Psion in the
+points below. The search is Psion's either way, and plays as strongly:
+a match of 1,200 games showed no difference in strength
+([strength.md](strength.md)).
+
+Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
+
+## What strict mode changes
+
+| | Default | `--strict` (Psion 2.13) |
+|---|---|---|
+| A search | stands on its own: the same `position` and `go` give the same search whatever came before | depends on the searches before it in the process, even through new games |
+| The opening book's choice | depends only on the position | random |
+| The principal variation | to the deepest ply searched (up to 20 moves) | 8 moves at most |
+| A threefold repetition | by the rules: the same position, side to move, and castling and en passant rights | the same position and side to move, whatever the rights |
+| The fifty-move rule | counted from the halfmove clock of a FEN | counted from 0 after a FEN |
+| At the end of the game | the engine says why (`info string Game over (threefold repetition)` or `(fifty-move rule)`) | Psion declares the draw itself and refuses to play on: `info string Game over (Psion shows DRAW)` |
+| The bugs of [bugs.md](bugs.md) that change a search | fixed | as in Psion |
+
+In both modes a GUI that asks for a move after the game has ended gets
+`bestmove 0000`.
+
+## In more detail
+
+**State between searches.** In Psion the killer moves and the random
+number carry over from one search to the next, so a search depends on
+everything the program did before it. In strict mode they do, and the
+engine also does what Psion does while it waits for the user's move
+(it scores the legal moves and looks for a hint). By default each search
+starts from empty killers and a random number taken from the position.
+The random number decides among the book's moves, which is why the
+book's choice is then the same each time in a position. See
+[engine.md](engine.md#what-a-search-inherits).
+
+**Principal variations.** Lang's search keeps a line of at most 8 moves.
+By default the engine keeps longer lines beside his, to the deepest ply;
+their first 8 moves are his line, and the search is unchanged.
+
+**The end of the game.** Psion ends the game itself after a threefold
+repetition or 50 moves without a capture or pawn move, and then takes no
+more moves. Its repetition test ignores castling and en passant rights,
+so in very rare cases it declares a draw too early, for example after a
+rook has moved away and back and lost its castling right (bug 1 of
+[bugs.md](bugs.md)). Its set-up mode starts the fifty-move count at 0,
+so the halfmove clock of a FEN is ignored. By default Psion's verdict is
+ignored and the game ends by the rules.
+
+**Bugs.** The fixes of [bugs.md](bugs.md) that can change a search are
+off in strict mode; at present that is bug 2 (a king can move next to
+the other king, deep in the search). The fixes that change no search
+that did not crash (the handling of a captured king, and the larger move
+lists of bugs 3 and 4) are on in both modes.
+
+**Node counts.** By default a search's node count is half its own writes
+to the search board. In strict mode it is counted as psion-uci counts
+it, the difference of the halved totals, which can be one more or less.

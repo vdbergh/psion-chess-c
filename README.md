@@ -18,9 +18,9 @@ front end takes its place.
 It succeeds psion-uci (now private), which ran the original program in
 an embedded DOSBox and drove it by pressing keys. The version numbers go
 on from psion-uci's (v3.6.3). Without DOSBox the engine searches 10 to
-17 times as fast, and so plays much stronger. The `--strict` option
-gives psion-uci's behaviour (see [Command line
-options](#command-line-options)).
+17 times as fast, and so plays much stronger. With the option
+`--strict` it behaves exactly as psion-uci (see
+[docs/strict-mode.md](docs/strict-mode.md)).
 
 Psion Chess is playing at Lichess as
 [psion-chess](https://lichess.org/@/psion-chess). Feel free to
@@ -50,22 +50,8 @@ not affected by this restriction. See [Building](#building).
 - `-h`, `--help`: list the options and exit.
 - `-V`, `--verbose`: augment the UCI output with lots of diagnostics
   written to stderr. Equivalent to issuing the UCI command `debug on`.
-- `--strict`: play exactly as psion-uci, that is as Psion 2.13 itself.
-  Without `--strict` (the default):
-  - each search stands on its own: the same `position` and `go` give
-    the same search whatever came before. In Psion the killer moves and
-    the random number carry over from one search to the next, even
-    through new games; with `--strict` they do.
-  - the principal variation goes to the deepest ply searched (up to 20
-    moves). Psion shows 8 moves at most.
-  - the game ends by the rules: a threefold repetition (with the same
-    castling and en passant rights), and the fifty-move rule counted
-    from the halfmove clock of a FEN. With `--strict` the game ends as
-    Psion ends it (see [Limitations](#limitations)).
-  - some minor bugs in the original Psion code, found during porting,
-    are fixed ([docs/bugs.md](docs/bugs.md)).
-
-  Either way the search is Psion's, and plays as strongly.
+- `--strict`: plays exactly as Psion Chess (i.e. with the small bugs
+  found during porting). See [docs/strict-mode.md](docs/strict-mode.md).
 
 ### Supported UCI commands
 
@@ -118,7 +104,6 @@ Psion does.
   - The engine reports the searches of the second kind as even depth
     searches, although this is technically not quite correct: they are
     a shallower version of the search one depth higher.
-  - With `--strict` the principal variation has 8 moves at most.
 - Psion does not use its opening book after a position set up from a
   FEN (other than the start position).
 - Psion searches to a fixed maximum depth (15 plies nominally, reported
@@ -134,24 +119,13 @@ Psion does.
 - Psion does not recognise insufficient material. It plays on and even
   scores a lone bishop or knight against a bare king as about three
   pawns up. GUIs should end such games themselves.
-- With `--strict`, the game ends as in Psion:
-  - Psion ends the game itself at a threefold repetition and after 50
-    moves without a capture or pawn move, and then refuses to play on.
-    A GUI that continues gets `bestmove 0000`, after `info string Game
-    over (Psion shows DRAW)`.
-  - Psion's fifty-move count starts at 0 from a FEN: the FEN's halfmove
-    clock is ignored.
-  - Psion does not take castling and en passant rights into account when
-    it detects a threefold repetition. So in very rare cases it
-    incorrectly declares a draw (e.g. after a rook has moved away and
-    back, losing its castling right) and refuses to play on.
 
 ### Opening book
 
 Psion comes with its own opening book of 3,691 moves, with lines up to
-23 plies deep. It is part of the engine's data. By default the book's
-choice depends only on the position; with `--strict` it is random, as
-in Psion.
+23 plies deep. It is part of the engine's data. The book's choice
+depends only on the position (in Psion it is random; see
+[docs/strict-mode.md](docs/strict-mode.md)).
 
 ### Speed
 
@@ -265,7 +239,7 @@ are linked together at the end (see
 | `adapter/` | The UCI front end, the functions the engine calls (`host.c`, `psion_io.c`) |
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
-| `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
+| `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strict mode](docs/strict-mode.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
 | `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [addresses](docs/porting/addresses.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
 
 `adapter/chess.cpp` and `chess.h` come from psion-uci, and
