@@ -24,7 +24,7 @@
 static void user_time(struct psion_searcher *sr)
 {
     uint16_t t = GAME(sr)->time_default;
-    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + STATE(sr)->search_time);
+    uint16_t a = (uint16_t)((uint16_t)(t << 3) - t + level_seconds(STATE(sr)->search_time));
     a >>= 3;
     GAME(sr)->time_default = (uint16_t)(a ? a : 1);
 }
@@ -387,33 +387,38 @@ void psion_game_move_now(struct psion_engine *eng)
     STATE(eng)->time_up = 1;
 }
 
-void psion_game_give_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t cap)
+void psion_game_give_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)
 {
     eng->sr.given_normal = target;
     eng->sr.given_most = limit;
     eng->sr.time_cap = cap;
 }
 
-void psion_game_set_times(struct psion_engine *eng, uint16_t target, uint16_t limit, uint16_t spent)
+void psion_game_set_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)
 {
-    STATE(eng)->time_normal = (uint16_t)(target);
-    STATE(eng)->time_most = (uint16_t)(limit);
-    VARS(eng)->pondered = (uint16_t)(spent);
+    STATE(eng)->time_normal = target;
+    STATE(eng)->time_most = limit;
+    VARS(eng)->pondered = spent;
     STATE(eng)->search_time = 0;
     eng->sr.time_cap = PSION_NO_CAP;
 }
 
-/* Psion's clock, once per Psion's second: while the clock runs, the time of
- * the search counts up; at a timed level, in Psion's own search, reaching the
- * most time for the move is "time up", unless the iteration's step says not
- * yet (bit 7) or the level is Infinite. */
-void psion_game_clock_tick(struct psion_engine *eng)
+/* Psion's clock: while the clock runs, the time of the search counts up (to
+ * the cap); at a timed level, in Psion's own search, reaching the most time
+ * for the move is "time up", unless the iteration's step says not yet (bit
+ * 7) or the level is Infinite. Psion counted its seconds, once each, and
+ * tested for the most time at each: here the time reached in this call. */
+void psion_game_clock(struct psion_engine *eng, uint32_t ms)
 {
     if (!VARS(eng)->clock_on)
         return;
-    if (STATE(eng)->search_time < eng->sr.time_cap)
-        STATE(eng)->search_time++;
-    if ((STATE(eng)->own_search & 0x80) && STATE(eng)->search_time == STATE(eng)->time_most &&
+    uint32_t before = STATE(eng)->search_time, cap = eng->sr.time_cap;
+    uint32_t t = before + ms < before ? cap : before + ms;
+    if (t > cap)
+        t = before > cap ? before : cap;
+    STATE(eng)->search_time = t;
+    uint32_t most = STATE(eng)->time_most;
+    if ((STATE(eng)->own_search & 0x80) && before < most && t >= most &&
         !(STATE(eng)->step & 0x80) && GAME(eng)->level != 0x0D)
         STATE(eng)->time_up = 1;
 }

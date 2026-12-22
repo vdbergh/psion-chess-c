@@ -1253,6 +1253,21 @@ so `make validate` and `make equiv` hold at each step.
     equiv` (strict) the same; without `--strict` against phase 25 the
     same but for the session's two FENs at moves 7 and 10.
 
+27. **Milliseconds instead of Psion's seconds.** *Done (2026-12-22).*
+    Psion counted its search's time in its seconds, in 16 bits, and the
+    adapter ran that clock faster than the wall clock (the clock factor,
+    300, lowered for long searches). Now the engine's times are in ms
+    (32 bits): the adapter gives the target, the limit and the cap in
+    ms, and at each poll the ms elapsed (`psion_game_clock()`); "time
+    up" when the time passes the most time in that call. The levels'
+    schedule stays in Psion's seconds, converted at 300 times as fast
+    (`level_ms()`, `level_seconds()`), so the interactive mode plays as
+    before. The clock factor, its caps and `--clock-factor` are gone.
+    Checked: `make equiv` (both ways) and `make validate` the same (no
+    clock); with a clock, the 22 first positions of the session at
+    1+0.01, 3+0.03, 60+0.6 and 300/40: the same mean and most time per
+    move and depth, within the noise of runs, and the same moves.
+
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
 is Psion's strength); `go movetime` at the level *Infinite* (it searches

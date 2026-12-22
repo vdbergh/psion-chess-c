@@ -124,12 +124,12 @@ On an Intel Core i5-1135G7 the engine searches about 2 million nodes per
 second in the middle game, 10 to 17 times as fast as psion-uci.
 
 For comparison, Richard Lang's program won the 1987 World
-Microcomputer Chess Championship on a 68020 at 12 MHz, about 2 million
-instructions per second. This engine runs very roughly a thousand times
-faster than that (600 to 2,000 times). This is only a rough figure: the
-1987 program was the 68000-family version, not this 8086 one, and a
-68020 instruction (32-bit) does more work than an 8086 one (16-bit,
-segmented memory).
+Microcomputer Chess Championship (Rome) searching "about 4000 nodes per
+second on a 28 MHz 68020" (Kaare Danielsen's report in the ICCA
+Journal, quoted on the [Chess Programming
+Wiki](https://www.chessprogramming.org/Psion)). This engine searches
+some 500 times as many nodes per second. The comparison is only rough:
+the 1987 program was the 68000-family version, not this 8086 one.
 
 ### Strength
 

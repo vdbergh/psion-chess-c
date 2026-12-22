@@ -10,9 +10,6 @@ namespace psion {
     void SetTimeOptions(bool on);
     // Psion 2.13 as it was, psion-uci's behaviour (--strict).
     void SetStrict(bool on);
-    // Psion's clock runs factor times faster than the wall clock (with
-    // a clock, Psion's own time management decides when it moves).
-    void SetClockFactor(double factor);
     // Reads UCI commands (or moves, in the interactive mode) from stdin
     // until "quit" or the end of the input. Returns the exit code.
     int UciMain();

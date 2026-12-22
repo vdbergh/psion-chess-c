@@ -274,8 +274,8 @@ static int root_time_up(struct psion_searcher *sr)
         return 0;
     if (!(STATE(sr)->own_search & 0x80))
         return 0;
-    uint16_t normal = STATE(sr)->time_normal;
-    if ((uint16_t)(normal + 3 * (normal >> 3)) > STATE(sr)->search_time)
+    uint32_t normal = STATE(sr)->time_normal;
+    if (normal + 3 * (normal >> 3) > STATE(sr)->search_time)
         return 0;
     uint16_t score = SCORE(sr);
     if (score == VARS(sr)->window_low)
@@ -951,7 +951,7 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     /* The search's time into the clock account; the
      * history's next word 0. */
     if (*entry && (STATE(sr)->own_search & 0x80))
-        GAME(sr)->time_used = (uint16_t)(GAME(sr)->time_used + STATE(sr)->search_time);
+        GAME(sr)->time_used = (uint16_t)(GAME(sr)->time_used + level_seconds(STATE(sr)->search_time));
     HIST(sr, GAME(sr)->history_end) = 0;
     return *entry != 0;
 }

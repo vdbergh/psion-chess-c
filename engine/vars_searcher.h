@@ -72,9 +72,10 @@ struct state {
                                double check), the check and the threats in
                                flags */
     uint16_t last_score;    /* the score the iteration starts from */
-    uint16_t time_normal;   /* the normal time for this move */
-    uint16_t time_most;     /* the most time for this move */
-    uint16_t search_time;   /* the time of the search so far */
+    /* In ms (Psion counted its seconds, 1.04 s each, in 16 bits). */
+    uint32_t time_normal;   /* the normal time for this move */
+    uint32_t time_most;     /* the most time for this move */
+    uint32_t search_time;   /* the time of the search so far */
 };
 #define STATE(eng) (&psion_state(eng))
 
@@ -83,8 +84,8 @@ struct state {
 struct search_misc {
     uint16_t window_low;    /* the root window's lower end, 0 after a
                                fail low */
-    uint16_t pondered;      /* the time of the search before a
-                               ponderhit */
+    uint32_t pondered;      /* the time of the search before a
+                               ponderhit (ms) */
     uint8_t clock_on;       /* the clock counts */
     uint16_t phase;         /* the game's phase, 0..4 */
     uint8_t budget;         /* the depth budget (the root's) */
@@ -157,8 +158,8 @@ struct psion_searcher {
     int blocks[UNDO_BLOCKS];
     int nblocks;
     /* psion_game_give_times(): the adapter's times for the move (0: none),
-     * and the most the time of the search counts to. */
-    uint16_t given_normal, given_most, time_cap;
+     * and the most the time of the search counts to, in ms. */
+    uint32_t given_normal, given_most, time_cap;
     /* engine/lines.c: the long lines (LONG_LINE()). */
     uint16_t long_lines[MAX_PLY2 / 2 + 2][PSION_LINE_MAX + 1];
     /* psion_game_set_strict(): Psion 2.13 as it was (the reports, the

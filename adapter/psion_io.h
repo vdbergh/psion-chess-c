@@ -28,10 +28,6 @@ struct psion_io_events {
 /* Starts Psion and a new game (psion_game_...() go on from there). Returns 0 on failure. */
 int psion_io_start(const struct psion_io_events *events);
 
-/* Psion's clock: calls the clock routine as the timer interrupt
- * would, once per Psion's second (psion_game_clock_tick(), without the
- * trace events). To be called from the poll event. */
-void psion_io_clock_tick(void);
 
 #ifdef __cplusplus
 }

@@ -44,7 +44,3 @@ int psion_io_start(const struct psion_io_events *events)
     return 1;
 }
 
-void psion_io_clock_tick(void)
-{
-    psion_game_clock_tick(psion_io_engine);
-}

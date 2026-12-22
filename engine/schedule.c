@@ -76,14 +76,14 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
     uint16_t cap = (uint16_t)(2 * per_move);
     if (normal > cap)
         normal = cap;
-    STATE(eng)->time_normal = normal;
+    STATE(eng)->time_normal = level_ms(normal);
     /* The most: the uncapped normal time times (the moves to go + 3) / 4,
      * at most three times the normal time; plus one. */
     uint16_t most = (uint16_t)((uint16_t)(uncapped * (uint16_t)(to_go + 3)) >> 2);
     uint16_t most_cap = (uint16_t)(3 * normal);
     if (most > most_cap)
         most = most_cap;
-    STATE(eng)->time_most = (uint16_t)(most + 1);
+    STATE(eng)->time_most = level_ms((uint16_t)(most + 1));
     /* The adapter's times instead (psion_game_give_times()). */
     if (eng->sr.given_normal != 0) {
         STATE(eng)->time_normal = eng->sr.given_normal;
@@ -100,8 +100,8 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
         if (!recapture)
             return;
     }
-    normal = STATE(eng)->time_normal;
-    STATE(eng)->time_normal = (uint16_t)(normal - (normal >> 2) + 1);
+    uint32_t n = STATE(eng)->time_normal;
+    STATE(eng)->time_normal = n - (n >> 2) + level_ms(1);
 }
 
 /* The step of the next iteration, from the time used so far against the
@@ -124,8 +124,8 @@ int psion_next_iteration(struct psion_engine *eng)
     } else {
         uint8_t add = 4;
         if (level != 0x0D) {
-            uint16_t used = (uint16_t)(STATE(eng)->search_time + VARS(eng)->pondered);
-            uint16_t half = STATE(eng)->time_normal >> 1;
+            uint32_t used = STATE(eng)->search_time + VARS(eng)->pondered;
+            uint32_t half = STATE(eng)->time_normal >> 1;
             if (used >= half) {
                 /* Half the normal time used: stop, in Psion's own search
                  * (else a step of 2). */
@@ -136,7 +136,7 @@ int psion_next_iteration(struct psion_engine *eng)
             } else {
                 /* Steps of 2 with more than 3/16 of the normal time used,
                  * of 4 with less than 3/32, else of 2 after step 9. */
-                uint16_t c = (uint16_t)((half >> 3) + (half >> 4));
+                uint32_t c = (half >> 3) + (half >> 4);
                 if (used >= c)
                     add = 2;
                 else if (used >= (c >> 1) && step == 9)

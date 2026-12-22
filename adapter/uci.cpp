@@ -69,18 +69,8 @@ namespace psion {
     static bool uci_mode = false;
     static bool verbose = false;
     static bool time_options = false;
-    // With a clock, Psion's own time management decides when it moves,
-    // its clock running this many times faster than the wall clock
-    // (--clock-factor), less for long searches.
-    static double authentic_clock_factor = 300;
-    static double clock_factor = 300; // the factor in use
-
     void SetVerbose(bool on) { verbose = on; }
     void SetTimeOptions(bool on) { time_options = on; }
-    void SetClockFactor(double factor) {
-        authentic_clock_factor = factor;
-        clock_factor = factor;
-    }
 
     // Writes complete lines only, each with a single write, so that a GUI
     // that merges stderr with stdout never splits a line of either.
@@ -527,8 +517,8 @@ namespace psion {
         std::string info_bound;
         int info_depth;
         int info_seldepth;
-        // Psion's clock: its seconds counted in this search.
-        unsigned long clock_seconds;
+        // Psion's clock: the ms of this search given to it.
+        unsigned int clock_ms;
     } uci;
 
     // A search's nodes: the moves it made (not those refused), each a
@@ -1237,13 +1227,11 @@ namespace psion {
 
     const int OWN_TM_MAX = 300;
     const unsigned int OWN_TM_SLACK_MS = 30;
-    // Psion's second: 19 ticks of the timer, at a clock factor of 1.
-    const double PSION_SECOND_MS = 19 * 65536 * 1000.0 / 1193182;
-    const double OWN_TM_MAX_SECONDS = 20000;
 
+    // Psion's time management with the times in ms (until phase 27 in
+    // Psion's seconds, its clock run faster than the wall clock).
     struct OwnTimes {
-        unsigned short target, limit; // in Psion's seconds
-        double seconds_per_ms;        // Psion's seconds per real ms
+        unsigned int target, limit;   // ms
         unsigned int fallback_ms;     // MOVE-NOW, after "go"/"ponderhit"
     };
 
@@ -1255,32 +1243,20 @@ namespace psion {
         unsigned int h = MaxThinkTime(uci.allocated_ms, uci.remaining_ms,
                                       move_overhead_ms, tp);
         unsigned int charged = std::min(setup, MAX_SETUP_MS);
-        double t0 = t > charged ? t - charged : 1;
-        double h0 = h > charged ? h - charged : 1;
-        double k = std::max(
-            std::min(authentic_clock_factor,
-                     OWN_TM_MAX_SECONDS * PSION_SECOND_MS / h0),
-            1.0);
-        clock_factor = k;
         OwnTimes o;
-        o.seconds_per_ms = k / PSION_SECOND_MS;
-        o.target = (unsigned short)std::min(
-            std::max(t0 * o.seconds_per_ms, 1.0), OWN_TM_MAX_SECONDS);
-        o.limit = (unsigned short)std::min(
-            std::max(h0 * o.seconds_per_ms, 1.0), OWN_TM_MAX_SECONDS);
+        o.target = t > charged ? t - charged : 1;
+        o.limit = h > charged ? h - charged : 1;
         o.fallback_ms = MoveNowTime(h, setup) + OWN_TM_SLACK_MS;
-        say("Psion's time management: target %u ms, limit %u ms (%u and "
-            "%u of its seconds at a clock factor of %.0f)\n",
-            t, h, o.target, o.limit, k);
+        say("Psion's time management: target %u ms, limit %u ms\n",
+            o.target, o.limit);
         return o;
     }
 
     static void own_tm_ponderhit(unsigned int now) {
         OwnTimes o = own_tm_times(0);
-        double pondered = (double)(now - uci.thinking_start) * o.seconds_per_ms;
-        psion_game_set_times(psion_io_engine,
-            o.target, o.limit,
-            (unsigned short)std::min(pondered, (double)o.target));
+        unsigned int pondered = now - uci.thinking_start;
+        psion_game_set_times(psion_io_engine, o.target, o.limit,
+                             std::min(pondered, o.target));
         uci.own_tm_fallback = o.fallback_ms;
     }
 
@@ -1336,12 +1312,11 @@ namespace psion {
         if (eof) {
             quit_now(0);
         }
-        // Psion's clock: one call of its clock routine per Psion's second.
-        unsigned long seconds = (unsigned long)((now - uci.thinking_start) *
-                                                clock_factor / PSION_SECOND_MS);
-        while (!deterministic() && uci.clock_seconds < seconds) {
-            uci.clock_seconds++;
-            psion_io_clock_tick();
+        // Psion's clock: the time since the last poll.
+        unsigned int elapsed = now - uci.thinking_start;
+        if (!deterministic() && elapsed > uci.clock_ms) {
+            psion_game_clock(psion_io_engine, elapsed - uci.clock_ms);
+            uci.clock_ms = elapsed;
         }
         UciAnalysis();
         if (!uci.movenow_sent && (time_up(now) || search_limit_reached())) {
@@ -1410,9 +1385,6 @@ namespace psion {
     static void run_search() {
         notice_sent = false;
         uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
-        if (!uci.own_tm) {
-            clock_factor = authentic_clock_factor;
-        }
         if (uci.own_tm) {
             OwnTimes t = own_tm_times(GetTicks() - uci.search_start);
             psion_game_give_times(psion_io_engine, t.target, t.limit,
@@ -1441,7 +1413,7 @@ namespace psion {
         uci.stop_pending = false;
         uci.below_window = false;
         uci.last_info_sent = false;
-        uci.clock_seconds = 0;
+        uci.clock_ms = 0;
         start_search_state();
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
@@ -1571,9 +1543,8 @@ namespace psion {
             return;
         }
         // Psion thinks at its level, by its own clock.
-        clock_factor = authentic_clock_factor;
         uci.thinking_start = GetTicks();
-        uci.clock_seconds = 0;
+        uci.clock_ms = 0;
         uci.think_ms = 0;
         uci.infinite = false;
         uci.own_tm = false;

@@ -29,7 +29,6 @@ int main(int argc, char *argv[]) {
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stderr), _O_BINARY);
 #endif
-    double clock_factor = 0;
     for (int i = 1; i < argc; i++) {
         std::string arg(argv[i]);
         if (arg == "-h" || arg == "--help") {
@@ -46,25 +45,11 @@ int main(int argc, char *argv[]) {
             // Not in the help: the UCI options for tuning the time Psion
             // is given for a move (docs/uci.md), for development.
             psion::SetTimeOptions(true);
-        } else if (arg == "--clock-factor") {
-            // Not in the help: Psion's clock K times faster than the wall
-            // clock (1 to 1000; default 300, about as it ran in 1985).
-            char *end;
-            double k = i + 1 < argc ? strtod(argv[++i], &end) : 0;
-            if (!(k >= 1 && k <= 1000) || *end) {
-                fprintf(stderr, "psion: %s needs a factor from 1 to "
-                                "1000\n", arg.c_str());
-                return 2;
-            }
-            clock_factor = k;
         } else {
             fprintf(stderr, "psion: invalid option: %s\n\n", argv[i]);
             usage(stderr);
             return 2;
         }
     }
-    // By default Psion's clock counts about as it did in 1985: a search
-    // then took some 250 to 300 times longer than now.
-    psion::SetClockFactor(clock_factor ? clock_factor : 300);
     return psion::UciMain();
 }

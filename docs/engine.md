@@ -84,7 +84,7 @@ from Psion's files by `tools/gendata.py`).
   the search with `psion_game_move_now()`), and
   reports what it does (`struct psion_reports`: an iteration or a
   root move begun, a new best line, a fail low or high).
-  The adapter runs Psion's clock (`psion_game_clock_tick()`).
+  The adapter runs Psion's clock (`psion_game_clock()`, the ms elapsed).
 - **Out:** each move made and each move played (`psion_trace_make()`,
   `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a
   case Lang's code does not handle (`psion_notice()`).
