@@ -57,8 +57,6 @@ not affected by this restriction. See [Building](#building).
   given for a move (`TM Moves`, `TM Moves Sudden Death`, `TM Moves
   Slope`, `TM Moves Min`, `TM Increment`, `TM Scale`, `TM Target`, `TM
   Max Share`; see [docs/uci.md](docs/uci.md)).
-- `--clock-factor K`: run Psion's clock K times faster than the wall
-  clock (1 to 1000, default 300).
 
 </details>
 
@@ -199,9 +197,7 @@ less than L seconds.
 That is not flexible enough for the full range of UCI time controls.
 So, for every move, the front end computes a nominal time and a cutoff
 time and gives them to the engine, and leaves it to Psion to decide when
-to stop the search within these limits. Time is counted in Psion's
-seconds, its clock running 300 times as fast as in 1985 (see
-`--clock-factor`).
+to stop the search within these limits.
 
 ### Interactive mode
 
