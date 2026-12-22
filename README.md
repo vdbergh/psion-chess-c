@@ -246,8 +246,8 @@ MIT (see [LICENSE](LICENSE)), except for:
 - **The patches in `validation/`**: GPL (version 2), because they patch
   psion-uci's DOSBox sources.
 
-Psion's own code (graphics, input/output) is not translated: the port
-plays Psion's keyboard and screen itself.
+Psion's own code (graphics, input/output) is not translated: the adapter
+talks to the engine directly.
 
 PSION is a trademark of its owner. This project is not affiliated with,
 endorsed by or sponsored by the owner of the PSION trademark or by
