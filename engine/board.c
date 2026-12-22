@@ -41,7 +41,7 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         }
         /* The square: 0..63 to the 0x88 offset (rank * 20h + file * 2). */
         int square = ((i << 2) & 0xE0) + ((i << 1) & 0x0E);
-        uint8_t code = psion_parity[piece] ? (uint8_t)(piece ^ 0x40) : piece;
+        uint8_t code = psion_parity(piece) ? (uint8_t)(piece ^ 0x40) : piece;
         set_piece(PSION_POS(eng), square, code);
         /* Its slot in the list of its colour: one lower each. */
         int black = (code & 0x80) != 0;

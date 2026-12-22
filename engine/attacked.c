@@ -63,7 +63,7 @@ static int walk_from(struct psion_position *pos, struct walk *w, struct walker *
         k->at = (uint16_t)(k->at + 2);
         k->line = sq;
         k->code = CELL(pos, (int16_t)sq).piece;
-        if (psion_parity[k->code]) {
+        if (psion_parity(k->code)) {
             go_on = 0;          /* an empty slot */
             continue;
         }

@@ -76,7 +76,7 @@ static int pinned(struct psion_position *pos, int sq)
         at += step;
         code = (uint8_t)(code | CELL(pos, at).piece);
     } while (code == 0);
-    if (psion_parity[code])
+    if (psion_parity(code))
         return 0;
     if (!((colour ^ code) & 0x80))
         return 0;
@@ -97,7 +97,7 @@ static uint16_t king_escape(struct psion_position *pos)
     for (;;) {
         int to = king + step;
         uint8_t there = CELL(pos, to).piece;
-        int free = there == 0 || (!psion_parity[there] && ((there ^ cl) & 0x80));
+        int free = there == 0 || (!psion_parity(there) && ((there ^ cl) & 0x80));
         if (free) {
             /* Attacked? The other side's attack table, then its pieces. */
             if (att_word(pos, !black, to) == 0) {
@@ -175,7 +175,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
     uint8_t code = CELL(pos, from).piece;
     int pawn = 0;
     uint8_t dh = 0;
-    if (!psion_parity[code]) {
+    if (!psion_parity(code)) {
         if ((code & 0x28) == 0x28) {
             dh = (uint8_t)from;
             pawn = 1;
@@ -186,7 +186,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
         from -= dir;
         if (!((uint8_t)((uint8_t)from + 0x40) & 0x80)) {
             code = CELL(pos, from).piece;
-            if (!psion_parity[code]) {
+            if (!psion_parity(code)) {
                 dh = (uint8_t)((uint8_t)from + 1);
                 if ((code & 0x28) == 0x28)
                     pawn = 1;

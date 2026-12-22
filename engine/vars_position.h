@@ -80,7 +80,7 @@ struct psion_position {
     uint8_t o_tables[0xD00] __attribute__((aligned(16)));
     struct pieces pieces[2];
     struct scratch scratch;
-    /* The writes of 0 to the search board (support/support.h). */
+    /* The writes of 0 to the search board (set_cell()). */
     unsigned long long board_zeros;
 };
 
@@ -163,8 +163,7 @@ static inline void set_eval16_(struct psion_position *pos, uint16_t a, uint16_t 
  * captured piece) as a uint16_t. */
 
 /* The search board: a word per square, the piece's code and its slot's byte
- * (00..1E white, 80..9E black); FFFF off the board. Its writes of 0 are the
- * node count (support.h, PSION_ZERO). */
+ * (00..1E white, 80..9E black); FFFF off the board. */
 struct cell {
     uint8_t piece, slot;    /* as a word (cell_word()), the piece low */
 };
@@ -180,20 +179,41 @@ static inline uint16_t cell_word(struct psion_position *pos, int s)
 {
     return (uint16_t)(CELL(pos, s).piece | CELL(pos, s).slot << 8);
 }
+/* The parity of a byte, as the 8086's parity flag gives it: 1 if the
+ * number of its set bits is even. Lang's code tells piece codes apart by
+ * it. A table, built by the compiler (faster than computing it). */
+#define PARITY2(n) n, n ^ 1, n ^ 1, n
+#define PARITY4(n) PARITY2(n), PARITY2(n ^ 1), PARITY2(n ^ 1), PARITY2(n)
+#define PARITY6(n) PARITY4(n), PARITY4(n ^ 1), PARITY4(n ^ 1), PARITY4(n)
+static const uint8_t parity_table[256] = {
+    PARITY6(1), PARITY6(0), PARITY6(0), PARITY6(1)
+};
+#define psion_parity(x) (parity_table[(uint8_t)(x)])
+
+/* The writes of 0 to the search board, on its squares (by their offset
+ * from a8): two a node (make lifts the piece from its square, unmake
+ * clears the square it went to), Psion's node count, which psion-uci
+ * reports and --strict keeps (psion_board_zero_writes()). */
+static inline void count_zero(struct psion_position *pos, int s, unsigned v)
+{
+    if (!v && (unsigned)s < 0x100)
+        psion_board_zeros(pos)++;
+}
+
 static inline void set_cell(struct psion_position *pos, int s, uint16_t v)
 {
-    PSION_ZERO(pos, s, v);
+    count_zero(pos, s, v);
     CELL(pos, s).piece = (uint8_t)v;
     CELL(pos, s).slot = (uint8_t)(v >> 8);
 }
 static inline void set_piece(struct psion_position *pos, int s, uint8_t v)
 {
-    PSION_ZERO(pos, s, v);
+    count_zero(pos, s, v);
     CELL(pos, s).piece = v;
 }
 static inline void set_slot(struct psion_position *pos, int s, uint8_t v)
 {
-    PSION_ZERO(pos, s + 1, v);
+    count_zero(pos, s + 1, v);
     CELL(pos, s).slot = v;
 }
 

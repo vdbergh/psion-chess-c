@@ -112,7 +112,7 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
                 return 0;
             if (c & 0x20)
                 piece |= 0x80;
-            if (psion_parity[piece])
+            if (psion_parity(piece))
                 piece |= 0x40;
         }
         GAME_BOARD(eng, k) = piece;

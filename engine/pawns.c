@@ -14,7 +14,7 @@
 static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(pos, a, (uint8_t)(eval8(pos, a) + v)); }
 
 /* A piece other than a pawn, or the edge. */
-static int piece(uint8_t code) { return code != 0 && psion_parity[code]; }
+static int piece(uint8_t code) { return code != 0 && psion_parity(code); }
 static int pawn(struct psion_position *pos, uint8_t code) { return (code & 0x28) == 0x28; }
 
 static uint8_t ror4(uint8_t b) { return (uint8_t)(b >> 4 | b << 4); }
@@ -128,12 +128,12 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
             break;
         }
         c = CELL(sr, at + 2).piece;
-        if (!psion_parity[c] && enemy_pawn(PSION_POS(sr), c, side)) {
+        if (!psion_parity(c) && enemy_pawn(PSION_POS(sr), c, side)) {
             blocked = 1;
             break;
         }
         c = CELL(sr, at - 2).piece;
-        if (!psion_parity[c] && enemy_pawn(PSION_POS(sr), c, side)) {
+        if (!psion_parity(c) && enemy_pawn(PSION_POS(sr), c, side)) {
             blocked = 1;
             break;
         }
@@ -239,14 +239,14 @@ void setup_pawn_file(struct psion_position *pos, int sq, uint16_t table, uint8_t
 {
     uint8_t c = CELL(pos, sq).piece;
     if (c != 0) {
-        if (psion_parity[c])
+        if (psion_parity(c))
             return;                     /* a piece */
         if (pawn(pos, c)) {
             /* A pawn: not beside another pawn. */
             uint8_t right = CELL(pos, sq + 2).piece;
-            if (right != 0 && (psion_parity[right] || pawn(pos, right))) {
+            if (right != 0 && (psion_parity(right) || pawn(pos, right))) {
                 uint8_t left = CELL(pos, sq - 2).piece;
-                if (left != 0 && (psion_parity[left] || pawn(pos, left)))
+                if (left != 0 && (psion_parity(left) || pawn(pos, left)))
                     return;
             }
         }
@@ -256,10 +256,10 @@ void setup_pawn_file(struct psion_position *pos, int sq, uint16_t table, uint8_t
         return;
     add8(pos, (uint16_t)(table + sq), v);
     uint8_t t = CELL(pos, sq + 2).piece;
-    if (t == 0 || !psion_parity[t])
+    if (t == 0 || !psion_parity(t))
         add8(pos, (uint16_t)(table + sq + 2), v);
     t = CELL(pos, sq - 2).piece;
-    if (t == 0 || !psion_parity[t])
+    if (t == 0 || !psion_parity(t))
         add8(pos, (uint16_t)(table + sq - 2), v);
 }
 

@@ -16,7 +16,7 @@
 #                     change of LTO needs "make clean" first
 #
 # engine/ (Lang's engine, translated) is built into a library of its
-# own, libpsionengine.a; support/ and adapter/ are this project's code.
+# own, libpsionengine.a; adapter/ is this project's code.
 
 TARGET ?= native
 ifeq ($(TARGET),windows)
@@ -59,16 +59,15 @@ endif
 # recorded).
 ENGINE_FLAGS = -DPSION_TRACE -Werror=incompatible-pointer-types
 
-SUPPORT_OBJS = $(BUILD)/support/support.o
 IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
 	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
 
 all: psion$(EXE)
 
-psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(SUPPORT_OBJS) $(BUILD)/libpsionengine.a
+psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(BUILD)/libpsionengine.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $(UCI_OBJS) $(IO_OBJS) \
-		$(SUPPORT_OBJS) -L$(BUILD) -lpsionengine $(LIBS)
+		-L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code, rewritten by hand from Lang's.
 ENGINE_CODE = game board book report views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
@@ -129,11 +128,11 @@ $(BUILD)/test_chess$(EXE): tests/unit/test_chess.cpp adapter/chess.cpp \
 		adapter/chess.cpp
 
 # The engine's own tests, of cases set up by hand (docs/bugs.md).
-$(BUILD)/test_engine$(EXE): tests/unit/test_engine.c support/support.c \
+$(BUILD)/test_engine$(EXE): tests/unit/test_engine.c \
 		$(BUILD)/libpsionengine.a
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(LDFLAGS) -Iengine -Isupport -o $@ \
-		tests/unit/test_engine.c support/support.c -L$(BUILD) -lpsionengine
+	$(CC) $(CFLAGS) $(LDFLAGS) -Iengine -o $@ \
+		tests/unit/test_engine.c -L$(BUILD) -lpsionengine
 
 check: $(BUILD)/test_chess$(EXE) $(BUILD)/test_engine$(EXE)
 	cd tests/unit && $(RUN) ../../$(BUILD)/test_chess$(EXE)

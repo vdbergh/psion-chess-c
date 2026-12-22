@@ -75,7 +75,7 @@ static void file_ahead(struct psion_position *pos, int s, int step, uint16_t t1,
     for (;;) {
         s += step;
         uint8_t code = CELL(pos, s).piece;
-        if (code != 0 && psion_parity[code])
+        if (code != 0 && psion_parity(code))
             return;
         add8(pos, (uint16_t)(t1 + s), black ? v : (uint8_t)-v);
         add8(pos, (uint16_t)(t2 + s), black ? v : (uint8_t)-v);

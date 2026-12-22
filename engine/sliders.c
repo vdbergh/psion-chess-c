@@ -28,7 +28,7 @@
 
 /* Whether a byte has even parity, as Lang's code tests it. The board's border
  * squares have even parity, pieces odd. */
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
+#define EVEN(x) (psion_parity((uint8_t)(x)))
 
 struct scan {
     struct eval *e;

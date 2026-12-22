@@ -39,14 +39,14 @@ static uint8_t count_material(struct psion_searcher *sr, uint16_t *kinds)
         sq += 2;
         if (code == 0)
             continue;
-        if (psion_parity[code]) {
+        if (psion_parity(code)) {
             /* The end of a rank (the bytes beside the board) */
             sq += 0x0E;
             code = CELL(sr, sq).piece;
             sq += 2;
             if (code == 0)
                 continue;
-            if (psion_parity[code])
+            if (psion_parity(code))
                 break;                  /* the end of the board */
         }
         /* The piece's value by its kind */
@@ -145,12 +145,12 @@ static void each_pawn(struct psion_searcher *sr, int passed)
         code = (uint8_t)(code | CELL(sr, sq).piece);
         if (code == 0)
             continue;
-        if (psion_parity[code]) {
+        if (psion_parity(code)) {
             sq += 0x10;
             code = CELL(sr, sq).piece;
             if (code == 0)
                 continue;
-            if (psion_parity[code])
+            if (psion_parity(code))
                 break;
         }
         if ((code & 0x28) == 0x28) {

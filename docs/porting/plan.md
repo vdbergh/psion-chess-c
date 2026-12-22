@@ -41,10 +41,9 @@ Lang's engine and which was written for this project:
   declares the engine's interface (`engine/psion_engine.h`). The engine
   is built as a library of its own (`libpsionengine.a`).
 - `support/` (until phase 8 `machine/`, the model of the 8086 that the
-  lifted code ran on: the registers, the flags and the memory) holds
-  what the engine uses that is not Lang's: the parity of a byte and the
-  node count. It is written for this project and contains nothing from
-  Lang.
+  lifted code ran on: the registers, the flags and the memory) held
+  what the engine used that is not Lang's: the parity of a byte and the
+  node count. Since phase 28 both are in `engine/vars_position.h`.
 - `adapter/` holds everything else that is compiled: the UCI front end,
   the image of Psion's data the engine is loaded from, and the host
   functions that replace the engine's calls into Psion's code (the
@@ -1267,6 +1266,16 @@ so `make validate` and `make equiv` hold at each step.
     clock); with a clock, the 22 first positions of the session at
     1+0.01, 3+0.03, 60+0.6 and 300/40: the same mean and most time per
     move and depth, within the noise of runs, and the same moves.
+
+28. **No `support/`.** *Done (2026-12-22).* What was left of the
+    machine model, the parity table and the count of the writes of 0 to
+    the search board (Psion's node count, kept for `--strict`), moved
+    into `engine/vars_position.h`: the table `static const`, built by
+    the compiler as before (computing the parity instead was 7% slower),
+    and the count in `set_cell()`, `set_piece()` and `set_slot()`, its
+    only users. The engine's library no longer needs `support.o`.
+    Checked: `make check`, `make equiv` (both ways, the same),
+    `make integration`, `make validate`; the speed the same.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

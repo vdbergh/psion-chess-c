@@ -22,7 +22,7 @@
 #include "vars_searcher.h"
 
 /* Whether a byte has even parity, as Lang's code tests it. */
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
+#define EVEN(x) (psion_parity((uint8_t)(x)))
 
 /* The board's border squares have even parity, pieces odd; bit 7 is the
  * colour. */

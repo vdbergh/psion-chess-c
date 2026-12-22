@@ -196,7 +196,7 @@ static int special(struct psion_searcher *sr, int from, uint8_t piece, uint16_t 
         return 0;
     int two = from + ((piece & 0x80) ? 0x40 : -0x40);
     uint8_t code = CELL(sr, two).piece;
-    if (!psion_parity[code])
+    if (!psion_parity(code))
         return 0;
     if (code != 0)
         return by_table(sr, from, to, piece, move);

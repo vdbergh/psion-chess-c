@@ -16,9 +16,11 @@ segments, to read the code next to the disassembly, is in
 
 ## The parts
 
-`engine/` holds only Lang's code and its interface header; `support/`
-the two things the engine uses that are not his (the parity of a byte,
-which his code uses to tell piece codes apart, and the node count).
+`engine/` holds Lang's code and its interface header. The parity of a
+byte, which his code uses to tell piece codes apart (the 8086's parity
+flag), is a table in `vars_position.h`, and Psion's node count (its
+writes of 0 to the search board) is counted in the board's writes
+there.
 
 | Part | Files |
 |---|---|

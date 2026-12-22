@@ -61,11 +61,11 @@ enum attacker { KNIGHT, STEPS, PAWN };
 static enum attacker attacker(uint8_t kind)
 {
     if (kind & 0x80) {
-        if (!psion_parity[kind])
+        if (!psion_parity(kind))
             return KNIGHT;
-        return psion_parity[(uint8_t)(kind + 1)] ? PAWN : STEPS;
+        return psion_parity((uint8_t)(kind + 1)) ? PAWN : STEPS;
     }
-    if (psion_parity[kind])
+    if (psion_parity(kind))
         return KNIGHT;
     return kind == 1 ? PAWN : STEPS;
 }

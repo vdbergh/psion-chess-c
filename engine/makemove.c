@@ -30,7 +30,7 @@
 #include "search.h"
 #include "vars_engine.h"
 
-#define EVEN(x) (psion_parity[(uint8_t)(x)])
+#define EVEN(x) (psion_parity((uint8_t)(x)))
 
 /* What make and unmake leave behind for the search, which compares it with
  * the killer and the recapture as if it were the move tried before
@@ -322,7 +322,7 @@ static uint8_t move_piece(struct psion_searcher *sr, uint16_t entry, uint8_t f, 
     int n = SLOT_N(piece);
     p->at[n] = (uint16_t)((p->at[n] & 0xFF00) | t);
     uint8_t c = (uint8_t)(piece | 0x04);
-    if (psion_parity[c])
+    if (psion_parity(c))
         c ^= 0x40;
     uint16_t code = (uint16_t)((piece & 0xFF00) | c);
     set_cell(PSION_POS(sr), t, code);
@@ -391,7 +391,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
         c = CELL(sr, sq).piece;
     } while (c == 0);
     l->bx = (uint16_t)(BOARD_AT + sq);
-    return !psion_parity[c] && ((side ^ c) & 0x80) &&
+    return !psion_parity(c) && ((side ^ c) & 0x80) &&
            (c & 0x12 & data8((uint16_t)(line + 1)));
 }
 
