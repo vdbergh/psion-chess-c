@@ -6,13 +6,13 @@ match, and psion-uci v3.6.3 1782 ± 23, measured the same way (in psion-uci's
 docs/strength.md; that repository is now private).
 The search is Psion's in all four; the differences come from speed.
 Two development versions after v4.3 (below) rate 2054 ± 19
-(v4.3-12-gdec0db6) and 2061 ± 19 (v4.3-30-gab7d05b): no measurable
-change.
+(v4.3-12-gdec0db6) and 2061 ± 19 (v4.3-30-gab7d05b), and v4.4 2060 ± 20:
+no measurable change.
 
 ## The matches
 
-Five gauntlets, v4.0, v4.2.1, v4.3, v4.3-12-gdec0db6 and
-v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below), against four engines from the CCRL Blitz list of 28 November
+Six gauntlets, v4.0, v4.2.1, v4.3, v4.3-12-gdec0db6,
+v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below) and v4.4, against four engines from the CCRL Blitz list of 28 November
 2026, with the same settings:
 
 - **Games:** 300 against each opponent, 1,200 in all.
@@ -30,13 +30,13 @@ v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below), against four engines from the 
 
 Each entry is the score, then the performance.
 
-| Opponent | CCRL Blitz | v4.3-30 | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
-|---|---|---|---|---|---|---|
-| micro-Max 4.8 | 1853 | 74.7%, 2041 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
-| Rustic Alpha 3.0.0 | 1792 | 79.2%, 2024 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
-| Stash 14.0 | 2057 | 51.8%, 2070 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
-| BBC 1.1 | 2018 | 60.3%, 2091 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
-| All four | | 66.5%, **2061** | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
+| Opponent | CCRL Blitz | v4.4 | v4.3-30 | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
+|---|---|---|---|---|---|---|---|
+| micro-Max 4.8 | 1853 | 73.0%, 2026 | 74.7%, 2041 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
+| Rustic Alpha 3.0.0 | 1792 | 80.2%, 2035 | 79.2%, 2024 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
+| Stash 14.0 | 2057 | 49.8%, 2056 | 51.8%, 2070 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
+| BBC 1.1 | 2018 | 62.7%, 2108 | 60.3%, 2091 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
+| All four | | 66.4%, **2060** | 66.5%, **2061** | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
 
 ## How the ratings were computed
 
@@ -52,7 +52,7 @@ Each entry is the score, then the performance.
   for v4.2.1 and 1975 ± 21 for v4.0. Ordo treats the games as
   independent. The anchors move by at most 10 Elo; in all four matches
   BBC goes down (to 2011, 2011, 2009 and 2008). This check was not run
-  for v4.3-30.
+  for v4.3-30 and v4.4.
 - **Agreement between opponents:** the four performances agree with one
   rating within their errors (about ± 40 each at 300 games). BBC's is
   the highest in all four matches.
@@ -95,7 +95,34 @@ as above). 819 of the 1,200 games had the same result. It found no bug:
 Psion lost no game other than on the board, and cutechess reported no
 warning about it.
 
+## v4.4 against v4.3
+
+v4.4, the release binary (22 December 2026), makes each search on its
+own like v4.3-12, fixes bugs 1 to 4 of [bugs.md](bugs.md), reports the
+long principal variations and is built with link-time optimisation
+(about 6% faster). It played the same games as v4.3's, and scored 797
+points against v4.3's 799: **−1.3 ± 17 Elo** (95%, computed as above).
+828 of the 1,200 games had the same result.
+
+The fix of bug 1 shows in the games: Psion answered no position with
+`bestmove 0000` and made no illegal move. 91 games were drawn by
+threefold repetition, 78 by the fifty-move rule and 55 by insufficient
+material, all by the rules.
+
 ## Games not decided on the board
+
+**v4.4's match:** the opponents lost 17 games other than on the board:
+
+- BBC 1.1 lost 9 on time.
+- micro-Max lost 5 by a stalled connection and 1 on time.
+- micro-Max claimed twice (games 522 and 538) that Psion's Ke7-d6 was
+  illegal. Both moves were legal king moves, and cutechess gave the
+  games to Psion. In the first Psion was a rook up; the second was a
+  dead draw (king and knight each), so Psion gained half a point there.
+  No earlier match had such a claim.
+
+Psion had no time losses, stalls or illegal moves. Without these 17
+games, the rating is 2056 ± 20.
 
 **v4.3-30-gab7d05b's match:** the opponents lost 18 games other than on
 the board:
