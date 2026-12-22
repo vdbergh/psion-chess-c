@@ -58,7 +58,7 @@ not affected by this restriction. See [Building](#building).
 `uci`, `isready`, `ucinewgame`, `position startpos|fen ... [moves ...]`,
 `go` `wtime`, `btime`, `winc`, `binc`, `movestogo`, `movetime`, `depth`,
 `nodes`, `mate`, `infinite`, `ponder` (the first limit reached ends the
-search), `ponderhit`, `stop`, `setoption`, `debug on|off` and `quit`.
+search), `searchmoves` (then the book is not used), `ponderhit`, `stop`, `setoption`, `debug on|off` and `quit`.
 
 ### UCI options
 
@@ -80,7 +80,6 @@ Most of these are Psion's own, and are kept, since the engine plays as
 Psion does.
 
 - Chess960 is not supported.
-- `go searchmoves` is ignored.
 - Without a clock Psion's depths are even: `go depth 5` searches to
   depth 6. Psion ends its search as soon as it has found a mate, so `go
   mate 2` can also give a mate in 3.

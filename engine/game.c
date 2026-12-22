@@ -332,6 +332,22 @@ int psion_game_book_reply(struct psion_engine *eng, uint16_t *move)
     return 1;
 }
 
+void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)
+{
+    if (n < 0 || n > PSION_SEARCH_MOVES_MAX)
+        n = 0;
+    for (int i = 0; i < n; i++) {
+        uint8_t bits = moves[i].promotion == 'R' ? 0x01 : moves[i].promotion == 'B' ? 0x10
+                     : moves[i].promotion == 'N' ? 0x11 : 0x00;
+        eng->search_moves[i] = (uint16_t)(((index_square(moves[i].from) & 0xEE) | bits) << 8
+                                          | (index_square(moves[i].to) & 0xEE));
+        /* Marks a promotion: its piece is compared too. */
+        if (moves[i].promotion)
+            eng->search_moves[i] |= 0x0001;
+    }
+    eng->search_n = n;
+}
+
 int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
 void psion_game_set_level(struct psion_engine *eng, uint8_t level) { GAME(eng)->level = level; }
 void psion_game_set_easy(struct psion_engine *eng, int on) { GAME(eng)->easy = on ? 0xFF : 0; }

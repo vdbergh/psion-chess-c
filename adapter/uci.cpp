@@ -516,6 +516,8 @@ namespace psion {
         // line's), and the book's reply after a book move.
         std::map<std::string, std::string> replies;
         std::string book_reply;
+        // go searchmoves (not strict): the legal ones of them.
+        std::vector<std::string> searchmoves;
         std::vector<std::string> info_pv;
         bool info_mate;
         int info_score;
@@ -736,6 +738,19 @@ namespace psion {
         long long base = uci.clock_base_known ? uci.clock_base_ms : -1;
         uci.infinite = go.infinite || go.ponder;
         uci.ponder = go.ponder;
+        uci.searchmoves.clear();
+        if (!strict) {
+            const std::vector<std::string> &before =
+                uci.has_target ? uci.target : game_state.moves;
+            for (size_t i = 0; i < go.searchmoves.size(); i++) {
+                if (LegalAfter(start, before, go.searchmoves[i])) {
+                    uci.searchmoves.push_back(go.searchmoves[i]);
+                } else {
+                    uci_send("info string searchmoves: %s is not legal\n",
+                             go.searchmoves[i].c_str());
+                }
+            }
+        }
         uci.ponderhit_ms = ThinkTime(go, white, move_overhead_ms, time_params,
                                      move, base, uci.clock_base_move);
         uci.think_ms = go.ponder ? 0 : uci.ponderhit_ms;
@@ -1355,6 +1370,13 @@ namespace psion {
         // The search (phase 10): Psion's move, not played; the next
         // search sets the game from scratch again.
         uint16_t found = 0;
+        std::vector<struct psion_move> given;
+        for (size_t i = 0; i < uci.searchmoves.size() &&
+                           given.size() < PSION_SEARCH_MOVES_MAX; i++) {
+            given.push_back(engine_move(uci.searchmoves[i]));
+        }
+        psion_game_search_moves(psion_io_engine, given.data(),
+                                (int)given.size());
         int result = psion_game_think(psion_io_engine, &found);
         if (makes_file && result >= 0) {
             makes_begin();

@@ -66,6 +66,11 @@ void psion_game_play_found(struct psion_engine *eng);
  * The game is then a move on, and the random number drawn on: the next
  * search sets the position again. */
 int psion_game_book_reply(struct psion_engine *eng, uint16_t *move);
+/* The moves the next searches choose among (UCI's go searchmoves): n of
+ * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
+ * With moves given the book is not asked. Not Psion's. */
+#define PSION_SEARCH_MOVES_MAX 256
+void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
 /* Whether the last move played made a draw, by repetition or the 50
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):
  * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */

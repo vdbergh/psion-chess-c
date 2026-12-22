@@ -853,7 +853,7 @@ static uint16_t random_move(struct psion_engine *eng, uint16_t root)
  * the move chosen, or 0 after an iteration of the even steps. */
 static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
 {
-    int book = book_move(eng, list);
+    int book = !eng->search_n && book_move(eng, list);
     uint16_t root = (uint16_t)(list - 4);
     if (book) {
         eng->from_book = 1;
@@ -890,6 +890,38 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
  * root moves generated and scored, then the move chosen. Returns 1 with
  * *entry the move's entry, or 0: no legal move, or after an iteration of the
  * even steps. */
+/* Whether the root move m is one of the moves given (psion_game_search_moves();
+ * the bit 0001h of a word given marks a promotion, whose piece counts). */
+static int move_given(struct psion_engine *eng, uint16_t m)
+{
+    for (int i = 0; i < eng->search_n; i++) {
+        uint16_t g = eng->search_moves[i];
+        uint16_t mask = (g & 0x0001) ? 0xFFEE : 0xEEEE;
+        if ((m & mask) == (g & 0xFFEE & mask))
+            return 1;
+    }
+    return 0;
+}
+
+/* The root list (down from `list` to a 0) without the moves not given. Not
+ * Psion's: for UCI's go searchmoves. */
+static void keep_given_moves(struct psion_engine *eng, uint16_t list)
+{
+    struct psion_searcher *sr = PSION_SEARCH(eng);
+    uint16_t to = list, m;
+    for (uint16_t from = (uint16_t)(list - 4); (m = entry_move(sr, from)) != 0; from = (uint16_t)(from - 4)) {
+        if (!move_given(eng, m))
+            continue;
+        to = (uint16_t)(to - 4);
+        uint16_t info = entry_info(sr, from);
+        set_entry_move(sr, to, m);
+        set_entry_info(sr, to, info);
+    }
+    to = (uint16_t)(to - 4);
+    set_entry_move(sr, to, 0);
+    set_entry_info(sr, to, 0);
+}
+
 int search_driver(struct psion_engine *eng, uint16_t *entry)
 {
     struct psion_searcher *sr = PSION_SEARCH(eng);
@@ -897,6 +929,8 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     if ((STATE(sr)->own_search & 0x80) && !setup_board(eng))
         psion_fault("the position cannot be set up");
     uint16_t list = gen_moves_except(sr, 0, 0);
+    if (eng->search_n)
+        keep_given_moves(eng, list);
     PLY_ROUTINE(sr, 2) = ROUTINE_DEEPER;        /* every move goes deeper */
     uint16_t best;
     if (!root_scores(sr, list, &best))

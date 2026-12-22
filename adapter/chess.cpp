@@ -522,6 +522,11 @@ namespace psion {
                              : 0;
                 m = std::min(std::max(m, (long)-INT_MAX), (long)INT_MAX);
                 go.mate = m == 0 ? 1 : (int)m;
+            } else if (t == "searchmoves") {
+                // The moves up to the next word that is not one.
+                while (i + 1 < tokens.size() && IsMoveString(tokens[i + 1])) {
+                    go.searchmoves.push_back(tokens[++i]);
+                }
             }
         }
         return go;
@@ -1016,6 +1021,15 @@ namespace psion {
                         const std::vector<std::string> &moves) {
         std::string error, over;
         return check_game(start, moves, error, &over, true) ? over : "";
+    }
+
+    bool LegalAfter(const StartPosition &start,
+                    const std::vector<std::string> &moves,
+                    const std::string &move) {
+        std::vector<std::string> all(moves);
+        all.push_back(move);
+        std::string error;
+        return check_game(start, all, error);
     }
 
     PositionRequest ParsePosition(const std::vector<std::string> &tokens) {

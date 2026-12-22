@@ -51,6 +51,7 @@ namespace psion {
         int depth;     // 0 if not given
         int nodes;     // 0 if not given
         int mate;      // moves, < 0: being mated; 0 if not given
+        std::vector<std::string> searchmoves; // empty if not given
     };
     GoParams ParseGo(const std::vector<std::string> &tokens);
 
@@ -209,6 +210,11 @@ namespace psion {
     // GUI ends the game with.
     std::string GameEnd(const StartPosition &start,
                         const std::vector<std::string> &moves);
+
+    // Whether move is legal after moves from start (all legal).
+    bool LegalAfter(const StartPosition &start,
+                    const std::vector<std::string> &moves,
+                    const std::string &move);
 
     // The keys that set up start in Psion's set-up mode, once it is in
     // that mode in a new game: 'e' (empty board), '0' (empty the square),

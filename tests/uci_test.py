@@ -883,6 +883,35 @@ class UciTest(unittest.TestCase):
                 self.assertIn('info string Game over (insufficient '
                               'material)', before)
 
+    def test_searchmoves(self):
+        # The move is one of those given (a promotion's piece too); an
+        # illegal one is reported and left out. With --strict searchmoves
+        # is ignored, as in psion-uci.
+        cases = [
+            ('position startpos', 'a2a3 h2h4', {'a2a3', 'h2h4'}),
+            ('position startpos moves e2e4 e7e5', 'e1e2', {'e1e2'}),
+            ('position fen 8/P7/8/8/8/8/6k1/K7 w - - 0 1', 'a7a8n',
+             {'a7a8n'}),
+            ('position fen 8/P7/8/8/8/8/6k1/K7 w - - 0 1', 'a7a8r a7a8b',
+             {'a7a8r', 'a7a8b'}),
+        ]
+        e = self.engine
+        for pos, given, allowed in cases:
+            e.send(pos)
+            e.send('go depth 4 searchmoves ' + given)
+            line, _ = e.expect('bestmove', 30)
+            self.assertIn(line.split()[1], allowed, (pos, given, line))
+        e.send('position startpos')
+        e.send('go depth 2 searchmoves e2e5 g1h3')
+        line, before = e.expect('bestmove', 30)
+        self.assertIn('info string searchmoves: e2e5 is not legal', before)
+        self.assertEqual(line.split()[1], 'g1h3')
+        e = self.engine_for(True)
+        e.send('position startpos moves e2e4 e7e5')
+        e.send('go depth 4 searchmoves e1e2')
+        line, _ = e.expect('bestmove', 30)
+        self.assertNotEqual(line.split()[1], 'e1e2')
+
     def test_ponder_after_book_move(self):
         # A book move has no line; the move to ponder on is the book's
         # reply (a legal move after it). With --strict there is none, as

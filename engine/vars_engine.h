@@ -33,6 +33,11 @@ struct psion_engine {
     int drawn;
     /* Whether the move found is the book's (psion_game_book_reply()). */
     int from_book;
+    /* The root moves to choose among (psion_game_search_moves()), as the
+     * root list's words: from-square high, to-square low, the bits 11h of
+     * the from-square a promotion's piece; 0 moves: all. */
+    uint16_t search_moves[PSION_SEARCH_MOVES_MAX];
+    int search_n;
 };
 
 PSION_ACCESS struct psion_position *psion_pos_of_(struct psion_engine *eng) { return &eng->sr.pos; }

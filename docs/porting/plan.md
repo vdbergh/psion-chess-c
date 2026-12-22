@@ -1206,7 +1206,12 @@ so `make validate` and `make equiv` hold at each step.
     same; without `--strict` against phase 21 the same but for the
     session's position with a lone bishop, now a draw.
 23. **`go searchmoves`:** the root list limited to the moves given, no
-    book.
+    book. *Done (2026-12-22).* The adapter keeps the legal ones (an
+    illegal one is reported); the engine leaves the others out of the
+    root list before the root's sub-search (`keep_given_moves()` in
+    `search.c`, `psion_game_search_moves()`). Checked: a UCI test (with
+    underpromotions), `make equiv` (strict), without `--strict` the same
+    makes as phase 22.
 24. **The node count:** the makes, counted exactly, instead of half the
     writes of 0 to the search board.
 25. **The book after a FEN:** a FEN position that is in the book is set up
