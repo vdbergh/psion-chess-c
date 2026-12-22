@@ -6,9 +6,14 @@ then a rewrite routine by routine, each checked against it) is in
 [porting/](porting/plan.md); the UCI program around it in
 [uci.md](uci.md).
 
-The engine plays exactly as Psion 2.13 does: the same moves in the same
+Strict (`psion_game_set_strict()`, the adapter's `--strict`), the
+engine plays exactly as Psion 2.13 does: the same moves in the same
 searches, make by make (`make validate` checks this against psion-uci,
-`make equiv` against the program before a change). Its structure is
+`make equiv` against the program before a change). By default the
+adapter turns strict off, which changes a few things that are not
+Psion's search itself: each search stands on its own, the lines go to
+the deepest ply, the bugs of [bugs.md](bugs.md) are fixed, a FEN's move
+number counts (all in [strict-mode.md](strict-mode.md)). Its structure is
 Lang's: his routines, his data and his control flow, with names and
 types. Where each routine, variable and table is in Psion's code and data
 segments, to read the code next to the disassembly, is in
@@ -26,7 +31,7 @@ there.
 |---|---|
 | The interface | `psion_engine.h` |
 | The game | `game.c`, `helpers.c` |
-| The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c` |
+| The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c`, `report.c` |
 | Make and unmake | `makemove.c`, `attacks.c` |
 | The move generator | `movegen.c` |
 | Attacks and checks | `attacked.c`, `escape.c` |
@@ -79,14 +84,29 @@ from Psion's files by `tools/gendata.py`).
   - `psion_game_play()`, the user's move, and `psion_game_play_found()`,
     Psion's: for a game that goes on from move to move (the interactive
     mode);
+  - `psion_game_book_reply()`: after a book move, the book's reply, a
+    move to ponder on;
   - `psion_game_drawn()`: whether the last move made a draw as Psion
-    counts it. Mates and stalemates the adapter sees itself.
+    counts it, only when strict (otherwise the adapter decides draws by
+    the rules, bug 1). Mates and stalemates the adapter sees itself.
+- **The settings** of the searches to come: the level and easy mode,
+  strict or not (`psion_game_set_strict()`), the book on or off
+  (`psion_game_set_book()`), the moves to choose among
+  (`psion_game_search_moves()`), the time in ms
+  (`psion_game_give_times()`, `psion_game_set_times()` at a ponderhit),
+  and for a search on its own the killers cleared and the random number
+  set (`psion_game_clear_killers()`, `psion_game_set_random()`).
+- **The book:** `psion_book_walk()` goes through its tree, for a FEN
+  that is a book position (set up as the book's moves to it).
 - **During a search:** the engine polls the adapter where Psion read
   its keyboard (`psion_host_poll()`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
   reports what it does (`struct psion_reports`: an iteration or a
   root move begun, a new best line, a fail low or high).
-  The adapter runs Psion's clock (`psion_game_clock()`, the ms elapsed).
+  The adapter runs Psion's clock (`psion_game_clock()`, the ms elapsed),
+  and reads the search's state: the step, the deepest ply, the board,
+  the nodes (`psion_game_nodes()`: the moves made; with `--strict`
+  Psion's count, `psion_board_zero_writes()`).
 - **Out:** each move made and each move played (`psion_trace_make()`,
   `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a
   case Lang's code does not handle (`psion_notice()`).
@@ -102,8 +122,10 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
   being his byte: the row × 20h + the file × 2 (a8 = `00`, h1 = `EE`),
   as an int offset. A cell holds the piece's code and its slot's byte;
   guard rows surround the board, from -46h to 145h. All writes
-  go through `set_cell()`, `set_piece()` and `set_slot()`: the writes of
-  0 are the node count, as psion-uci counts nodes.
+  go through `set_cell()`, `set_piece()` and `set_slot()`, which count
+  the writes of 0: Psion's node count, two a node, which psion-uci
+  reports and `--strict` keeps. (By default the nodes are the moves
+  made, counted by make.)
 - **The piece lists** (`PIECES(side)`): 16 slots a side, the king's the
   last. A slot holds its evaluation handler, its move generator's
   handler (`enum eval_handler` and `enum gen_handler` in `names.h`), its
@@ -131,9 +153,10 @@ little that Lang's data gives (`psion_engine_new()`, `views.c`).
   below its parent's; `LIST_BASE(p2)` is each ply's start. An entry is
   reached by its handle, a 16-bit number: the lists keep Lang's layout,
   because his code relies on it (a ply's list starts where its parent's
-  ends, and the search writes just above that start), and so does their
-  capacity (bug 3 in [bugs.md](bugs.md)). The user's list has a
-  buffer of its own.
+  ends, and the search writes just above that start). Their room is 2.5
+  times his, which nothing in his code bounds (bug 3 in
+  [bugs.md](bugs.md)). The user's list has a buffer of its own, larger
+  than his too (bug 4).
 - **The history** (`HIST(i)`): a word a ply, the game's moves and then
   the search's (`GAME(eng)->history_end` the next ply's index). The
   repetition test walks it back; the book compares it with its path.
@@ -173,12 +196,12 @@ others.
 ### The globals
 
 All of the engine's data is in one structure, `struct psion_engine`
-(`vars_engine.h`, 26.6 KB), made by `psion_engine_new()` and
+(`vars_engine.h`, 37.1 KB), made by `psion_engine_new()` and
 passed to every function that uses it, directly or through a callee,
 as its first argument `eng` (phase 11 of the
 [plan](porting/plan.md)). The old names below are accessors that take
 that argument (`STATE(eng)`, `CELL(eng, sq)`); each function is given
-only the part of the engine it uses (below). Sizes in bytes, as built (v4.3, 64-bit
+only the part of the engine it uses (below). Sizes in bytes, as built (v4.5, 64-bit
 Linux).
 
 The engine holds the search (`struct psion_searcher`), which holds the
@@ -200,7 +223,8 @@ of the three that has what it uses:
   repetitions and the time schedule take it (128 functions).
 - **The engine:** besides the search, the book and its path, the game's
   board and start position, the move Psion's search found and whether
-  the game is drawn. The game, the reports, the book, set-up,
+  it is the book's, whether the game is drawn, and the settings that are
+  not Psion's (the moves to choose among, the book off). The game, the reports, the book, set-up,
   the search's driver and the public calls (`psion_game_*`) take it.
 
 A function's part is its first argument, named by its type: `eng`
@@ -249,7 +273,7 @@ names in their files):
 **Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
 data) and small tables in `attacks.c`, `movegen.c` and `setup.c`.
 
-In all about 30 KB written at run time.
+In all about 38 KB written at run time.
 
 ## The game
 
@@ -260,11 +284,15 @@ operation is straight code, and none waits.
   variables. **A FEN** (`set_up()`) is put on the game's board as his
   set-up mode does it (a piece's code with its colour), then his
   end of set-up mode: the piece lists, the side to move, the
-  checks; his ILLEGAL POSITION is a failure to the caller.
+  checks; his ILLEGAL POSITION is a failure to the caller. His set-up
+  takes every position as at move 11; when not strict the FEN's move
+  number counts for the evaluation's opening term (`ply_offset`).
 - **A move played** (`play()`): the user's found in the list of
   the legal moves (`user_entry()`; a promotion's piece as well),
   or Psion's; made, recorded in the history and on the game's
-  board, then the repetition and fifty-move test.
+  board, then his repetition and fifty-move test. Its draw ends the
+  game only when strict; otherwise the adapter decides draws by the
+  rules (bug 1).
 - **Psion's move** (`psion_game_think()`): the search.
 - **The user's turn** (`users_turn()`), only with `--strict`:
   the legal moves scored with the sub-search, and the hint looked for
@@ -284,9 +312,11 @@ psion-uci drives Psion.
    middle game, the late middle game, an ending with or without pawns).
 2. **The root moves** are generated and scored one ply deep by the
    sub-search; then the opening book (`book_move()`) may choose
-   instead.
+   instead, unless the book is off or the moves to choose among are
+   given (`go searchmoves`: the others are then left out of the root
+   list).
 3. **The iterations:** the time for the move (by the level's
-   schedule), then for each iteration its step (from the time used against the time for the move),
+   schedule, or the adapter's target and limit in ms), then for each iteration its step (from the time used against the time for the move),
    the per-ply table of the step (which routine each ply runs)
    and the window, and the iteration's search. A root
    move that fails high is moved first and the iteration searched again;
@@ -371,7 +401,8 @@ the evaluation's tables.
 `make_move()` makes a move on the board, the piece lists, the
 attack counts and the balance, and records each change on an undo stack
 (the square and what was on it). It tests legality as it goes: a king's
-move to an attacked square, a move that leaves the king on a
+move to an attacked square (and, when not strict, next to the other
+king: bug 2), a move that leaves the king on a
 line to an enemy slider, castling through check, and, when the
 side is in check, whether the move answers it. An illegal move
 is taken back at once (make's result 0). It also records the move in the
@@ -422,8 +453,10 @@ Where everything is in his program is in
 
 ## Lang's bugs
 
-The engine keeps Psion's behaviour, bugs included; they are described,
-with fixes proposed for later, in [bugs.md](bugs.md). One case Lang's
-code does not handle is handled: a king captured deep in a search (bug
-2) is scored as lost for its side, instead of running off the piece
-list (since v4.1).
+The bugs found in porting are described in [bugs.md](bugs.md). When
+strict the engine keeps Psion's behaviour, bugs 1 and 2 included; by
+default they are fixed (the repetitions by the rules, a king's move next
+to the other king refused). Bugs 3 and 4, the move lists' room, are
+fixed in both. One case Lang's code does not handle is handled in both:
+a king captured deep in a search (what bug 2 leads to) is scored as lost
+for its side, instead of running off the piece list (since v4.1).
