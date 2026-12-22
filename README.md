@@ -79,7 +79,8 @@ search), `ponderhit`, `stop`, `setoption`, `debug on|off` and `quit`.
     castling and en passant rights), and the fifty-move rule counted
     from the halfmove clock of a FEN. With `Keep State` the game ends as
     Psion ends it (see [Limitations](#limitations)).
-  - Psion's bugs are fixed ([docs/bugs.md](docs/bugs.md)).
+  - some minor bugs in the original Psion code, found during porting,
+    are fixed ([docs/bugs.md](docs/bugs.md)).
 
   Either way the search is Psion's, and plays as strongly.
 - `Move Overhead` (ms, default 10): the estimated _average_ time between
