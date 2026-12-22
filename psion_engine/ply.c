@@ -5,11 +5,11 @@
  * project's MIT licence (see LICENSE).
  *
  * - new_bound(): a score better than the ply's bound: the new bound, the
- *   move as the ply's killer and as its line (see engine/lines.c);
+ *   move as the ply's killer and as its line (see psion_engine/lines.c);
  * - ply_schedule(): the routine of each ply for the next iteration, by the
  *   iteration's step;
  * - move_possible(): whether a move can be played in the position. For the
- *   killers and the move back (engine/makemove.c).
+ *   killers and the move back (psion_engine/makemove.c).
  */
 #include "psion_engine.h"
 #include "search.h"

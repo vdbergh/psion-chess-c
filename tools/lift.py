@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Translate the engine's code in Chess2.ovl to C (engine/lifted.c).
+"""Translate the engine's code in Chess2.ovl to C (psion_engine/lifted.c).
 
 The engine's instructions are found as in tools/codemap.py (a recursive
 trace from 0000, plus the entry points from the coverage file). Every
@@ -15,7 +15,7 @@ The semantics follow DOSBox (the reference the port is checked
 against) where the 8086 leaves something undefined: the flags after
 mul, shift counts masked to 5 bits.
 
-Usage: tools/lift.py [--cov validation/coverage-search.txt] [-o engine/lifted.c]
+Usage: tools/lift.py [--cov validation/coverage-search.txt] [-o psion_engine/lifted.c]
 """
 
 import argparse
@@ -37,7 +37,7 @@ SENTINEL = 0xFFFF   # return address pushed by psion_engine_call
 # takes over (see docs/porting/harness.md).
 STOPS = "055C,075C,2591,2597,240B,241D,2420,244A,244D,252F,2532,2606,25D2"
 
-# Routines rewritten by hand (engine/handwritten.h): entry -> (C function,
+# Routines rewritten by hand (psion_engine/handwritten.h): entry -> (C function,
 # kind). The lifted routine is still generated, as f_xxxx_lifted: f_xxxx
 # calls the hand-written one, except for an entry in the middle of the
 # routine. With -DPSION_CHECK_HANDWRITTEN, it runs both from the same state
@@ -853,8 +853,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cov", default=os.path.join(root, "validation",
                                                   "coverage-search.txt"))
-    ap.add_argument("-o", default=os.path.join(root, "engine", "lifted.c"))
-    ap.add_argument("--stops-header", default=os.path.join(root, "engine", "psion_stops.h"))
+    ap.add_argument("-o", default=os.path.join(root, "psion_engine", "lifted.c"))
+    ap.add_argument("--stops-header", default=os.path.join(root, "psion_engine", "psion_stops.h"))
     ap.add_argument("--stops", default=STOPS,
                     help="comma-separated addresses where psion_engine_run "
                     "can stop")

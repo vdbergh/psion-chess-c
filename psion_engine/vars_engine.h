@@ -27,7 +27,7 @@ struct psion_engine {
     struct book_vars book;
     uint8_t o_game_board[0x42] __attribute__((aligned(16)));
     uint8_t o_start_position[0x40] __attribute__((aligned(16)));
-    /* engine/game.c: the entry of the move Psion's search found (0:
+    /* psion_engine/game.c: the entry of the move Psion's search found (0:
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;

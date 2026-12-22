@@ -11,12 +11,12 @@
 #include "psion_engine.h"
 struct psion_position; struct psion_searcher;
 
-/* engine/attacks.c: the updates of the attack tables for a piece that
+/* psion_engine/attacks.c: the updates of the attack tables for a piece that
  * appears on or leaves a square. */
 uint16_t psion_attacks_add(struct psion_position *pos, uint8_t square, uint8_t kind);
 uint16_t psion_attacks_remove(struct psion_position *pos, uint8_t square, uint8_t kind);
 
-/* engine/attacked.c: the walk of the test whether a square is attacked:
+/* psion_engine/attacked.c: the walk of the test whether a square is attacked:
  * whether a piece attacks, its slot, and where the walk stopped, so that
  * it can go on. */
 struct walk {
@@ -34,14 +34,14 @@ int attacked_square(struct psion_position *pos, uint16_t sq, struct walk *w);
 /* Whether the move at entry gives check, in its entry's flags. */
 void gives_check(struct psion_searcher *sr, uint16_t entry);
 
-/* engine/helpers.c: the squares' numbering (the game's board, 0 = a8 ..
+/* psion_engine/helpers.c: the squares' numbering (the game's board, 0 = a8 ..
  * 63 = h1, and Lang's square bytes), the search board copied to the
  * game's. */
 int square_index(uint8_t sq);
 uint8_t index_square(uint8_t i);
 void copy_board(struct psion_position *pos, uint8_t *dst);
 
-/* engine/board.c: the search board from the game's board; a new game's board,
+/* psion_engine/board.c: the search board from the game's board; a new game's board,
  * then the same. 0 if the position cannot be set up (ILLEGAL POSITION in
  * Psion). */
 int setup_board(struct psion_engine *eng);

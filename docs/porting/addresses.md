@@ -1,6 +1,6 @@
 # Lang's addresses
 
-The engine in `engine/` is Richard Lang's 8086 code rewritten in C. This
+The engine in `psion_engine/` is Richard Lang's 8086 code rewritten in C. This
 note says where each part comes from: for its functions, the address in
 Psion's code segment (`0259`, `Chess2.ovl`), and for its variables and
 tables, the address in the data segment. It is for comparing the C with
@@ -60,7 +60,7 @@ Lang's code: 0D8C..0E83, 0FFD..1165, 1244..15CD, 1731..17BB.
 | Address | What it does |
 |---|---|
 | 0FFD | the driver: the root moves (or a book move), then the iterations (the time, the step, the per-ply table, the window, 1267) until the step, the clock or the score says stop |
-| 1267 | an iteration's search, a depth-first search, a function call a ply (search_ply()): each move made and given to the ply's routine (engine/plies.c, and 175A/1778/1796 here), which decides: done, deeper, or a cutoff; back from a ply its score is compared with the bounds of the ply above |
+| 1267 | an iteration's search, a depth-first search, a function call a ply (search_ply()): each move made and given to the ply's routine (psion_engine/plies.c, and 175A/1778/1796 here), which decides: done, deeper, or a cutoff; back from a ply its score is compared with the bounds of the ply above |
 | 0D92 | the sub-search, at the plies of the step (5A66): each move of the ply made and given to the ply's routine; those sent deeper sorted by their score (03E0), the best ten put first in the move list, the others closed up below; a cutoff is the ply's |
 
 ### `plies.c`
@@ -107,9 +107,9 @@ Lang's code: 17BC..17F2, 195B..1B1C.
 
 | Address | What it does |
 |---|---|
-| 17BC | a score better than the ply's bound: the new bound, the move as the ply's killer and as its line (see engine/lines.c); a C function of the search's (engine/search.c, 1799) |
+| 17BC | a score better than the ply's bound: the new bound, the move as the ply's killer and as its line (see psion_engine/lines.c); a C function of the search's (psion_engine/search.c, 1799) |
 | 195B | the schedule of the plies for the next iteration: the words at 5A94 (the routine of each ply, see docs/porting/stack.md), from the iteration's step (5A67) and the table at 0416 (plain C: only the driver calls it) |
-| 1A51 | move_possible(): whether the move (from-square high, to-square low: the squares' bytes, with the bits 11h for the special moves) can be played in the position. For the killers and the move back (engine/makemove.c). |
+| 1A51 | move_possible(): whether the move (from-square high, to-square low: the squares' bytes, with the bits 11h for the special moves) can be played in the position. For the killers and the move back (psion_engine/makemove.c). |
 
 ### `lines.c`
 
@@ -193,8 +193,8 @@ Lang's code: 2974..2992.
 |---|---|
 | 2989 | nothing (a knight, a pawn, or a captured piece's slot) |
 | 298C | the white king: on with black's list |
-| 2E2E, 2E36, 2E3B, 2F6F, 2F77, 2F7C | the sliders (engine/sliders.c) |
-| 2A3B | the black king: the end (engine/evalend.c) |
+| 2E2E, 2E36, 2E3B, 2F6F, 2F77, 2F7C | the sliders (psion_engine/sliders.c) |
+| 2A3B | the black king: the end (psion_engine/evalend.c) |
 
 ### `sliders.c`
 
@@ -272,7 +272,7 @@ Lang's code: 361C..3678, 377D..398E.
 | 390A | the tables of the pieces at 6100, 6300, 6400 and 6500 (3958, 3942) from the rows and ranks at 08D1.. |
 | 3911 | the same from 08A1.. and 0899.. |
 | 3958 | a table of 8 ranks: for each square the row's value + the rank's + a base and the style; and its negation, mirrored |
-| 3C5A | the king's table at 6600 (3958) from the rows at 0921 and the ranks at 08D1 (engine/kings.c) |
+| 3C5A | the king's table at 6600 (3958) from the rows at 0921 and the ranks at 08D1 (psion_engine/kings.c) |
 | 3C62 | the same from 08D1 and 0909 |
 
 ### `kings.c`
@@ -523,7 +523,7 @@ Where Lang's code wrote what the reports now tell: 043E, 0AEF.
 
 ## The variables
 
-By the structure and field (`engine/vars_position.h`,
+By the structure and field (`psion_engine/vars_position.h`,
 `vars_searcher.h`, `vars_engine.h`).
 
 | Field | Address |
@@ -622,7 +622,7 @@ The arrays and tables, with the macro that reaches them:
 
 ## Lang's constant data
 
-In `engine/data.c`, which holds `0360`..`263F`.
+In `psion_engine/data.c`, which holds `0360`..`263F`.
 
 | Table | Address |
 |---|---|

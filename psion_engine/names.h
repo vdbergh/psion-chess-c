@@ -1,4 +1,4 @@
-/* The names of the numbers in Lang's data (engine/data.c). The data holds
+/* The names of the numbers in Lang's data (psion_engine/data.c). The data holds
  * them as addresses in his program: of his tables, his piece handlers and
  * his per-ply routines. Here they are names only: the tables' are offsets
  * for data8() and data16() or handles for eval8() and AT()
@@ -19,7 +19,7 @@ enum data_table {
                                        row of 10h bytes for the step's low
                                        bits (ply_schedule()) */
     DATA_LEVEL_TIMES = 0x0417,      /* each level's time per move */
-    DATA_BOOK = 0x095C,             /* the opening book (engine/book.c) */
+    DATA_BOOK = 0x095C,             /* the opening book (psion_engine/book.c) */
 
     /* The board. */
     DATA_LINE_STEP = 0x055C,        /* by the difference of two squares: the
@@ -119,7 +119,7 @@ enum { WHITE, BLACK };
 
 /* --- The pieces' handlers ---------------------------------------- */
 
-/* The evaluation's: what it does with a piece (engine/evaluate.c). */
+/* The evaluation's: what it does with a piece (psion_engine/evaluate.c). */
 enum eval_handler {
     EVAL_NOTHING = 0x2989,          /* a knight, a pawn, an empty slot */
     EVAL_WHITE_KING = 0x298C,
@@ -132,7 +132,7 @@ enum eval_handler {
     EVAL_BLACK_ROOK = 0x2F7C
 };
 
-/* The move generator's (engine/movegen.c). */
+/* The move generator's (psion_engine/movegen.c). */
 enum gen_handler {
     GEN_NOTHING = 0x30DA,           /* an empty slot */
     GEN_QUEEN = 0x3146,
@@ -144,7 +144,7 @@ enum gen_handler {
     GEN_WHITE_KING = 0x3325
 };
 
-/* The pinned pieces' (engine/evalend.c), and the sides' tables of their
+/* The pinned pieces' (psion_engine/evalend.c), and the sides' tables of their
  * sliders' attacks (RAYS). */
 enum pin_handler {
     PIN_SLIDER = 0x2993,
@@ -153,7 +153,7 @@ enum pin_handler {
 };
 enum { PIN_WHITE_RAYS = 0x180, PIN_BLACK_RAYS = 0x190 };
 
-/* --- The per-ply routines (engine/plies.c, search.c) ------------- */
+/* --- The per-ply routines (psion_engine/plies.c, search.c) ------------- */
 
 enum ply_routine {
     ROUTINE_DEEPER = 0x1633,

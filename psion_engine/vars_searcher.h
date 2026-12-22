@@ -131,7 +131,7 @@ struct search_vars {
 /* The deepest ply (as the ply counter: twice the ply): its bounds are the
  * last of BOUND, its routine the last of PLY_ROUTINE. */
 #define MAX_PLY2 38
-/* The undo stack (engine/makemove.c). */
+/* The undo stack (psion_engine/makemove.c). */
 #define UNDO_WORDS 4096
 #define UNDO_BLOCKS 512
 
@@ -152,7 +152,7 @@ struct psion_searcher {
     uint16_t bounds[22];
     uint16_t sorted[0x16];
     uint16_t roots[0xFE];
-    /* engine/makemove.c: the undo stack. */
+    /* psion_engine/makemove.c: the undo stack. */
     uint16_t undo[UNDO_WORDS];
     int nundo;
     int blocks[UNDO_BLOCKS];
@@ -160,7 +160,7 @@ struct psion_searcher {
     /* psion_game_give_times(): the adapter's times for the move (0: none),
      * and the most the time of the search counts to, in ms. */
     uint32_t given_normal, given_most, time_cap;
-    /* engine/lines.c: the long lines (LONG_LINE()). */
+    /* psion_engine/lines.c: the long lines (LONG_LINE()). */
     uint16_t long_lines[MAX_PLY2 / 2 + 2][PSION_LINE_MAX + 1];
     /* psion_game_set_strict(): Psion 2.13 as it was (the reports, the
      * fixes). */
@@ -170,7 +170,7 @@ struct psion_searcher {
     /* Not strict: the game's plies at a set-up position less Psion's ply
      * there (20 or 21), for the evaluation's opening term. 0 otherwise. */
     int ply_offset;
-    /* engine/report.c: the adapter's handlers of the reports. */
+    /* psion_engine/report.c: the adapter's handlers of the reports. */
     const struct psion_reports *reports;
 };
 
@@ -286,7 +286,7 @@ static inline uint16_t *root_word(struct psion_searcher *sr, int k)
 /* The bounds: BOUND(p2 + 2) is the ply's own; BOUND(2) the root's: minus the
  * window's upper end, BOUND(4) its score. */
 #define BOUND(eng, p2)      (psion_bounds(eng)[(p2) / 2])
-/* The long lines (engine/lines.c): a ply's line as LINE(), but to the deepest
+/* The long lines (psion_engine/lines.c): a ply's line as LINE(), but to the deepest
  * ply, for the adapter only. */
 #define LONG_LINE(eng, p2)  (PSION_SEARCH(eng)->long_lines[(p2) / 2])
 #define SCORE(eng)          BOUND(eng, 4)         /* the root's score */

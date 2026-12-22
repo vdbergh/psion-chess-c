@@ -13,7 +13,7 @@ with open(os.path.join(ROOT, "docs/porting/addresses.md")) as f:
         m = re.match(r"### `(\w+\.c)`", line)
         if m:
             name = m.group(1)
-            with open(os.path.join(ROOT, "engine", name)) as c:
+            with open(os.path.join(ROOT, "psion_engine", name)) as c:
                 code = c.read()
         elif line.startswith("## "):
             name = None

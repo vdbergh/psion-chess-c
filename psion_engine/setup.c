@@ -7,7 +7,7 @@
  *
  * setup_evaluation() counts the material on the board and chooses the
  * game's phase by it, then builds the evaluation's tables for that phase
- * (engine/tables.c, kings.c and pawns.c):
+ * (psion_engine/tables.c, kings.c and pawns.c):
  *
  *   material above 33h      the opening
  *   above 27h (2Ch without  the middle game

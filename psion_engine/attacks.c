@@ -14,7 +14,7 @@
  * - a pawn's two captures, in the near byte (40h each), and its bit in the
  *   pawn-file masks (POSV()->pawn_files; a mask per rank and side).
  *
- * Both return a number that make and unmake pass on (see engine/makemove.c,
+ * Both return a number that make and unmake pass on (see psion_engine/makemove.c,
  * struct left).
  */
 #include "psion_engine.h"
@@ -52,7 +52,7 @@ static uint16_t pawn(struct psion_position *pos, int black, int s, uint8_t v)
     POSV(pos)->last_file = bit;
     int mask = (r & 0x78) >> 3;         /* the rank's and side's mask */
     POSV(pos)->pawn_files[mask] ^= bit;
-    return (uint16_t)(0x5A50 + mask);   /* see struct left, engine/makemove.c */
+    return (uint16_t)(0x5A50 + mask);   /* see struct left, psion_engine/makemove.c */
 }
 
 enum attacker { KNIGHT, STEPS, PAWN };
@@ -70,7 +70,7 @@ static enum attacker attacker(uint8_t kind)
     return kind == 1 ? PAWN : STEPS;
 }
 
-/* The number make and unmake pass on (see struct left, engine/makemove.c): in
+/* The number make and unmake pass on (see struct left, psion_engine/makemove.c): in
  * Lang's code the address its table was reached from. */
 static uint16_t base(int black, enum attacker k, int s)
 {

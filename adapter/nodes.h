@@ -1,7 +1,7 @@
 #ifndef NODES_H
 #define NODES_H
 
-#include "../engine/psion_engine.h"
+#include "../psion_engine/psion_engine.h"
 
 namespace psion {
 

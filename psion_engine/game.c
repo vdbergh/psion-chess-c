@@ -243,7 +243,7 @@ static void play(struct psion_engine *eng, uint16_t entry, int users)
 void psion_game_start(struct psion_engine *eng)
 {
     if (psion_engine_data_offset != 0x0360)
-        psion_fault("engine/data.c does not start at 0360");
+        psion_fault("psion_engine/data.c does not start at 0360");
     /* The board, all off; the evaluation's tables; level 3. */
     for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
         set_cell(PSION_POS(eng), sq, 0xFFFF);

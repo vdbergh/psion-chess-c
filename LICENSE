@@ -24,9 +24,9 @@ SOFTWARE.
 
 Not covered by this licence:
 
-- engine/: Richard Lang's chess engine of Psion Chess 2.13 (1985), translated
-  to C, including a very small amount of glue code, and its data
-  (engine/data.c). Richard Lang kept the copyright of his
+- psion_engine/: Richard Lang's chess engine of Psion Chess 2.13 (1985),
+  translated to C, including a very small amount of glue code, and its
+  data (psion_engine/data.c). Richard Lang kept the copyright of his
   engine, and in October 2026 gave permission for it to be freely
   distributable.
 
@@ -36,5 +36,5 @@ Not covered by this licence:
 
 - Psion Chess itself (Chess.exe, Chess1.ovl ... Chess7.ovl, Chess.hlp,
   Psion.grt), which is not part of this repository. Only the tools that
-  generate engine/ from it, and the reference of the
+  generate psion_engine/ from it, and the reference of the
   validation, need its files.

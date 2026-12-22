@@ -8,8 +8,8 @@
  * The evaluation runs the handlers of the pieces in the order of the piece
  * lists: white's from its head (the pieces but the pawns) up to the white
  * king, whose handler goes on with black's list, up to the black king,
- * whose handler finishes the evaluation (engine/evalend.c). Only the
- * sliders have more to do (engine/sliders.c).
+ * whose handler finishes the evaluation (psion_engine/evalend.c). Only the
+ * sliders have more to do (psion_engine/sliders.c).
  *
  * The state (struct eval) is the score so far and the list of the pins the
  * sliders find.

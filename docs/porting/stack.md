@@ -275,7 +275,7 @@ backing up ply by ply:
    - it notes the new best move (`11A6`, `114C`..`1155`) and starts the
      iteration's search again (`1159`, `1089`).
 
-   In C (`engine/search.c`): `iteration_search()` returns
+   In C (`psion_engine/search.c`): `iteration_search()` returns
    `HAND_JUMP | 1147` with the failed move's entry, and the driver puts
    it first and searches again.
 3. **Cutoff in the sub-search `0D92`.** It pushes SI and `03E0`, and on
@@ -374,7 +374,7 @@ search stopped.
 
 `mov sp,947C` at `2420`, `26EB` and `2818` restarts the game loop with
 an empty stack, like a `longjmp` (new game, take-back, abort). The
-game loop in C (`engine/game.c`) keeps it: it sets SP there (and empties
+game loop in C (`psion_engine/game.c`) keeps it: it sets SP there (and empties
 the C stacks, `psion_stack_reset()`) and goes on at the label.
 
 ### 7. Smaller cases
@@ -391,7 +391,7 @@ the C stacks, `psion_stack_reset()`) and goes on at the label.
   cannot see that and reports "pops its return address". In C this is
   a small array used as a stack.
 - **The key handlers.** The game loop calls them through the key table
-  (`call bx` at `25D2`). In C (`engine/game.c`) the table is still read,
+  (`call bx` at `25D2`). In C (`psion_engine/game.c`) the table is still read,
   and the handler's address chooses the function.
 
 ## All routines accounted for

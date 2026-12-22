@@ -29,7 +29,7 @@
  *   bound below, else by the checks and the threats.
  *
  * ply_decide() takes a routine with the evaluation done. The search
- * (ply_step() in engine/search.c) evaluates first, and has the routines
+ * (ply_step() in psion_engine/search.c) evaluates first, and has the routines
  * that can end a ply's search.
  */
 #include "psion_engine.h"

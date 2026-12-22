@@ -7,7 +7,7 @@
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
 #   make equiv        the equivalence check (tests/equiv.py)
-#   make data         regenerate engine/data.c
+#   make data         regenerate psion_engine/data.c
 #                     from Psion's files
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
 #                     posix threads); "make check TARGET=windows" runs
@@ -15,7 +15,7 @@
 #   make LTO=1        with link-time optimisation (about 6% faster); a
 #                     change of LTO needs "make clean" first
 #
-# engine/ (Lang's engine, translated) is built into a library of its
+# psion_engine/ (Lang's engine, translated) is built into a library of its
 # own, libpsionengine.a; adapter/ is this project's code.
 
 TARGET ?= native
@@ -72,10 +72,10 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(BUILD)/libpsionengine.a
 # The engine's code, rewritten by hand from Lang's.
 ENGINE_CODE = game board book report views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
 
-$(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/engine/%.o) $(BUILD)/engine/data.o
+$(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/psion_engine/%.o) $(BUILD)/psion_engine/data.o
 	$(AR) rcs $@ $^
 
-$(BUILD)/engine/%.o: engine/%.c
+$(BUILD)/psion_engine/%.o: psion_engine/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -MMD -MP -c -o $@ $<
 
@@ -131,7 +131,7 @@ $(BUILD)/test_chess$(EXE): tests/unit/test_chess.cpp adapter/chess.cpp \
 $(BUILD)/test_engine$(EXE): tests/unit/test_engine.c \
 		$(BUILD)/libpsionengine.a
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(LDFLAGS) -Iengine -o $@ \
+	$(CC) $(CFLAGS) $(LDFLAGS) -Ipsion_engine -o $@ \
 		tests/unit/test_engine.c -L$(BUILD) -lpsionengine
 
 check: $(BUILD)/test_chess$(EXE) $(BUILD)/test_engine$(EXE)

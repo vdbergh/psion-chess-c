@@ -10,7 +10,7 @@ are always on.
 The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
   no new evaluation terms);
-- it is minimal: a few lines in `engine/`, at the place of the bug;
+- it is minimal: a few lines in `psion_engine/`, at the place of the bug;
 - it is off with `--strict`, and then the program is Psion 2.13's
   (`make equiv` and `make validate` hold);
 - it is listed here, in the release notes and in `--version` or the
@@ -48,7 +48,7 @@ clean: the game then goes on with Psion's own record saying it is over.
 **The fix** (2026-12-21), off with `--strict`: since the game is set
 from scratch for each search, the end of the game no longer needs
 Psion's record. The engine does not declare the draw unless strict
-(`play()` in `engine/game.c`), and the adapter decides by the rules
+(`play()` in `psion_engine/game.c`), and the adapter decides by the rules
 (`GameEnd()` in `adapter/chess.cpp`, which compares the en passant and
 castling rights, and counts the 50 moves from the FEN's halfmove clock).
 The search's own repetition test (the move back) is unchanged: there a
@@ -102,7 +102,7 @@ each, about 2.7 billion nodes). So the killer path is not confirmed:
 it is the only one found in the code, but the bug has been seen once,
 in the bot's game.
 
-**Proposed fix:** in make's king test (`engine/makemove.c`, after the walk
+**Proposed fix:** in make's king test (`psion_engine/makemove.c`, after the walk
 at `1E20`), also take the move back when the target square is next to
 the other king:
 
@@ -127,7 +127,7 @@ a safety net.
 occasions.
 
 **The fix** (2026-12-21), as proposed, in `king_attacked()`
-(`engine/makemove.c`); off with `--strict`. As no search was found to
+(`psion_engine/makemove.c`); off with `--strict`. As no search was found to
 meet the bug, `tests/unit/test_engine.c` (in `make check`) sets the
 case up by hand: White Kd4, Pc4, Black Ke6, the list's entry of Kd4-c5
 made as Kd4-d5, as a killer would be. Strict, make takes the move (the
@@ -166,7 +166,7 @@ first is simpler and changes no search that fits in Lang's buffer.
 
 **The fix** (2026-12-21): the first. The search's lists have a buffer
 with room for 3,422 entries (handles from `5B00` up, where Lang's stop
-at `7B00`; `LISTS_START`, `engine/vars_searcher.h`), 180 a ply for the
+at `7B00`; `LISTS_START`, `psion_engine/vars_searcher.h`), 180 a ply for the
 19 plies of the deepest search, which deep plies with their captures
 and checks never come near. No search that fits in Lang's buffer
 changes (`make equiv` and 280 random searches at depth 5 the same make
@@ -189,6 +189,6 @@ faulted where it ended. The list is made for each move of the UCI
 `position` command and, with `--strict`, at each turn of the user.
 
 **The fix:** a buffer with room for 972 entries (`USER_LISTS`,
-`engine/vars_searcher.h`); 16 pieces have at most 432 moves. No search
+`psion_engine/vars_searcher.h`); 16 pieces have at most 432 moves. No search
 changes, so there is no switch for it. Test: `test_many_moves` in
 `tests/uci_test.py`.

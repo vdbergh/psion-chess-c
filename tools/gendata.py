@@ -6,7 +6,7 @@ programs need none of them at run time.
 
 Writes:
 
-  engine/data.c        Lang's engine data: DS:0360..263F of Chess2.ovl's
+  psion_engine/data.c        Lang's engine data: DS:0360..263F of Chess2.ovl's
                        data segment (the per-ply and piece tables, the key
                        table's handlers, the evaluation tables, the opening
                        book). The engine needs nothing else of Psion's
@@ -59,7 +59,7 @@ def main():
     c2 = read("Chess2.ovl", CHESS2_SHA)
     image = c2[CHESS2_HEADER + DATA_IMAGE_OFFSET:]
     engine = image[ENGINE_LO:ENGINE_HI]
-    with open(os.path.join(root, "engine", "data.c"), "w") as f:
+    with open(os.path.join(root, "psion_engine", "data.c"), "w") as f:
         f.write(f"""/* Richard Lang's chess engine of Psion Chess 2.13 (1985): its data.
  *
  * Freely distributable by permission of Richard Lang; not under this

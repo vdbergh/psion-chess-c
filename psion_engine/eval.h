@@ -11,7 +11,7 @@
 #include "psion_engine.h"
 struct psion_position; struct psion_searcher;
 
-/* The evaluation (engine/evaluate.c, sliders.c, evalend.c): its state and its
+/* The evaluation (psion_engine/evaluate.c, sliders.c, evalend.c): its state and its
  * results. */
 #define EVAL_ITEMS 128
 struct eval {
@@ -27,26 +27,26 @@ struct eval {
     uint16_t bound;             /* the bound below the ply */
 };
 
-/* engine/evaluate.c: the evaluation of the position after the move at
+/* psion_engine/evaluate.c: the evaluation of the position after the move at
  * `entry`. */
 void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e);
 
-/* engine/sliders.c: the sliding pieces, for the piece in slot n of its side's
+/* psion_engine/sliders.c: the sliding pieces, for the piece in slot n of its side's
  * list. */
 enum slider { BISHOP, ROOK, QUEEN };
 void scan_slider(struct psion_position *pos, struct eval *e, int n, int black, enum slider kind);
 
-/* engine/evalend.c: the end of the evaluation: the king's safety, the pins,
+/* psion_engine/evalend.c: the end of the evaluation: the king's safety, the pins,
  * the pawns, the exchanges. */
 void eval_finish(struct psion_searcher *sr, struct eval *e);
 
-/* engine/setup.c: the set-up of the evaluation before a search. */
+/* psion_engine/setup.c: the set-up of the evaluation before a search. */
 void setup_evaluation(struct psion_searcher *sr);
 
-/* engine/helpers.c: the squares' tables. */
+/* psion_engine/helpers.c: the squares' tables. */
 void square_tables(struct psion_position *pos);
 
-/* engine/tables.c: the set-up of the evaluation's tables. */
+/* psion_engine/tables.c: the set-up of the evaluation's tables. */
 void piece_values_plain(struct psion_searcher *sr);
 void setup_piece_values(struct psion_searcher *sr);
 void setup_opening_tables(struct psion_searcher *sr);
@@ -56,7 +56,7 @@ void setup_piece_tables(struct psion_searcher *sr, uint16_t rows, uint16_t ranks
 void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table,
                        uint8_t base, uint8_t dh);
 
-/* engine/kings.c: the tables around the kings. */
+/* psion_engine/kings.c: the tables around the kings. */
 void setup_castled_white(struct psion_position *pos, int king);
 void setup_castled_black(struct psion_position *pos, int king, uint8_t side);
 void setup_king_list_a(struct psion_position *pos, uint8_t side);
@@ -66,7 +66,7 @@ uint8_t setup_king_score_b(struct psion_position *pos, uint8_t side);
 void setup_king_table_a(struct psion_searcher *sr);
 void setup_king_table_b(struct psion_searcher *sr);
 
-/* engine/pawns.c: the tables for the pawns. */
+/* psion_engine/pawns.c: the tables for the pawns. */
 uint16_t setup_pawn_pattern(struct psion_position *pos, uint16_t list, uint16_t table, uint16_t sq, int black);
 void setup_pawn_pairs(struct psion_position *pos, uint16_t list, uint8_t king);
 void setup_pawn_neighbours(struct psion_position *pos, int sq, int black);

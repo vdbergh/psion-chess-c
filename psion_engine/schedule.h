@@ -10,7 +10,7 @@
 #include "psion_engine.h"
 struct psion_searcher;
 
-/* engine/schedule.c: the time per move and the iterations' steps,
+/* psion_engine/schedule.c: the time per move and the iterations' steps,
  * called from the search's driver. */
 void psion_time_for_move(struct psion_engine *eng, uint16_t first);
 int psion_next_iteration(struct psion_engine *eng);

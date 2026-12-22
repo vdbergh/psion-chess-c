@@ -160,7 +160,7 @@ from stdin, and Psion replies to them at its own level.
 
 Requirements: gcc, g++ and GNU make (Linux), or the Xcode command line
 tools (macOS); Python 3 for the tests. No other libraries, and none of
-Psion's files: the engine's data is in `engine/data.c`.
+Psion's files: the engine's data is in `psion_engine/data.c`.
 
     make                # ./psion
     make check          # unit tests
@@ -205,7 +205,7 @@ those of what the program does:
 
 CI (`.github/workflows/ci.yml`) builds for Linux, Windows and macOS, runs
 the unit, equivalence and integration tests, and runs `make validate`
-with Psion's files. `make data` generates `engine/data.c` from Psion's
+with Psion's files. `make data` generates `psion_engine/data.c` from Psion's
 files.
 
 [docs/engine.md](docs/engine.md) describes the engine as it is, and
@@ -215,13 +215,13 @@ psion-uci.
 ## Layout
 
 Code that comes from Lang's engine is kept apart from the code written
-for this project. They meet only through `engine/psion_engine.h`, and
+for this project. They meet only through `psion_engine/psion_engine.h`, and
 are linked together at the end (see
 [docs/porting/plan.md](docs/porting/plan.md#separation-of-the-engine-and-the-adapter)).
 
 | Directory | Contents |
 |---|---|
-| `engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`), the game (`game.c`), its data (`data.c`, from `tools/gendata.py`), and its interface header |
+| `psion_engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`), the game (`game.c`), its data (`data.c`, from `tools/gendata.py`), and its interface header |
 | `adapter/` | The UCI front end, the functions the engine calls (`host.c`, `psion_io.c`) |
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
@@ -239,7 +239,7 @@ because of DOSBox.)
 
 MIT (see [LICENSE](LICENSE)), except for:
 
-- **`engine/`**: Richard Lang's engine, translated to C (including a very
+- **`psion_engine/`**: Richard Lang's engine, translated to C (including a very
   small amount of glue code), and its data.
   Lang kept its copyright and, in October 2026, allowed it to be freely
   distributable.

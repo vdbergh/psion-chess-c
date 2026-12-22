@@ -1,10 +1,10 @@
 /* Psion in-process (see psion_io.h). Written for this project.
  *
- * The engine (engine/game.c) runs when the controller calls it; this
+ * The engine (psion_engine/game.c) runs when the controller calls it; this
  * module passes its calls out (host.c) on to the controller: the poll of
  * the search, and each move made or played.
  */
-#include "../engine/psion_engine.h"
+#include "../psion_engine/psion_engine.h"
 #include "host.h"
 #include "psion_io.h"
 

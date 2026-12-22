@@ -1,5 +1,5 @@
 /* The engine's memory: made, with what it holds at the start
- * (engine/vars_*.h; docs/porting/data.md).
+ * (psion_engine/vars_*.h; docs/porting/data.md).
  *
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).

@@ -23,7 +23,7 @@ namespace psion {
             return '.';
         }
         // Make gives a promoted piece the White code with bit 04 toggled
-        // and 80 added for Black (see engine/makemove.c).
+        // and 80 added for Black (see psion_engine/makemove.c).
         // Bit 04 is set again once the piece moves, which gives the usual
         // codes.
         if (v == 0xD3) {

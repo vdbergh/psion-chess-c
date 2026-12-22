@@ -10,20 +10,20 @@
 #include "psion_engine.h"
 struct psion_searcher;
 
-/* engine/search.c: the search. */
+/* psion_engine/search.c: the search. */
 int root_scores(struct psion_searcher *sr, uint16_t list, uint16_t *best);
 int search_driver(struct psion_engine *eng, uint16_t *entry);
 
-/* engine/helpers.c: the start of a search. */
+/* psion_engine/helpers.c: the start of a search. */
 void search_start(struct psion_engine *eng);
 
-/* engine/game.c: a poll of the search, where it can be stopped. */
+/* psion_engine/game.c: a poll of the search, where it can be stopped. */
 void poll_adapter(void);
 
-/* engine/plies.c: the per-ply routines (PLY_ROUTINE()). What they read: the
+/* psion_engine/plies.c: the per-ply routines (PLY_ROUTINE()). What they read: the
  * move's entry and the evaluation's results, the ply's bound (the one below)
  * and where its own is kept. Their decision: the move is done, to be searched
- * deeper, or a cutoff; or (engine/search.c) a mate: at the root, or below. */
+ * deeper, or a cutoff; or (psion_engine/search.c) a mate: at the root, or below. */
 struct ply_eval {
     uint16_t entry;     /* the move's entry in its list */
     uint16_t score;     /* the evaluation, for the side that moved */
@@ -35,22 +35,22 @@ struct ply_eval {
 enum ply_decision { PLY_DONE, PLY_DEEPER, PLY_CUTOFF, PLY_MATE_ROOT, PLY_MATE };
 int ply_decide(struct psion_searcher *sr, uint16_t at, struct ply_eval *p, enum ply_decision *d);
 
-/* engine/ply.c: per-ply helpers of the search. */
+/* psion_engine/ply.c: per-ply helpers of the search. */
 uint16_t new_bound(struct psion_searcher *sr, uint16_t score, uint16_t bound_p2, uint16_t entry);
 void ply_schedule(struct psion_searcher *sr);
 int move_possible(struct psion_searcher *sr, uint16_t move);
 
-/* engine/rootlist.c: the root moves and their lines. */
+/* psion_engine/rootlist.c: the root moves and their lines. */
 void keep_line(struct psion_searcher *sr, uint16_t entry);
 int best_first(struct psion_searcher *sr, uint16_t entry);
 void keep_lines(struct psion_searcher *sr, uint16_t entry);
 
-/* engine/lines.c: the killer moves and the lines of the search. */
+/* psion_engine/lines.c: the killer moves and the lines of the search. */
 void store_line(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 void long_line_bound(struct psion_searcher *sr, uint16_t ply, uint16_t move);  /* new_bound()'s */
 
-/* engine/report.c: what the search reports to the adapter (see
+/* psion_engine/report.c: what the search reports to the adapter (see
  * struct psion_reports). */
 void iteration_begins(struct psion_searcher *sr);
 void root_move_begins(struct psion_searcher *sr);

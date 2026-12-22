@@ -3,7 +3,7 @@
 //
 // psion-uci drives Psion Chess with key presses and reads it back from
 // the screen and memory, while DOSBox runs it in real time. Here Lang's
-// game and search are functions (engine/game.c, psion_game_...()): the
+// game and search are functions (psion_engine/game.c, psion_game_...()): the
 // controller sets the position, asks for Psion's move, and decides what
 // comes next.
 // During a search the controller takes over at every poll of
@@ -30,7 +30,7 @@
 #include <windows.h>
 #endif
 
-#include "../engine/psion_engine.h"
+#include "../psion_engine/psion_engine.h"
 #include "chess.h"
 #include "host.h"
 #include "nodes.h"
@@ -271,7 +271,7 @@ namespace psion {
         s += (char)('1' + tr);
         char piece = before[ff][fr];
         if ((piece == 'P' && tr == 7) || (piece == 'p' && tr == 0)) {
-            // The piece in bits 11 of the from-square (engine/makemove.c).
+            // The piece in bits 11 of the from-square (psion_engine/makemove.c).
             static const char promo[] = "qrbn";
             s += promo[((m >> 8) & 1) | ((m >> 11) & 2)];
         }

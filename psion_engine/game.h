@@ -8,7 +8,7 @@
 
 #include "psion_engine.h"
 
-/* engine/book.c: the opening book, for the list of legal moves
+/* psion_engine/book.c: the opening book, for the list of legal moves
  * ending at list_end: its move put last in the list. Whether a book
  * move was chosen. */
 int book_move(struct psion_engine *eng, uint16_t list_end);

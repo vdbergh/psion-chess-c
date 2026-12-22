@@ -114,7 +114,7 @@ PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) 
  * eval16() over the byte arrays); a word kept as a uint16_t is only read as
  * that word. */
 
-/* Lang's constant data (engine/data.c): the tables and the book, by the
+/* Lang's constant data (psion_engine/data.c): the tables and the book, by the
  * offsets of his data segment. Only for the parts the engine never writes. */
 #define DATA_START 0x0360       /* the offset of its first byte */
 static inline uint8_t data8(uint16_t a)
@@ -229,7 +229,7 @@ static inline void set_slot(struct psion_position *pos, int s, uint8_t v)
 #define SLOT_BYTE(black, n) ((uint8_t)(((black) ? 0x80 : 0) | (n) << 1))
 /* Where the attack test's walk of a list stands: a slot's square word, by a
  * number as in Lang's code (his address of it). A walk can run past a list's
- * end when a king has been captured (engine/evaluate.c), and reads on in what
+ * end when a king has been captured (psion_engine/evaluate.c), and reads on in what
  * his memory has there: the piece lists' other words, or the evaluation's
  * tables around them. */
 #define PIECES_AT 0x6700

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "../engine/psion_engine.h"
+#include "../psion_engine/psion_engine.h"
 #include "host.h"
 
 unsigned long host_polls;

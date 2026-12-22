@@ -196,7 +196,7 @@ rank and side.
 `0358`..`263B` holds 8,468 bytes that are only read: Lang's tables
 (rays, steps, piece kinds, the value tables the set-up starts from,
 the iterations' budgets, the levels' times) and the opening book. They
-come from `Chess2.ovl` (`engine/data.c`) and from the block of
+come from `Chess2.ovl` (`psion_engine/data.c`) and from the block of
 `Chess7.ovl` at `4038` (`adapter/psion_data.c`).
 
 Two of them are code addresses:
@@ -243,7 +243,7 @@ The search's frames and make's undo records are C arrays already
 `7264`/`7276` (the history), `5A6A`..`5A80` (the loop's state), `714E`
 (the random number), `7C32`/`7C34` (the user's legal moves and the
 hint), `7C78`..`7E77` (Psion's list kept for the next search). See
-`engine/game.c`.
+`psion_engine/game.c`.
 
 `7C78`..`7E77` is used when a search follows Psion's own move without a
 user move in between (`7E74` not `FFFF`). In the adapter's sessions
@@ -362,7 +362,7 @@ The analysis (`nodes.cpp`) worked through the machine model's write
 watch (`-DPSION_WATCH`, every write to `5A67`..`7161`), and depended on
 the size and order of the writes: the node count is the number of
 writes of `0000` to the board, so even `rep stosw` against a byte loop
-matters (see `engine/board.c`). Since step 2 below, the engine reports
+matters (see `psion_engine/board.c`). Since step 2 below, the engine reports
 these writes itself.
 
 ## A first proposal
@@ -438,8 +438,8 @@ smaller step: its view points to a C object instead. Conditions:
 The steps:
 
 1. **Constants.** *Done* (2026-12-14): Lang's tables and the book are
-   read from `engine/data.c` (`data8()`, `data16()` in
-   `engine/psion_vars.h`) instead of from the segment. The map's
+   read from `psion_engine/data.c` (`data8()`, `data16()` in
+   `psion_engine/psion_vars.h`) instead of from the segment. The map's
    tracer finds 127 bytes of constants still read from the segment
    (8,468 before): the key tables and letters of Psion's interface
    (`0360`..`0367`, `0682`..`06CD`, `06DE`..`06EA`, `4038`..), the
@@ -448,7 +448,7 @@ The steps:
    structures.
 2. **The adapter's interface.** *Done* (2026-12-14): the engine reports
    what the analysis follows (`struct psion_analysis`,
-   `engine/analysis.c`: the iteration, the window, the ply with the
+   `psion_engine/analysis.c`: the iteration, the window, the ply with the
    move made last, the line shown, the time targets and the time of the
    search, which the adapter may replace), and counts the writes of 0 to
    the search board itself (in the accessors, until the board is a
@@ -521,8 +521,8 @@ The steps:
      more.
 
    The views are in
-   `engine/psion_vars.h`, with a compile-time check of each field's
-   offset; `engine/views.c` lists their ranges for the per-call check;
+   `psion_engine/psion_vars.h`, with a compile-time check of each field's
+   offset; `psion_engine/views.c` lists their ranges for the per-call check;
    `tools/viewconv.py` (in the git history up to 9997c77) rewrote the
    accessors' calls on a structure's fields as accesses through its
    view.
@@ -559,8 +559,8 @@ The steps:
    The memory shared by unrelated uses separates after this.
 
    *Done* (2026-12-14), for all the views' regions: `psion_place()`
-   (`engine/psion_vars.h`) maps Lang's address to the segment or to
-   the objects (`engine/views.c`: `psion_views_load()` after the
+   (`psion_engine/psion_vars.h`) maps Lang's address to the segment or to
+   the objects (`psion_engine/views.c`: `psion_views_load()` after the
    image is loaded, `psion_views_store()` before a dump), and the
    machine's accessors fault on the old places (`psion_moved`). The
    deterministic check gives identical output, makes and dumps; the
@@ -749,7 +749,7 @@ is no longer checked against Lang's registers at each call (see
 ## Open questions
 
 - **The attack tables' exact layout:** answered by the views
-  (`engine/psion_vars.h`): per side a table by the attacked square at
+  (`psion_engine/psion_vars.h`): per side a table by the attacked square at
   `5E00`/`5F80` (the even byte pawns, `40h` each, and knights; the odd
   byte the king's and other steps) and the sliders' at `5C80`/`5C90`
   (the first piece met, the x-rays). What the counts' bits mean to the

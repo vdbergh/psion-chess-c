@@ -35,7 +35,8 @@ becomes a stop flag.
 The source makes clear, by directory, which code comes from Richard
 Lang's engine and which was written for this project:
 
-- `engine/` holds only code translated from Lang's engine: the lifted
+- `engine/` (`psion_engine/` since phase 29; the phases before it say
+  `engine/`) holds only code translated from Lang's engine: the lifted
   C, and later the readable rewrite of it. Each file says so in its
   header. Besides that code, the directory holds only the header that
   declares the engine's interface (`engine/psion_engine.h`). The engine
@@ -1276,6 +1277,13 @@ so `make validate` and `make equiv` hold at each step.
     only users. The engine's library no longer needs `support.o`.
     Checked: `make check`, `make equiv` (both ways, the same),
     `make integration`, `make validate`; the speed the same.
+
+29. **`engine/` renamed `psion_engine/`** *(2026-12-22)*, to make
+    clearer what it is, like its header `psion_engine.h` and its library
+    `libpsionengine.a` (`psion/` would clash with the program, built as
+    `./psion`). The references are updated, except in this plan's
+    earlier phases and the notes of past releases, which describe the
+    layout of their time.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

@@ -1,5 +1,5 @@
 /* Psion in-process: the engine's calls out (the polls of the search,
- * the moves made and played), around its game (engine/game.c, see
+ * the moves made and played), around its game (psion_engine/game.c, see
  * docs/uci.md). Written for this project. */
 #ifndef PSION_IO_H
 #define PSION_IO_H

@@ -9,7 +9,7 @@
  *   the clock or the score says stop;
  * - an iteration's search (iteration_search()), depth first, a function
  *   call a ply (search_ply()): each move made and given to the ply's
- *   routine (engine/plies.c, and judge_by_bound() here), which decides:
+ *   routine (psion_engine/plies.c, and judge_by_bound() here), which decides:
  *   done, deeper, or a cutoff; back from a ply its score is compared with
  *   the bounds of the ply above;
  * - the sub-search (subsearch()), at the plies of the step: each move of
@@ -345,7 +345,7 @@ enum move_end {
 /* The first moves of a ply, before the others are generated: the
  * recapture and the killer, in either order, or in check a reply. The
  * first is kept as the ply's phase in the flags of its entry (bits 1..0,
- * 0 for the generated moves: see killer(), engine/lines.c): */
+ * 0 for the generated moves: see killer(), psion_engine/lines.c): */
 enum first_move {
     MOVES = 0,              /* neither: the moves */
     TRY_RECAPTURE = 1,      /* the recapture (then the killer) */
@@ -661,7 +661,7 @@ static enum move_end search_first(struct psion_engine *eng, uint16_t *entry, enu
     struct psion_searcher *sr = PSION_SEARCH(eng);
     uint16_t tried = 0;                 /* the move tried before, or what make
                                            and unmake leave (struct left,
-                                           engine/makemove.c) */
+                                           psion_engine/makemove.c) */
     for (; first != MOVES; phase = TRY_LAST) {
         uint16_t made;
         enum first_move next;

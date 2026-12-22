@@ -34,7 +34,7 @@
 
 /* What make and unmake leave behind for the search, which compares it with
  * the killer and the recapture as if it were the move tried before
- * (make_first() in engine/search.c). The values are those of Lang's code. */
+ * (make_first() in psion_engine/search.c). The values are those of Lang's code. */
 struct left {
     uint16_t bx;
 };
@@ -81,7 +81,7 @@ static void end_block(struct psion_searcher *sr)
 /* A piece's slot, by its board word (the high byte: the slot's byte): its
  * side's list and its number. A slot holds the piece's square, its evaluation
  * handler, its move-generation handler and its flags, whose high byte is its
- * kind (how it attacks, see engine/attacks.c; 0 for none). The handlers and
+ * kind (how it attacks, see psion_engine/attacks.c; 0 for none). The handlers and
  * the kind of each piece code (& B8h) are in the pieces' table. PIECE_LIST is
  * a value of struct left: in Lang's code the address of the slot's square. */
 #define SLOT_LIST(eng, code) PIECES(eng, ((code) >> 15) & 1)

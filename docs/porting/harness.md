@@ -1,7 +1,7 @@
 # The harness
 
 > **History.** The harness, and the lifted code it ran, were retired in phase 8 (2026-12-15, see
-> [plan.md](plan.md)): the game loop is `engine/game.c`, and the checks are `make validate` and `make equiv`. This note describes how the port was made and
+> [plan.md](plan.md)): the game loop is `psion_engine/game.c`, and the checks are `make validate` and `make equiv`. This note describes how the port was made and
 > checked up to then; the files it names are in the git history.
 
 How the port plays games: Lang's own game loop runs in the lifted code,
@@ -12,7 +12,7 @@ This note also describes how that was checked against psion-uci.
 
 `psion_load_memory()` (`adapter/psionmem.c`) builds the data segment
 as Psion's start-up leaves it. It once read Psion's files; now it takes
-the same data from `engine/data.c` and `adapter/psion_data.c` (see
+the same data from `psion_engine/data.c` and `adapter/psion_data.c` (see
 [uci.md](../uci.md#psions-data)). In the UCI program,
 `psion_views_load()` then takes the engine's structures out of it, into
 their own objects (see [data.md](data.md#order-of-work), step 4); the
@@ -55,7 +55,7 @@ Lang's game loop runs from `23B5` (start of a game) for ever:
 
 It was first run in the lifted code, which the adapter entered and
 stopped at stop points (`tools/lift.py --stops`). Since 2026-12-14 it
-is C, rewritten by hand: `engine/game.c`, with the parts of Psion's
+is C, rewritten by hand: `psion_engine/game.c`, with the parts of Psion's
 input it needs:
 - the input (`055C`): a key, Enter on a from-square and a to-square;
 - the promotion prompt (`0703`);
@@ -67,12 +67,12 @@ input it needs:
 
 There is no keyboard. Where Lang's code polls it for a key, the loop
 returns to its caller, and the caller gives the key by calling the
-function for it (`psion_game_...()`, see `engine/psion_engine.h`); the
+function for it (`psion_game_...()`, see `psion_engine/psion_engine.h`); the
 key then goes through Lang's handling as from the poll. The loop also
 returns at the call of the search (`244A`) and at its return (`244D`).
 The routines the loop calls are C as well: those rewritten by hand with
 Lang's registers (make, the evaluation, the move generator, the search,
-the helpers), and readable C for the board's set-up (`engine/board.c`),
+the helpers), and readable C for the board's set-up (`psion_engine/board.c`),
 the book (`book.c`) and what is shown (`display.c`: the drawing, which
 was Psion's compiled code, is gone; what the routines keep in memory,
 and Psion's messages through the stub `35C0`, remain). The memory is

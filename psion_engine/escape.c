@@ -26,7 +26,7 @@
 #include "vars_searcher.h"
 
 /* The squares are int offsets from a8 (vars_position.h); the attack test
- * (engine/attacked.c) takes them as words. */
+ * (psion_engine/attacked.c) takes them as words. */
 #define ADDR(s) ((uint16_t)(s))
 
 /* The king's square, kept meanwhile (its low byte is shared with the

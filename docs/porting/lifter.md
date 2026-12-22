@@ -1,11 +1,11 @@
 # The lifter
 
-> **History.** The lifted code (`engine/lifted.c`) was retired in phase 8 (2026-12-15, see
+> **History.** The lifted code (`psion_engine/lifted.c`) was retired in phase 8 (2026-12-15, see
 > [plan.md](plan.md)): no translated code is left in the repository, and `make lift` is gone (`make data` generates the engine's data). `tools/lift.py` is kept. This note describes how the port was made and
 > checked up to then; the files it names are in the git history.
 
 `tools/lift.py` translates the engine's code (see
-[code-map.md](code-map.md)) into C: `engine/lifted.c`, regenerated with
+[code-map.md](code-map.md)) into C: `psion_engine/lifted.c`, regenerated with
 `make lift`. This note describes the translation and how it was checked.
 
 ## Translation
@@ -60,8 +60,8 @@
   through a table, make returns through `[5A4C]`, and the search keeps
   its frames on the stack.
 - **Routines rewritten by hand** (phase 6b). `HANDWRITTEN` in
-  `tools/lift.py` maps a routine's entry to a C function in `engine/`
-  (declared in `engine/handwritten.h`). The function takes the
+  `tools/lift.py` maps a routine's entry to a C function in `psion_engine/`
+  (declared in `psion_engine/handwritten.h`). The function takes the
   registers in a `struct psion_regs`, leaves memory and the registers
   as the lifted routine would, and returns the address its `ret` pops.
   The lifted routine is still generated, as `f_xxxx_lifted`:
@@ -201,7 +201,7 @@
   [harness.md](harness.md)). `psion_engine_call()` pushes a return
   address `FFFF` and runs a routine until it returns there;
   `psion_engine_run()` pushes nothing and goes on from where the engine
-  was. Each stop point has a bit, in the generated `engine/psion_stops.h`.
+  was. Each stop point has a bit, in the generated `psion_engine/psion_stops.h`.
 - **Trace hooks.** `--trace` (default `1C5C`, make, and `0C26`, where a
   move is recorded in the game) gives
   those instructions a call of `psion_trace()`, compiled in only with

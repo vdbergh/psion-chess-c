@@ -1,6 +1,6 @@
 /* Interface of the Psion Chess engine.
  *
- * The engine (the C files in engine/) is Richard Lang's chess engine of
+ * The engine (the C files in psion_engine/) is Richard Lang's chess engine of
  * Psion Chess 2.13, translated to C: freely distributable by permission
  * of Richard Lang, and not under this project's MIT licence. This header is the only contact between it and
  * the code written for this project (adapter/): the adapter calls the
@@ -17,14 +17,14 @@
 extern "C" {
 #endif
 
-/* An engine: all its data (engine/vars_engine.h), passed to every call.
+/* An engine: all its data (psion_engine/vars_engine.h), passed to every call.
  * psion_engine_new() makes one (0 if there is no memory), for
  * psion_game_start(). */
 struct psion_engine;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);
 
-/* The game (engine/game.c): the operations between which the adapter
+/* The game (psion_engine/game.c): the operations between which the adapter
  * decides what comes next. None waits or loops. */
 
 /* The start, once, before all else: a new game. */
@@ -93,7 +93,7 @@ int psion_game_drawn(struct psion_engine *eng);
  * timer interrupt counted its seconds). */
 void psion_game_clock(struct psion_engine *eng, uint32_t ms);
 
-/* The game's state, for the adapter (engine/game.c). */
+/* The game's state, for the adapter (psion_engine/game.c). */
 /* The level: 0..0Dh (0Bh level 11, 0Dh Infinite), 80h.. its
  * own. */
 void psion_game_set_level(struct psion_engine *eng, uint8_t level);
@@ -137,7 +137,7 @@ void psion_game_set_times(struct psion_engine *eng, uint32_t target, uint32_t li
 /* The most moves of a line the search reports. */
 #define PSION_LINE_MAX 20
 
-/* What the search reports to the adapter (engine/report.c), as it happens.
+/* What the search reports to the adapter (psion_engine/report.c), as it happens.
  * Scores are for the side to move, 24 a pawn, biased by 8000h. */
 struct psion_reports {
     /* An iteration begins: its step, and the window of its scores. */
@@ -157,7 +157,7 @@ void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a);
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
 /* The engine's data: the part of its data segment from
- * psion_engine_data_offset on (engine/data.c), as Psion's files have it
+ * psion_engine_data_offset on (psion_engine/data.c), as Psion's files have it
  * before Psion starts. */
 extern const uint16_t psion_engine_data_offset, psion_engine_data_size;
 
@@ -178,7 +178,7 @@ __attribute__((noreturn)) void psion_fault(const char *what);
 
 /* The engine met a case that Lang's code does not handle, and went on in
  * a way of its own (e.g. a king captured in the search: see
- * engine/evaluate.c). For the adapter to report. */
+ * psion_engine/evaluate.c). For the adapter to report. */
 void psion_notice(const char *what);
 
 /* Only when the engine is compiled with -DPSION_TRACE: each move made,

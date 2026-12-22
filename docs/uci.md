@@ -1,7 +1,7 @@
 # The UCI front end
 
 `./psion` is Psion Chess 2.13 as a UCI engine, like psion-uci, but with
-the engine running in C (`engine/`) instead of under DOSBox. It aims at
+the engine running in C (`psion_engine/`) instead of under DOSBox. It aims at
 psion-uci's behaviour: the same UCI commands, options, `info` lines,
 time management and handling of positions. It leaves out psion-uci's
 options for the emulated PC (`Cycles`, `Speed`, `UCI_LimitStrength`,
@@ -24,7 +24,7 @@ positions to depth 6 and a 160-ply game with a clock, and read:
 | the rest of `Chess2.ovl`'s data segment (Psion's runtime data, file names, texts, buffers) | 3,142 | 1 byte (at `5A40`) |
 | the block of `Chess7.ovl` (texts, key letters) | 1,942 | 10 bytes (the key letters) |
 
-The first goes to `engine/data.c` (Lang's). The others were carried too
+The first goes to `psion_engine/data.c` (Lang's). The others were carried too
 (in `adapter/psion_data.c`) until phase 12: the key letters went with
 the keys, and the byte at `5A40` is the end mark of the game's board,
 which the engine now sets itself. So the program holds none of the data
@@ -37,7 +37,7 @@ memory and the rest from its screen, while DOSBox runs Psion in real
 time. The port has neither the keys nor the
 screen:
 
-- **The engine** (`engine/game.c`) sets a position, finds Psion's move
+- **The engine** (`psion_engine/game.c`) sets a position, finds Psion's move
   and plays a move, each a call that does it and returns
   ([engine.md](engine.md#the-game)); there is no game loop, and no keys
   (until phase 12 there were: Lang's loop, driven by the keys psion-uci
@@ -46,7 +46,7 @@ screen:
   next search sets the game from scratch anyway.
 - **The game** is set from scratch for each new position and before
   each search (since phase 10 of the [plan](porting/plan.md)), by
-  `psion_game_set_position()` (`engine/game.c`), directly: a new game,
+  `psion_game_set_position()` (`psion_engine/game.c`), directly: a new game,
   a FEN through set-up's routines (`267A`: the piece lists, the checks),
   then each move found among the legal ones and made and recorded as a
   typed move is (`2606`). With `--strict` a draw by repetition or the
@@ -86,7 +86,7 @@ screen:
   mode (`psion_game_set_level()`, `psion_game_set_easy()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
-  reports what happens (`struct psion_reports`, `engine/report.c`): an
+  reports what happens (`struct psion_reports`, `psion_engine/report.c`): an
   iteration begun, with its step and window; a root move begun; a new
   best line at the root; a fail low or high. The deepest ply reached
   (seldepth) the adapter asks for (`psion_game_deepest()`). For its own
@@ -166,7 +166,7 @@ Differences from psion-uci that a GUI can see:
 - **Principal variations:** Lang's search keeps a line of 8 moves at
   most, from each ply up to ply 8. By default the engine keeps longer
   lines beside his, with the same writes, to the deepest ply
-  (`LONG_LINE()` in `engine/lines.c`; up to 20 moves), and the `info`
+  (`LONG_LINE()` in `psion_engine/lines.c`; up to 20 moves), and the `info`
   lines show them; their first 8 moves are his line. His lines, which
   the search uses (the killers of the next iteration), are unchanged, so
   the searches are the same. With `--strict` the `info` lines show
@@ -238,9 +238,9 @@ address` (2026-12-13), and it did not come up in the calibration match.
 When a king has been captured, Lang's code walks past the end of the
 side's piece list into the next table and jumps to whatever is there
 (in DOSBox, data run as code). The port does this instead:
-- the evaluation (`engine/evaluate.c`) scores the position as lost for
+- the evaluation (`psion_engine/evaluate.c`) scores the position as lost for
   the side whose king is gone;
-- the move generator (`engine/movegen.c`) ends that side's list without
+- the move generator (`psion_engine/movegen.c`) ends that side's list without
   king moves;
 - the engine reports it (`psion_notice()`), and the UCI program sends
   `info string Psion: a king was captured in the search ...` once per

@@ -1,12 +1,12 @@
 #include <stdlib.h>
 
-#include "../engine/psion_engine.h"
+#include "../psion_engine/psion_engine.h"
 #include "nodes.h"
 #include "psion_io.h"
 
 /*
  * What the engine reports of a search (struct psion_reports in
- * engine/psion_engine.h, set by Nodes_Start()), kept for the UCI side.
+ * psion_engine/psion_engine.h, set by Nodes_Start()), kept for the UCI side.
  *
  * The nodes are counted as in psion-uci's nodes.cpp (the same author).
  * Psion searches on its own board, a 0x88 array of words. Every move

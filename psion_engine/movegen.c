@@ -360,7 +360,7 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
     uint16_t cx;
     for (;; n++) {
         if (n == 16) {
-            /* The side's king has been captured (see engine/evaluate.c):
+            /* The side's king has been captured (see psion_engine/evaluate.c):
              * its handler, which ends the list, is gone, and Lang's walk
              * runs past the table (into the squares' words). The list
              * ends here, without king moves. */

@@ -1,5 +1,5 @@
 // psion: Psion Chess 2.13 (1985) as a UCI engine, the engine running in C
-// (engine/) instead of under DOSBox. The command line as psion-uci's, less
+// (psion_engine/) instead of under DOSBox. The command line as psion-uci's, less
 // its options for the emulated PC. Written for this project.
 #include <stdio.h>
 #include <stdlib.h>
