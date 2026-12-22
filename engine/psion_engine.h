@@ -93,6 +93,10 @@ uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's 
 void psion_game_set_strict(struct psion_engine *eng, int strict);
 /* The deepest ply this search has reached. */
 unsigned psion_game_deepest(struct psion_engine *eng);
+/* The moves made since the engine was made, not those refused (a king left
+ * in check): the nodes, counted from 0 at the start of a search by the
+ * difference. Not Psion's. */
+unsigned long long psion_game_nodes(struct psion_engine *eng);
 /* The piece code on a square of the search board (file 0..7 = a..h,
  * rank 0..7 = 1..8): 0 empty; see DecodeSearchSquare() in chess.cpp. */
 uint8_t psion_game_square(struct psion_engine *eng, int file, int rank);

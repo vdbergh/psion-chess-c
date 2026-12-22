@@ -354,6 +354,7 @@ void psion_game_set_easy(struct psion_engine *eng, int on) { GAME(eng)->easy = o
 uint8_t psion_game_iteration(struct psion_engine *eng) { return STATE(eng)->step; }
 void psion_game_set_strict(struct psion_engine *eng, int strict) { eng->sr.strict = strict; }
 unsigned psion_game_deepest(struct psion_engine *eng) { return eng->sr.deepest / 2u; }
+unsigned long long psion_game_nodes(struct psion_engine *eng) { return eng->sr.made; }
 
 uint8_t psion_game_square(struct psion_engine *eng, int file, int rank)
 {

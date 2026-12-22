@@ -20,6 +20,7 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 | A search | stands on its own: the same `position` and `go` give the same search whatever came before | depends on the searches before it in the process, even through new games |
 | The opening book's choice | depends only on the position | random |
 | `go searchmoves` | the move is one of those given | ignored |
+| The node count (`info ... nodes`, `go nodes`) | the moves made | Psion's writes to its search board, halved (about 3% more) |
 | The principal variation | to the deepest ply searched (up to 20 moves) | 8 moves at most |
 | The move to ponder on | the second move of the line of the move played (of an earlier iteration after a fail high), or the book's reply to a book move | the second move of Psion's last line: none after a book move or a fail high |
 | A threefold repetition | by the rules: the same position, side to move, and castling and en passant rights | the same position and side to move, whatever the rights |
@@ -62,6 +63,8 @@ the other king, deep in the search). The fixes that change no search
 that did not crash (the handling of a captured king, and the larger move
 lists of bugs 3 and 4) are on in both modes.
 
-**Node counts.** By default a search's node count is half its own writes
-to the search board. In strict mode it is counted as psion-uci counts
-it, the difference of the halved totals, which can be one more or less.
+**Node counts.** By default a search's node count is the number of
+moves it made (not those refused because they leave the king in check).
+In strict mode it is counted as psion-uci counts it: Psion's writes of 0
+to its search board, two per node, about 3% more; the difference of the
+halved totals, which can be one more or less.

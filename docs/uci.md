@@ -94,8 +94,10 @@ screen:
   pondering a cap on the time of the search, before the search
   (`psion_game_give_times()`).
 
-  The node count, as in psion-uci, is the writes of 0 to the search
-  board, two per node; the engine counts them
+  The node count is the moves the search made, not those refused (a
+  king left in check; `psion_game_nodes()`, since phase 24). With
+  `--strict` it is, as in psion-uci, the writes of 0 to the search
+  board, two per node, about 3% more; the engine counts them
   (`psion_board_zero_writes()`). Until 2026-12-14 the adapter watched
   the writes itself (the machine model's write watch over
   `5A67`..`7161`), and depended on where they were kept.
@@ -150,9 +152,7 @@ Differences from psion-uci that a GUI can see:
   by default starts each search with the killers of the start-up image
   (all empty) and a random number taken from the position (the board
   and the side to move), so that the same `position` and `go` give the
-  same search whatever came before. A search's node count is then half
-  its own writes of 0000 to the search board, not the difference of
-  the halved totals, which could be one more or less. The command line
+  same search whatever came before. The command line
   option `--strict` gives psion-uci's behaviour. (Until 2026-12-22 it
   was the UCI option `Keep State`: as a command line option it holds for
   the whole process, and a GUI does not offer it to users who would

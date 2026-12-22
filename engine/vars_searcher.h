@@ -165,6 +165,7 @@ struct psion_searcher {
      * fixes). */
     int strict;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
+    unsigned long long made;    /* the moves made (not refused): the nodes */
     /* engine/report.c: the adapter's handlers of the reports. */
     const struct psion_reports *reports;
 };

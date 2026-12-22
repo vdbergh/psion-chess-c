@@ -97,8 +97,6 @@ Psion does.
   clock Psion searches at its level *Infinite*, which only uses the
   second kind.
 - Limitations of `info` lines:
-  - The node count is the number of Psion's writes to its search board,
-    halved; it is within 0.5% of the true number of nodes.
   - Psion's score has a resolution of about 4 centipawns.
   - The engine reports the searches of the second kind as even depth
     searches, although this is technically not quite correct: they are

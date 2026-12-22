@@ -1213,7 +1213,12 @@ so `make validate` and `make equiv` hold at each step.
     underpromotions), `make equiv` (strict), without `--strict` the same
     makes as phase 22.
 24. **The node count:** the makes, counted exactly, instead of half the
-    writes of 0 to the search board.
+    writes of 0 to the search board. *Done (2026-12-22).* The moves made
+    and not refused (`sr->made`, `psion_game_nodes()`): about 3% fewer
+    than the writes' count (2,229,142 against 2,293,376 at depth 8 in a
+    middle game). Checked: `make equiv` (strict) the same; without
+    `--strict` against phase 23 the same makes and the same output but
+    for the node counts.
 25. **The book after a FEN:** a FEN position that is in the book is set up
     as the start position and the book's moves to it.
 26. **Canonical piece lists:** before each search the piece lists are

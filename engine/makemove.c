@@ -476,6 +476,8 @@ uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uin
     struct left l = { 0 };
     uint16_t bp = make_any(sr, entry, move, &l);
     *bx = l.bx;
+    if (bp)
+        sr->made++;
     return bp;
 }
 
