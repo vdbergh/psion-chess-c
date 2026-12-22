@@ -128,8 +128,7 @@ Microcomputer Chess Championship (Rome) searching "about 4000 nodes per
 second on a 28 MHz 68020" (Kaare Danielsen's report in the ICCA
 Journal, quoted on the [Chess Programming
 Wiki](https://www.chessprogramming.org/Psion)). This engine searches
-some 500 times as many nodes per second. The comparison is only rough:
-the 1987 program was the 68000-family version, not this 8086 one.
+some 500 times as many nodes per second.
 
 ### Strength
 
