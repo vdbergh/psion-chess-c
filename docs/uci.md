@@ -1,12 +1,15 @@
 # The UCI front end
 
 `./psion` is Psion Chess 2.13 as a UCI engine, like psion-uci, but with
-the engine running in C (`psion_engine/`) instead of under DOSBox. It aims at
-psion-uci's behaviour: the same UCI commands, options, `info` lines,
-time management and handling of positions. It leaves out psion-uci's
-options for the emulated PC (`Cycles`, `Speed`, `UCI_LimitStrength`,
-`UCI_Elo`, `--cycles`, `--speed`, `--elo-options`), and `-d`: it needs
-none of Psion's files.
+the engine running in C (`psion_engine/`) instead of under DOSBox. It
+started from psion-uci's behaviour: the same UCI commands, `info` lines,
+time management and handling of positions. With `--strict` it still
+plays exactly as psion-uci ([strict-mode.md](strict-mode.md)); by
+default it differs where listed under "Differences from psion-uci",
+below. It leaves out psion-uci's options for the emulated PC (`Cycles`,
+`Speed`, `UCI_LimitStrength`, `UCI_Elo`, `--cycles`, `--speed`,
+`--elo-options`), and `-d`: it needs none of Psion's files. It adds
+`OwnBook` and `go searchmoves`.
 
 ## Psion's data
 
@@ -64,8 +67,7 @@ screen:
     the squares as `SetupKeys()` in `chess.cpp` types them for
     psion-uci (`setup_squares()`). Then `267A`, F3's end of set-up mode,
     builds the pieces' lists from the board, so the piece indices are
-    those of psion-uci (see "Piece indices after a FEN" in psion-uci's
-    `search-internals.md`).
+    those of psion-uci.
   - Each move is looked up in the user's list as Enter on its squares
     finds it (`0599`; a promotion's piece as the prompt takes it,
     `075C`) and played as a move typed (`2606`).
@@ -80,9 +82,10 @@ screen:
   interactive mode plays the game on from move to move instead
   (`psion_game_play()`, `psion_game_play_found()`), at Psion's own level
   and with its account of the time used.
-- **The screen**, its messages and the cursor are gone. Whether the game
-  is a draw the adapter asks the engine (`psion_game_drawn()`); mates and
-  stalemates it sees itself (`GameOver()`). It sets the level and easy
+- **The screen**, its messages and the cursor are gone. Mates and
+  stalemates the adapter sees itself (`GameOver()`); draws it decides by
+  the rules, or with `--strict` asks the engine (`psion_game_drawn()`; "The
+  end of the game", below). It sets the level and easy
   mode (`psion_game_set_level()`, `psion_game_set_easy()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
@@ -142,14 +145,25 @@ screen:
 
 Differences from psion-uci that a GUI can see:
 
-- **Speed.** It is about 6 to 10 times as fast: 0.6 to 1.6M nodes per
-  second on the test machine, against 130 to 150K.
+- **Speed.** It is 10 to 17 times as fast: about 2M nodes per second in
+  the middle game on the test machine (an Intel Core i5-1135G7).
 - **Node counts in `info` lines.** psion-uci counts the nodes when it
   sends a line, once per emulated millisecond. The port sends a line at
   the first poll after Psion copied it, so its counts are closer to the
   moment the line was found.
 - **No `--alt-tm`**, and of the `TM` options only those of the time
-  Psion is given for a move (see above).
+  Psion is given for a move (see above). `--tm-options` is kept for
+  development and no longer listed in `--help`.
+- **`OwnBook`** (default on): off, the engine searches every position,
+  and a FEN in the book is not set up through the book's moves.
+- **`go searchmoves`**: the search keeps only the legal moves given at
+  the root, and the book is not used (`psion_game_search_moves()`). An
+  illegal move given is reported with `info string`. With `--strict` the
+  list is ignored, as in psion-uci.
+- **The move to ponder on**: `bestmove` gives the last PV's second move,
+  as psion-uci does; by default also after a book move (the book's
+  reply), and when the move played is not the last PV's first (the
+  reply of the last PV that began with it).
 - **Each search on its own** (phase 9 of the
   [plan](porting/plan.md)). In psion-uci, as in Lang's code, the
   killers and the random number go on from search to search, so a
@@ -220,6 +234,10 @@ Differences from psion-uci that a GUI can see:
 
 ## A bug in Psion 2.13: a captured king
 
+This is bug 2 of [bugs.md](bugs.md). By default the port fixes it: make
+refuses a king move next to the other king. With `--strict` it is kept,
+as below.
+
 Psion lets a king move next to the other king when the square is
 defended: in its attack test (`1BD7`) the enemy king does not count as
 an attacker of a square that is defended, and the moving king itself
@@ -239,7 +257,8 @@ address` (2026-12-13), and it did not come up in the calibration match.
 
 When a king has been captured, Lang's code walks past the end of the
 side's piece list into the next table and jumps to whatever is there
-(in DOSBox, data run as code). The port does this instead:
+(in DOSBox, data run as code). The port does this instead, in both
+modes:
 - the evaluation (`psion_engine/evaluate.c`) scores the position as lost for
   the side whose king is gone;
 - the move generator (`psion_engine/movegen.c`) ends that side's list without
@@ -251,8 +270,8 @@ side's piece list into the next table and jumps to whatever is there
 Nothing else changes: searches that do not capture a king are the same,
 make by make (`make validate`, `make handdiff`).
 
-The cause, how such a move reaches make (most likely the killer) and a
-proposed fix are in [bugs.md](bugs.md).
+The cause, how such a move reaches make (most likely the killer) and the
+fix are in [bugs.md](bugs.md).
 
 ## Validation
 
@@ -282,18 +301,20 @@ made for, with `validation/reference.patch`. `make validate`
 4. **psion-uci's UCI integration tests** (`tests/uci_test.py`), less
    those of the options the port does not have.
 
-Results (2026-12-15): all pass.
-- Step 2: 14 searches and 840,000 makes the same in both.
-- Step 4: all 45 integration tests, in 46 s.
+Results (2026-12-22): all pass.
+- Step 2: 14 searches and 850,000 makes the same in both.
+- Step 4: all 54 integration tests, in 53 s.
 
 Until phase 8 (2026-12-15) the validation also replayed searches
 recorded in psion-uci with the lifted code, and self-play games with
 the harness ([lifter.md](porting/lifter.md), [harness.md](porting/harness.md)).
 
 Between the validations, `make equiv` (`tests/equiv.py`) checks a change
-in seconds without psion-uci: a UCI session of 30 searches at depth 5,
-searched without timing (`$PSION_DETERMINISTIC`: no time waited added
-to the book's random number, no clock), every make and `info` line the
-same as in `tests/equiv.expected`. With `BASE=<revision>` it compares
-with that revision's program instead and names the first make that
-differs.
+in seconds without psion-uci: a UCI session of 30 searches at depth 5
+with `--strict`, searched without timing (`$PSION_DETERMINISTIC`: no
+time waited added to the book's random number, no clock), every make
+and `info` line the same as in `tests/equiv.expected`. With
+`BASE=<revision>` it compares with that revision's program instead and
+names the first make that differs. `tests/equiv.py --stateless --base
+OLD NEW` compares two builds in the default mode, where the book's
+random number is the position's hash under `$PSION_DETERMINISTIC`.
