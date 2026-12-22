@@ -1,8 +1,8 @@
 # Bugs in Psion 2.13 and proposed fixes
 
 Bugs found in Lang's engine, with their fixes. A fix that can change a
-search is on by default and off with the option `Keep State`, with
-which the engine is Psion 2.13 as it was (psion-uci's behaviour,
+search is on by default and off with the command line option
+`--strict`, with which the engine is Psion 2.13 as it was (psion-uci's behaviour,
 `psion_game_set_strict()`). The crash handling of v4.1 (below) and the
 longer lists of bugs 3 and 4 change no search that did not crash, and
 are always on.
@@ -11,7 +11,7 @@ The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
   no new evaluation terms);
 - it is minimal: a few lines in `engine/`, at the place of the bug;
-- it is off with `Keep State`, and then the program is Psion 2.13's
+- it is off with `--strict`, and then the program is Psion 2.13's
   (`make equiv` and `make validate` hold);
 - it is listed here, in the release notes and in `--version` or the
   `id name` line;
@@ -45,7 +45,7 @@ Psion declares a draw that the rules do not (for example the first move
 of Psion's last line, or a search with the draw test bypassed). Less
 clean: the game then goes on with Psion's own record saying it is over.
 
-**The fix** (2026-12-21), off with `Keep State`: since the game is set
+**The fix** (2026-12-21), off with `--strict`: since the game is set
 from scratch for each search, the end of the game no longer needs
 Psion's record. The engine does not declare the draw unless strict
 (`play()` in `engine/game.c`), and the adapter decides by the rules
@@ -127,7 +127,7 @@ a safety net.
 occasions.
 
 **The fix** (2026-12-21), as proposed, in `king_attacked()`
-(`engine/makemove.c`); off with `Keep State`. As no search was found to
+(`engine/makemove.c`); off with `--strict`. As no search was found to
 meet the bug, `tests/unit/test_engine.c` (in `make check`) sets the
 case up by hand: White Kd4, Pc4, Black Ke6, the list's entry of Kd4-c5
 made as Kd4-d5, as a killer would be. Strict, make takes the move (the
@@ -186,7 +186,7 @@ with several queens) runs into the far end of the history (`7AFF` down),
 which only a game of many hundreds of plies uses, so it is harmless
 there. The port gave the list a buffer of its own of the same size, and
 faulted where it ended. The list is made for each move of the UCI
-`position` command and, with Keep State, at each turn of the user.
+`position` command and, with `--strict`, at each turn of the user.
 
 **The fix:** a buffer with room for 972 entries (`USER_LISTS`,
 `engine/vars_searcher.h`); 16 pieces have at most 432 moves. No search

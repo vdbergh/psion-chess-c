@@ -49,13 +49,13 @@ screen:
   `psion_game_set_position()` (`engine/game.c`), directly: a new game,
   a FEN through set-up's routines (`267A`: the piece lists, the checks),
   then each move found among the legal ones and made and recorded as a
-  typed move is (`2606`). With `Keep State` a draw by repetition or the
+  typed move is (`2606`). With `--strict` a draw by repetition or the
   50 moves as Psion counts them ends the game there, as in Psion
   (otherwise the adapter decides by the rules: "The end of the game",
-  below). With `Keep State` the engine
+  below). With `--strict` the engine
   also scores the user's moves after each move and counts the random
   number up (`users_turn()`), as in psion-uci. Both leave the same
-  position, history and piece slots: with `Keep State` off, the searches
+  position, history and piece slots: without `--strict`, the searches
   are the same either way.
   - A FEN is put on the game's board as set-up mode puts it: from a new
     game, the squares that keep the start position's piece keep its
@@ -152,15 +152,18 @@ Differences from psion-uci that a GUI can see:
   and the side to move), so that the same `position` and `go` give the
   same search whatever came before. A search's node count is then half
   its own writes of 0000 to the search board, not the difference of
-  the halved totals, which could be one more or less. The option
-  `Keep State` (a check, off by default) gives psion-uci's behaviour.
+  the halved totals, which could be one more or less. The command line
+  option `--strict` gives psion-uci's behaviour. (Until 2026-12-22 it
+  was the UCI option `Keep State`: as a command line option it holds for
+  the whole process, and a GUI does not offer it to users who would
+  expect it to make the engine stronger.)
 - **Principal variations:** Lang's search keeps a line of 8 moves at
   most, from each ply up to ply 8. By default the engine keeps longer
   lines beside his, with the same writes, to the deepest ply
   (`LONG_LINE()` in `engine/lines.c`; up to 20 moves), and the `info`
   lines show them; their first 8 moves are his line. His lines, which
   the search uses (the killers of the next iteration), are unchanged, so
-  the searches are the same. With `Keep State` the `info` lines show
+  the searches are the same. With `--strict` the `info` lines show
   his 8 moves, as psion-uci does.
 - **The end of the game.** Psion declares a draw after a move that
   repeats a position the third time, or after 100 plies without a
@@ -168,7 +171,7 @@ Differences from psion-uci that a GUI can see:
   the 50-move rule. Its count of repetitions ignores the en passant and
   castling rights (bug 1 of [bugs.md](bugs.md)), and its set-up mode
   starts the 50 moves at 0, so that psion-uci ignores a FEN's halfmove
-  clock. With `Keep State` that is how the port ends a game
+  clock. With `--strict` that is how the port ends a game
   (`info string Game over (Psion shows DRAW)`, `bestmove 0000`). By
   default Psion's verdict is ignored (`psion_game_drawn()` is 0 unless
   strict) and the adapter decides by the rules (`GameEnd()`,
@@ -179,9 +182,9 @@ Differences from psion-uci that a GUI can see:
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). By default the port takes the random number from
   the position instead, so the book's choice is the same each time in
-  a position. With `Keep State` the port adds the time the adapter
+  a position. With `--strict` the port adds the time the adapter
   waited to it, so its book choices are random too, though not the
-  same as psion-uci's. With `Keep State`, the random number also
+  same as psion-uci's. With `--strict`, the random number also
   counts the passes of the input loop, which are not psion-uci's since
   the game is set from scratch without keys; so are the writes of 0000
   behind the node count, which can then differ from psion-uci's by
@@ -232,7 +235,7 @@ made for, with `validation/reference.patch`. `make validate`
 1. **The unit tests** of the adapter's chess logic (`make check`,
    psion-uci's `test_chess.cpp`).
 2. **The program:** one UCI session is sent to both
-   (`tests/validate_uci.py`), with `Keep State` on in the port (as in
+   (`tests/validate_uci.py`), with `--strict` for the port (as in
    steps 3 and `make equiv`).
    - The session has 14 positions: from the start and from FENs, with
      a promotion, an underpromotion, mates and book moves. They come in

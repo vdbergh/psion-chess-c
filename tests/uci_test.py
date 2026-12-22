@@ -139,6 +139,15 @@ class Board:
         return self.own(frm) and not self.own(to)
 
 
+def started(args=('--verbose',)):
+    """An engine after the handshake."""
+    e = Engine(args=args)
+    e.send('uci')
+    e.expect('uciok', 10)
+    e.ready()
+    return e
+
+
 def bestmove(engine, timeout):
     line, _ = engine.expect('bestmove', timeout)
     return line.split()[1]
@@ -156,6 +165,15 @@ class UciTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.engine.close()
+
+    def engine_for(self, strict):
+        """The class's engine, or one started with --strict for this
+        test."""
+        if not strict:
+            return self.engine
+        e = started(('--verbose', '--strict'))
+        self.addCleanup(e.close)
+        return e
 
     def search(self, moves, go='go movetime 500', timeout=15):
         """Set up the position, search, check the move, return it."""
@@ -767,13 +785,12 @@ class UciTest(unittest.TestCase):
         self.assertNotEqual(line, 'bestmove 0000')
 
     def test_draw_during_entry(self):
-        # With Keep State Psion ends the game at the threefold repetition
+        # With --strict Psion ends the game at the threefold repetition
         # (ply 8) and takes no more moves: reported as soon as it shows
         # DRAW, not after the retries (20 s). By default the engine takes
         # them, and the rules end the game.
-        e = self.engine
+        e = self.engine_for(True)
         start = time.time()
-        e.send('setoption name Keep State value true')
         e.send('position startpos moves ' + 'g1f3 b8c6 f3g1 c6b8 ' * 4)
         e.send('go movetime 500')
         line, before = e.expect('bestmove', 30)
@@ -781,7 +798,7 @@ class UciTest(unittest.TestCase):
         self.assertIn('info string Psion does not accept g1f3: game over '
                       '(Psion shows DRAW)', before)
         self.assertLess(time.time() - start, 10)
-        e.send('setoption name Keep State value false')
+        e = self.engine
         e.send('position startpos moves ' + 'g1f3 b8c6 f3g1 c6b8 ' * 4)
         e.send('go movetime 500')
         line, before = e.expect('bestmove', 30)
@@ -794,8 +811,8 @@ class UciTest(unittest.TestCase):
 
     def test_fifty_move_rule_during_entry(self):
         # 1. e4 e5 and 110 plies without a capture or pawn move (and no
-        # repetition): Psion ends the game at the fifty-move rule (ply 102)
-        # and takes no more moves, which is reported at once.
+        # repetition): with --strict Psion ends the game at the fifty-move
+        # rule (ply 102) and takes no more moves, which is reported at once.
         moves = (
             'e2e4 e7e5 d1h5 f8e7 e1d1 g8h6 h5f5 e7f6 g1f3 b8c6 f5g5 f6e7 b1c3 '
             'e7f6 c3e2 h6g8 g5g3 e8e7 f3d4 g8h6 d1e1 h8g8 g3g5 a8b8 d4f3 d8f8 '
@@ -806,7 +823,7 @@ class UciTest(unittest.TestCase):
             'g5e6 c4b4 c5a5 g8h6 b1a1 f6g5 f3g1 b4a3 a5d5 a6b4 d5c5 b4a6 e6f4 '
             'a6b4 g1e2 b4d3 f4h3 h6f5 e2f4 f5h4 c5c6 g5d8 a4b5 a3b3 c6b6 b8a8 '
             'h3g5 h8g8 g5h3 b3c3 f4e6 h4g6 e6d4 d8f6').split()
-        e = self.engine
+        e = self.engine_for(True)
         start = time.time()
         e.send('position startpos moves ' + ' '.join(moves))
         e.send('go movetime 500')
@@ -820,7 +837,7 @@ class UciTest(unittest.TestCase):
         # Psion's fifty-move count starts from the FEN's halfmove clock (90):
         # set up with castling rights (from the start position, not an
         # empty board), it searches after 9 reversible plies and ends the
-        # game after 10. With Keep State it starts at 0, as set-up mode
+        # game after 10. With --strict it starts at 0, as set-up mode
         # (psion-uci): after 99 plies and 100.
         fen = ('r1bqk2r/pppppppp/2n2n2/8/8/2N2N2/PPPPPPPP/R1BQK2R w KQkq - '
                '90 1')
@@ -833,10 +850,9 @@ class UciTest(unittest.TestCase):
             'd6b5 d3b4 a6c5 b4a6 e8f8 g5h3 b5c3 b1a1 c5b3 h3f4 c3d5 f4h5 g8h8 '
             'e1f1 b3c5 h5f6 d8e8 h1g1 d5c3 f6g8 c3e4 a1b1 e8d8 f1e1 c5e6 a6b4 '
             'e6d4 g8h6 e4f6 b4d3 d4e6 h6g8 f8e8 d3f4 e6f8').split()
-        e = self.engine
-        for keep, plies, why in (('false', 10, 'fifty-move rule'),
-                                 ('true', 100, 'Psion shows DRAW')):
-            e.send('setoption name Keep State value ' + keep)
+        for strict, plies, why in ((False, 10, 'fifty-move rule'),
+                                   (True, 100, 'Psion shows DRAW')):
+            e = self.engine_for(strict)
             e.send('position fen %s moves %s'
                    % (fen, ' '.join(moves[:plies - 1])))
             e.send('go movetime 300')
@@ -854,15 +870,14 @@ class UciTest(unittest.TestCase):
         # position after e2e4, where Black can take en passant, is not the
         # same by the rules as when it comes back without that right.
         # Psion counts it the third time after two rounds of the kings;
-        # by the rules it is the second. With Keep State Psion ends the
+        # by the rules it is the second. With --strict Psion ends the
         # game as psion-uci; by default the engine plays on, and the
         # rules end it a round later.
         fen = '8/8/8/8/5p2/8/4P3/K6k w - - 0 1'
         rounds = ['h1h2 a1a2 h2h1 a2a1'] * 3
-        e = self.engine
-        for keep, n, drawn in (('true', 2, True), ('false', 2, False),
-                               ('false', 3, True)):
-            e.send('setoption name Keep State value ' + keep)
+        for strict, n, drawn in ((True, 2, True), (False, 2, False),
+                                 (False, 3, True)):
+            e = self.engine_for(strict)
             e.send('position fen %s moves e2e4 %s'
                    % (fen, ' '.join(rounds[:n])))
             e.send('go depth 3')
@@ -870,7 +885,7 @@ class UciTest(unittest.TestCase):
             if drawn:
                 self.assertEqual(line, 'bestmove 0000')
                 self.assertIn('info string Game over (%s)'
-                              % ('Psion shows DRAW' if keep == 'true'
+                              % ('Psion shows DRAW' if strict
                                  else 'threefold repetition'), before)
             else:
                 self.assertNotEqual(line, 'bestmove 0000')
@@ -1135,7 +1150,7 @@ class QuitTest(unittest.TestCase):
         for option in ('--help', '-h'):
             out = self.run_options(option)
             self.assertEqual(out.returncode, 0)
-            for name in ('--verbose', '--version', '--help'):
+            for name in ('--verbose', '--strict', '--version', '--help'):
                 self.assertIn(name, out.stdout.decode())
             for name in ('--tm-options', '--clock-factor'):
                 self.assertNotIn(name, out.stdout.decode())
@@ -1149,8 +1164,8 @@ class QuitTest(unittest.TestCase):
 
     def test_stateless(self):
         """By default a search depends only on its position: after other
-        searches it gives the same lines as in a new process. Keep State
-        is offered, and its value checked."""
+        searches it gives the same lines as in a new process. No option
+        Keep State is offered: it is --strict."""
         target = 'position startpos moves g2g4 a7a6 h2h4 h7h6'
         others = ['position fen r1b1k2r/ppppnppp/2n2q2/2b5/3NP3/2P1B3/'
                   'PP3PPP/RN1QKB1R w KQkq - 0 7',
@@ -1162,10 +1177,7 @@ class QuitTest(unittest.TestCase):
             try:
                 e.send('uci')
                 _, before = e.expect('uciok', 10)
-                self.assertIn('option name Keep State type check default '
-                              'false', before)
-                e.send('setoption name Keep State value maybe')
-                line, _ = e.expect('info string Keep State', 10)
+                self.assertNotIn('Keep State', ' '.join(before))
                 for pos in positions:
                     e.send(pos)
                     e.ready()
@@ -1201,14 +1213,13 @@ class QuitTest(unittest.TestCase):
             'position fen R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 '
             'w - - 0 1 moves f1e1',
         ]
-        for keep in 'false', 'true':
+        for args in (), ('--strict',):
             for pos in positions:
-                with self.subTest(keep_state=keep, position=pos):
-                    e = Engine()
+                with self.subTest(args=args, position=pos):
+                    e = Engine(args=('--verbose',) + args)
                     try:
                         e.send('uci')
                         e.expect('uciok', 10)
-                        e.send('setoption name Keep State value ' + keep)
                         e.send(pos)
                         e.send('go movetime 200')
                         self.assertRegex(bestmove(e, 15),

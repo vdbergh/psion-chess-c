@@ -35,10 +35,10 @@ void psion_game_start(struct psion_engine *eng);
  * piece lists' order is set-up's), then the moves played. A square (0 =
  * a8, 7 = h8, ..., 63 = h1) that keeps the start position's piece keeps
  * its castling rights; the others get the piece of `piece` (a FEN letter,
- * 0 for none) as set-up mode puts it. With keep_state, the legal moves are
+ * 0 for none) as set-up mode puts it. With strict, the legal moves are
  * scored and the book asked for a hint after each step, as Psion does at
  * the user's turn, so that the killers and the random number are those of
- * psion-uci (the option Keep State). Returns the moves played (fewer if
+ * psion-uci (the adapter's --strict). Returns the moves played (fewer if
  * one is not legal or the game is drawn), or -1 if Psion does not take
  * the position. */
 struct psion_setup {
@@ -51,7 +51,7 @@ struct psion_move {
     uint8_t promotion;              /* 'Q', 'R', 'B', 'N', or 0 */
 };
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n, int keep_state);
+                            const struct psion_move *moves, int n, int strict);
 /* The user's move played: 0 if it is not legal. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Psion's move for the side to move, found but not played: 1 with
@@ -76,7 +76,7 @@ void psion_game_set_level(struct psion_engine *eng, uint8_t level);
 void psion_game_set_easy(struct psion_engine *eng, int on);
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */
 /* Strict: Psion 2.13 as it was, for the comparisons with psion-uci (the
- * adapter's Keep State): lines of 8 moves at most, and none of the fixes of
+ * adapter's --strict): lines of 8 moves at most, and none of the fixes of
  * docs/bugs.md that change a search. Otherwise (the default for a new
  * engine is strict) lines to the deepest ply and the fixes. */
 void psion_game_set_strict(struct psion_engine *eng, int strict);

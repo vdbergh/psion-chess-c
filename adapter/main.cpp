@@ -15,6 +15,9 @@ static void usage(FILE *f) {
     fprintf(f, "usage: psion [options]\n"
                "\n"
                "  -V, --verbose   write diagnostics to stderr\n"
+               "  --strict        play exactly as Psion 2.13 (and psion-uci):\n"
+               "                  state kept between searches, 8-move PVs,\n"
+               "                  Psion's own draw rules and bugs\n"
                "  -v, --version   print the version and exit\n"
                "  -h, --help      print this help and exit\n");
 }
@@ -37,6 +40,8 @@ int main(int argc, char *argv[]) {
             return 0;
         } else if (arg == "-V" || arg == "--verbose") {
             psion::SetVerbose(true);
+        } else if (arg == "--strict") {
+            psion::SetStrict(true);
         } else if (arg == "--tm-options") {
             // Not in the help: the UCI options for tuning the time Psion
             // is given for a move (docs/uci.md), for development.

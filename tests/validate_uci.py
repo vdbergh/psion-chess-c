@@ -69,7 +69,7 @@ def session(cmd, env, done):
             if line.startswith(prefix):
                 return line.split()
 
-    p.stdin.write("uci\nsetoption name Keep State value true\nisready\n")
+    p.stdin.write("uci\nisready\n")
     p.stdin.flush()
     until("readyok")
     best = []
@@ -142,7 +142,8 @@ def main():
             return sum(1 for l in open(port_file) if l.startswith("e")) >= k
         except OSError:
             return False
-    port_best = session([a.port], dict(env, PSION_MAKES=port_file,
+    # The port as psion-uci: --strict.
+    port_best = session([a.port, "--strict"], dict(env, PSION_MAKES=port_file,
                                        PSION_VALIDATE_DEPTH=depth), port_done)
     ref = reference_searches(ref_dir)
     port = port_searches(port_file)

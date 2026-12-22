@@ -26,15 +26,15 @@ POSITIONS = [
 ]
 
 
-def run(engine, depth):
+def run(engine, depth, args=()):
     cmds = ["uci", "isready"]
     for p in POSITIONS:
         cmds += [p, "isready", f"go depth {depth}"]
     cmds.append("quit")
     out = []
-    p = subprocess.Popen([engine], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    p = subprocess.Popen([engine, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True)
-    p.stdin.write("uci\nsetoption name Keep State value true\nisready\n")
+    p.stdin.write("uci\nisready\n")
     p.stdin.flush()
     results = []
     lines = []
@@ -84,7 +84,7 @@ def main():
     ap.add_argument("--depth", type=int, default=6)
     a = ap.parse_args()
     ref = run(a.reference, a.depth)
-    port = run(a.port, a.depth)
+    port = run(a.port, a.depth, ("--strict",))  # the port as psion-uci
     bad = 0
     for (pos, ri, rb), (_, pi, pb) in zip(ref, port):
         same = ri == pi

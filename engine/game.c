@@ -150,7 +150,7 @@ static uint16_t user_moves(struct psion_engine *eng)
     return list;
 }
 
-/* The user's turn, with Keep State only: what Psion does while the
+/* The user's turn, when strict only: what Psion does while the
  * user's move is awaited changes what its next search starts from. The
  * legal moves are scored (the killers), and the hint looked for: the
  * move expected or else the book's (the random number); then the
@@ -250,7 +250,7 @@ void psion_game_start(struct psion_engine *eng)
     if (!new_board(eng))
         psion_fault("the start position not set up");
     new_game(eng);
-    /* As psion-uci has it (for Keep State): the user's turn, and the
+    /* As psion-uci has it (when strict): the user's turn, and the
      * random number counted on as by psion-uci's key '2' (two-player
      * mode), after which its input loop counts too. */
     users_turn(eng);
@@ -258,24 +258,24 @@ void psion_game_start(struct psion_engine *eng)
 }
 
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n, int keep_state)
+                            const struct psion_move *moves, int n, int strict)
 {
     new_game(eng);
-    if (keep_state) {
+    if (strict) {
         users_turn(eng);
         VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);  /* psion-uci's key '2' */
     }
     if (setup) {
         if (!set_up(eng, setup))
             return -1;
-        if (keep_state)
+        if (strict)
             users_turn(eng);
     }
     psion_stack_reset(eng);
     for (int i = 0; i < n; i++) {
         if (eng->drawn || !psion_game_play(eng, &moves[i]))
             return i;
-        if (keep_state && !eng->drawn)
+        if (strict && !eng->drawn)
             users_turn(eng);
     }
     return n;

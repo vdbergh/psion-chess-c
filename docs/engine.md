@@ -264,7 +264,7 @@ operation is straight code, and none waits.
   or Psion's; made, recorded in the history and on the game's
   board, then the repetition and fifty-move test.
 - **Psion's move** (`psion_game_think()`): the search.
-- **The user's turn** (`users_turn()`), only with `Keep State`:
+- **The user's turn** (`users_turn()`), only with `--strict`:
   the legal moves scored with the sub-search, and the hint looked for
   (the move expected, or the book's). The hint is not used, but this
   leaves the killers and the random number as the user's turn does in
@@ -336,7 +336,7 @@ same process, through new games too.
   sessions ([uci.md](uci.md)), and why bug 1's crash could not be
   replayed ([bugs.md](bugs.md)).
 - **The random number** (`VARS(eng)->random`): counted up at each of the
-  user's turns (with `Keep State`), by the book (`psion_random_next()`) and by the
+  user's turns (with `--strict`), by the book (`psion_random_next()`) and by the
   time waited that the adapter adds (`psion_game_add_random()`; not
   under `$PSION_DETERMINISTIC`). It chooses among the book's moves and,
   at level 0, among the best moves.
@@ -355,8 +355,8 @@ looks in its book: the killers cleared
 (`psion_game_clear_killers()`) and the random number from the
 position (`psion_game_set_random()`, a hash of the board and the side
 to move). A search then depends only on the position, the moves before
-it (the repetitions, the time used) and the settings. The UCI option
-`Keep State` leaves them as Lang's code does, for the comparisons with
+it (the repetitions, the time used) and the settings. The command line
+option `--strict` leaves them as Lang's code does, for the comparisons with
 psion-uci ([uci.md](uci.md)).
 
 Set again by each search (or by the set-up before it), so not

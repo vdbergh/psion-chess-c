@@ -403,14 +403,17 @@ namespace psion {
         psion_game_add_random(psion_io_engine, (uint16_t)((now - idle_since) * 97u));
     }
 
-    // Keep State (off by default): the killers and the random number go
-    // on from search to search, as in Lang's code and psion-uci, so that
-    // a search depends on the ones before it in the process. Off, each
-    // search starts from the killers of the start-up image and a random
-    // number taken from the position, so that it depends only on the
-    // position, the moves before it and the settings (docs/engine.md,
-    // "What a search inherits").
-    static bool keep_state = false;
+    // Strict (--strict, off by default): Psion 2.13 as it was, that is
+    // psion-uci's behaviour. The killers and the random number go on from
+    // search to search, as in Lang's code and psion-uci, so that a search
+    // depends on the ones before it in the process. Otherwise each search
+    // starts from the killers of the start-up image and a random number
+    // taken from the position, so that it depends only on the position,
+    // the moves before it and the settings (docs/engine.md, "What a search
+    // inherits"). Set once, before the first command.
+    static bool strict = false;
+
+    void SetStrict(bool on) { strict = on; }
 
     // A 16-bit number from the board and the side to move (FNV-1a).
     static uint16_t position_random(const Board board, bool white) {
@@ -426,7 +429,7 @@ namespace psion {
 
     // Before Psion is asked to move (and so before its book).
     static void start_search_state() {
-        if (keep_state) {
+        if (strict) {
             add_waiting_time();
             return;
         }
@@ -517,12 +520,12 @@ namespace psion {
     } uci;
 
     // A search's nodes: half its own writes of 0 (Nodes_Writes()), or
-    // with Keep State as psion-uci counts them, the difference of the
+    // when strict as psion-uci counts them, the difference of the
     // halved totals, which can be one more or less after other searches.
     static unsigned long long search_start_writes = 0;
     static unsigned long search_nodes() {
         unsigned long long w = Nodes_Writes();
-        if (keep_state) {
+        if (strict) {
             return (unsigned long)(w / 2 - search_start_writes / 2);
         }
         return (unsigned long)((w - search_start_writes) / 2);
@@ -735,7 +738,7 @@ namespace psion {
 
     static void UciPosition(const std::vector<std::string> &tokens) {
         PositionRequest req = ParsePosition(tokens);
-        if (keep_state) {
+        if (strict) {
             req.start.halfmoves = 0; // as psion-uci, which ignores it
         }
         uci.has_target = true;
@@ -791,7 +794,6 @@ namespace psion {
             uci_send("id name Psion Chess 2.13 (1985)\n");
             uci_send("id author Richard Lang\n");
             uci_send("option name Ponder type check default false\n");
-            uci_send("option name Keep State type check default false\n");
             uci_send("option name Move Overhead type spin default %u min 0 "
                      "max %u\n",
                      DEFAULT_MOVE_OVERHEAD_MS, MAX_MOVE_OVERHEAD_MS);
@@ -864,14 +866,7 @@ namespace psion {
             if (!ParseSetOption(tokens, name, value)) {
                 return;
             }
-            if (SameOptionName(name, "Keep State")) {
-                if (value == "true" || value == "false") {
-                    keep_state = value == "true";
-                } else {
-                    uci_send("info string Keep State must be true or "
-                             "false\n");
-                }
-            } else if (SameOptionName(name, "Move Overhead")) {
+            if (SameOptionName(name, "Move Overhead")) {
                 char *end;
                 long v = strtol(value.c_str(), &end, 10);
                 if (value.empty() || *end || v < 0 ||
@@ -1084,12 +1079,12 @@ namespace psion {
         } else {
             game_state.start.halfmoves = uci.target_start.halfmoves;
         }
-        // Psion 2.13 as it was with Keep State (psion-uci's behaviour);
+        // Psion 2.13 as it was when strict (psion-uci's behaviour);
         // otherwise long lines and the fixes of docs/bugs.md.
-        psion_game_set_strict(psion_io_engine, keep_state);
+        psion_game_set_strict(psion_io_engine, strict);
         int played = psion_game_set_position(
             psion_io_engine, fen ? &setup : 0, moves.data(),
-            (int)moves.size(), keep_state);
+            (int)moves.size(), strict);
         if (played < 0) {
             game_state.start = StandardStart();
             game_state.moves.clear();
@@ -1384,13 +1379,13 @@ namespace psion {
             uci.go_pending = false;
             uci_send("bestmove 0000\n");
         }
-        // The end of the game: with Keep State as psion-uci (mates and
+        // The end of the game: when strict as psion-uci (mates and
         // stalemates by the rules, draws as Psion counts them); otherwise
         // all by the rules, draws with the en passant and castling rights
         // and the FEN's halfmove clock (docs/bugs.md, bug 1).
         std::string over;
         if (uci.go_pending && uci.has_target && !uci.unsupported) {
-            over = keep_state ? GameOver(uci.target_start, uci.target)
+            over = strict ? GameOver(uci.target_start, uci.target)
                               : GameEnd(uci.target_start, uci.target);
         }
         if (uci.go_pending && (!over.empty() || psion_draw())) {

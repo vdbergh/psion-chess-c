@@ -77,7 +77,7 @@ not significant on its own, but it agrees with the two direct fits
 ## v4.3-12-gdec0db6 against v4.3
 
 This version (phases 9 and 10 of [the plan](porting/plan.md)) makes each
-search on its own: with Keep State off, the default, nothing is kept from
+search on its own: without Keep State (now `--strict`), the default, nothing is kept from
 the searches before it. The match (20 and 21 December 2026) was played to
 see whether that costs strength. It played the same games as v4.3's, and
 scored 788.5 points against v4.3's 799: **−7 ± 17 Elo** (95%, computed as

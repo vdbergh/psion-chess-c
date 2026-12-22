@@ -1177,6 +1177,15 @@ check, and are not in the source.
     lists, always). Checked: the makes of `make equiv` and of random
     searches the same, `make validate`, the clock counted in makes.
 
+20. **`--strict` for `Keep State`.** *Done (2026-12-22).* The strict
+    mode is a command line option instead of a UCI option: it holds for
+    the whole process, and GUIs no longer offer it. The tests start a
+    strict engine where they set the option (`test_fifty_move_rule_during_entry`
+    relied on the option left on by the test before it); `tests/equiv.py
+    --base` asks a build's `--help` which of the two it has. Checked:
+    `make equiv` (both ways, and against the build before), `make
+    integration`, `make validate`.
+
 ## After phase 8
 
 The docs were split (2026-12-16): those of the porting process (this

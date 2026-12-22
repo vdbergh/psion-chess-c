@@ -9,9 +9,9 @@ holds whatever the engine's data look like inside.
     tests/equiv.py --write ENGINE...       write tests/equiv.expected
     tests/equiv.py --base BASE ENGINE...   compare with the build BASE (a
                                            path), make by make
-    tests/equiv.py --stateless ...         Keep State off (the default):
+    tests/equiv.py --stateless ...         without --strict (the default):
                                            with --base only (the expected
-                                           file is Keep State's)
+                                           file is --strict's)
 
 ENGINE... is the command, e.g. wine psion.exe. The session: positions
 from the start and from FENs, book moves, castling, en passant,
@@ -75,8 +75,22 @@ EXPECTED = os.path.join(HERE, "equiv.expected")
 STATELESS = False
 
 
+def strict_by_flag(engine):
+    """Whether the engine takes --strict (since 2026-12-22); before, it
+    had the UCI option Keep State instead (for --base)."""
+    h = subprocess.run(engine + ["--help"], stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL, text=True)
+    return "--strict" in h.stdout
+
+
 def run(engine):
     """The session's output and each search's makes."""
+    option = ""
+    if not STATELESS:
+        if strict_by_flag(engine):
+            engine = engine + ["--strict"]
+        else:
+            option = "setoption name Keep State value true\n"
     d = tempfile.mkdtemp(prefix="psion-equiv.")
     makes_path = os.path.join(d, "makes.txt")
     env = dict(os.environ, PSION_DETERMINISTIC="1", PSION_MAKES=makes_path)
@@ -97,8 +111,7 @@ def run(engine):
             if line.startswith(prefix):
                 return
 
-    p.stdin.write("uci\n" + ("" if STATELESS else
-                              "setoption name Keep State value true\n") + "isready\n")
+    p.stdin.write("uci\n" + option + "isready\n")
     p.stdin.flush()
     until("readyok")
     for cmd in SESSION:
