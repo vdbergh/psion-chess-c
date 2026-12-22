@@ -239,7 +239,8 @@ because of DOSBox.)
 
 MIT (see [LICENSE](LICENSE)), except for:
 
-- **`engine/`**: Richard Lang's engine, translated to C, and its data.
+- **`engine/`**: Richard Lang's engine, translated to C (including a very
+  small amount of glue code), and its data.
   Lang kept its copyright and, in October 2026, allowed it to be freely
   distributable.
 - **The patches in `validation/`**: GPL (version 2), because they patch
