@@ -119,18 +119,15 @@ that is in the book gets its book moves too.
 ### Speed
 
 On an Intel Core i5-1135G7 the engine searches about 2 million nodes per
-second in the middle game, 10 to 17 times as fast as psion-uci. On the
-same machine psion-uci ran the 8086 program at roughly 190 million 8086
-instructions per second; an original IBM PC (8088, 4.77 MHz) managed
-about 0.3 million.
+second in the middle game, 10 to 17 times as fast as psion-uci.
 
 For comparison, Richard Lang's program won the 1987 World
 Microcomputer Chess Championship on a 68020 at 12 MHz, about 2 million
-instructions per second. psion-uci already ran some 60 to 120 times
-faster than that, and this engine is again 10 to 17 times faster. This
-is only a rough figure: the 1987 program was the 68000-family version,
-not this 8086 one, and a 68020 instruction (32-bit) does more work than
-an 8086 one (16-bit, segmented memory).
+instructions per second. This engine runs very roughly a thousand times
+faster than that (600 to 2,000 times). This is only a rough figure: the
+1987 program was the 68000-family version, not this 8086 one, and a
+68020 instruction (32-bit) does more work than an 8086 one (16-bit,
+segmented memory).
 
 ### Strength
 
