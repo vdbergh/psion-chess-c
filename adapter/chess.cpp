@@ -717,11 +717,12 @@ namespace psion {
         s.white = true;
         s.castling = "KQkq";
         s.halfmoves = 0;
+        s.plies = 0;
         return s;
     }
 
     bool SameStart(const StartPosition &a, const StartPosition &b) {
-        if (a.halfmoves != b.halfmoves) {
+        if (a.halfmoves != b.halfmoves || a.plies != b.plies) {
             return false;
         }
         if (a.standard || b.standard) {
@@ -804,6 +805,11 @@ namespace psion {
             fields[4].find_first_not_of("0123456789") == std::string::npos) {
             halfmoves = atoi(fields[4].c_str());
         }
+        int fullmove = 0;
+        if (fields.size() > 5 && !fields[5].empty() && fields[5].size() < 5 &&
+            fields[5].find_first_not_of("0123456789") == std::string::npos) {
+            fullmove = atoi(fields[5].c_str());
+        }
         if (IsStartPosition(b) && req.start.white &&
             req.start.castling == "KQkq" && ep == "-") {
             req.start = StandardStart();
@@ -811,6 +817,11 @@ namespace psion {
             return true;
         }
         req.start.halfmoves = halfmoves;
+        // Move 1 counts as not known: FENs of positions not from a game
+        // (test suites, studies) mostly give "0 1", and a game is at move
+        // 1 only at its very start.
+        req.start.plies =
+            fullmove > 1 ? 2 * (fullmove - 1) + (req.start.white ? 0 : 1) : -1;
         req.start.standard = false;
         if (ep == "-") {
             return true;
@@ -834,6 +845,9 @@ namespace psion {
         b[ef][er + dir] = '.';
         b[ef][er - dir] = pawn;
         req.start.white = !white;
+        if (req.start.plies > 0) {
+            req.start.plies--; // a ply before
+        }
         if (in_check(b, white)) {
             req.error = "This en passant position cannot be set up";
             return false;

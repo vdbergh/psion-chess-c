@@ -137,7 +137,7 @@ static int has(struct psion_position *pos, int s, uint8_t bits) { return (CELL(p
 void setup_opening_tables(struct psion_searcher *sr)
 {
     setup_piece_tables(sr, DATA_FILES_MINOR, DATA_RANKS_MINOR);
-    uint16_t early = (uint16_t)(0x15 - GAME(sr)->ply);
+    uint16_t early = (uint16_t)(0x15 - (GAME(sr)->ply + sr->ply_offset));
     if (!(early & 0x8000)) {
         /* The opening: the knights and bishops out, the centre pawns. */
         VARS(sr)->phase = 0;

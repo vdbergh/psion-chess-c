@@ -57,6 +57,7 @@ static void new_game(struct psion_engine *eng)
     if (GAME(eng)->start_ply != 0)
         HIST(eng, HISTORY_FIRST) = 0;
     eng->drawn = 0;
+    eng->sr.ply_offset = 0;
     if (!new_board(eng))
         psion_fault("the start position not set up");
     time_used(PSION_SEARCH(eng));
@@ -122,6 +123,8 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
         return 1;
     PSTATE(eng)->side = colour;
     GAME(eng)->ply = colour ? 0x15 : 0x14;
+    if (!eng->sr.strict && setup->plies >= 0 && setup->plies < 0x4000)
+        eng->sr.ply_offset = setup->plies - GAME(eng)->ply;
     if (!setup_board(eng))
         return 0;
     no_last_move(PSION_SEARCH(eng));

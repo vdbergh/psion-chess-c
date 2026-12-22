@@ -1155,6 +1155,7 @@ namespace psion {
             }
         }
         s.white = start.white;
+        s.plies = start.plies;
     }
 
     // Sets Psion's game to the position the GUI asked for, from scratch

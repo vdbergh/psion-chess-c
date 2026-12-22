@@ -1236,6 +1236,23 @@ so `make validate` and `make equiv` hold at each step.
     same position reached by moves. Every search changes: a match
     against v4.4 checks the strength.
 
+    *Done otherwise (2026-12-22).* The piece lists were canonical
+    already: `setup_board()` builds them from the game's board before
+    every search. The difference was the game's ply: set-up mode puts it
+    at 20 or 21 (move 11), and the evaluation's opening term
+    (`setup_opening_tables()`, `early = 15h - ply`) counts from it, so a
+    FEN in the first ten moves lost the term. Not strict, the term now
+    counts from the FEN's move number (`psion_setup.plies`,
+    `sr->ply_offset`; move 1 taken as not known, as test suites give
+    it). A FEN then searches as the same position reached by moves but
+    for the game's history: with it cleared (an experiment), the two
+    gave the same searches, node for node; the last move and the
+    reversible-move count made no difference. Game searches do not
+    change, so no match is needed. Checked: unit tests of the plies, a
+    UCI test (a FEN and the moves to it, the same `info` lines), `make
+    equiv` (strict) the same; without `--strict` against phase 25 the
+    same but for the session's two FENs at moves 7 and 10.
+
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
 is Psion's strength); `go movetime` at the level *Infinite* (it searches

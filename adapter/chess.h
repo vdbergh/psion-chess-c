@@ -184,6 +184,9 @@ namespace psion {
         bool white;           // to move
         std::string castling; // if not standard: "KQkq", a part, or "-"
         int halfmoves;        // the FEN's halfmove clock (0 if none)
+        int plies;            // the game's plies before it, from the FEN's
+                              // move number (-1 if none or 1; 0 if
+                              // standard)
     };
     StartPosition StandardStart();
     bool SameStart(const StartPosition &a, const StartPosition &b);

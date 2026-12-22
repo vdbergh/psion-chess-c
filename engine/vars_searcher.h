@@ -166,6 +166,9 @@ struct psion_searcher {
     int strict;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
     unsigned long long made;    /* the moves made (not refused): the nodes */
+    /* Not strict: the game's plies at a set-up position less Psion's ply
+     * there (20 or 21), for the evaluation's opening term. 0 otherwise. */
+    int ply_offset;
     /* engine/report.c: the adapter's handlers of the reports. */
     const struct psion_reports *reports;
 };

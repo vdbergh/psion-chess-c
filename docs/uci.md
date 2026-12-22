@@ -180,6 +180,18 @@ Differences from psion-uci that a GUI can see:
   FEN's halfmove clock on, or a position in which neither side can
   mate by the material (`Game over (threefold repetition)`, `Game over
   (fifty-move rule)`, `Game over (insufficient material)`).
+- **A FEN's move number.** Psion's set-up mode puts the game's ply at
+  20 or 21, as at move 11, whatever the position, and the evaluation's
+  opening term (`setup_opening_tables()`, the knights and bishops out,
+  the centre pawns) counts from the ply: a FEN in the first ten moves
+  was searched without it. That, not the order of the piece lists (which
+  `setup_board()` builds from the board before every search, a game's
+  as a FEN's), is why psion-uci searched a FEN differently from the same
+  position reached by moves. By default the term counts from the FEN's
+  move number (`ply_offset`, phase 26), move 1 taken as not known; a
+  FEN then searches as the same position reached by moves, but for the
+  repetitions of the game's earlier positions, which a FEN does not
+  give.
 - **A FEN in the book.** Psion's book follows the game's moves, so
   after a FEN it is not used. By default a FEN position that is in the
   book (or comes after the first move given, for a FEN with an en

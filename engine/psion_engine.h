@@ -45,6 +45,10 @@ struct psion_setup {
     char piece[64];
     uint8_t keep[64];
     int white;                      /* White to move */
+    /* The game's plies before the position (from a FEN's move number), -1
+     * if not known. Not strict, the evaluation's opening term counts from
+     * it; Psion's set-up mode takes every position as at move 11. */
+    int plies;
 };
 struct psion_move {
     uint8_t from, to;               /* 0 = a8, ..., 63 = h1 */

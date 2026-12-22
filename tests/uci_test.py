@@ -934,6 +934,30 @@ class UciTest(unittest.TestCase):
                     self.assertEqual(len(book), 1, (fen, before))
                     self.assertEqual(book[0].split()[-1], line.split()[1])
 
+    def test_fen_as_moves(self):
+        # A FEN searches as the same position reached by moves, given its
+        # move number (Psion's set-up mode takes every position as at move
+        # 11, without its opening term): here the last moves are pawn
+        # moves, so the game's history cannot repeat in the search. With
+        # --strict they differ, as in psion-uci.
+        by_moves = 'position startpos moves a2a3 h7h6 b2b4 g7g5 c2c4 f7f5'
+        fen = ('position fen rnbqkbnr/ppppp3/7p/5pp1/1PP5/P7/3PPPPP/RNBQKBNR '
+               'w KQkq - 0 4')
+        for strict in (False, True):
+            e = self.engine_for(strict)
+            out = []
+            for pos in (by_moves, fen):
+                e.send(pos)
+                e.send('go depth 6')
+                line, before = e.expect('bestmove', 60)
+                out.append([re.sub(r' (time|nps) \d+', '', l)
+                            for l in before if l.startswith('info depth')]
+                           + [line])
+            if strict:
+                self.assertNotEqual(out[0], out[1])
+            else:
+                self.assertEqual(out[0], out[1])
+
     def test_ponder_after_book_move(self):
         # A book move has no line; the move to ponder on is the book's
         # reply (a legal move after it). With --strict there is none, as

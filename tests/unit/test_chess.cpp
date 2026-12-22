@@ -535,6 +535,24 @@ static void test_game_over(){
     CHECK_EQ(GameOver(req.start,req.moves),std::string("CHECKMATE"));
 }
 
+static void test_fen_plies(){
+    // the game's plies before a FEN position, from its move number
+    // (move 1 not known: FENs not from a game mostly give it)
+    PositionRequest req=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+    CHECK_EQ(req.start.plies,-1);
+    req=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/4K3 b - - 0 2"));
+    CHECK_EQ(req.start.plies,3);
+    req=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/4K3 w - - 7 40"));
+    CHECK_EQ(req.start.plies,78);
+    req=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/4K3 w - -"));
+    CHECK_EQ(req.start.plies,-1);
+    // set up a ply before the pawn move of the en passant square
+    req=ParsePosition(split("position fen rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3"));
+    CHECK_EQ(req.start.plies,4);
+    CHECK_EQ((int)req.moves.size(),1);
+    CHECK_EQ(StandardStart().plies,0);
+}
+
 static void test_insufficient_material(){
     const char *dead[]={
         "8/8/4k3/8/8/3K4/8/8 w - - 0 1",            // kings only
@@ -1491,6 +1509,7 @@ int main(){
     test_game_over();
     test_game_end();
     test_insufficient_material();
+    test_fen_plies();
     test_set_option();
     test_elo_cycles();
     test_parse_position();
