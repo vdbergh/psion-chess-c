@@ -83,11 +83,6 @@ Psion does.
 - Without a clock Psion's depths are even: `go depth 5` searches to
   depth 6. Psion ends its search as soon as it has found a mate, so `go
   mate 2` can also give a mate in 3.
-- A position set up from a FEN is searched as the same position reached
-  by moves, except that the search cannot see repetitions of the game's
-  earlier positions: a FEN has no history. Its move number counts (the
-  evaluation has a term for the opening), but move 1 is taken as not
-  known, since FENs that are not from a game mostly give it.
 - Searches without a clock (`go movetime`, `infinite`, `depth`, `nodes`
   or `mate`) use a slightly different algorithm, which may lead to
   different `info` lines or a different `bestmove`. Psion's search has
