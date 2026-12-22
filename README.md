@@ -101,8 +101,6 @@ Psion does.
   - The engine reports the searches of the second kind as even depth
     searches, although this is technically not quite correct: they are
     a shallower version of the search one depth higher.
-- Psion does not use its opening book after a position set up from a
-  FEN (other than the start position).
 - Psion searches to a fixed maximum depth (15 plies nominally, reported
   as depth 14) and moves as soon as it is reached, whatever the time
   left. So in a locked pawn ending, with few moves per ply (like Fine
@@ -120,7 +118,8 @@ Psion does.
 Psion comes with its own opening book of 3,691 moves, with lines up to
 23 plies deep. It is part of the engine's data. The book's choice
 depends only on the position (in Psion it is random; see
-[docs/strict-mode.md](docs/strict-mode.md)).
+[docs/strict-mode.md](docs/strict-mode.md)). A position given as a FEN
+that is in the book gets its book moves too.
 
 ### Speed
 

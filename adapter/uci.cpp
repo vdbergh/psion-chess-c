@@ -770,10 +770,78 @@ namespace psion {
         uci.search_start = GetTicks();
     }
 
+    // A book position: the moves from the start position to it (UCI
+    // notation), found by the walk of the book (psion_book_walk()).
+    struct BookSearch {
+        std::string key;     // the position looked for
+        std::vector<std::string> found;
+        bool any;
+    };
+
+    static int book_visit(const uint16_t *path, int n, int subtree,
+                          void *ctx) {
+        BookSearch &s = *(BookSearch *)ctx;
+        if (!subtree) {
+            return 0; // nothing in the book after it
+        }
+        std::vector<std::string> moves;
+        Board board;
+        for (int i = 0; i < n; i++) {
+            BoardAfter(StandardStart(), moves, moves.size(), board);
+            moves.push_back(decode_move(path[i], board));
+        }
+        std::string key;
+        if (PositionKey(StandardStart(), moves, key) && key == s.key) {
+            s.found = moves;
+            s.any = true;
+            return 1;
+        }
+        return 0;
+    }
+
+    // Not strict: a FEN position that is in the book (or comes after one
+    // of the first moves; the first if the FEN gave an en passant square)
+    // is set up as the start position and the book's moves to it, so that
+    // Psion uses its book there as after those moves. The halfmove clock
+    // is then the moves'.
+    static void book_start(PositionRequest &req) {
+        static BookSearch cached; // the last position looked for
+        if (req.start.standard || !req.supported) {
+            return;
+        }
+        for (size_t k = 0; k <= std::min<size_t>(req.moves.size(), 1); k++) {
+            BookSearch s;
+            std::vector<std::string> first(req.moves.begin(),
+                                           req.moves.begin() + k);
+            if (!PositionKey(req.start, first, s.key)) {
+                return;
+            }
+            if (s.key == cached.key) {
+                s = cached;
+            } else {
+                s.any = false;
+                psion_book_walk(book_visit, &s);
+                cached = s;
+            }
+            if (s.any) {
+                say("A book position: the start position and %d moves\n",
+                    (int)s.found.size());
+                std::vector<std::string> moves = s.found;
+                moves.insert(moves.end(), req.moves.begin() + k,
+                             req.moves.end());
+                req.start = StandardStart();
+                req.moves = moves;
+                return;
+            }
+        }
+    }
+
     static void UciPosition(const std::vector<std::string> &tokens) {
         PositionRequest req = ParsePosition(tokens);
         if (strict) {
             req.start.halfmoves = 0; // as psion-uci, which ignores it
+        } else {
+            book_start(req);
         }
         uci.has_target = true;
         uci.unsupported = !req.supported;

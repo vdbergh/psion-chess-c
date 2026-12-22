@@ -180,6 +180,13 @@ Differences from psion-uci that a GUI can see:
   FEN's halfmove clock on, or a position in which neither side can
   mate by the material (`Game over (threefold repetition)`, `Game over
   (fifty-move rule)`, `Game over (insufficient material)`).
+- **A FEN in the book.** Psion's book follows the game's moves, so
+  after a FEN it is not used. By default a FEN position that is in the
+  book (or comes after the first move given, for a FEN with an en
+  passant square) is set up as the start position and the book's moves
+  to it (`book_start()` in `uci.cpp`, with `psion_book_walk()`); then
+  the book is used as after those moves, and the halfmove clock is the
+  moves'.
 - **Book moves** depend on the time Psion waited for the last key (the
   counter `714E`). By default the port takes the random number from
   the position instead, so the book's choice is the same each time in

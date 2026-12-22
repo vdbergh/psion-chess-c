@@ -1220,7 +1220,15 @@ so `make validate` and `make equiv` hold at each step.
     `--strict` against phase 23 the same makes and the same output but
     for the node counts.
 25. **The book after a FEN:** a FEN position that is in the book is set up
-    as the start position and the book's moves to it.
+    as the start position and the book's moves to it. *Done (2026-12-22).*
+    `psion_book_walk()` walks the book's tree (3,698 entries, 23 plies
+    deep); the adapter compares the board, the side to move and the
+    castling rights (not the en passant square, which GUIs give or not)
+    with each entry that has moves after it (`book_start()`; about a
+    millisecond for a FEN not in the book). Checked: a UCI test (with
+    and without the en passant square), `make equiv` (strict) the same;
+    without `--strict` against phase 24 the same but for the session's
+    two FENs after 1. e4, now book moves.
 26. **Canonical piece lists:** before each search the piece lists are
     rebuilt from the board in set-up mode's order, so that a search
     depends only on the position (and the game's moves only for the

@@ -203,3 +203,31 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
     } while (next_entry(eng, &w));
     return BOOK_VARS(eng)->choice != 0;
 }
+
+/* The entries of the list at *at (a word each, its subtree after an entry
+ * without 0100h, 1000h on all but the last), and their subtrees, depth
+ * first; *at past them. Not Psion's: for psion_book_walk(). */
+static int walk_list(uint16_t *at, uint16_t *path, int depth,
+                     int (*visit)(const uint16_t *, int, int, void *), void *ctx)
+{
+    for (;;) {
+        uint16_t m = data16(*at);
+        if (depth >= PSION_BOOK_DEPTH_MAX)
+            psion_fault("book too deep");
+        path[depth] = m & 0xEEEE;
+        *at = (uint16_t)(*at + 2);
+        int subtree = !(m & 0x0100);
+        if (visit(path, depth + 1, subtree, ctx))
+            return 1;
+        if (subtree && walk_list(at, path, depth + 1, visit, ctx))
+            return 1;
+        if (!(m & 0x1000))
+            return 0;
+    }
+}
+
+int psion_book_walk(int (*visit)(const uint16_t *path, int n, int subtree, void *ctx), void *ctx)
+{
+    uint16_t at = DATA_BOOK, path[PSION_BOOK_DEPTH_MAX];
+    return walk_list(&at, path, 0, visit, ctx);
+}

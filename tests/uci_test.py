@@ -912,6 +912,28 @@ class UciTest(unittest.TestCase):
         line, _ = e.expect('bestmove', 30)
         self.assertNotEqual(line.split()[1], 'e1e2')
 
+    def test_book_after_fen(self):
+        # A FEN of a book position (1. e4 e5 2. Nf3 Nc6, with and without
+        # an en passant square after 1. e4) gets a book move: a line of
+        # one node. With --strict Psion does not use its book after a FEN.
+        fens = ['r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq '
+                '- 2 3',
+                'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+                'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1']
+        for strict in (False, True):
+            e = self.engine_for(strict)
+            for fen in fens:
+                e.send('position fen ' + fen)
+                e.send('go wtime 60000 btime 60000')
+                line, before = e.expect('bestmove', 30)
+                book = [l for l in before if l.startswith('info depth 1 ')
+                        and ' nodes 1 ' in l]
+                if strict:
+                    self.assertEqual(book, [], (fen, before))
+                else:
+                    self.assertEqual(len(book), 1, (fen, before))
+                    self.assertEqual(book[0].split()[-1], line.split()[1])
+
     def test_ponder_after_book_move(self):
         # A book move has no line; the move to ponder on is the book's
         # reply (a legal move after it). With --strict there is none, as

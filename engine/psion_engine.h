@@ -70,6 +70,14 @@ int psion_game_book_reply(struct psion_engine *eng, uint16_t *move);
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
  * With moves given the book is not asked. Not Psion's. */
 #define PSION_SEARCH_MOVES_MAX 256
+/* Every entry of the opening book, depth first: visit() with the moves from
+ * the start position to it, its own the last (from-square high, to-square
+ * low, as on the board of psion_game_square(): a8 = 00h, h1 = EEh), and
+ * whether it has moves after it. The walk stops when visit() returns
+ * non-zero, and returns that. Not Psion's: for a FEN set up as the book's
+ * moves to it. */
+#define PSION_BOOK_DEPTH_MAX 32
+int psion_book_walk(int (*visit)(const uint16_t *path, int n, int subtree, void *ctx), void *ctx);
 void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
 /* Whether the last move played made a draw, by repetition or the 50
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):

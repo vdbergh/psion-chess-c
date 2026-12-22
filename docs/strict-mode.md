@@ -19,6 +19,7 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 |---|---|---|
 | A search | stands on its own: the same `position` and `go` give the same search whatever came before | depends on the searches before it in the process, even through new games |
 | The opening book's choice | depends only on the position | random |
+| The book after a FEN | used when the position is in the book (set up as the start position and the book's moves to it) | not used |
 | `go searchmoves` | the move is one of those given | ignored |
 | The node count (`info ... nodes`, `go nodes`) | the moves made | Psion's writes to its search board, halved (about 3% more) |
 | The principal variation | to the deepest ply searched (up to 20 moves) | 8 moves at most |

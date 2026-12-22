@@ -211,6 +211,12 @@ namespace psion {
     std::string GameEnd(const StartPosition &start,
                         const std::vector<std::string> &moves);
 
+    // The position after moves from start (the board, the side to move and
+    // the castling rights, not the en passant file) as a string to
+    // compare; false if a move is not legal.
+    bool PositionKey(const StartPosition &start,
+                     const std::vector<std::string> &moves, std::string &key);
+
     // Whether move is legal after moves from start (all legal).
     bool LegalAfter(const StartPosition &start,
                     const std::vector<std::string> &moves,

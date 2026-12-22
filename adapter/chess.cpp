@@ -949,7 +949,7 @@ namespace psion {
     static bool check_game(const StartPosition &start,
                            const std::vector<std::string> &moves,
                            std::string &error, std::string *over = NULL,
-                           bool draws = false) {
+                           bool draws = false, std::string *key = NULL) {
         Board b;
         bool white = start.standard || start.white;
         std::string castling = start.standard ? "KQkq" : start.castling;
@@ -993,6 +993,10 @@ namespace psion {
             white = !white;
             positions.push_back(position_key(b, white, castling, ep_file));
         }
+        if (key) {
+            *key = position_key(b, white, castling == "-" ? "" : castling,
+                                -1);
+        }
         if (over) {
             *over = has_legal_move(b, white, castling, ep_file) ? ""
                     : in_check(b, white)                       ? "CHECKMATE"
@@ -1021,6 +1025,12 @@ namespace psion {
                         const std::vector<std::string> &moves) {
         std::string error, over;
         return check_game(start, moves, error, &over, true) ? over : "";
+    }
+
+    bool PositionKey(const StartPosition &start,
+                     const std::vector<std::string> &moves, std::string &key) {
+        std::string error;
+        return check_game(start, moves, error, NULL, false, &key);
     }
 
     bool LegalAfter(const StartPosition &start,
