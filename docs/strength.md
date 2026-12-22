@@ -2,8 +2,8 @@
 
 **On the CCRL Blitz scale, v4.3 with its defaults rates 2062 ± 19**
 (December 2026). v4.2.1 rated 2043 ± 19 and v4.0 1974 ± 19 in the same
-match, and psion-uci v3.6.3 1782 ± 23, measured the same way (psion-uci's
-[docs/strength.md](https://github.com/vdbergh/psion-chess/blob/main/docs/strength.md)).
+match, and psion-uci v3.6.3 1782 ± 23, measured the same way (in psion-uci's
+docs/strength.md; that repository is now private).
 The search is Psion's in all four; the differences come from speed.
 Two development versions after v4.3 (below) rate 2054 ± 19
 (v4.3-12-gdec0db6) and 2061 ± 19 (v4.3-30-gab7d05b): no measurable

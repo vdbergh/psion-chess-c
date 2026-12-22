@@ -4,8 +4,8 @@ A port of the chess engine of Psion Chess 2.13 (MS-DOS, 1985, engine by
 Richard Lang) to portable C, so that it runs without DOSBox, as a UCI
 engine.
 
-The sister project [psion-chess](https://github.com/vdbergh/psion-chess)
-(psion-uci) runs the original program under an embedded DOSBox. Its notes on
+The earlier project psion-uci (now private) runs the original program
+under an embedded DOSBox. Its notes on
 Psion's internals (`docs/search-internals.md`, `docs/implementation.md`)
 were the starting point here, and it is the reference that the port is
 checked against.
