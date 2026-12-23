@@ -27,7 +27,6 @@ void time_used(struct psion_searcher *sr)
     uint16_t used = 0;
     if (!(level & 0x80)) {
         uint8_t per_move = data8((uint16_t)(DATA_LEVEL_TIMES + level));
-        GAME(sr)->level_time = (uint8_t)(per_move);
         GAME(sr)->time_default = 0x000F;
         int16_t moves = (int16_t)((GAME(sr)->ply >> 1) - 2);
         if (moves >= 0)
@@ -132,7 +131,6 @@ int psion_next_iteration(struct psion_engine *eng)
                 if (STATE(eng)->own_search & 0x80)
                     return 0;
                 add = 2;
-                STATE(eng)->step_go_on = 2;
             } else {
                 /* Steps of 2 with more than 3/16 of the normal time used,
                  * of 4 with less than 3/32, else of 2 after step 9. */

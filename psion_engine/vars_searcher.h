@@ -41,13 +41,11 @@ struct game_vars {
     uint16_t start_ply;     /* the ply the search's history starts at
                                (the game's ply at the start of the
                                search); 0 for a game from the start */
-    uint8_t start_side;     /* the side to move then */
     uint8_t level;          /* 0..0Dh (0Bh level 11, 0Dh Infinite);
                                80h and up: levels of their own */
     uint8_t easy;           /* easy mode (no pondering) */
     uint16_t ply;           /* plies played (from 14h or 15h after a
                                set-up) */
-    uint8_t level_time;     /* the level's time per move */
     uint16_t history_end;   /* the end of the history: the index of the next
                                move's word */
     uint16_t time_default;  /* the time per move when the level's
@@ -64,8 +62,6 @@ struct state {
     uint8_t step;           /* the iteration's step */
     uint8_t move_back;      /* 2 when make finds a move back, 0 from the search */
     uint8_t own_search;     /* bit 7 Psion's search */
-    uint8_t step_go_on;     /* the step chosen to go on past half
-                               the time */
     uint8_t time_up;        /* time up, or MOVE-NOW */
     struct entry last;      /* the move made last (its entry): the move, the
                                checking piece's square in target (bit 0 a
@@ -100,7 +96,6 @@ struct counts {
     uint8_t balance;        /* the material balance */
     uint8_t style;          /* who is ahead: 0, 1 white, FFh black;
                                in set-up mode the colour set up (bit 7) */
-    uint8_t changed;        /* set-up mode: the board was changed */
     uint16_t last_minor;    /* the square after the last bishop's */
     uint8_t pawns;          /* the pawns */
     uint8_t kinds;          /* 20h pawns, 40h pieces, 80h a queen */

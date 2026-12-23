@@ -156,13 +156,6 @@ void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a);
 /* The writes of 0 to the search board since the start: two per node. */
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
-/* The engine's data: the part of its data segment from
- * psion_engine_data_offset on (psion_engine/data.c), as Psion's files have it
- * before Psion starts. */
-extern const uint16_t psion_engine_data_offset, psion_engine_data_size;
-
-extern const uint8_t psion_engine_data[];
-
 /* Implemented by the adapter. */
 
 /* Psion's own code, which the engine called through its stubs: of these only two matter here (the others draw). */

@@ -1295,6 +1295,19 @@ so `make validate` and `make equiv` hold at each step.
     searches still stand on their own. Checked: `make equiv` both ways
     the same, `make integration` (three runs), `make validate`; from the
     start position six runs gave four different book moves.
+31. **Porting leftovers, first part** *(2026-12-23, after a review of
+    v4.6)*. Removed: state written and never read (`o_start_position`,
+    `start_side`, `level_time`, `step_go_on`, the generator's `dh`,
+    `counts.changed`; the repetition test's parity is a local);
+    `square_index()`, `eval_at()`, `DATA_SLIDER_STEPS`,
+    `psion_engine_data_size`, the `PSION_CHECK_LINES` check and the
+    unused returns of the value tables; the call emulated on the move
+    list (Lang's return addresses pushed and popped); the register
+    `king()` returned, always 0 (the list ends with two words of 0).
+    Written plainly: `ply < 0x11`, `s - 4` (the wrap reached only a8's
+    border), `a > b` for `above()`, and the routine that only goes
+    deeper. The engine's data is no longer in its interface. Checked:
+    `make equiv` and the stateless comparison with v4.6 the same.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

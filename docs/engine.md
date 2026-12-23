@@ -249,7 +249,6 @@ its part where a larger one is wanted.
 | `psion_roots` (`ROOTS`) | the root moves' table |
 | `psion_search` (`SEARCH`) | the search's variables |
 | `psion_bounds` (`BOUND`) | the bounds of the plies 3 and on |
-| `psion_o_start_position` | the game's start position |
 | `psion_game` (`GAME`) | the game's variables |
 | `psion_history` (`HIST`) | the history |
 | `psion_o_lists` | the search's move lists |

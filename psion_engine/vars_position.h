@@ -47,8 +47,6 @@ struct pos_vars {
     int16_t first[2];       /* the first slot in use, by side (white, black) */
     int16_t head[2];        /* the first slot without the pawns, by side */
     uint16_t king_at;       /* the king's square (escape.c) */
-    uint8_t parity;         /* the repetition test's parity (repeat.c; written
-                               before each use) */
     uint8_t pawn_files[16]; /* a byte of file bits per rank and
                                side (the pawns' masks) */
     uint8_t pawn_score;     /* the pawn structure's score */
@@ -117,6 +115,8 @@ PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) 
 /* Lang's constant data (psion_engine/data.c): the tables and the book, by the
  * offsets of his data segment. Only for the parts the engine never writes. */
 #define DATA_START 0x0360       /* the offset of its first byte */
+extern const uint16_t psion_engine_data_offset;  /* DATA_START, as generated */
+extern const uint8_t psion_engine_data[];
 static inline uint8_t data8(uint16_t a)
 {
     return psion_engine_data[(uint16_t)(a - DATA_START)];
@@ -149,7 +149,6 @@ static inline void set_eval16_(struct psion_position *pos, uint16_t a, uint16_t 
     set_eval8_(pos, a, (uint8_t)v);
     set_eval8_(pos, (uint16_t)(a + 1), (uint8_t)(v >> 8));
 }
-#define eval_at(x, a) eval_at_(PSION_POS(x), a)
 #define eval8(x, a) eval8_(PSION_POS(x), a)
 #define eval16(x, a) eval16_(PSION_POS(x), a)
 #define set_eval8(x, a, v) set_eval8_(PSION_POS(x), a, v)

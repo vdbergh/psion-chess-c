@@ -31,7 +31,7 @@ static void killer(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 }
 
 /* From the counter 11h on: the killer alone. */
-static int deep(uint16_t ply) { return !((uint8_t)((uint8_t)ply - 0x11) & 0x80); }
+static int deep(uint16_t ply) { return ply >= 0x11; }
 
 /* The long line of the ply: the move, then the next ply's line. */
 static void long_line_store(struct psion_searcher *sr, uint16_t ply, uint16_t move)

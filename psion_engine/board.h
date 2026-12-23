@@ -37,7 +37,6 @@ void gives_check(struct psion_searcher *sr, uint16_t entry);
 /* psion_engine/helpers.c: the squares' numbering (the game's board, 0 = a8 ..
  * 63 = h1, and Lang's square bytes), the search board copied to the
  * game's. */
-int square_index(uint8_t sq);
 uint8_t index_square(uint8_t i);
 void copy_board(struct psion_position *pos, uint8_t *dst);
 

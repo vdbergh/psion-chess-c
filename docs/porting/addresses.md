@@ -248,7 +248,7 @@ Lang's code: 361C..3678, 377D..398E.
 | Function | Address | Places inside |
 |---|---|---|
 | `value_rows` | 3648 |  |
-| `piece_values` | 3621 |  |
+| `setup_piece_values` | 3621 |  |
 | `piece_values_plain` | 361C |  |
 | `setup_piece_table` | 3958 |  |
 | `bishop_table` | 3942 |  |
@@ -437,7 +437,6 @@ Lang's code: 0D49..0D8B, 28D2..2973.
 
 | Function | Address | Places inside |
 |---|---|---|
-| `square_index` | 0D80 |  |
 | `index_square` | 0D74 |  |
 | `next_ply` | 28D2 |  |
 | `square_tables` | 28FC | 2923; 2904 |

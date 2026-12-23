@@ -31,7 +31,7 @@ uint16_t new_bound(struct psion_searcher *sr, uint16_t score, uint16_t bound_p2,
     if ((ENTRY(sr, entry)->flags & 0x03) == 0)
         KILLER(sr, ply) = move;
     long_line_bound(sr, ply, move);
-    if ((uint8_t)((uint8_t)ply - 0x11) & 0x80) {
+    if (ply < 0x11) {
         uint16_t *line = LINE(sr, ply);
         line[0] = move;
         line[1] = 0;

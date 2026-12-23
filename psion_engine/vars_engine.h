@@ -26,7 +26,6 @@ struct psion_engine {
     uint16_t book_path[BOOK_PATH_WORDS];
     struct book_vars book;
     uint8_t o_game_board[0x42] __attribute__((aligned(16)));
-    uint8_t o_start_position[0x40] __attribute__((aligned(16)));
     /* psion_engine/game.c: the entry of the move Psion's search found (0:
      * none), and whether the game is drawn. */
     uint16_t found;
@@ -54,11 +53,9 @@ PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng) {
 PSION_ACCESS uint16_t *psion_book_path_(struct psion_engine *eng) { return eng->book_path; }
 PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng) { return &eng->book; }
 PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng) { return eng->o_game_board; }
-PSION_ACCESS uint8_t *psion_o_start_position_(struct psion_engine *eng) { return eng->o_start_position; }
 #define psion_book_path(eng) (psion_book_path_(eng))
 #define psion_book(eng) (*psion_book_(eng))
 #define psion_o_game_board(eng) (psion_o_game_board_(eng))
-#define psion_o_start_position(eng) (psion_o_start_position_(eng))
 
 /* The game's board: a byte a square, 0 = a8 .. 63 = h1, then the end mark
  * (FFh). */

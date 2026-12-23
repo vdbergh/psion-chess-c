@@ -70,7 +70,6 @@ static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity
 int psion_repeats(struct psion_engine *eng)
 {
     uint16_t pos = (uint16_t)(GAME(eng)->history_end + PLY2(eng) / 2);
-    POSV(eng)->parity = (uint8_t)pos;
     return repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos);
 }
 
@@ -92,8 +91,8 @@ int repeated_twice(struct psion_searcher *sr)
     if (PSTATE(sr)->reversible >= 0x64)
         return 1;
     uint16_t pos = GAME(sr)->history_end;
-    POSV(sr)->parity = (uint8_t)pos;
-    if (!repeats_from(sr, &pos, (uint8_t)pos))
+    uint8_t parity = (uint8_t)pos;
+    if (!repeats_from(sr, &pos, parity))
         return 0;
-    return repeats_from(sr, &pos, POSV(sr)->parity);
+    return repeats_from(sr, &pos, parity);
 }

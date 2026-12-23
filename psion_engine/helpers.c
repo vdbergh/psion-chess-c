@@ -13,12 +13,6 @@
 #include "game.h"
 #include "vars_engine.h"
 
-/* A square of the word board (Lang's byte) as 0..63. */
-int square_index(uint8_t sq)
-{
-    return ((sq >> 1) & 7) + ((sq >> 2) & 0x38);
-}
-
 /* 0..63 as a square of the word board. */
 uint8_t index_square(uint8_t i)
 {
@@ -76,13 +70,10 @@ void copy_board(struct psion_position *pos, uint8_t *dst)
             *dst++ = CELL(pos, row * 0x20 + file * 2).piece;
 }
 
-/* The start of a search: the ply and the side to move kept, the history
- * started again, and the board copied. */
+/* The start of a search: the ply kept and the history started again. */
 void search_start(struct psion_engine *eng)
 {
     GAME(eng)->start_ply = (uint16_t)(GAME(eng)->ply);
-    GAME(eng)->start_side = (uint8_t)(PSTATE(eng)->side);
     HIST(eng, HISTORY_FIRST - 1) = 0xFFFF;   /* the start mark */
     GAME(eng)->history_end = HISTORY_FIRST;
-    copy_board(PSION_POS(eng), psion_o_start_position(eng));
 }

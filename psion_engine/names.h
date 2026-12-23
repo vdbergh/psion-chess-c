@@ -27,9 +27,8 @@ enum data_table {
     DATA_LINE_KINDS = 0x055D,       /* and the kinds of pieces that move so */
     DATA_FILE_BIT = 0x065C,         /* the files' bits */
     DATA_KING_ESCAPES = 0x067A,     /* the king's steps, for a reply */
-    DATA_SLIDER_STEPS = 0x0717,     /* the generator's steps: the queen's,
+    DATA_BISHOP_STEPS = 0x0717,     /* the generator's steps: the queen's,
                                        from the bishop's or the rook's on */
-    DATA_BISHOP_STEPS = 0x0717,
     DATA_QUEEN_STEPS = 0x0719,
     DATA_ROOK_STEPS = 0x071B,
     DATA_KNIGHT_STEPS = 0x071E,

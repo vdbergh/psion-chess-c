@@ -18,9 +18,8 @@
 static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(pos, a, (uint8_t)(eval8(pos, a) + v)); }
 
 /* Eight rows of eight words v and eight of -v at *at, v first
- * moved by the style (by v/16, at most 10). Returns v as moved; dx the
- * negation as moved. */
-static uint16_t value_rows(struct psion_searcher *sr, uint16_t *at, uint16_t v, uint16_t *dx)
+ * moved by the style (by v/16, at most 10). Returns v as moved. */
+static uint16_t value_rows(struct psion_searcher *sr, uint16_t *at, uint16_t v)
 {
     uint16_t neg = (uint16_t)-v;
     uint16_t step = (uint16_t)(v >> 4);
@@ -39,17 +38,16 @@ static uint16_t value_rows(struct psion_searcher *sr, uint16_t *at, uint16_t v, 
         for (int k = 0; k < 8; k++, *at = (uint16_t)(*at + 2))
             set_eval16(sr, *at, neg);
     }
-    *dx = neg;
     return v;
 }
 
 /* The pieces' values into their tables, then the kings' moves' values, and
  * the pawns' last ranks, cleared. */
-static uint16_t piece_values(struct psion_searcher *sr, uint16_t *dx)
+void setup_piece_values(struct psion_searcher *sr)
 {
     uint16_t at = KNIGHTS, si = DATA_PIECE_VALUES, v = 0x48;
     do {
-        v = value_rows(sr, &at, v, dx);
+        v = value_rows(sr, &at, v);
         v = (uint16_t)((v & 0xFF00) | data8(si++));
     } while (v != 0);
     PSTATE(sr)->king_white = 0;
@@ -58,13 +56,6 @@ static uint16_t piece_values(struct psion_searcher *sr, uint16_t *dx)
         set_eval16(sr, AT(PAWNS, WHITE, 2 * k), 0);
         set_eval16(sr, AT(PAWNS, WHITE, 0xE0 + 2 * k), 0);
     }
-    return si;
-}
-
-void setup_piece_values(struct psion_searcher *sr)
-{
-    uint16_t dx;
-    piece_values(sr, &dx);
 }
 
 /* For the game: the pieces' values, with the style 0. */

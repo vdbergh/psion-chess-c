@@ -43,16 +43,13 @@ static void mark(struct psion_searcher *sr, const struct ply_eval *p)
     ENTRY(sr, p->entry)->flags = (uint8_t)(move_flags(sr, p) | 0x04);
 }
 
-/* a above b, unsigned */
-static int above(uint16_t a, uint16_t b) { return a > b; }
-
 /* Within the margin of the ply's own bound, with the score or
  * the score before the threats (of); then done unless the move has any of
  * the flags in mask. */
 static enum ply_decision within_bound(struct psion_searcher *sr, const struct ply_eval *p, uint16_t margin,
                                       uint16_t of, uint8_t mask)
 {
-    if (above((uint16_t)(margin + of), BOUND(sr, p->bound_p2)))
+    if ((uint16_t)(margin + of) > BOUND(sr, p->bound_p2))
         return PLY_DEEPER;
     return (move_flags(sr, p) & mask) ? PLY_DEEPER : PLY_DONE;
 }
@@ -101,7 +98,7 @@ static enum ply_decision by_threats(struct psion_searcher *sr, struct ply_eval *
 /* A margin of 8 against the bound below, and 20 more. */
 static enum ply_decision margin_8(struct psion_searcher *sr, struct ply_eval *p)
 {
-    if (above((uint16_t)(8 - p->score), p->bound))
+    if ((uint16_t)(8 - p->score) > p->bound)
         return margin_96(sr, p);
     uint8_t threat = STATE(sr)->last.flags;
     if ((threat & 0xB8) == 0)
@@ -120,13 +117,13 @@ static enum ply_decision margin_5(struct psion_searcher *sr, struct ply_eval *p)
 {
     uint8_t threat = STATE(sr)->last.flags;
     uint16_t m = (threat & 0xA8) ? 5 : 3;
-    if (!above((uint16_t)(m - p->score), p->bound)) {
+    if ((uint16_t)(m - p->score) <= p->bound) {
         if (!(threat & 0x80))
             return by_threats(sr, p, threat, 1);
-        if ((threat & 0xC0) == 0xC0 && !above((uint16_t)(0x3C - p->score), p->bound))
+        if ((threat & 0xC0) == 0xC0 && (uint16_t)(0x3C - p->score) <= p->bound)
             return by_threats(sr, p, threat, 1);
     }
-    if (!above((uint16_t)(0x0A - p->before), p->bound))
+    if ((uint16_t)(0x0A - p->before) <= p->bound)
         mark(sr, p);
     return margin_23(sr, p);
 }
@@ -135,20 +132,20 @@ static enum ply_decision margin_5(struct psion_searcher *sr, struct ply_eval *p)
  * else by the move's flags and the ply's own bound. */
 static enum ply_decision after_move(struct psion_searcher *sr, struct ply_eval *p, uint16_t value)
 {
-    if (!above((uint16_t)(value - p->before), p->bound)) {
+    if ((uint16_t)(value - p->before) <= p->bound) {
         mark(sr, p);
         return PLY_DEEPER;
     }
     uint8_t flags = move_flags(sr, p);
     if (flags & 0x80)
         return PLY_DEEPER;
-    uint16_t best = above(p->before, p->threats) ? p->before : p->threats;
-    if (!above(best, BOUND(sr, p->bound_p2)))
+    uint16_t best = p->before > p->threats ? p->before : p->threats;
+    if (best <= BOUND(sr, p->bound_p2))
         return PLY_DONE;
     if (flags & 0x70)
         return PLY_DEEPER;
     p->score = (uint16_t)-p->score;
-    return above(p->score, BOUND(sr, p->bound_p2)) ? PLY_DEEPER : PLY_DONE;
+    return p->score > BOUND(sr, p->bound_p2) ? PLY_DEEPER : PLY_DONE;
 }
 
 /* The quiescence with the extensions: beyond the bound below, after_move();
@@ -156,7 +153,7 @@ static enum ply_decision after_move(struct psion_searcher *sr, struct ply_eval *
 static enum ply_decision quiescence_checks(struct psion_searcher *sr, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
-    if (above(p->score, p->bound))
+    if (p->score > p->bound)
         return after_move(sr, p, 0x0C);
     uint8_t threat = STATE(sr)->last.flags;
     if ((threat & 0x88) == 0)
@@ -172,17 +169,17 @@ static enum ply_decision quiescence_checks(struct psion_searcher *sr, struct ply
 static enum ply_decision quiescence(struct psion_searcher *sr, struct ply_eval *p)
 {
     p->score = (uint16_t)-p->score;
-    if (above(p->score, p->bound)) {
+    if (p->score > p->bound) {
         /* A score beyond the bound below. */
         uint8_t flags = move_flags(sr, p);
         if (flags & 0x80)
             return PLY_DEEPER;
         p->score = (uint16_t)-p->score;
-        if (above(p->score, BOUND(sr, p->bound_p2)))
+        if (p->score > BOUND(sr, p->bound_p2))
             return PLY_DEEPER;
         if (flags & 0x08)
             return PLY_DEEPER;
-        if (!above(p->threats, BOUND(sr, p->bound_p2)))
+        if (p->threats <= BOUND(sr, p->bound_p2))
             return PLY_DONE;
         if (flags & 0x40)
             return (ENTRY(sr, p->entry)->to & 0x01) ? PLY_DEEPER : PLY_DONE;
@@ -203,18 +200,12 @@ static enum ply_decision quiescence(struct psion_searcher *sr, struct ply_eval *
     return PLY_DEEPER;
 }
 
-static enum ply_decision deeper(struct ply_eval *p)
-{
-    (void)p;
-    return PLY_DEEPER;
-}
-
 /* The routine's decision on p, the evaluation done (the score as it leaves
  * it); 0 if `at` is not one of these. */
 int ply_decide(struct psion_searcher *sr, uint16_t at, struct ply_eval *p, enum ply_decision *d)
 {
     switch (at) {
-    case ROUTINE_DEEPER: *d = deeper(p); return 1;
+    case ROUTINE_DEEPER: *d = PLY_DEEPER; return 1;
     case ROUTINE_QUIESCENCE: *d = quiescence(sr, p); return 1;
     case ROUTINE_QUIESCENCE_CHECKS: *d = quiescence_checks(sr, p); return 1;
     case ROUTINE_MARGIN_5: *d = margin_5(sr, p); return 1;

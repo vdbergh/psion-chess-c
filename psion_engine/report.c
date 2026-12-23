@@ -4,8 +4,6 @@
  *
  * Written for this project; contains nothing from Psion Chess.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include "psion_engine.h"
 #include "search.h"
 #include "vars_engine.h"
@@ -51,18 +49,6 @@ void failed_high(struct psion_searcher *sr, uint16_t entry)
 /* A new best line at the root: the root's line and its score. */
 void line_found(struct psion_searcher *sr)
 {
-#ifdef PSION_CHECK_LINES
-    /* The long line is Lang's, longer only where his ends at 8 moves. */
-    for (int k = 0; k < 9; k++) {
-        uint16_t lang = LINE(sr, 2)[k];
-        if (LONG_LINE(sr, 2)[k] != lang && !(k == 8 && lang == 0)) {
-            fprintf(stderr, "the long line differs at move %d\n", k);
-            abort();
-        }
-        if (lang == 0)
-            break;
-    }
-#endif
     if (sr->reports && sr->reports->line)
         sr->reports->line(SCORE(sr), sr->strict ? LINE(sr, 2) : LONG_LINE(sr, 2));
 }

@@ -104,7 +104,7 @@ int new_board(struct psion_engine *eng)
 {
     GAME(eng)->ply = 0;
     /* The modes, the move made last and the side cleared. */
-    STATE(eng)->own_search = STATE(eng)->step_go_on = STATE(eng)->time_up = 0;
+    STATE(eng)->own_search = STATE(eng)->time_up = 0;
     set_emove(&STATE(eng)->last, 0);
     STATE(eng)->last.target = STATE(eng)->last.flags = 0;
     PSTATE(eng)->side = PSTATE(eng)->reversible = 0;
