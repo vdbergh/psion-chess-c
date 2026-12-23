@@ -132,7 +132,7 @@ fifty-move rule and 64 by insufficient material, all by the rules.
 - micro-Max lost 5 by a stalled connection and 1 on time.
 - micro-Max again claimed in game 522 that Psion's Ke7-d6 was illegal;
   the move was legal, and cutechess gave the game to Psion, which was
-  a rook up.
+  well ahead (+6.7).
 
 Psion had no time losses, stalls or illegal moves. Without these 18
 games, the rating is 2051 ± 20.
