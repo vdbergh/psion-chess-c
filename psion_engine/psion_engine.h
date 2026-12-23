@@ -149,44 +149,46 @@ void psion_game_set_times(struct psion_engine *eng, uint32_t target, uint32_t li
  * Scores are for the side to move, 24 a pawn, biased by 8000h. */
 struct psion_reports {
     /* An iteration begins: its step, and the window of its scores. */
-    void (*iteration)(uint8_t step, uint16_t low, uint16_t high);
+    void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
     /* The search of a root move begins. */
-    void (*root_move)(void);
+    void (*root_move)(void *ctx);
     /* A new best line at the root: its score, and its moves, ending in 0
      * (PSION_LINE_MAX at most). */
-    void (*line)(uint16_t score, const uint16_t *moves);
+    void (*line)(void *ctx, uint16_t score, const uint16_t *moves);
     /* No root move got above the window's lower end, or this one reached its
      * upper end: the iteration is searched again without that end. */
-    void (*fail_low)(uint16_t low);
-    void (*fail_high)(uint16_t high, uint16_t move);
+    void (*fail_low)(void *ctx, uint16_t low);
+    void (*fail_high)(void *ctx, uint16_t high, uint16_t move);
 };
-void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a);
+/* The reports' handlers (0: none; a member 0 is not called), each called
+ * with ctx. */
+void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a, void *ctx);
 /* The writes of 0 to the search board since the start: two per node. */
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
-/* Implemented by the adapter. */
+/* The engine's calls out to its host (the adapter), each with the ctx given
+ * to psion_set_host(); a member 0 is not called. Several engines in one
+ * process are told apart by their ctx. */
+struct psion_host {
+    /* A poll of the search (where Psion read its keyboard): the host reads
+     * its input there, and stops the search with psion_game_move_now(). */
+    void (*poll)(void *ctx);
+    /* Each move made, in the search or the game (make): the host stops a
+     * search that does not poll from here (psion_game_move_now()). */
+    void (*make)(void *ctx, uint16_t move);
+    /* Each move recorded in the game, the user's or the engine's. */
+    void (*move)(void *ctx, uint16_t move);
+    /* The engine met a case that Lang's code does not handle, and went on
+     * in a way of its own (e.g. a king captured in the search: see
+     * psion_engine/evaluate.c). For the host to report. */
+    void (*notice)(void *ctx, const char *what);
+};
+void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
 
-/* Implemented by the adapter: the engine's calls out. */
-
-/* A poll of the search (where Psion read its keyboard): the adapter reads
- * its input there, and stops the search with psion_game_move_now(). */
-void psion_host_poll(void);
-
-/* The engine cannot go on: Lang's code would go astray here (a list or
- * an address outside its data, a case it does not handle). Does not
- * return. */
+/* Implemented by the program that links the engine, the one call out
+ * without a context: Lang's code would go astray here (a list or an
+ * address outside its data, a case it does not handle). Does not return. */
 __attribute__((noreturn)) void psion_fault(const char *what);
-
-/* The engine met a case that Lang's code does not handle, and went on in
- * a way of its own (e.g. a king captured in the search: see
- * psion_engine/evaluate.c). For the adapter to report. */
-void psion_notice(const char *what);
-
-/* Each move made, in the search or the game (make): the adapter stops a
- * search that does not poll from here (psion_game_move_now()). */
-void psion_host_make(uint16_t move);
-/* Each move recorded in the game, the user's or the engine's. */
-void psion_host_move(uint16_t move);
 
 #ifdef __cplusplus
 }

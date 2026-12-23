@@ -70,9 +70,11 @@ from Psion's files by `tools/gendata.py`).
 
 - **The engine** is a `struct psion_engine`, opaque to the adapter,
   made by `psion_engine_new()` and passed as the first argument of
-  every call (`eng`). The engine has no global data of its own, so
-  there can be any number of them (phase 11 of the
-  [plan](porting/plan.md)); the adapter makes one (`host_engine`, `adapter/host.c`).
+  every call (`eng`). The engine has no global data of its own, and
+  its calls out carry a context of the host's (below), so there can be
+  any number of them in a process (phases 11 and 44 of the
+  [plan](porting/plan.md)); the adapter makes one (`host_engine`,
+  `adapter/host.c`).
 - **The data:** `psion_engine_new()` gives the engine what Lang's data
   (`data.c`) holds at the start; the engine needs nothing else.
 - **The game** (`game.c`) is a set of operations, and the adapter
@@ -100,18 +102,22 @@ from Psion's files by `tools/gendata.py`).
 - **The book:** `psion_book_walk()` goes through its tree, for a FEN
   that is a book position (set up as the book's moves to it).
 - **During a search:** the engine polls the adapter where Psion read
-  its keyboard (`psion_host_poll()`: there the adapter reads its input, and stops
+  its keyboard (`struct psion_host`'s `poll`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
-  reports what it does (`struct psion_reports`: an iteration or a
+  reports what it does (`struct psion_reports`, with a context of its
+  own, `psion_set_reports()`: an iteration or a
   root move begun, a new best line, a fail low or high).
   The adapter runs Psion's clock (`psion_game_clock()`, the ms elapsed),
   and reads the search's state: the step, the deepest ply, the board,
   the nodes (`psion_game_nodes()`: the moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
-- **Out:** each move made (`psion_host_make()`: there the adapter also
-  stops a search that does not poll) and each move played
-  (`psion_host_move()`), a fault (`psion_fault()`) and a notice of a
-  case Lang's code does not handle (`psion_notice()`).
+- **Out:** the calls of `struct psion_host`, set per engine with a
+  context (`psion_set_host()`): the poll, each move made (`make`: there
+  the adapter also stops a search that does not poll), each move played
+  (`move`), and a notice of a case Lang's code does not handle
+  (`notice`). A member left 0 is not called. Only a fault
+  (`psion_fault()`, which does not return) is a function the program
+  linking the engine defines.
 
 ## The data
 

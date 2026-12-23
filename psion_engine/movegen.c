@@ -331,8 +331,8 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
              * its handler, which ends the list, is gone, and Lang's walk
              * runs past the table (into the squares' words). The list
              * ends here, without king moves. */
-            psion_notice("a king was captured in the search (Psion 2.13 allows "
-                         "a king next to the other king); scored as lost for its side");
+            host_notice(sr, "a king was captured in the search (Psion 2.13 allows "
+                        "a king next to the other king); scored as lost for its side");
             break;
         }
         uint16_t handler = PIECES(sr, black)->gen[n];

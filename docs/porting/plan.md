@@ -1436,6 +1436,20 @@ so `make validate` and `make equiv` hold at each step.
     tag `port-tools` and gone from main (review a11). `addresses.md` is
     frozen at that tag, and `make check` no longer checks it.
     `tools/extract.py` and `gendata.py` stay (`make data`).
+44. **The engine's calls out carry a context** *(2026-12-23)*. The
+    poll, make, move and notice were global functions the adapter
+    defined (`psion_host_poll()`, `psion_host_make()`,
+    `psion_host_move()`, `psion_notice()`), and the reports' handlers
+    had no argument to tell engines apart (review c2). Now they are the
+    callbacks of `struct psion_host`, set per engine with a `void *ctx`
+    (`psion_set_host()`), and the reports get a context of their own
+    (`psion_set_reports(eng, reports, ctx)`). Only `psion_fault()`,
+    which ends the process, stays a global function. A unit test runs
+    two engines in one process and checks each one's calls arrive with
+    its own context. The call at each make is kept out of line
+    (`report.c`): inlined into make it cost 2.5% of the speed; out of
+    line the speed is the same. Checked: `make check`, `make equiv`,
+    `make integration`, `make validate`, the speed.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

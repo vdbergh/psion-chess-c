@@ -18,7 +18,7 @@ int search_driver(struct psion_engine *eng, uint16_t *entry);
 void search_start(struct psion_engine *eng);
 
 /* psion_engine/game.c: a poll of the search, where it can be stopped. */
-void poll_adapter(void);
+void poll_adapter(struct psion_engine *eng);
 
 /* psion_engine/plies.c: the per-ply routines (PLY_ROUTINE()). What they read: the
  * move's entry and the evaluation's results, the ply's bound (the one below)

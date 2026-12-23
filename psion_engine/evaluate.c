@@ -29,11 +29,12 @@
  * Here the evaluation ends with a decisive score against the side whose king
  * is gone: for the side that moved, E000h if it took the king, 2000h if its
  * own king is gone (scores are biased by 8000h). The results are those of the
- * normal end (the move's flags 0), and the adapter is told (psion_notice). */
+ * normal end (the move's flags 0), and the adapter is told (struct
+ * psion_host's notice). */
 static void king_captured(struct psion_searcher *sr, struct eval *e, int black_king)
 {
-    psion_notice("a king was captured in the search (Psion 2.13 allows a king "
-                 "next to the other king); scored as lost for its side");
+    host_notice(sr, "a king was captured in the search (Psion 2.13 allows a king "
+                "next to the other king); scored as lost for its side");
     uint8_t to = (uint8_t)(ENTRY(sr, e->entry)->to & 0xEE);
     int mover_black = (CELL(sr, to).piece & 0x80) != 0;
     e->score = (uint16_t)(mover_black != black_king ? 0xE000 : 0x2000);

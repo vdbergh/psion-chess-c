@@ -280,7 +280,7 @@ namespace psion {
     static void search_poll();
     static void search_makes();
 
-    static void ev_poll() {
+    static void ev_poll(void *) {
         if (searching) {
             search_poll();
         }
@@ -313,7 +313,7 @@ namespace psion {
         }
     }
 
-    static void ev_make(uint16_t move) {
+    static void ev_make(void *, uint16_t move) {
         if (searching && makes_file) {
             makes_begin();
             fprintf(makes_file, "m %04X\n", move);
@@ -324,7 +324,7 @@ namespace psion {
         }
     }
 
-    static void ev_move(uint16_t m) {
+    static void ev_move(void *, uint16_t m) {
         Board before;
         BoardAfter(game_state.start, game_state.moves,
                    game_state.moves.size(), before);
@@ -345,7 +345,7 @@ namespace psion {
     // once per search.
     static bool notice_sent = false;
 
-    static void notice_hook(const char *what) {
+    static void notice_hook(void *, const char *what) {
         if (notice_sent) {
             return;
         }
@@ -354,13 +354,13 @@ namespace psion {
     }
 
     static bool start_psion() {
-        host_poll_hook = ev_poll;
-        host_make_hook = ev_make;
-        host_move_hook = ev_move;
-        host_notice_hook = notice_hook;
         if (!host_start()) {
             return false;
         }
+        // The engine's calls out (one engine: no context needed).
+        static const struct psion_host calls = {ev_poll, ev_make, ev_move,
+                                                 notice_hook};
+        psion_set_host(host_engine, &calls, nullptr);
         // Easy mode (no pondering of Psion's own).
         psion_game_set_easy(host_engine, 1);
         Nodes_Start();

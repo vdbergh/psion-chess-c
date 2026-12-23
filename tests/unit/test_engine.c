@@ -36,21 +36,21 @@ static int failures, checks;
  * makes, as if the engine made 100,000 a second (timed_search()). */
 static struct psion_engine *clocked;
 static unsigned long makes;
-void psion_host_poll(void) {}
 void psion_fault(const char *what)
 {
     printf("engine fault: %s\n", what);
     exit(1);
 }
 static int notices;
-void psion_notice(const char *what) { (void)what; notices++; }
-void psion_host_make(uint16_t move)
+static void on_notice(void *ctx, const char *what) { (void)ctx; (void)what; notices++; }
+static void on_make(void *ctx, uint16_t move)
 {
+    (void)ctx;
     (void)move;
     if (clocked && ++makes % 100 == 0)
         psion_game_clock(clocked, 1);
 }
-void psion_host_move(uint16_t move) { (void)move; }
+static const struct psion_host host = { 0, on_make, 0, on_notice };
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
@@ -210,15 +210,47 @@ static void test_time_rules(struct psion_engine *eng)
     (void)it_limited;
 }
 
+/* Two engines in one process: each one's calls out come with its own
+ * context. */
+static void on_move(void *ctx, uint16_t move) { (void)move; ++*(int *)ctx; }
+static void test_two_engines(struct psion_engine *eng)
+{
+    (void)eng;
+    struct psion_engine *a = psion_engine_new(), *b = psion_engine_new();
+    CHECK(a && b);
+    if (!a || !b)
+        return;
+    int moves_a = 0, moves_b = 0;
+    static const struct psion_host counting = { 0, 0, on_move, 0 };
+    psion_set_host(a, &counting, &moves_a);
+    psion_set_host(b, &counting, &moves_b);
+    psion_game_start(a);
+    psion_game_start(b);
+    psion_game_new(a);
+    psion_game_new(b);
+    /* e2e4 to a, then e7e5 too: two moves to a, none to b. */
+    struct psion_move e4 = { 52, 36, 0 }, e5 = { 12, 28, 0 };
+    CHECK(psion_game_play(a, &e4));
+    CHECK(psion_game_play(a, &e5));
+    CHECK(moves_a == 2 && moves_b == 0);
+    CHECK(psion_game_play(b, &e4));
+    CHECK(moves_a == 2 && moves_b == 1);
+    psion_engine_free(a);
+    psion_engine_free(b);
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
     if (!eng)
         return 1;
+    psion_set_host(eng, &host, 0);
     psion_game_start(eng);
+    test_two_engines(eng);
     test_king_next_to_king(eng);
     test_king_captured(eng);
     test_time_rules(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
+    psion_engine_free(eng);
     return failures != 0;
 }

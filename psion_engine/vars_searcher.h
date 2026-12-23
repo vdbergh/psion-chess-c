@@ -170,9 +170,32 @@ struct psion_searcher {
     /* Not strict: the game's plies at a set-up position less Psion's ply
      * there (20 or 21), for the evaluation's opening term. 0 otherwise. */
     int ply_offset;
-    /* psion_engine/report.c: the adapter's handlers of the reports. */
+    /* psion_engine/report.c: the adapter's handlers of the reports, and
+     * its calls out (struct psion_host), each with its context. */
     const struct psion_reports *reports;
+    void *reports_ctx;
+    const struct psion_host *host;
+    void *host_ctx;
 };
+
+/* The host's calls (struct psion_host), if set. */
+static inline void host_poll(struct psion_searcher *sr)
+{
+    if (sr->host && sr->host->poll)
+        sr->host->poll(sr->host_ctx);
+}
+/* Each move made (out of line: inlined into make, the call slows it). */
+void host_make(struct psion_searcher *sr, uint16_t move);
+static inline void host_move(struct psion_searcher *sr, uint16_t move)
+{
+    if (sr->host && sr->host->move)
+        sr->host->move(sr->host_ctx, move);
+}
+static inline void host_notice(struct psion_searcher *sr, const char *what)
+{
+    if (sr->host && sr->host->notice)
+        sr->host->notice(sr->host_ctx, what);
+}
 
 PSION_ACCESS struct psion_position *psion_pos_of_search_(struct psion_searcher *sr) { return &sr->pos; }
 #undef PSION_POS

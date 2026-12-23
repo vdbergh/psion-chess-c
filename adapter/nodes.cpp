@@ -62,7 +62,7 @@ namespace psion {
         push_pv();
     }
 
-    static void queue_pv(uint16_t score, const uint16_t *moves) {
+    static void queue_pv(void *, uint16_t score, const uint16_t *moves) {
         ReportedLine &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
         for (int i = 0, end = 0; i <= PSION_LINE_MAX; i++) {
@@ -80,7 +80,7 @@ namespace psion {
     }
 
     // The engine's reports (struct psion_reports).
-    static void on_iteration(uint8_t step, uint16_t low, uint16_t) {
+    static void on_iteration(void *, uint8_t step, uint16_t low, uint16_t) {
         // Psion repeats its last iteration at level Infinite: one that
         // goes on.
         if (step != iteration) {
@@ -94,13 +94,13 @@ namespace psion {
         window_low = low;
     }
 
-    static void on_root_move() {
+    static void on_root_move(void *) {
         root_moves++;
     }
 
     // A fail low or high is told only after a line (the first iteration's
     // window is around a guess).
-    static void on_fail_low(uint16_t low) {
+    static void on_fail_low(void *, uint16_t low) {
         fail_low_open = true;
         root_moves = 0;
         line_seen = false;
@@ -109,7 +109,7 @@ namespace psion {
         }
     }
 
-    static void on_fail_high(uint16_t high, uint16_t move) {
+    static void on_fail_high(void *, uint16_t high, uint16_t move) {
         if (have_line) {
             fail_high_open = true;
             queue_bound(PV_FAIL_HIGH, high, move);
@@ -120,7 +120,7 @@ namespace psion {
         on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high};
 
     void Nodes_Start() {
-        psion_set_reports(host_engine, &analysis);
+        psion_set_reports(host_engine, &analysis, nullptr);
     }
 
     bool Nodes_TakePv(ReportedLine &pv) {

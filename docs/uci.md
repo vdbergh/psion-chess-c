@@ -276,7 +276,7 @@ modes:
   the side whose king is gone;
 - the move generator (`psion_engine/movegen.c`) ends that side's list without
   king moves;
-- the engine reports it (`psion_notice()`), and the UCI program sends
+- the engine reports it (`struct psion_host`'s `notice`), and the UCI program sends
   `info string Psion: a king was captured in the search ...` once per
   search.
 

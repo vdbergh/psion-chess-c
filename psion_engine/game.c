@@ -32,7 +32,7 @@ static void user_time(struct psion_searcher *sr)
 /* A move played: the game's board from the search board. */
 static void record_move(struct psion_engine *eng, uint16_t move)
 {
-    psion_host_move(move);
+    host_move(PSION_SEARCH(eng), move);
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
 }
 
@@ -429,7 +429,7 @@ void psion_game_clock(struct psion_engine *eng, uint32_t ms)
 
 /* A poll of the search, where Psion read its keyboard. The adapter reads its
  * input there, and calls psion_game_move_now() to stop the search. */
-void poll_adapter(void)
+void poll_adapter(struct psion_engine *eng)
 {
-    psion_host_poll();
+    host_poll(PSION_SEARCH(eng));
 }
