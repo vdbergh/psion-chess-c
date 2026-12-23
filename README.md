@@ -154,7 +154,9 @@ to stop the search within these limits.
 ### Interactive mode
 
 Started without the `uci` command, the program reads moves like `e2e4`
-from stdin, and Psion replies to them at its own level.
+from stdin, and Psion replies to them at its own level. Moves typed
+while Psion thinks are answered after its move. The game ends by the
+rules, or with `--strict` as Psion 2.13 ends it.
 
 ## Building
 

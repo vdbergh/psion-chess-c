@@ -711,23 +711,36 @@ class UciTest(unittest.TestCase):
                       ' '.join(l for l in before if l.startswith('info ')))
 
     def test_interactive_mode(self):
-        """Without "uci": Psion replies to each move typed, and a move
-        that is not legal is ignored."""
-        e = Engine(args=())
-        try:
-            board = Board()
-            for typed in ('e2e4', 'e1e3', 'g1f3'):
-                e.send(typed)
-                if typed == 'e1e3':
-                    self.assertEqual(e.silent(1), [])
-                    continue
-                board.play(typed)
-                reply, before = e.expect('', 30)
-                self.assertEqual(before, [])
-                self.assertTrue(board.plausible(reply), reply)
-                board.play(reply)
-        finally:
-            e.close()
+        """Without "uci": Psion replies to each move typed, a move that
+        is not legal is ignored, and moves typed while Psion thinks are
+        kept for after its move."""
+        for args in ((), ('--strict',)):
+            e = Engine(args=args)
+            try:
+                board = Board()
+                for typed in ('e2e4', 'e1e3', 'g1f3'):
+                    e.send(typed)
+                    if typed == 'e1e3':
+                        self.assertEqual(e.silent(1), [])
+                        continue
+                    board.play(typed)
+                    reply, before = e.expect('', 30)
+                    self.assertEqual(before, [])
+                    self.assertTrue(board.plausible(reply), (args, reply))
+                    board.play(reply)
+                # Two moves at once, out of the book: a reply to each.
+                white = [m for m in ('b1c3', 'a2a3', 'h2h3', 'a3a4', 'h3h4')
+                         if board.plausible(m)][:2]
+                e.send(white[0])
+                e.send(white[1])
+                for m in white:
+                    board.play(m)
+                    reply, before = e.expect('', 30)
+                    self.assertEqual(before, [])
+                    self.assertTrue(board.plausible(reply), (args, reply))
+                    board.play(reply)
+            finally:
+                e.close()
 
     def test_locked_pawn_ending(self):
         """Every move of Black's king repeats a position, so Psion searches

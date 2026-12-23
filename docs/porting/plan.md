@@ -1341,6 +1341,17 @@ so `make validate` and `make equiv` hold at each step.
     expected file rewritten for that line), `make integration`, `make
     validate`; for a knight fork the line's first move matches
     `bestmove`.
+35. **The interactive mode, strict only with `--strict`** *(2026-12-23)*.
+    A new engine is strict, and the adapter set the mode only for a UCI
+    position, so the interactive mode was always strict (bug 2 not
+    fixed, Psion's own draws) while its searches were set up as in the
+    default mode. Now the mode is set at start-up; by default the
+    interactive game ends by the rules (`GameEnd()`), also after the
+    user's move. Moves typed while Psion thinks were dropped (and `uci`
+    then changed the mode in the middle of the search): they are kept
+    for after its move; `quit` still quits at once. Test:
+    `test_interactive_mode`, in both modes (v4.6 fails it). Checked:
+    `make check`, `make equiv`, `make integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
