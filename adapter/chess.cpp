@@ -213,11 +213,15 @@ namespace psion {
         a.mate = false;
         a.score = 0;
         a.pv.clear();
+        a.promotions.clear();
         a.depth = 0;
         a.seldepth = 0;
         for (int i = 0; moves[i]; i++) {
             a.pv.push_back(search_square(moves[i] >> 8) +
                            search_square(moves[i] & 0xFF));
+            // The from-square + 0, 1, 10h or 11h (psion_engine/movegen.c).
+            a.promotions += "qrbn"[((moves[i] >> 8) & 1) |
+                                   ((moves[i] >> 11) & 2)];
         }
         if (a.pv.empty()) {
             return false;
@@ -381,7 +385,8 @@ namespace psion {
 
     // Checks pv from move i on, with board b (white to move).
     static bool check_pv_from(const Board board, bool white,
-                              std::vector<std::string> &pv, size_t i) {
+                              std::vector<std::string> &pv, size_t i,
+                              const std::string *promotions) {
         Board b;
         memcpy(b, board, sizeof(b));
         for (; i < pv.size(); i++) {
@@ -410,13 +415,16 @@ namespace psion {
             }
             b[ff][fr] = '.';
             if (kind == 'P' && (tr == 7 || tr == 0)) {
+                if (m.size() == 4 && promotions && i < promotions->size()) {
+                    m += (*promotions)[i];
+                }
                 if (m.size() == 4) {
                     // The first piece with which the rest of the line works.
                     const char *pieces = "qnrb";
                     for (const char *c = pieces; *c; c++) {
                         b[tf][tr] = white ? toupper(*c) : *c;
                         if (!in_check(b, white) &&
-                            check_pv_from(b, !white, pv, i + 1)) {
+                            check_pv_from(b, !white, pv, i + 1, 0)) {
                             m += *c;
                             return true;
                         }
@@ -434,8 +442,9 @@ namespace psion {
         return true;
     }
 
-    bool CheckPv(const Board board, bool white, std::vector<std::string> &pv) {
-        return check_pv_from(board, white, pv, 0);
+    bool CheckPv(const Board board, bool white, std::vector<std::string> &pv,
+                 const std::string *promotions) {
+        return check_pv_from(board, white, pv, 0, promotions);
     }
 
     bool CorrectPromotion(const Board board, bool white,

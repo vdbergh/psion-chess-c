@@ -24,6 +24,7 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 | `go searchmoves` | the move is one of those given | ignored |
 | The node count (`info ... nodes`, `go nodes`) | the moves made | Psion's writes to its search board, halved (about 3% more) |
 | The principal variation | to the deepest ply searched (up to 20 moves) | 8 moves at most |
+| A promotion in the principal variation | the piece of Psion's move | the first of q, n, r, b with which the rest of the line works, as psion-uci guessed it |
 | The move to ponder on | the second move of the line of the move played (of an earlier iteration after a fail high), or the book's reply to a book move | the second move of Psion's last line: none after a book move or a fail high |
 | A threefold repetition | by the rules: the same position, side to move, and castling and en passant rights | the same position and side to move, whatever the rights |
 | The fifty-move rule | counted from the halfmove clock of a FEN | counted from 0 after a FEN |

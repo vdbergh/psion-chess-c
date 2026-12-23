@@ -239,6 +239,9 @@ namespace psion {
         bool mate;
         int score; // centipawns, or moves to mate (< 0: being mated)
         std::vector<std::string> pv; // UCI notation
+        // For each move of pv, the piece a promotion would be to, from
+        // the bits 11h of the engine's from-square: q, r, b or n.
+        std::string promotions;
         int depth;    // nominal depth of the iteration, in plies
         int seldepth; // deepest ply searched so far
     };
@@ -268,9 +271,12 @@ namespace psion {
     // Plays pv on board (white to move) to check it. False if a move is
     // not by a piece of the side to move, captures one of its own pieces,
     // is not the way the piece moves, or leaves the own king in check.
-    // Psion does not show the piece promoted to; the first of q, n, r, b
-    // with which the rest of the line is possible is added then.
-    bool CheckPv(const Board board, bool white, std::vector<std::string> &pv);
+    // A promotion without its piece gets the one in promotions (the
+    // Analysis's), or with none given, as psion-uci had to (Psion does not
+    // show the piece), the first of q, n, r, b with which the rest of the
+    // line is possible.
+    bool CheckPv(const Board board, bool white, std::vector<std::string> &pv,
+                 const std::string *promotions = 0);
 
     // Replaces the first move of pv (checked with CheckPv), a promotion, by
     // move: the same promotion to the piece Psion played. The later

@@ -188,6 +188,13 @@ Differences from psion-uci that a GUI can see:
   the search uses (the killers of the next iteration), are unchanged, so
   the searches are the same. With `--strict` the `info` lines show
   his 8 moves, as psion-uci does.
+- **Promotions in principal variations:** psion-uci could not see the
+  piece of a promotion in Psion's line, so it shows the first of q, n,
+  r, b with which the rest of the line is possible. By default the
+  engine's moves give the piece (the bits 11h of the from-square), and
+  the `info` lines and the move to ponder on show it: an underpromotion
+  in a line is no longer shown as a queen. With `--strict` the piece is
+  guessed as in psion-uci.
 - **The end of the game.** Psion declares a draw after a move that
   repeats a position the third time, or after 100 plies without a
   capture or pawn move (`repeated_twice()`); its search does not know

@@ -1330,6 +1330,17 @@ so `make validate` and `make equiv` hold at each step.
     makes (no new iteration past half the target, the limit within an
     iteration). Checked: `make check` (also under Wine), `make equiv`,
     `make integration`, `make validate`.
+34. **The pieces of promotions in the lines** *(2026-12-23)*. psion-uci
+    guessed them (the first of q, n, r, b with which the rest of the
+    line works); the engine's moves give them (the bits 11h of the
+    from-square, as for the move played). By default the lines and the
+    move to ponder on now show them; `--strict` guesses as before. In
+    the default session one line changes: a knight promotion
+    (`g2g1n`), shown as a queen until now. Checked: `make check` (new
+    unit tests), `make equiv` (strict the same; the default mode's
+    expected file rewritten for that line), `make integration`, `make
+    validate`; for a knight fork the line's first move matches
+    `bestmove`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

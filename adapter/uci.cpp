@@ -1088,11 +1088,16 @@ namespace psion {
             a.seldepth = std::max(a.depth, (int)p.max_ply);
             // A long line (beyond Psion's 8 moves) that does not check
             // is shown as far as Psion would show it.
+            // The pieces of promotions from the engine's moves, but for
+            // --strict, which guesses them as psion-uci did.
+            const std::string *promotions = strict ? 0 : &a.promotions;
             std::vector<std::string> whole = a.pv;
-            bool ok = CheckPv(uci.search_board, uci.search_white, a.pv);
+            bool ok = CheckPv(uci.search_board, uci.search_white, a.pv,
+                              promotions);
             if (!ok && whole.size() > 8) {
                 a.pv.assign(whole.begin(), whole.begin() + 8);
-                ok = CheckPv(uci.search_board, uci.search_white, a.pv);
+                ok = CheckPv(uci.search_board, uci.search_white, a.pv,
+                             promotions);
                 say("Long line cut to 8 moves: %04X ...\n", p.moves[0]);
             }
             if (!ok) {

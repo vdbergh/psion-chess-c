@@ -1309,6 +1309,18 @@ static std::string memory_analysis(unsigned short score,
     return r;
 }
 
+// The pieces of promotions in the engine's moves: the from-square + 0, 1,
+// 10h, 11h for q, r, b, n (c7c8 here).
+static void test_memory_analysis_promotions(){
+    unsigned short m[]={0x2404,0x2504,0x3404,0x3504,0};
+    Analysis a;
+    CHECK(MemoryAnalysis(0x8000,m,a));
+    CHECK_EQ(a.promotions,"qrbn");
+    for(int i=0;i<4;i++){
+	CHECK_EQ(a.pv[i],"c7c8");
+    }
+}
+
 static void test_memory_analysis(){
     // seen in searches: from square in the high byte, to square in the
     // low one; bit 0 marks a double pawn move (from) and a capture (to)
@@ -1349,6 +1361,22 @@ static std::string check_pv(const char *diagram, bool white, const char *line){
     make_board(b,diagram);
     std::vector<std::string> pv=split(line);
     if(!CheckPv(b,white,pv)){
+	return "";
+    }
+    std::string r;
+    for(size_t i=0;i<pv.size();i++){
+	r+=(i?" ":"")+pv[i];
+    }
+    return r;
+}
+
+// The same with the promotions' pieces given (Analysis::promotions).
+static std::string check_pv_pieces(const char *diagram, bool white,
+				   const char *line, const std::string &pieces){
+    Board b;
+    make_board(b,diagram);
+    std::vector<std::string> pv=split(line);
+    if(!CheckPv(b,white,pv,&pieces)){
 	return "";
     }
     std::string r;
@@ -1437,6 +1465,13 @@ static void test_check_pv(){
     CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8a5"),"");
     CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8b7 g5f4"),"c7c8q h5g5 c8b7 g5f4");
     CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8a6"),"c7c8q h5g5 c8a6");
+    // with the pieces given, those and no guess
+    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 h5g5 c8b6","nqq"),
+	     "c7c8n h5g5 c8b6");
+    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 h5g5 c8b6","qqq"),"");
+    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 g2g1 c8c1 g1e3","qbqq"),
+	     "c7c8q g2g1b c8c1 g1e3");
+    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 g2g1 c8c1 g1e3","qrqq"),"");
     // from a game: Psion promoted to a knight
     const char *knight=
 	"........" ".......P" "........" "........"
@@ -1521,6 +1556,7 @@ int main(){
     test_plan_sync();
     test_memory_analysis();
     test_check_pv();
+    test_memory_analysis_promotions();
     test_correct_promotion();
     printf("%d checks, %d failures\n",checks,failures);
     return failures?1:0;
