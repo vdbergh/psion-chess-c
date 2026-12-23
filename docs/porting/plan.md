@@ -1428,6 +1428,14 @@ so `make validate` and `make equiv` hold at each step.
     the adapter (review a6) but stay, for experiments with Psion's own
     time management over a game; `engine.md` ("Paths the adapter does
     not reach") lists them, and what would fault (an even step).
+43. **The port's tools archived** *(2026-12-23)*. The lifter
+    (`tools/lift.py`, `x86.py`, `regsig.py`, `stackfx.py`, `codemap.py`),
+    the coverage files (`validation/coverage.patch`,
+    `coverage-search.txt`) and the address check
+    (`tools/check_addresses.py`) served phases 1 to 8; they are at the
+    tag `port-tools` and gone from main (review a11). `addresses.md` is
+    frozen at that tag, and `make check` no longer checks it.
+    `tools/extract.py` and `gendata.py` stay (`make data`).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

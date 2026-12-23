@@ -30,9 +30,9 @@ Not covered by this licence:
   engine, and in October 2026 gave permission for it to be freely
   distributable.
 
-- validation/coverage.patch and validation/reference.patch: patches to
-  psion-uci and the DOSBox sources it contains, which are under the GNU
-  General Public License, version 2. So are these patches.
+- validation/reference.patch: a patch to psion-uci and the DOSBox
+  sources it contains, which are under the GNU General Public License,
+  version 2. So is this patch.
 
 - Psion Chess itself (Chess.exe, Chess1.ovl ... Chess7.ovl, Chess.hlp,
   Psion.grt), which is not part of this repository. Only the tools that

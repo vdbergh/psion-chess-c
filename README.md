@@ -195,7 +195,8 @@ logged in to GitHub).
 ## How it was made, and how it is checked
 
 The engine is Lang's code, first translated mechanically from the 8086
-code to C (the lifter, `tools/lift.py`), then rewritten by hand routine
+code to C (the lifter, `tools/lift.py`, now at the tag `port-tools`),
+then rewritten by hand routine
 by routine, each checked against the translation at every call
 ([docs/porting/plan.md](docs/porting/plan.md), phases 2 to 7). Since
 phase 8 the translation is gone from the repository, and the checks are

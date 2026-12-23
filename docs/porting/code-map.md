@@ -6,6 +6,9 @@ in segment `0259` (as loaded by psion-uci), as in psion-uci's
 
 ## How it was made
 
+> `tools/codemap.py` and the coverage files named below are at the tag
+> `port-tools`; `tools/extract.py` is still used (`make data`).
+
 - `tools/extract.py` splits `Chess2.ovl` into its code segment (`0259`,
   image offset `0910`, `8D50` bytes) and data segment (`0B2E`, image
   offset `9B80`, `9680` bytes: the overlay loader moves it there, not to

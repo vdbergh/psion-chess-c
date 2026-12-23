@@ -14,14 +14,16 @@ in `names.h`.
 The last revision with the addresses in the code, in the comments next
 to each step, is `f23acaf`.
 
+> **Frozen** at the tag `port-tools` (2026-12-23): the names are those of
+> that revision, and nothing checks them any more (`tools/check_addresses.py`
+> is at the tag too). Functions renamed or merged since keep the
+> addresses given here.
+
 An address is hexadecimal. "Places inside" are the addresses within a
 function where the code of that step starts. See
 [code-map.md](code-map.md) for the layout of `Chess2.ovl`,
 [stack.md](stack.md) for how Lang's code uses the stack, and
 [data.md](data.md) for the analysis of the data.
-
-`make check` checks that the functions named here exist
-(`tools/check_addresses.py`).
 
 ## The functions
 

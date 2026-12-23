@@ -1,8 +1,9 @@
 # The lifter
 
 > **History.** The lifted code (`psion_engine/lifted.c`) was retired in phase 8 (2026-12-15, see
-> [plan.md](plan.md)): no translated code is left in the repository, and `make lift` is gone (`make data` generates the engine's data). `tools/lift.py` is kept. This note describes how the port was made and
-> checked up to then; the files it names are in the git history.
+> [plan.md](plan.md)): no translated code is left in the repository, and `make lift` is gone (`make data` generates the engine's data). This note describes how the port was made and
+> checked up to then; the files it names are in the git history; the tools (`tools/lift.py`,
+> `stackfx.py`, `regsig.py`, `x86.py`, `codemap.py`) are at the tag `port-tools`.
 
 `tools/lift.py` translates the engine's code (see
 [code-map.md](code-map.md)) into C: `psion_engine/lifted.c`, regenerated with

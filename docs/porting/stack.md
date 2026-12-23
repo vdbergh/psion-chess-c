@@ -2,7 +2,8 @@
 
 > **History.** The lifted code and the checks against it were retired in phase 8 (2026-12-15, see
 > [plan.md](plan.md)): the C code keeps the stack layout described here only where it still takes Lang's registers. This note describes how the port was made and
-> checked up to then; the files it names are in the git history.
+> checked up to then; the files it names are in the git history; the tools (`tools/lift.py`,
+> `stackfx.py`, `regsig.py`, `x86.py`, `codemap.py`) are at the tag `port-tools`.
 
 Phase 6b (see [plan.md](plan.md)) turns the lifted routines into
 readable C. That is straightforward for the routines that only call and
