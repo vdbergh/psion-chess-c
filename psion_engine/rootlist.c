@@ -60,7 +60,7 @@ static void copy_line(struct psion_searcher *sr, int row)
 int best_first(struct psion_searcher *sr, uint16_t entry)
 {
     if (STATE(sr)->step & 0x03) {
-        ENTRY(sr, entry)->flags &= 0xFB;
+        ENTRY(sr, entry)->flags &= (uint8_t)~ENTRY_DEEPER;
         uint16_t move = entry_move(sr, entry), flags = entry_info(sr, entry);
         uint16_t to = entry, from = (uint16_t)(entry + 4);
         uint16_t words = 0;

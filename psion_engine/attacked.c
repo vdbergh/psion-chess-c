@@ -51,7 +51,7 @@ static int walk_from(struct psion_position *pos, struct walk *w, struct walker *
 {
     for (;;) {
         if (go_on) {
-            k->code &= 0x3A;
+            k->code &= PIECE_NOT_KING;
             if (k->code == 0)
                 return result(pos, w, k, 0);
         }
@@ -187,7 +187,7 @@ void gives_check(struct psion_searcher *sr, uint16_t entry)
         ENTRY(sr, entry)->target = 1;
         return;
     }
-    ENTRY(sr, entry)->flags |= 0x80;
+    ENTRY(sr, entry)->flags |= ENTRY_CHECK;
     ENTRY(sr, entry)->target = w.square;
     if (!attacked_more(PSION_POS(sr), king, &w))
         return;

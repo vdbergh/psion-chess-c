@@ -143,7 +143,7 @@ static void work_list(struct psion_position *pos, struct eval *e)
         if (!dup) {
             int at = item >> 8;
             uint8_t pin = (uint8_t)item;
-            uint16_t row = (uint16_t)((CELL(pos, at).piece & 0xB8) + DATA_PINS);
+            uint16_t row = (uint16_t)((CELL(pos, at).piece & PIECE_KIND) + DATA_PINS);
             uint16_t table = data16(row), steps = data16((uint16_t)(row + 2));
             uint16_t handler = data16((uint16_t)(row + 4));
             uint16_t weight = data16((uint16_t)(row + 6));

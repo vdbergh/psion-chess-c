@@ -151,6 +151,22 @@ static inline void set_eval16_(struct psion_position *pos, uint16_t a, uint16_t 
  * the piece lists. A slot keeps its square (SQUARE_OF; CAPTURED for a
  * captured piece) as a uint16_t. */
 
+/* A piece's code (psion_game_square() in psion_engine.h): bit 7 black, and
+ * of the low six bits: 10h moves along diagonals, 02h along ranks and files;
+ * 28h both set a pawn; 3Ah all clear a king; 04h set on a king or rook that
+ * has moved (and on the pawns, knights and bishops); B8h the side and kind,
+ * the piece's row in Lang's tables (8 bytes a kind). */
+#define PIECE_BLACK 0x80
+#define PIECE_SLIDES 0x12       /* a bishop's, rook's or queen's lines */
+#define PIECE_PAWN 0x28
+#define PIECE_NOT_KING 0x3A
+#define PIECE_MOVED 0x04
+#define PIECE_KIND 0xB8
+static inline int is_pawn(uint8_t code) { return (code & PIECE_PAWN) == PIECE_PAWN; }
+static inline int is_king(uint8_t code) { return (code & PIECE_NOT_KING) == 0; }
+/* A rook that has not moved (0Ah; 35h: the bits no such rook has). */
+static inline int is_unmoved_rook(uint8_t code) { return code != 0 && (code & 0x35) == 0; }
+
 /* The search board: a word per square, the piece's code and its slot's byte
  * (00..1E white, 80..9E black); FFFF off the board. */
 struct cell {

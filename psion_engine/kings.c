@@ -19,7 +19,7 @@
 static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(pos, a, (uint8_t)(eval8(pos, a) + v)); }
 
 /* A pawn (bits 28h) on the square. */
-static int pawn_at(struct psion_position *pos, int s) { return (CELL(pos, s).piece & 0x28) == 0x28; }
+static int pawn_at(struct psion_position *pos, int s) { return is_pawn(CELL(pos, s).piece); }
 
 /* The list (pairs of a value and a square, ending in 0) into the pawns'
  * values: added for white, or subtracted at the mirrored square for black. */
@@ -79,7 +79,7 @@ static void file_ahead(struct psion_position *pos, int s, int step, uint16_t t1,
             return;
         add8(pos, (uint16_t)(t1 + s), black ? v : (uint8_t)-v);
         add8(pos, (uint16_t)(t2 + s), black ? v : (uint8_t)-v);
-        if ((code & 0x28) == 0x28 && --v == 0)
+        if (is_pawn(code) && --v == 0)
             return;
     }
 }

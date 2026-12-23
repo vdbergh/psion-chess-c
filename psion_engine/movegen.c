@@ -242,7 +242,7 @@ static void king(struct psion_searcher *sr, struct gen *g, int black, int n)
     uint16_t move = (uint16_t)(((uint8_t)s) << 8);
 
     /* Castling: the king has not moved (bit 2) and is not in check. */
-    if (!(CELL(sr, s).piece & 0x04) && !(STATE(sr)->last.flags & 0x80)) {
+    if (!(CELL(sr, s).piece & PIECE_MOVED) && !(STATE(sr)->last.flags & ENTRY_CHECK)) {
         uint8_t pieces = CELL(sr, s + 2).piece | CELL(sr, s + 4).piece;
         if (pieces == 0 && (pieces = CELL(sr, s + 6).piece) != 0 && !(pieces & 0x04)
                 && (att_word(PSION_POS(sr), opp, s + 2) | att_word(PSION_POS(sr), opp, s + 4)) == 0) {
@@ -317,7 +317,7 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
                     s -= 4;
                 uint8_t p = CELL(sr, s).piece;
                 if (p == 0 || BORDER(p) || !((p ^ g.side) & 0x80)
-                        || (p & 0x28) != 0x28)
+                        || !is_pawn(p))
                     continue;
                 en_passant(sr, &g, s);
             }

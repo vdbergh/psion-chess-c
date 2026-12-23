@@ -98,11 +98,11 @@ static void open_files(struct psion_position *pos, uint8_t files, int black)
             int at = sq;
             int left = 2;
             for (;;) {
-                if ((CELL(pos, at - 2).piece & 0xB8) == pawn && --left == 0)
+                if ((CELL(pos, at - 2).piece & PIECE_KIND) == pawn && --left == 0)
                     break;
-                if ((CELL(pos, at + 2).piece & 0xB8) == pawn && --left == 0)
+                if ((CELL(pos, at + 2).piece & PIECE_KIND) == pawn && --left == 0)
                     break;
-                if ((CELL(pos, at).piece & 0xB8) == pawn) {
+                if ((CELL(pos, at).piece & PIECE_KIND) == pawn) {
                     if (black) {
                         if (CELL(pos, at - 0x3E).piece != 0xFF)
                             add8(pos, AT(PAWNS, WHITE, at - 0x1E), (uint8_t)-2);
@@ -153,7 +153,7 @@ static void each_pawn(struct psion_searcher *sr, int passed)
             if (psion_parity(code))
                 break;
         }
-        if ((code & 0x28) == 0x28) {
+        if (is_pawn(code)) {
             if (passed)
                 setup_passed_pawn(sr, sq, code & 0x80);
             else

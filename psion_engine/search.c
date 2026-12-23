@@ -83,7 +83,7 @@ static int subsearch(struct psion_searcher *sr, uint16_t list, uint16_t *best, u
         /* Deeper: into the sorted list by its score; when the list is
          * full, only if better than its last. */
         uint16_t score = p.score;
-        if ((ENTRY(sr, at)->to & 0x01) || (ENTRY(sr, at)->flags & 0x80))
+        if ((ENTRY(sr, at)->to & 0x01) || (ENTRY(sr, at)->flags & ENTRY_CHECK))
             score = (uint16_t)(score + 8);
         int to;
         if (end == SUB_MOVES) {
@@ -293,7 +293,7 @@ static int matters_under_threat(struct psion_searcher *sr, uint16_t move, uint16
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
     if (to & 0x01)
         return 1;
-    if (ENTRY(sr, entry)->flags & 0x20)
+    if (ENTRY(sr, entry)->flags & ENTRY_MATTERS)
         return 1;
     uint8_t king = (uint8_t)SQUARE_OF(sr, !(PSTATE(sr)->side & 0x80), 15);
     uint16_t line = (uint16_t)(DATA_LINE_KINDS + king - to);
@@ -302,9 +302,9 @@ static int matters_under_threat(struct psion_searcher *sr, uint16_t move, uint16
         return 0;
     int8_t step = (int8_t)data8((uint16_t)(line - 1));
     uint8_t piece = CELL(sr, from & 0xEE).piece;
-    if (piece & 0x12) {
+    if (piece & PIECE_SLIDES) {
         /* a slider */
-        if ((piece & 0x12 & dirs) == 0)
+        if ((piece & PIECE_SLIDES & dirs) == 0)
             return 0;
         int sq = to;
         for (;;) {
@@ -319,7 +319,7 @@ static int matters_under_threat(struct psion_searcher *sr, uint16_t move, uint16
         return 0;
     if ((piece & 0x28) == 0)
         return 0;
-    if ((piece & 0x28) != 0x28)
+    if (!is_pawn(piece))
         return step == 0;
     if (!((piece ^ (uint8_t)step) & 0x80))
         return 0;
@@ -451,7 +451,7 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
     STATE(sr)->last = move;
     /* The depth budget: one less, two for a check or a special move. */
     if (move.flags & 0xA0)
-        VARS(sr)->budget = (uint8_t)(budget - (((move.flags & 0x80) || (move.to & 0x01)) ? 2 : 1));
+        VARS(sr)->budget = (uint8_t)(budget - (((move.flags & ENTRY_CHECK) || (move.to & 0x01)) ? 2 : 1));
     /* The new ply: its list below this one's (its start 14h below), empty. */
     set_ply2(sr, next);
     if (next > sr->deepest)
@@ -465,7 +465,7 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
     enum ply_end end;
     if (move.target & 0x01)
         end = search_ply(eng, &list, TRY_KILLER, TRY_LAST);
-    else if (move.flags & 0x80)
+    else if (move.flags & ENTRY_CHECK)
         end = search_ply(eng, &list, REPLY, TRY_LAST);
     else if (move.target & 0x10)
         end = search_ply(eng, &list, TRY_RECAPTURE, TRY_RECAPTURE);
@@ -493,7 +493,7 @@ static enum move_end search_move(struct psion_engine *eng, uint16_t entry)
         return repetition(eng, entry);
     uint16_t ply = PLY2(eng);
     if (ply == 2) {
-        ENTRY(eng, entry)->flags &= 0xFB;
+        ENTRY(eng, entry)->flags &= (uint8_t)~ENTRY_DEEPER;
         if (root_time_up(PSION_SEARCH(eng))) {
             unmake_move(PSION_SEARCH(eng));
             return MOVE_STOPS;
@@ -592,7 +592,7 @@ static enum move_end search_list(struct psion_engine *eng, uint16_t *entry, int 
             end = search_move(eng, *entry);
             all = PLY2(sr) <= STATE(sr)->sorted_plies;
         } else {
-            if ((STATE(sr)->last.flags & 0x04) && !matters_under_threat(sr, move, *entry))
+            if ((STATE(sr)->last.flags & ENTRY_DEEPER) && !matters_under_threat(sr, move, *entry))
                 continue;
             end = judge_move(eng, *entry, make_move(sr, *entry, move, &tried));
         }

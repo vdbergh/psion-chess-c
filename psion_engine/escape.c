@@ -80,7 +80,7 @@ static int pinned(struct psion_position *pos, int sq)
         return 0;
     if (!((colour ^ code) & 0x80))
         return 0;
-    return (code & 0x12 & data8((uint16_t)(line + 1))) != 0;
+    return (code & PIECE_SLIDES & data8((uint16_t)(line + 1))) != 0;
 }
 
 /* Can the king step to a square that is not attacked? Its steps: 2, then
@@ -127,7 +127,7 @@ static uint16_t capture_checker(struct psion_position *pos, int sq)
     if (!attacked_square(pos, ADDR(sq), &w))
         return 0;
     for (;;) {
-        if (!((uint8_t)w.code & 0x3A)) {
+        if (is_king((uint8_t)w.code)) {
             /* Only the king attacks it: if it is not defended. */
             uint8_t king = w.square;
             int black = (CELL(pos, sq).piece & 0x80) != 0;
@@ -176,7 +176,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
     int pawn = 0;
     uint8_t from_byte = 0;
     if (!psion_parity(code)) {
-        if ((code & 0x28) == 0x28) {
+        if (is_pawn(code)) {
             from_byte = (uint8_t)from;
             pawn = 1;
         }
@@ -188,7 +188,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
             code = CELL(pos, from).piece;
             if (!psion_parity(code)) {
                 from_byte = (uint8_t)((uint8_t)from + 1);
-                if ((code & 0x28) == 0x28)
+                if (is_pawn(code))
                     pawn = 1;
             }
         }
@@ -203,7 +203,7 @@ static uint16_t block(struct psion_position *pos, int at, int dir)
         return 0;
     for (;;) {
         int sq = w.square;
-        if ((CELL(pos, sq).piece & 0x28) != 0x28 && !pinned(pos, sq))
+        if (!is_pawn(CELL(pos, sq).piece) && !pinned(pos, sq))
             return (uint16_t)((uint8_t)sq << 8 | (uint8_t)at);
         if (!attacked_more(pos, ADDR(at), &w))
             return 0;
@@ -233,7 +233,7 @@ static uint16_t interpose(struct psion_searcher *sr, uint16_t entry)
     }
     /* The checking piece is next to the king: a pawn may be taken
      * en passant. */
-    if ((CELL(sr, at).piece & 0x28) != 0x28)
+    if (!is_pawn(CELL(sr, at).piece))
         return 0;
     uint16_t move = en_passant_reply(sr, at + 2, at, dir, entry);
     if (move)

@@ -1404,6 +1404,16 @@ so `make validate` and `make equiv` hold at each step.
     went. Checked: `make check`, `make equiv`, the comparison with v4.6
     (only phase 34's promotion piece differs), `make integration`,
     `make validate`.
+40. **Named piece codes and entry flags** *(2026-12-23)*. The piece
+    code's bits (`vars_position.h`: `PIECE_SLIDES`, `PIECE_PAWN`,
+    `PIECE_NOT_KING`, `PIECE_MOVED`, `PIECE_KIND`, and `is_pawn()`,
+    `is_king()`, `is_unmoved_rook()`) and the move entry's flags
+    (`vars_searcher.h`: `ENTRY_CHECK`, `ENTRY_TAKEABLE`,
+    `ENTRY_MATTERS`, `ENTRY_DEEPER`, `ENTRY_PHASE`) are named where a
+    literal stood for exactly that; no value changed. Masks that combine
+    them in Lang's own ways (the threats' `0x70`, `0xF8`, the info word's
+    bits in the evaluation) stay literal, with their comments. Checked:
+    `make check`, `make equiv`, `make integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

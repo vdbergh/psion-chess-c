@@ -29,6 +29,11 @@ struct entry {
                                1..0 the first moves' phase (search.c). With
                                target, the info word */
 };
+#define ENTRY_CHECK 0x80        /* flags: the move gives check */
+#define ENTRY_TAKEABLE 0x40     /* the moved (or checking) piece can be taken */
+#define ENTRY_MATTERS 0x20      /* a capture or another move that matters */
+#define ENTRY_DEEPER 0x04       /* searched deeper */
+#define ENTRY_PHASE 0x03        /* the first moves' phase */
 /* The move and the info word, as Lang's code reads and writes them (low
  * byte first, on any host). */
 static inline uint16_t emove(const struct entry *e) { return (uint16_t)(e->to | e->from << 8); }

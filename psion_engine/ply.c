@@ -28,7 +28,7 @@ uint16_t new_bound(struct psion_searcher *sr, uint16_t score, uint16_t bound_p2,
     BOUND(sr, bound_p2) = v;
     uint16_t ply = PLY2(sr);
     uint16_t move = entry_move(sr, entry);
-    if ((ENTRY(sr, entry)->flags & 0x03) == 0)
+    if ((ENTRY(sr, entry)->flags & ENTRY_PHASE) == 0)
         KILLER(sr, ply) = move;
     long_line_bound(sr, ply, move);
     if (ply < 0x11) {
@@ -96,7 +96,7 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
     uint8_t to_byte = (uint8_t)move, from_byte = (uint8_t)(move >> 8);
     uint16_t t = (uint16_t)(DATA_LINE_KINDS + to - from);
     uint8_t kinds = data8(t);
-    uint8_t sliding = piece & 0x12;
+    uint8_t sliding = piece & PIECE_SLIDES;
     if (sliding) {
         /* A slider: the squares between empty. */
         if (!(kinds & sliding))
@@ -156,7 +156,7 @@ static int castling(struct psion_searcher *sr, int from, int to, uint8_t piece, 
         return 0;
     if ((uint8_t)to != to_byte)
         return 0;
-    if (STATE(sr)->last.flags & 0x80)
+    if (STATE(sr)->last.flags & ENTRY_CHECK)
         return 0;               /* in check */
     int other = !(piece & 0x80);
 #define FREE(sr, sq) ((cell_word(PSION_POS(sr), sq) | att_word(PSION_POS(sr), other, sq)) == 0)
@@ -180,7 +180,7 @@ static int castling(struct psion_searcher *sr, int from, int to, uint8_t piece, 
 #undef FREE
     /* The rook, unmoved */
     uint8_t code = CELL(sr, rook).piece;
-    return code != 0 && (code & 0x35) == 0;
+    return is_unmoved_rook(code);
 }
 
 /* A special move: castling, or a pawn's double step. */
@@ -190,7 +190,7 @@ static int special(struct psion_searcher *sr, int from, uint8_t piece, uint16_t 
     int to = to_byte & 0xEE;
     if ((piece & 0x3E) == 0)
         return castling(sr, from, to, piece, move);
-    if ((piece & 0x28) != 0x28)
+    if (!is_pawn(piece))
         return 0;
     if ((uint8_t)(0x40 + from_byte) & 0x80)
         return 0;

@@ -26,7 +26,7 @@
 /* The killer, for a quiet move. */
 static void killer(struct psion_searcher *sr, uint16_t ply, uint16_t entry)
 {
-    if ((ENTRY(sr, entry)->flags & 0x03) == 0)
+    if ((ENTRY(sr, entry)->flags & ENTRY_PHASE) == 0)
         KILLER(sr, ply) = entry_move(sr, entry);
 }
 

@@ -90,7 +90,7 @@ static void end_block(struct psion_searcher *sr)
 
 static uint16_t piece_info(uint16_t code, int k)
 {
-    return data16((uint16_t)(DATA_PIECES + (code & 0xB8) + 2 * k));
+    return data16((uint16_t)(DATA_PIECES + (code & PIECE_KIND) + 2 * k));
 }
 
 /* The undo records: for each square the old contents and the square,
@@ -176,11 +176,11 @@ static uint16_t play(struct psion_searcher *sr, uint16_t entry, uint16_t move, s
 static uint16_t answer_check(struct psion_searcher *sr, uint16_t entry, uint16_t move, struct left *l)
 {
     uint8_t to = (uint8_t)move, from = (uint8_t)(move >> 8);
-    if (!(STATE(sr)->last.flags & 0x40))
-        ENTRY(sr, entry)->flags |= 0x20;
+    if (!(STATE(sr)->last.flags & ENTRY_TAKEABLE))
+        ENTRY(sr, entry)->flags |= ENTRY_MATTERS;
     int from_sq = from & 0xEE;
     uint8_t piece = CELL(sr, from_sq).piece;
-    if ((piece & 0x3A) == 0)
+    if (is_king(piece))
         return play(sr, entry, move, l);            /* the king moves */
     uint8_t checker = STATE(sr)->last.target;
     if (checker & 0x01)
@@ -227,7 +227,7 @@ static uint16_t take_back(struct psion_searcher *sr, struct left *l)
 /* A piece code's entry in the pieces' table (8 bytes: the evaluation and
  * move-generation handlers, the kind word, and its values: the table and the
  * side's half). */
-#define PIECE_ENTRY(code) ((uint16_t)(DATA_PIECES + ((code) & 0xB8)))
+#define PIECE_ENTRY(code) ((uint16_t)(DATA_PIECES + ((code) & PIECE_KIND)))
 
 static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
 
@@ -247,7 +247,7 @@ static void add_balance(struct psion_position *pos, uint16_t v) { POSV(pos)->bal
  * value and its attacks. */
 static void capture(struct psion_searcher *sr, uint16_t entry, uint16_t move)
 {
-    ENTRY(sr, entry)->flags |= 0x20;
+    ENTRY(sr, entry)->flags |= ENTRY_MATTERS;
     int sq = move & 0xEE;
     uint16_t captured = cell_word(PSION_POS(sr), sq);
     if (captured == 0) {
@@ -392,7 +392,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
     } while (c == 0);
     l->residue = (uint16_t)(BOARD_AT + sq);
     return !psion_parity(c) && ((side ^ c) & 0x80) &&
-           (c & 0x12 & data8((uint16_t)(line + 1)));
+           (c & PIECE_SLIDES & data8((uint16_t)(line + 1)));
 }
 
 /* The move, legal, into the history. Returns 2, or for a move back (it takes
@@ -432,7 +432,7 @@ static uint16_t play(struct psion_searcher *sr, uint16_t entry, uint16_t move, s
          * mark the entry (bit 5). */
         uint16_t ranks = move & 0xE0E0;
         if (ranks == 0x80A0 || ranks == 0x6040 || (uint8_t)ranks == 0x20 || (uint8_t)ranks == 0xC0)
-            ENTRY(sr, entry)->flags |= 0x20;
+            ENTRY(sr, entry)->flags |= ENTRY_MATTERS;
         move |= 0x10;                   /* irreversible */
         break;
     }
@@ -461,7 +461,7 @@ static uint16_t play(struct psion_searcher *sr, uint16_t entry, uint16_t move, s
 
 static uint16_t make_any(struct psion_searcher *sr, uint16_t entry, uint16_t move, struct left *l)
 {
-    if (STATE(sr)->last.flags & 0x80)
+    if (STATE(sr)->last.flags & ENTRY_CHECK)
         return answer_check(sr, entry, move, l);  /* in check */
     return play(sr, entry, move, l);
 }

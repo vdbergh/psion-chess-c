@@ -126,7 +126,7 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
         return 0;
     no_last_move(PSION_SEARCH(eng));
     gives_check(PSION_SEARCH(eng), LAST_MOVE);
-    if (STATE(eng)->last.flags & 0x80)
+    if (STATE(eng)->last.flags & ENTRY_CHECK)
         return 0;                       /* the side not to move in check */
     HIST(eng, HISTORY_FIRST) = 0;
     no_last_move(PSION_SEARCH(eng));

@@ -15,7 +15,6 @@ static void add8(struct psion_position *pos, uint16_t a, uint8_t v) { set_eval8(
 
 /* A piece other than a pawn, or the edge. */
 static int piece(uint8_t code) { return code != 0 && psion_parity(code); }
-static int pawn(struct psion_position *pos, uint8_t code) { return (code & 0x28) == 0x28; }
 
 static uint8_t ror4(uint8_t b) { return (uint8_t)(b >> 4 | b << 4); }
 
@@ -98,7 +97,7 @@ void setup_pawn_neighbours(struct psion_position *pos, int sq, int black)
 /* An enemy pawn (by `side`: 00h white, 80h black). */
 static int enemy_pawn(struct psion_position *pos, uint8_t code, uint8_t side)
 {
-    return ((code ^ side) & 0x80) && pawn(pos, code);
+    return ((code ^ side) & 0x80) && is_pawn(code);
 }
 
 /* A square on the board's rows (not the guards). */
@@ -241,12 +240,12 @@ void setup_pawn_file(struct psion_position *pos, int sq, uint16_t table, uint8_t
     if (c != 0) {
         if (psion_parity(c))
             return;                     /* a piece */
-        if (pawn(pos, c)) {
+        if (is_pawn(c)) {
             /* A pawn: not beside another pawn. */
             uint8_t right = CELL(pos, sq + 2).piece;
-            if (right != 0 && (psion_parity(right) || pawn(pos, right))) {
+            if (right != 0 && (psion_parity(right) || is_pawn(right))) {
                 uint8_t left = CELL(pos, sq - 2).piece;
-                if (left != 0 && (psion_parity(left) || pawn(pos, left)))
+                if (left != 0 && (psion_parity(left) || is_pawn(left)))
                     return;
             }
         }

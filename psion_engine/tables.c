@@ -114,13 +114,13 @@ void setup_piece_tables(struct psion_searcher *sr, uint16_t rows, uint16_t ranks
  * less (black's, then white's). */
 static void pawn_bonus(struct psion_position *pos, int s, uint8_t v)
 {
-    if ((CELL(pos, s).piece & 0x28) == 0x28)
+    if (is_pawn(CELL(pos, s).piece))
         add8(pos, AT(BISHOPS, BLACK, s + 0x20), v);
 }
 
 static void pawn_malus(struct psion_position *pos, int s, uint8_t v)
 {
-    if ((CELL(pos, s).piece & 0x28) == 0x28)
+    if (is_pawn(CELL(pos, s).piece))
         add8(pos, AT(BISHOPS, WHITE, s - 0x20), (uint8_t)-v);
 }
 

@@ -52,7 +52,7 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         /* The slot's four words: the square, and from the kind's entry in the
          * pieces' table three words. */
         struct pieces *list = PIECES(eng, black);
-        uint16_t entry = (uint16_t)(DATA_PIECES + (code & 0xB8));
+        uint16_t entry = (uint16_t)(DATA_PIECES + (code & PIECE_KIND));
         list->at[n] = (uint16_t)square;
         list->eval[n] = data16(entry);
         list->gen[n] = data16((uint16_t)(entry + 2));
