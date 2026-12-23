@@ -80,13 +80,15 @@ screen:
   move (`0C26`), not through the board, and after setting up a
   position checks Psion's search board against the game. The
   interactive mode plays the game on from move to move instead
-  (`psion_game_play()`, `psion_game_play_found()`), at Psion's own level
-  and with its account of the time used.
+  (`psion_game_play()`, `psion_game_play_found()`), Psion thinking a
+  fixed time per move (`--movetime`, 5 s by default) at level Infinite,
+  stopped by the adapter as for `go movetime`.
 - **The screen**, its messages and the cursor are gone. Mates and
   stalemates the adapter sees itself (`GameOver()`); draws it decides by
   the rules, or with `--strict` asks the engine (`psion_game_drawn()`; "The
-  end of the game", below). It sets the level and easy
-  mode (`psion_game_set_level()`, `psion_game_set_easy()`).
+  end of the game", below). It sets the level, only 11 or Infinite
+  (whether Psion's time rules apply), and easy mode
+  (`psion_game_set_level()`, `psion_game_set_easy()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
   reports what happens (`struct psion_reports`, `psion_engine/report.c`): an
@@ -122,8 +124,9 @@ screen:
   wall clock (less for long searches, to stay within 16 bits). Since
   phase 27 the search's time is in ms: Psion's decisions compare the
   time used with fractions of the normal time, so they are the same,
-  only less coarse. The levels' times (the interactive mode) are still
-  Psion's seconds, 300 times as fast.
+  only less coarse. The levels' own times per move are no longer used:
+  the UCI searches are given their times, and the interactive mode
+  thinks a fixed time (phase 41 of the [plan](porting/plan.md)).
 - **The rest** is psion-uci's logic, which `adapter/uci.cpp` follows
   closely:
   - the time management: Psion's own with a clock. psion-uci's older

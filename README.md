@@ -52,6 +52,8 @@ not affected by this restriction. See [Building](#building).
   written to stderr. Equivalent to issuing the UCI command `debug on`.
 - `--strict`: plays exactly as Psion Chess (i.e. with the small bugs
   found during porting). See [docs/strict-mode.md](docs/strict-mode.md).
+- `--movetime MS`: in the interactive mode (below), Psion's time per
+  move in milliseconds (default 5000).
 
 ### Supported UCI commands
 
@@ -154,7 +156,8 @@ to stop the search within these limits.
 ### Interactive mode
 
 Started without the `uci` command, the program reads moves like `e2e4`
-from stdin, and Psion replies to them at its own level. Moves typed
+from stdin, and Psion replies to them after thinking a fixed time per
+move (5 seconds, or `--movetime`). Moves typed
 while Psion thinks are answered after its move. The game ends by the
 rules, or with `--strict` as Psion 2.13 ends it.
 

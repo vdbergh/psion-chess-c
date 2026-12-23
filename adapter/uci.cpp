@@ -402,6 +402,10 @@ namespace psion {
     // book's should be (docs/engine.md, "What a search inherits"). Set
     // once, before the first command.
     static bool strict = false;
+    // The interactive mode's time per move (--movetime).
+    const unsigned int DEFAULT_INTERACTIVE_MS = 5000;
+    static unsigned int interactive_ms = DEFAULT_INTERACTIVE_MS;
+    void SetMoveTime(unsigned int ms) { interactive_ms = ms; }
 
     void SetStrict(bool on) { strict = on; }
 
@@ -1540,15 +1544,14 @@ namespace psion {
     }
 
     // The interactive mode (no "uci"): the user plays White, typing moves;
-    // Psion answers at its own level (as psion-uci's).
+    // Psion answers after thinking a fixed time (--movetime), as for
+    // "go movetime".
     static void interactive_line(const std::string &line) {
         std::string move(line);
         move.erase(move.find_last_not_of(" \r\n") + 1);
         if (!IsMoveString(move)) {
             return;
         }
-        // The game goes on from move to move here, and with it Psion's
-        // clock account (its level's schedule).
         if (strict ? psion_draw() : !interactive_over().empty()) {
             say("The game is over\n");
             return;
@@ -1567,14 +1570,21 @@ namespace psion {
                 return;
             }
         }
-        // Psion thinks at its level, by its own clock.
-        uci.thinking_start = GetTicks();
+        // Psion thinks the time per move, at level Infinite: the adapter
+        // stops it (MOVE-NOW), as for "go movetime".
+        psion_game_give_times(host_engine, 0, 0, PSION_NO_CAP);
+        set_level(LEVEL_INFINITE);
+        uci.search_start = uci.thinking_start = GetTicks();
         uci.clock_ms = 0;
-        uci.think_ms = 0;
+        uci.think_ms = interactive_ms;
         uci.infinite = false;
+        uci.clock_search = false;
         uci.own_tm = false;
+        uci.depth_limit = 0;
+        uci.nodes_limit = 0;
         uci.search = SEARCH_RUNNING;
-        uci.movenow_sent = true; // no MOVE-NOW
+        uci.movenow_sent = false;
+        Nodes_ClearPv();
         start_search_state();
         uint16_t found = 0;
         searching = true;

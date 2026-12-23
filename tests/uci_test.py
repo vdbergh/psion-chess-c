@@ -712,9 +712,10 @@ class UciTest(unittest.TestCase):
 
     def test_interactive_mode(self):
         """Without "uci": Psion replies to each move typed, a move that
-        is not legal is ignored, and moves typed while Psion thinks are
-        kept for after its move."""
-        for args in ((), ('--strict',)):
+        is not legal is ignored, moves typed while Psion thinks are
+        kept for after its move, and out of the book Psion thinks the
+        time per move (--movetime)."""
+        for args in (('--movetime', '1000'), ('--strict', '--movetime', '1000')):
             e = Engine(args=args)
             try:
                 board = Board()
@@ -729,13 +730,17 @@ class UciTest(unittest.TestCase):
                     self.assertTrue(board.plausible(reply), (args, reply))
                     board.play(reply)
                 # Two moves at once, out of the book: a reply to each.
-                white = [m for m in ('b1c3', 'a2a3', 'h2h3', 'a3a4', 'h3h4')
+                white = [m for m in ('a2a3', 'h2h3', 'a3a4', 'h3h4')
                          if board.plausible(m)][:2]
                 e.send(white[0])
                 e.send(white[1])
-                for m in white:
+                start = time.monotonic()
+                for i, m in enumerate(white):
                     board.play(m)
                     reply, before = e.expect('', 30)
+                    took = time.monotonic() - start
+                    self.assertTrue(0.9 * (i + 1) <= took <= 1.5 * (i + 1),
+                                    (args, i, took))
                     self.assertEqual(before, [])
                     self.assertTrue(board.plausible(reply), (args, reply))
                     board.play(reply)

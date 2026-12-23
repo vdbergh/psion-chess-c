@@ -1414,6 +1414,15 @@ so `make validate` and `make equiv` hold at each step.
     them in Lang's own ways (the threats' `0x70`, `0xF8`, the info word's
     bits in the evaluation) stay literal, with their comments. Checked:
     `make check`, `make equiv`, `make integration`, `make validate`.
+41. **The interactive mode thinks a fixed time per move** *(2026-12-23)*.
+    It played at Psion's level 3, whose seconds have run 300 times too
+    fast since phase 27 (about 21 ms a move). Now Psion thinks a fixed
+    time in real ms, 5 s or `--movetime MS`, at level Infinite, stopped
+    by the adapter as for `go movetime`. The adapter sets no level but 11
+    or Infinite; Lang's level code stays (the timed searches go through
+    it). UCI play is unchanged. Checked: `make check`, `make equiv`,
+    `make integration` (the interactive test times the replies), `make
+    validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
