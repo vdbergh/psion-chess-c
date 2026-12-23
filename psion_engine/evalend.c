@@ -170,14 +170,14 @@ static void work_list(struct psion_position *pos, struct eval *e)
 /* --- 1. King safety ----------------------------------------------- */
 
 /* Whether a piece of a side's list (from its head) attacks the square sq.
- * Returns 1 and the attacker's slot (low byte). */
-static int attacked_by(struct psion_position *pos, int black, int sq, uint8_t *slot)
+ * Returns 1 and the attacker's square. */
+static int attacked_by(struct psion_position *pos, int black, int sq, uint8_t *square)
 {
     struct walk w;
-    w.cx = 0;
+    w.code = 0;
     int found = attacked_by_list(pos, black, POSV(pos)->head[black], (uint16_t)sq, &w);
     if (found)
-        *slot = w.slot;
+        *square = w.square;
     return found;
 }
 
@@ -212,9 +212,9 @@ static uint16_t king_safety(struct psion_searcher *sr, uint16_t score)
         SCRATCH(sr)->marks = 0x90;
         return score;
     }
-    uint8_t slot = 0;           /* a direct attack: there is an attacker */
-    attacked_by(PSION_POS(sr), white_to_move ? 0 : 1, king, &slot);
-    SCRATCH(sr)->mark = slot;
+    uint8_t attacker = 0;       /* a direct attack: there is an attacker */
+    attacked_by(PSION_POS(sr), white_to_move ? 0 : 1, king, &attacker);
+    SCRATCH(sr)->mark = attacker;
     SCRATCH(sr)->marks = 0x80;
     return score;
 }
@@ -273,8 +273,8 @@ static uint16_t seventh_rank(struct psion_position *pos, uint16_t score, uint8_t
                         int behind = sq + (black ? 0x20 : -0x20);
                         uint16_t pawn = cell_word(pos, behind);
                         set_cell(pos, behind, 0);
-                        uint8_t slot_found;
-                        int attacked = attacked_by(pos, black, sq, &slot_found);
+                        uint8_t attacker;
+                        int attacked = attacked_by(pos, black, sq, &attacker);
                         set_cell(pos, behind, pawn);
                         if (!attacked)
                             score = (uint16_t)(score + sgn * 0x20);
@@ -507,41 +507,41 @@ static uint16_t exchanges(struct psion_searcher *sr, uint16_t score, int black)
  * largest threat to the side to move and once the second, plus the opponent's
  * threats' share; and the flags for the move in its entry in the move list.
  * The results are in struct eval. */
-static void score(struct psion_searcher *sr, struct eval *e, uint16_t bp)
+static void score(struct psion_searcher *sr, struct eval *e, uint16_t total)
 {
     const uint8_t *mine = SCRATCH(sr)->mine, *theirs = SCRATCH(sr)->theirs;
     uint16_t flags = (uint16_t)(SCRATCH(sr)->mark | SCRATCH(sr)->marks << 8);
     if (flags & 0x10) {
         flags = (uint16_t)(flags & 0xFFEF);
-        bp = (uint16_t)-bp;
+        total = (uint16_t)-total;
     }
-    uint16_t before = bp;
+    uint16_t before = total;
     uint16_t entry_flags = (flags & 0x8000) ? flags
                          : (uint16_t)((flags & 0xFF00) | SCRATCH(sr)->threat_sq);
     if (mine[0] != 0) {
         /* The side to move's largest threat counts twice, the second once. */
-        bp = (uint16_t)(bp - 2 * mine[0] - mine[1]);
+        total = (uint16_t)(total - 2 * mine[0] - mine[1]);
         entry_flags |= 0x10;
     }
-    uint16_t threats = (uint16_t)(bp + 2 * theirs[0]);
+    uint16_t threats = (uint16_t)(total + 2 * theirs[0]);
     if (theirs[0] != 0) {
         int again = 0;                  /* 2000h stays */
         entry_flags |= 0x3000;
         if (mine[0] == 0 && (flags & 0x8000))
-            bp = (uint16_t)(bp + 1);
+            total = (uint16_t)(total + 1);
         if (mine[0] == 0 || !(flags & 0x4000)) {
-            bp = (uint16_t)(bp + 2);
+            total = (uint16_t)(total + 2);
             if (theirs[1] != 0) {
-                bp = (uint16_t)(bp + 3);
+                total = (uint16_t)(total + 3);
                 if (!((uint8_t)(theirs[1] - 0x10) & 0x80))
-                    bp = (uint16_t)(bp + 2);
+                    total = (uint16_t)(total + 2);
                 again = (STATE(sr)->last.flags & 0xB0) != 0;
             }
         }
         if (!again && (STATE(sr)->last.target & 0x10))
             entry_flags &= 0xDFFF;
     }
-    e->score = bp;
+    e->score = total;
     e->threats = threats;
     e->before = before;
     ENTRY(sr, e->entry)->target = (uint8_t)entry_flags;

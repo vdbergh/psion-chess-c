@@ -45,10 +45,10 @@ static uint16_t value_rows(struct psion_searcher *sr, uint16_t *at, uint16_t v)
  * the pawns' last ranks, cleared. */
 void setup_piece_values(struct psion_searcher *sr)
 {
-    uint16_t at = KNIGHTS, si = DATA_PIECE_VALUES, v = 0x48;
+    uint16_t at = KNIGHTS, src = DATA_PIECE_VALUES, v = 0x48;
     do {
         v = value_rows(sr, &at, v);
-        v = (uint16_t)((v & 0xFF00) | data8(si++));
+        v = (uint16_t)((v & 0xFF00) | data8(src++));
     } while (v != 0);
     PSTATE(sr)->king_white = 0;
     PSTATE(sr)->king_black = 0;
@@ -67,21 +67,22 @@ void piece_values_plain(struct psion_searcher *sr)
 
 /* A table of 8 ranks at `table`
  * (its low byte 0): at file j of rank k, rows[j] + ranks[k] + base + the
- * style; at the mirrored square (F0h - 20h k + 2j), minus that and dh
- * (less twice the style). */
-void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base, uint8_t dh)
+ * style; at the mirrored square (F0h - 20h k + 2j), minus that and
+ * `mirrored` (less twice the style). */
+void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base,
+                       uint8_t mirrored)
 {
     if ((uint8_t)table != 0)
         psion_fault("set-up: a table not at a page");
     uint8_t style = COUNTS(sr)->style;
-    uint8_t dl = (uint8_t)(base + style);
-    dh = (uint8_t)(dh - 2 * style);
+    uint8_t add = (uint8_t)(base + style);
+    mirrored = (uint8_t)(mirrored - 2 * style);
     for (int k = 0; k < 8; k++) {
-        uint8_t rank = (uint8_t)(data8((uint16_t)(ranks + k)) + dl);
+        uint8_t rank = (uint8_t)(data8((uint16_t)(ranks + k)) + add);
         for (int j = 0; j < 8; j++) {
             uint8_t v = (uint8_t)(data8((uint16_t)(rows + j)) + rank);
             set_eval8(sr, (uint16_t)(table + 0x20 * k + 2 * j), v);
-            set_eval8(sr, (uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + dh));
+            set_eval8(sr, (uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + mirrored));
         }
     }
 }
@@ -90,13 +91,14 @@ void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks,
  * more, black's 2 more. */
 static void bishop_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table, uint8_t base)
 {
-    uint16_t dx = base;
+    /* base low, the mirrored squares' extra high, as one word. */
+    uint16_t both = base;
     uint16_t bishops = COUNTS(sr)->minors;
     if ((uint8_t)bishops)
-        dx = (uint16_t)(dx + 0xFE02);
+        both = (uint16_t)(both + 0xFE02);
     if (bishops >> 8)
-        dx = (uint16_t)(dx + 0x0200);
-    setup_piece_table(sr, rows, ranks, table, (uint8_t)dx, (uint8_t)(dx >> 8));
+        both = (uint16_t)(both + 0x0200);
+    setup_piece_table(sr, rows, ranks, table, (uint8_t)both, (uint8_t)(both >> 8));
 }
 
 /* The knights', bishops', rooks' and queens' tables. */
@@ -201,28 +203,28 @@ void setup_square_tables(struct psion_position *pos, uint16_t rows)
 {
     square_table(pos, rows);
     for (int black = 0; black < 2; black++) {
-        uint16_t si = DATA_CENTRE_PAWNS;
-        uint8_t v = data8(si++);
+        uint16_t src = DATA_CENTRE_PAWNS;
+        uint8_t v = data8(src++);
         do {
-            uint8_t sq = data8(si++);
+            uint8_t sq = data8(src++);
             if (black)
                 add8(pos, AT(PAWNS, WHITE, (uint8_t)(sq ^ 0xF0)), (uint8_t)-v);
             else
                 add8(pos, AT(PAWNS, WHITE, sq), v);
-            v = data8(si++);
+            v = data8(src++);
         } while (v != 0);
     }
 }
 
-/* Dl added at row + 2n for each file n of the eight (the bits of
+/* `add` added at row + 2n for each file n of the eight (the bits of
  * `bits`) whose bit and the next one's are clear, unless the one before
  * had its bit set. */
-static void rows_by_bits(struct psion_position *pos, uint16_t row, uint8_t bits, uint8_t dl)
+static void rows_by_bits(struct psion_position *pos, uint16_t row, uint8_t bits, uint8_t add)
 {
     int test = 1;
     for (int n = 0;; n++) {
         if (test && (bits & 0x03) == 0)
-            add8(pos, row, dl);
+            add8(pos, row, add);
         if (n == 7)
             break;
         row = (uint16_t)(row + 2);
@@ -231,18 +233,19 @@ static void rows_by_bits(struct psion_position *pos, uint16_t row, uint8_t bits,
     }
 }
 
-/* The pawns' values from `rows`, then dl and dh added in two ranks by the
- * files without white pawns, and subtracted by those without black pawns. */
-void setup_square_tables_bits(struct psion_position *pos, uint16_t rows, uint8_t dl, uint8_t dh)
+/* The pawns' values from `rows`, then `sixth` and `fifth` added on those
+ * ranks (white's; the third and fourth for black, subtracted) by the files
+ * without pawns of the side. */
+void setup_square_tables_bits(struct psion_position *pos, uint16_t rows, uint8_t sixth, uint8_t fifth)
 {
     square_table(pos, rows);
     const uint8_t *files = POSV(pos)->pawn_files;
     uint8_t bits = files[3];
-    rows_by_bits(pos, AT(PAWNS, WHITE, SQ('a', 6)), bits, dl);
+    rows_by_bits(pos, AT(PAWNS, WHITE, SQ('a', 6)), bits, sixth);
     bits |= files[5];
-    rows_by_bits(pos, AT(PAWNS, WHITE, SQ('a', 5)), bits, dh);
+    rows_by_bits(pos, AT(PAWNS, WHITE, SQ('a', 5)), bits, fifth);
     bits = files[0x0C];
-    rows_by_bits(pos, AT(PAWNS, BLACK, SQ('a', 3)), bits, (uint8_t)-dl);
+    rows_by_bits(pos, AT(PAWNS, BLACK, SQ('a', 3)), bits, (uint8_t)-sixth);
     bits |= files[0x0A];
-    rows_by_bits(pos, AT(PAWNS, BLACK, SQ('a', 4)), bits, (uint8_t)-dh);
+    rows_by_bits(pos, AT(PAWNS, BLACK, SQ('a', 4)), bits, (uint8_t)-fifth);
 }

@@ -19,7 +19,7 @@ uint16_t gen_moves_except(struct psion_searcher *sr, uint16_t skip1, uint16_t sk
 /* Make the move at `entry` in the move list (`move` its word): 0 if illegal
  * (taken back), 2, or FF02h/0002h for a move back (see makemove.c);
  * *tried_left what it leaves behind for the search (struct left, makemove.c). */
-uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uint16_t *bx);
+uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uint16_t *tried_left);
 /* Unmake the last move made; returns what it leaves behind. */
 uint16_t unmake_move(struct psion_searcher *sr);
 /* The undo stack emptied, once a move of the game is made. */

@@ -34,10 +34,13 @@ struct scan {
     struct eval *e;
     int black;          /* which side's piece */
     uint8_t king;       /* the enemy king's square */
-    uint16_t cx, bp;
+    uint16_t step;      /* the step of the line scanned */
+    uint16_t score;     /* the evaluation's score, as the scan moves it */
     int sq;             /* the square reached */
-    uint8_t dl, dh;
-    int di;             /* the piece's square */
+    uint8_t kinds;      /* the kinds of pieces that move along such lines */
+    uint8_t weight;     /* what the piece adds to the rays' counts: 01h a
+                           bishop, 04h a queen, 10h a rook */
+    int from;           /* the piece's square */
 };
 
 /* A piece of the scanning side: bit 7 clear for white, set for black. */
@@ -48,41 +51,41 @@ static int own(const struct scan *s, uint8_t piece)
 
 static void count(struct scan *s)
 {
-    s->bp = (uint16_t)(s->black ? s->bp - 1 : s->bp + 1);
+    s->score = (uint16_t)(s->black ? s->score - 1 : s->score + 1);
 }
 
 static void add_attack(struct psion_position *pos, struct scan *s, int xray)
 {
     struct ray *r = &RAYS(pos, s->black, s->sq);
     if (xray)
-        r->xray = (uint8_t)(r->xray + s->dh);
+        r->xray = (uint8_t)(r->xray + s->weight);
     else
-        r->first = (uint8_t)(r->first + s->dh);
+        r->first = (uint8_t)(r->first + s->weight);
 }
 
 /* The next square in direction d that is not empty; counts the empty ones if
  * `counting`. Returns its contents. */
 static uint8_t next_piece(struct psion_position *pos, struct scan *s, int d, int counting)
 {
-    uint8_t al;
+    uint8_t piece;
     for (;;) {
         s->sq += d;
-        al = CELL(pos, s->sq).piece;
-        if (al != 0)
-            return al;
+        piece = CELL(pos, s->sq).piece;
+        if (piece != 0)
+            return piece;
         if (counting)
             count(s);
     }
 }
 
-/* On through a piece (its contents `al`) as long as it moves along the line
+/* On through a piece (its contents `piece`) as long as it moves along the line
  * too: an x-ray to the next. */
-static void xray(struct psion_position *pos, struct scan *s, int d, uint8_t al)
+static void xray(struct psion_position *pos, struct scan *s, int d, uint8_t piece)
 {
-    while (al & s->dl) {
+    while (piece & s->kinds) {
         count(s);
-        al = next_piece(pos, s, d, 1);
-        if (EVEN(al))
+        piece = next_piece(pos, s, d, 1);
+        if (EVEN(piece))
             return;                     /* the border */
         add_attack(pos, s, 1);
     }
@@ -91,7 +94,7 @@ static void xray(struct psion_position *pos, struct scan *s, int d, uint8_t al)
 /* The bonus for a pin or a skewer. */
 static void bonus(struct psion_position *pos, struct scan *s)
 {
-    s->bp = (uint16_t)(s->black ? s->bp - 2 : s->bp + 2);
+    s->score = (uint16_t)(s->black ? s->score - 2 : s->score + 2);
     SCRATCH(pos)->slider = (uint16_t)(SCRATCH(pos)->slider + (s->black ? -2 : 2));
 }
 
@@ -101,112 +104,112 @@ static void add_pin(struct scan *s, uint8_t pinned)
 {
     if (s->e->nitems >= EVAL_ITEMS)
         psion_fault("evaluation: too many pins");
-    s->e->items[s->e->nitems++] = (uint16_t)(pinned << 8 | (uint8_t)s->cx);
+    s->e->items[s->e->nitems++] = (uint16_t)(pinned << 8 | (uint8_t)s->step);
 }
 
 /* One half-line from the piece's square, in direction d. */
 static void half_line(struct psion_position *pos, struct scan *s, int d)
 {
-    s->sq = s->di + d;
-    uint8_t al = CELL(pos, s->sq).piece;
-    if (al == 0) {
+    s->sq = s->from + d;
+    uint8_t piece = CELL(pos, s->sq).piece;
+    if (piece == 0) {
         count(s);
-        al = next_piece(pos, s, d, 1);
+        piece = next_piece(pos, s, d, 1);
     }
-    if (EVEN(al))
+    if (EVEN(piece))
         return;                         /* the border */
     add_attack(pos, s, 0);
-    if (own(s, al)) {
-        xray(pos, s, d, al);
+    if (own(s, piece)) {
+        xray(pos, s, d, piece);
         return;
     }
 
     /* An enemy piece. */
     uint8_t enemy = (uint8_t)s->sq;
-    if (al & s->dl) {
+    if (piece & s->kinds) {
         /* x-ray through it. */
         count(s);
-        al = next_piece(pos, s, d, 1);
-        if (EVEN(al))
+        piece = next_piece(pos, s, d, 1);
+        if (EVEN(piece))
             return;
         add_attack(pos, s, 1);
-        if (own(s, al) || (al & s->dl)) {
-            xray(pos, s, d, al);
-        } else if (al & 1) {
+        if (own(s, piece) || (piece & s->kinds)) {
+            xray(pos, s, d, piece);
+        } else if (piece & 1) {
             add_pin(s, enemy);
             bonus(pos, s);
         }
         return;
     }
     /* What is behind it. */
-    al = next_piece(pos, s, d, 0);
-    if (EVEN(al) || own(s, al))
+    piece = next_piece(pos, s, d, 0);
+    if (EVEN(piece) || own(s, piece))
         return;
     if (enemy == s->king) {
         add_attack(pos, s, 0);          /* the king: a skewer */
         bonus(pos, s);
-    } else if (al & 1) {
-        if (!((al & 2) && s->dh == 0x04))
+    } else if (piece & 1) {
+        if (!((piece & 2) && s->weight == 0x04))
             add_pin(s, enemy);
         bonus(pos, s);
     }
 }
 
 /* The piece's lines in turn, from the first step on. */
-static void scan(struct psion_position *pos, struct eval *e, int n, int black, uint16_t dx, uint16_t cx,
-                 int save_bp)
+static void scan(struct psion_position *pos, struct eval *e, int n, int black, uint8_t weight,
+                 uint8_t kinds, uint16_t step, int save_score)
 {
     struct scan s;
     s.e = e;
     s.black = black;
     s.king = (uint8_t)SQUARE_OF(pos, !black, 15);
     s.sq = 0;
-    s.bp = e->score;
-    s.dl = (uint8_t)dx;
-    s.dh = (uint8_t)(dx >> 8);
-    s.cx = cx;
-    if (save_bp) {
+    s.score = e->score;
+    s.kinds = kinds;
+    s.weight = weight;
+    s.step = step;
+    if (save_score) {
         /* Along the rank, the count is dropped; the score is kept apart. */
-        SCRATCH(pos)->slider = s.bp;
+        SCRATCH(pos)->slider = s.score;
     }
-    s.di = SQUARE_OF(pos, black, n);
+    s.from = SQUARE_OF(pos, black, n);
 
     for (;;) {
-        half_line(pos, &s, (int16_t)s.cx);
-        half_line(pos, &s, -(int16_t)s.cx);
-        uint8_t cl = (uint8_t)(s.cx - 4);
-        s.cx = (uint16_t)((s.cx & 0xFF00) | cl);
-        if (EVEN(cl))
+        half_line(pos, &s, (int16_t)s.step);
+        half_line(pos, &s, -(int16_t)s.step);
+        uint8_t low = (uint8_t)(s.step - 4);
+        s.step = (uint16_t)((s.step & 0xFF00) | low);
+        if (EVEN(low))
             continue;           /* the second diagonal (1Eh) */
-        if (!(cl & 0x80))
+        if (!(low & 0x80))
             break;              /* done */
-        s.cx = (uint16_t)(s.cx - 1);
-        if (!EVEN(s.cx)) {
+        s.step = (uint16_t)(s.step - 1);
+        if (!EVEN(s.step)) {
             /* After the rank: the file, with the score back. */
-            s.cx = 0xFFE0;
-            s.bp = SCRATCH(pos)->slider;
+            s.step = 0xFFE0;
+            s.score = SCRATCH(pos)->slider;
             continue;
         }
         /* After the file: the queen goes on with the diagonals. */
-        if (s.dh == 0x10)
+        if (s.weight == 0x10)
             break;              /* the rook: done */
-        s.dl = 0x10;
-        s.cx = 0x22;
+        s.kinds = 0x10;
+        s.step = 0x22;
     }
-    e->score = s.bp;
+    e->score = s.score;
 }
 
 void scan_slider(struct psion_position *pos, struct eval *e, int n, int black, enum slider kind)
 {
     switch (kind) {
     case BISHOP:
-        scan(pos, e, n, black, 0x0110, 0x22, 0);
+        scan(pos, e, n, black, 0x01, 0x10, 0x22, 0);
         break;
     case QUEEN:
-        scan(pos, e, n, black, 0x0402, 0x02, 1);
+        scan(pos, e, n, black, 0x04, 0x02, 0x02, 1);
         break;
     case ROOK:
-        scan(pos, e, n, black, 0x1002, 0x02, 1);
+        scan(pos, e, n, black, 0x10, 0x02, 0x02, 1);
         break;
     }
 }

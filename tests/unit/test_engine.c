@@ -89,9 +89,9 @@ static int makes_king_move(struct psion_engine *eng, const char *from, const cha
     }
     if (!entry)
         psion_fault("no entry of the legal king move");
-    uint16_t move = (uint16_t)(code_of(from) << 8 | code_of(to)), bx;
+    uint16_t move = (uint16_t)(code_of(from) << 8 | code_of(to)), tried_left;
     set_entry_move(eng, entry, move);
-    if (!make_move(sr, entry, move, &bx))
+    if (!make_move(sr, entry, move, &tried_left))
         return 0;
     unmake_move(sr);
     return 1;
@@ -140,7 +140,7 @@ static void test_king_captured(struct psion_engine *eng)
      * the entry of its move to c8; make does not test a slider's way). */
     static const char *const pieces[] = { "Kd4", "Pc4", "ke6", "rd8", "pd7" };
     struct psion_searcher *sr = PSION_SEARCH(eng);
-    uint16_t bx;
+    uint16_t tried_left;
     set_up(eng, pieces, 5);
     psion_game_set_strict(eng, 1);
     uint16_t entry = entry_of(eng, USER_LIST_TOP, "d4", "c5");
@@ -149,7 +149,7 @@ static void test_king_captured(struct psion_engine *eng)
         return;
     uint16_t move = (uint16_t)(code_of("d4") << 8 | code_of("d5"));
     set_entry_move(eng, entry, move);
-    CHECK(make_move(sr, entry, move, &bx));
+    CHECK(make_move(sr, entry, move, &tried_left));
     next_ply(sr, entry);
     entry = entry_of(eng, SEARCH_LIST_TOP, "d8", "c8");
     CHECK(entry != 0);
@@ -157,7 +157,7 @@ static void test_king_captured(struct psion_engine *eng)
         return;
     move = (uint16_t)((code_of("d8") << 8 | code_of("d5")) + 1);   /* a capture */
     set_entry_move(eng, entry, move);
-    CHECK(make_move(sr, entry, move, &bx));
+    CHECK(make_move(sr, entry, move, &tried_left));
     struct eval e;
     notices = 0;
     evaluation(sr, entry, &e);

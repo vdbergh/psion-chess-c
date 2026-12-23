@@ -1392,6 +1392,18 @@ so `make validate` and `make equiv` hold at each step.
     (`eng->sr.pos.posv.balance`) would have changed about a thousand
     lines of Lang's code for little gain. Checked: `make check`, `make
     equiv`, `make integration`, `make validate`, the speed the same.
+39. **No register names** *(2026-12-23)*. The engine's variables,
+    fields and parameters named after the 8086's registers (`bx`, `cx`,
+    `dl`, `dh`, `al`, `si`, `bp`, ...) are named for what they hold:
+    `struct scan`'s fields (`step`, `score`, `kinds`, `weight`,
+    `from`), `struct walk`'s `square` (was `slot`, which held a square)
+    and `code`, `struct left`'s `residue` and make's `tried_left`, the
+    table set-up's `mirrored`, `sixth` and `fifth`, and the locals of
+    the generator, the sliders, the plies, the escapes, the attack test,
+    the evaluation and set-up. Two dead stores in the sliders' generator
+    went. Checked: `make check`, `make equiv`, the comparison with v4.6
+    (only phase 34's promotion piece differs), `make integration`,
+    `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

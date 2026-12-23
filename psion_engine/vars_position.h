@@ -63,7 +63,7 @@ struct scratch {
     uint8_t theirs[2];      /* the two largest to the other side */
     uint8_t threat_sq;      /* the square of the largest */
     uint8_t mark;           /* the moved piece's to-square, or the
-                               checking piece's slot; bit 4 the other
+                               checking piece's square; bit 4 the other
                                side's turn in the exchanges */
     uint8_t marks;          /* the evaluation's flags for the entry
                                (80h check, 40h, 18h, 10h) */

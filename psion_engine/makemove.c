@@ -36,7 +36,7 @@
  * the killer and the recapture as if it were the move tried before
  * (make_first() in psion_engine/search.c). The values are those of Lang's code. */
 struct left {
-    uint16_t bx;
+    uint16_t residue;
 };
 
 /* The undo stack. Each make adds a block: the balance, then for each square
@@ -98,7 +98,7 @@ static uint16_t piece_info(uint16_t code, int k)
  * non-zero word). */
 static void unmake_records(struct psion_searcher *sr, struct left *l)
 {
-    uint16_t bx;
+    uint16_t residue;
     for (;;) {
         int sq = (int16_t)upop(sr);       /* the square */
         uint16_t old = upop(sr);          /* its old contents */
@@ -108,14 +108,14 @@ static void unmake_records(struct psion_searcher *sr, struct left *l)
         uint16_t list = PIECE_LIST(old);
         uint16_t was = p->at[n];        /* where the piece was */
         p->at[n] = (uint16_t)sq;
-        bx = list;
+        residue = list;
         if ((was >> 8) != ((uint16_t)sq >> 8)) {
             /* A captured piece comes back: its handlers and its attacks. */
             p->eval[n] = piece_info(old, 0);
             p->gen[n] = piece_info(old, 1);
             uint8_t kind = (uint8_t)(piece_info(old, 2) >> 8);
             if (kind)
-                bx = psion_attacks_add(PSION_POS(sr), (uint8_t)sq, kind);
+                residue = psion_attacks_add(PSION_POS(sr), (uint8_t)sq, kind);
         } else {
             /* The piece that moved goes back, off the square it went to
              * (with what it became there). */
@@ -142,12 +142,12 @@ static void unmake_records(struct psion_searcher *sr, struct left *l)
                     while (m < 16 && p->flags[m] == pawn);
                     POSV(sr)->head[side] = (int16_t)m;
                 }
-                bx = psion_attacks_add(PSION_POS(sr), (uint8_t)sq, (uint8_t)(pawn >> 8));
+                residue = psion_attacks_add(PSION_POS(sr), (uint8_t)sq, (uint8_t)(pawn >> 8));
             } else {
                 uint8_t kind = (uint8_t)(p->flags[n] >> 8);
                 if (kind) {
                     psion_attacks_remove(PSION_POS(sr), to, kind);
-                    bx = psion_attacks_add(PSION_POS(sr), (uint8_t)sq, kind);
+                    residue = psion_attacks_add(PSION_POS(sr), (uint8_t)sq, kind);
                 }
             }
         }
@@ -155,16 +155,16 @@ static void unmake_records(struct psion_searcher *sr, struct left *l)
         if (w != 0) {
             POSV(sr)->balance = w;           /* the balance */
             end_block(sr);
-            l->bx = bx;
+            l->residue = residue;
             return;
         }
     }
 }
 
 /* The move does not answer the check: 0. */
-static uint16_t not_legal(struct left *l, uint16_t bx)
+static uint16_t not_legal(struct left *l, uint16_t residue)
 {
-    l->bx = bx;
+    l->residue = residue;
     return 0;
 }
 
@@ -348,7 +348,7 @@ static int king_attacked(struct psion_searcher *sr, uint16_t move, int black, st
 {
     int to_sq = move & 0xEE;
     uint16_t to_at = (uint16_t)(BOARD_AT + to_sq);
-    l->bx = to_at;
+    l->residue = to_at;
     struct walk w = { 0 };
     int other = !black;
     if (attacked_by_list(PSION_POS(sr), other, POSV(sr)->head[other], (uint16_t)to_sq, &w))
@@ -367,7 +367,7 @@ static int king_attacked(struct psion_searcher *sr, uint16_t move, int black, st
     /* The square the king passes, by the colour on its new square. */
     int passed = (move & 0x08) ? -2 : 2;
     uint8_t c = 0x80 & CELL(sr, to_sq).piece;
-    l->bx = (uint16_t)(to_at + passed);
+    l->residue = (uint16_t)(to_at + passed);
     w = (struct walk){ 0 };
     return attacked_by_side(PSION_POS(sr), (uint16_t)(to_sq + passed), c != 0, &w);
 }
@@ -381,7 +381,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
     uint8_t king = (uint8_t)PIECES(sr, (side & 0x80) != 0)->at[15];
     uint16_t line = (uint16_t)(DATA_LINE_STEP + ((move >> 8) & 0xEE) - king);
     int8_t step = (int8_t)data8(line);
-    l->bx = (uint16_t)(side << 8);
+    l->residue = (uint16_t)(side << 8);
     if (step == 0)
         return 0;
     int sq = king;
@@ -390,7 +390,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
         sq += step;
         c = CELL(sr, sq).piece;
     } while (c == 0);
-    l->bx = (uint16_t)(BOARD_AT + sq);
+    l->residue = (uint16_t)(BOARD_AT + sq);
     return !psion_parity(c) && ((side ^ c) & 0x80) &&
            (c & 0x12 & data8((uint16_t)(line + 1)));
 }
@@ -466,22 +466,22 @@ static uint16_t make_any(struct psion_searcher *sr, uint16_t entry, uint16_t mov
     return play(sr, entry, move, l);
 }
 
-uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uint16_t *bx)
+uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uint16_t *tried_left)
 {
     /* Each make, to the host (where the adapter stops a search that does
      * not poll, and records the makes). */
     psion_host_make(move);
     struct left l = { 0 };
-    uint16_t bp = make_any(sr, entry, move, &l);
-    *bx = l.bx;
-    if (bp)
+    uint16_t result = make_any(sr, entry, move, &l);
+    *tried_left = l.residue;
+    if (result)
         sr->made++;
-    return bp;
+    return result;
 }
 
 uint16_t unmake_move(struct psion_searcher *sr)
 {
     struct left l = { 0 };
     unmake_records(sr, &l);
-    return l.bx;
+    return l.residue;
 }

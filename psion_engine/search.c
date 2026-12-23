@@ -634,7 +634,7 @@ static int make_first(struct psion_searcher *sr, uint16_t entry, enum first_move
         struct walk w = { 0 };
         if (!attacked_square(PSION_POS(sr), sq, &w))
             return 0;
-        move = (uint16_t)(w.slot << 8 | (uint8_t)(sq + 1));
+        move = (uint16_t)(w.square << 8 | (uint8_t)(sq + 1));
         if (move == *tried)
             return 0;
     } else {

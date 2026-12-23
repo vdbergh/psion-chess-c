@@ -51,10 +51,10 @@ void piece_values_plain(struct psion_searcher *sr);
 void setup_piece_values(struct psion_searcher *sr);
 void setup_opening_tables(struct psion_searcher *sr);
 void setup_square_tables(struct psion_position *pos, uint16_t rows);
-void setup_square_tables_bits(struct psion_position *pos, uint16_t rows, uint8_t dl, uint8_t dh);
+void setup_square_tables_bits(struct psion_position *pos, uint16_t rows, uint8_t sixth, uint8_t fifth);
 void setup_piece_tables(struct psion_searcher *sr, uint16_t rows, uint16_t ranks);
 void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks, uint16_t table,
-                       uint8_t base, uint8_t dh);
+                       uint8_t base, uint8_t mirrored);
 
 /* psion_engine/kings.c: the tables around the kings. */
 void setup_castled_white(struct psion_position *pos, int king);

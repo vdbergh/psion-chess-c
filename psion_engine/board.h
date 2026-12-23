@@ -21,9 +21,9 @@ uint16_t psion_attacks_remove(struct psion_position *pos, uint8_t square, uint8_
  * it can go on. */
 struct walk {
     int found;          /* a piece attacks the square */
-    uint8_t slot;       /* its slot's byte */
+    uint8_t square;     /* its square */
     uint16_t next;      /* where the walk stopped, for attacked_more() */
-    uint16_t cx;        /* low byte: the piece's code (also an input:
+    uint16_t code;      /* low byte: the piece's code (also an input:
                            attacked_by_side() ors the attack count into it),
                            high byte: its kinds */
 };

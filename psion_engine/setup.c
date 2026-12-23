@@ -33,7 +33,7 @@ static uint8_t count_material(struct psion_searcher *sr, uint16_t *kinds)
     int sq = 0;
     uint16_t minors = 0xFFFF;           /* white's low byte, black's high */
     uint8_t material = 0, balance = 0;
-    uint16_t cx = 0;
+    uint16_t counts = 0;
     for (;;) {
         uint8_t code = CELL(sr, sq).piece;
         sq += 2;
@@ -65,20 +65,20 @@ static uint8_t count_material(struct psion_searcher *sr, uint16_t *kinds)
         material = (uint8_t)(material + v);
         balance = (code & 0x80) ? (uint8_t)(balance - v) : (uint8_t)(balance + v);
         if (v == 1) {
-            cx = (uint16_t)((cx + 1) | 0x2000);         /* a pawn */
+            counts = (uint16_t)((counts + 1) | 0x2000);         /* a pawn */
         } else {
-            cx |= 0x4000;
+            counts |= 0x4000;
             if (v == 9)
-                cx |= 0x8000;                           /* a queen */
+                counts |= 0x8000;                           /* a queen */
         }
     }
     COUNTS(sr)->balance = (uint8_t)(balance);
-    COUNTS(sr)->pawns = (uint8_t)cx;
-    COUNTS(sr)->kinds = (uint8_t)(cx >> 8);
+    COUNTS(sr)->pawns = (uint8_t)counts;
+    COUNTS(sr)->kinds = (uint8_t)(counts >> 8);
     COUNTS(sr)->minors = (uint16_t)(minors);
     VARS(sr)->phase = 1;
     COUNTS(sr)->style = (uint8_t)(balance == 0 ? 0 : (balance & 0x80) ? 1 : 0xFF);
-    *kinds = cx;
+    *kinds = counts;
     return material;
 }
 
