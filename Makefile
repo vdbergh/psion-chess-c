@@ -115,7 +115,7 @@ $(BUILD)/%.o: %.cpp $(BUILD)/version.h
 
 # The version for --version: the git description, rewritten only when it
 # changes.
-VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
+VERSION := $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo unknown)
 $(BUILD)/version.h: FORCE
 	@mkdir -p $(BUILD)
 	@echo '#define PSION_VERSION "$(VERSION)"' > $@.tmp
