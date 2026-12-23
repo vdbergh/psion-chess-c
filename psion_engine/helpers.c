@@ -10,7 +10,7 @@
 #include "moves.h"
 #include "eval.h"
 #include "search.h"
-#include "game.h"
+#include "book.h"
 #include "vars_engine.h"
 
 /* 0..63 as a square of the word board. */

@@ -38,7 +38,7 @@ there.
 | The evaluation | `evaluate.c`, `sliders.c`, `evalend.c` |
 | The set-up before a search | `setup.c`, `tables.c`, `kings.c`, `pawns.c`, `board.c` |
 | The opening book | `book.c` |
-| The data | `names.h`, `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `views.c`, `data.c` |
+| The data | `names.h`, `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `engine.c`, `data.c` |
 
 The routines the files call of each other are declared by subsystem:
 
@@ -49,7 +49,7 @@ The routines the files call of each other are declared by subsystem:
 | `eval.h` | the evaluation and the set-up of its tables (`evaluate.c`, `sliders.c`, `evalend.c`, `setup.c`, `tables.c`, `kings.c`, `pawns.c`) |
 | `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the reports to the adapter (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `report.c`) |
 | `schedule.h` | the time per move, the iterations, the time used (`schedule.c`) |
-| `game.h` | the game's board, the opening book (`helpers.c`, `book.c`) |
+| `book.h` | the opening book's move (`book.c`) |
 
 The data is declared in three headers, one for each part of the engine
 (see [The globals](#the-globals)), each including the one before:
@@ -114,7 +114,7 @@ from Psion's files by `tools/gendata.py`).
 ## The data
 
 All of it is in C objects (`vars_*.h`), 0 at the start but for the
-little that Lang's data gives (`psion_engine_new()`, `views.c`).
+little that Lang's data gives (`psion_engine_new()`, `engine.c`).
 
 ### The position
 
@@ -196,12 +196,12 @@ others.
 ### The globals
 
 All of the engine's data is in one structure, `struct psion_engine`
-(`vars_engine.h`, 37.1 KB), made by `psion_engine_new()` and
+(`vars_engine.h`, 37.0 KB), made by `psion_engine_new()` and
 passed to every function that uses it, directly or through a callee,
 as its first argument `eng` (phase 11 of the
-[plan](porting/plan.md)). The old names below are accessors that take
+[plan](porting/plan.md)). The names below are accessors that take
 that argument (`STATE(eng)`, `CELL(eng, sq)`); each function is given
-only the part of the engine it uses (below). Sizes in bytes, as built (v4.5, 64-bit
+only the part of the engine it uses (below). Sizes in bytes, as built (v4.6, 64-bit
 Linux).
 
 The engine holds the search (`struct psion_searcher`), which holds the
@@ -259,8 +259,8 @@ its part where a larger one is wanted.
 | `psion_sorted` | the sub-search's sorted list |
 | `psion_scratch` | the generator's and the evaluation's scratch |
 
-**Once static to a file** (now members too, with macros of the old
-names in their files):
+**Used in one file only** (members too, with macros of their names in
+their files):
 
 | Variable | File | Size | What it holds |
 |---|---|---|---|

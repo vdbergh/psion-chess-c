@@ -73,6 +73,7 @@ int psion_game_book_reply(struct psion_engine *eng, uint16_t *move);
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
  * With moves given the book is not asked. Not Psion's. */
 #define PSION_SEARCH_MOVES_MAX 256
+void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
 /* Whether the search plays the book's moves (UCI's OwnBook; on for a new
  * engine). Not Psion's. */
 void psion_game_set_book(struct psion_engine *eng, int on);
@@ -84,7 +85,6 @@ void psion_game_set_book(struct psion_engine *eng, int on);
  * moves to it. */
 #define PSION_BOOK_DEPTH_MAX 32
 int psion_book_walk(int (*visit)(const uint16_t *path, int n, int subtree, void *ctx), void *ctx);
-void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
 /* Whether the last move played made a draw, by repetition or the 50
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):
  * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
@@ -112,7 +112,11 @@ unsigned psion_game_deepest(struct psion_engine *eng);
  * difference. Not Psion's. */
 unsigned long long psion_game_nodes(struct psion_engine *eng);
 /* The piece code on a square of the search board (file 0..7 = a..h,
- * rank 0..7 = 1..8): 0 empty; see DecodeSearchSquare() in chess.cpp. */
+ * rank 0..7 = 1..8): 0 empty, else Psion's code: bit 7 black, the low six
+ * bits the piece (2Ch pawn, 24h knight, 1Ch bishop, 0Ah or 0Eh rook, 17h
+ * queen, 01h or 05h king; a promoted piece has another code until it
+ * moves). The adapter decodes them (DecodeSearchSquare(),
+ * adapter/chess.cpp). */
 uint8_t psion_game_square(struct psion_engine *eng, int file, int rank);
 /* Adds to the random number Psion counts up while it waits. */
 void psion_game_add_random(struct psion_engine *eng, uint16_t n);
@@ -158,7 +162,7 @@ unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
 /* Implemented by the adapter. */
 
-/* Psion's own code, which the engine called through its stubs: of these only two matter here (the others draw). */
+/* Implemented by the adapter: the engine's calls out. */
 
 /* A poll of the search (where Psion read its keyboard): the adapter reads
  * its input there, and stops the search with psion_game_move_now(). */
@@ -174,7 +178,8 @@ __attribute__((noreturn)) void psion_fault(const char *what);
  * psion_engine/evaluate.c). For the adapter to report. */
 void psion_notice(const char *what);
 
-/* Only when the engine is compiled with -DPSION_TRACE: each move made,
+/* With -DPSION_TRACE, as the Makefile always builds the engine (the
+ * adapter stops a search from the first): each move made,
  * in the search or the game (make), and each move recorded in the
  * game. */
 void psion_trace_make(uint16_t move);

@@ -19,9 +19,9 @@
 #include "vars_searcher.h"
 
 /* A king has been captured: a case Lang's code does not handle. Psion lets a
- * king move next to the other king when the square is defended (the enemy
- * king does not count as an attacker of a defended square, and the moving
- * king defends the squares around it), and the other king can then be taken.
+ * king move next to the other king when the square is defended by another
+ * of its pieces (the enemy king does not count as an attacker of a defended
+ * square), and the other king can then be taken.
  * Make takes the king's slot out of its list, and the walk below runs past
  * the end of the list, into the move generator's handlers: in Lang's code a
  * jump into whatever is there.

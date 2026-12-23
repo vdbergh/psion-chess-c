@@ -16,7 +16,7 @@
 #include "eval.h"
 #include "search.h"
 #include "schedule.h"
-#include "game.h"
+#include "book.h"
 #include "vars_engine.h"
 
 /* A move of the user's: the default time per move moved

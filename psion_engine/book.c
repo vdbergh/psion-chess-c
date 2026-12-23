@@ -30,7 +30,7 @@
  */
 #include "psion_engine.h"
 #include "moves.h"
-#include "game.h"
+#include "book.h"
 #include "vars_engine.h"
 
 /* The square followed back through the moves before index `at` of

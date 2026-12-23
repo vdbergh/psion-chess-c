@@ -34,7 +34,7 @@ documents it for castling rights.
 **Effect:** a game ended early, scored as a loss by GUIs. Rare, but it
 costs whole games.
 
-**Proposed fix:** in the repetition test (around `41B5`, the check after
+**Proposed fix** (before the fix below): in the repetition test (around `41B5`, the check after
 a move in the game loop), count a position as repeated only when the en
 passant and castling rights are the same too. To be worked out from the
 code: where the test keeps its positions, and whether the search's own
@@ -76,10 +76,10 @@ only take on an undefended square), but in the legality test it lets a
 king step next to the other king onto a defended square. Kings do not
 give check in Psion, so the other side may then take the king.
 
-Which defenders count is still to be verified: make moves the king's own
-attacks to the target's neighbours before the test, so as the code reads
-the target must be defended by another piece of the moving side (for
-example a pawn). `docs/uci.md` says the moving king defends it.
+Which defenders count: make moves the king's own attacks to the
+target's neighbours before the test, so the target must be defended by
+another piece of the moving side (for example a pawn), as the test
+below confirms.
 
 **How such a move gets to make:** not through the move generator, which
 leaves out king steps to squares in the opponent's attack table (`3320`),
@@ -102,7 +102,7 @@ each, about 2.7 billion nodes). So the killer path is not confirmed:
 it is the only one found in the code, but the bug has been seen once,
 in the bot's game.
 
-**Proposed fix:** in make's king test (`psion_engine/makemove.c`, after the walk
+**Proposed fix** (before the fix below): in make's king test (`psion_engine/makemove.c`, after the walk
 at `1E20`), also take the move back when the target square is next to
 the other king:
 
@@ -159,7 +159,7 @@ limited (about 20, by the per-ply routines), but 50 to 100 moves a ply
 would exceed the space; in practice the deep plies have few moves, so it
 takes a very long search in a wide position (infinite analysis).
 
-**Proposed fix:** a search buffer larger than Lang's (the lists need no
+**Proposed fix** (before the fix below): a search buffer larger than Lang's (the lists need no
 other change), or, keeping his size, a clean end before the buffer's end
 (the generator refusing a list that would not fit, as a cutoff). The
 first is simpler and changes no search that fits in Lang's buffer.

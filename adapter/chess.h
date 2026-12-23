@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// Chess and UCI logic that does not depend on the emulator, so that it can
+// Chess and UCI logic that does not depend on the engine, so that it can
 // be unit tested (see tests/).
 
 namespace psion {

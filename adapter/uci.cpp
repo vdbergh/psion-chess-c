@@ -1,15 +1,12 @@
-// The UCI controller: psion-uci's adapter logic (psion.cpp, the same
-// author) without DOSBox. Written for this project.
+// The UCI controller. Written for this project, from psion-uci's adapter
+// logic (the same author).
 //
-// psion-uci drives Psion Chess with key presses and reads it back from
-// the screen and memory, while DOSBox runs it in real time. Here Lang's
-// game and search are functions (psion_engine/game.c, psion_game_...()): the
-// controller sets the position, asks for Psion's move, and decides what
-// comes next.
-// During a search the controller takes over at every poll of
-// the search (and every 1024 makes): there it reads the input, runs
-// Psion's clock, sends the analysis and decides when to press MOVE-NOW,
-// as psion-uci does at each tick.
+// Lang's game and search are functions (psion_engine/game.c,
+// psion_game_...()): the controller sets the position, asks for Psion's
+// move, and decides what comes next. During a search it takes over at
+// every poll of the search (and every 1024 makes): there it reads the
+// input, runs Psion's clock, sends the analysis and decides when to stop
+// the search (MOVE-NOW).
 
 #include <errno.h>
 #include <stdarg.h>
@@ -1030,9 +1027,8 @@ namespace psion {
         }
     }
 
-    // Level Infinite (psion-uci presses 'L' until it is shown; each
-    // search sets its level anyway) and easy mode (no pondering), set,
-    // not typed (phase 10).
+    // Level Infinite and easy mode (no pondering of Psion's own); each
+    // search sets its level again.
     static bool level_set_check() {
         if (!uci.level_set) {
             uci.level_set = true;
@@ -1123,10 +1119,15 @@ namespace psion {
         return (7 - rank) * 8 + file;
     }
 
-    static void setup_failed() {
-        say("Set-up failed\n");
+    static void cannot_set_up(const char *why) {
+        say("%s\n", why);
         uci_send("info string Cannot set up the position\n");
         uci.unsupported = true;
+    }
+
+    // A set-up the engine refused: a new game instead.
+    static void setup_failed() {
+        cannot_set_up("Set-up failed");
         psion_game_set_position(psion_io_engine, 0, 0, 0, 0);
         game_state.start = StandardStart();
         game_state.moves.clear();
@@ -1140,12 +1141,6 @@ namespace psion {
         pm.promotion = m.size() == 5 ? (uint8_t)toupper((unsigned char)m[4])
                                      : 0;
         return pm;
-    }
-
-    static void cannot_set_up(const char *why) {
-        say("%s\n", why);
-        uci_send("info string Cannot set up the position\n");
-        uci.unsupported = true;
     }
 
     // The set-up of a position as SetupKeys() types it (chess.cpp): from
@@ -1181,12 +1176,11 @@ namespace psion {
         s.plies = start.plies;
     }
 
-    // Sets Psion's game to the position the GUI asked for, from scratch
-    // (phase 10 of docs/porting/plan.md), before each search and for each
-    // new position: psion_game_set_position() starts a new game, sets up
-    // a FEN and plays the moves. Psion's takeback plays the game again
-    // from its start too, so the pieces have the slots they had when
-    // psion-uci took moves back to get there.
+    // Sets Psion's game to the position the GUI asked for, from scratch,
+    // before each search and for each new position:
+    // psion_game_set_position() starts a new game, sets up a FEN and plays
+    // the moves. (Psion's takeback also plays the game again from its
+    // start, so the pieces get the same slots as in psion-uci.)
     static void set_position() {
         if (!uci.has_target || uci.unsupported) {
             return;
@@ -1250,8 +1244,7 @@ namespace psion {
     const int OWN_TM_MAX = 300;
     const unsigned int OWN_TM_SLACK_MS = 30;
 
-    // Psion's time management with the times in ms (until phase 27 in
-    // Psion's seconds, its clock run faster than the wall clock).
+    // Psion's time management, with the times in ms.
     struct OwnTimes {
         unsigned int target, limit;   // ms
         unsigned int fallback_ms;     // MOVE-NOW, after "go"/"ponderhit"
@@ -1322,8 +1315,8 @@ namespace psion {
 
     /* During a search. */
 
-    // What psion-uci does at every tick of a search: the input, Psion's
-    // clock, the analysis, and whether to press MOVE-NOW.
+    // At every poll of a search: the input, Psion's clock, the analysis,
+    // and whether to stop the search (MOVE-NOW).
     static void search_step() {
         unsigned int now = GetTicks();
         std::string line;
@@ -1446,8 +1439,8 @@ namespace psion {
         validate_stopped = false;
         makes_open();
         makes_begun = false;
-        // The search (phase 10): Psion's move, not played; the next
-        // search sets the game from scratch again.
+        // The search: Psion's move, not played; the next search sets the
+        // game from scratch again.
         uint16_t found = 0;
         std::vector<struct psion_move> given;
         for (size_t i = 0; i < uci.searchmoves.size() &&

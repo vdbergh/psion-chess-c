@@ -27,7 +27,7 @@
 #include "eval.h"
 #include "search.h"
 #include "schedule.h"
-#include "game.h"
+#include "book.h"
 #include "vars_engine.h"
 
 /* The sub-search's list: the moves sent deeper, a score and the move's entry

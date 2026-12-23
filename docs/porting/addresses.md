@@ -5,8 +5,11 @@ note says where each part comes from: for its functions, the address in
 Psion's code segment (`0259`, `Chess2.ovl`), and for its variables and
 tables, the address in the data segment. It is for comparing the C with
 the original, or with psion-uci's notes; to use or read the engine it is
-not needed, and the code itself does not mention the addresses (they
-were moved here on 2026-12-21).
+not needed. The comments no longer give the addresses (they were moved
+here on 2026-12-21); the code still has some as values, where Lang's
+code uses them as data: the threats' base `5A92h` (`search.c`), the
+addresses the attack test walks (`attacks.c`), and the handler numbers
+in `names.h`.
 
 The last revision with the addresses in the code, in the comments next
 to each step, is `f23acaf`.

@@ -141,7 +141,9 @@ screen:
   - book moves and game ends;
   - the commands deferred during a search.
 
-  `adapter/chess.cpp` is psion-uci's own file, copied unchanged.
+  `adapter/chess.cpp` started as psion-uci's own file; it now also has
+  the rules' draws (`GameEnd()`), the FEN's move number and
+  `searchmoves`.
 
 Differences from psion-uci that a GUI can see:
 
@@ -239,9 +241,8 @@ refuses a king move next to the other king. With `--strict` it is kept,
 as below.
 
 Psion lets a king move next to the other king when the square is
-defended: in its attack test (`1BD7`) the enemy king does not count as
-an attacker of a square that is defended, and the moving king itself
-defends the squares around it. Kings do not give check in Psion, so the
+defended by another of its pieces: in its attack test (`1BD7`) the enemy
+king does not count as an attacker of a square that is defended. Kings do not give check in Psion, so the
 other side may then make any move, and the king can be taken. The
 move generator does not produce such moves: it leaves out every king
 step to a square in the opponent's attack table (`3320`), which holds
@@ -268,7 +269,7 @@ modes:
   search.
 
 Nothing else changes: searches that do not capture a king are the same,
-make by make (`make validate`, `make handdiff`).
+make by make (`make validate`, `make equiv`).
 
 The cause, how such a move reaches make (most likely the killer) and the
 fix are in [bugs.md](bugs.md).

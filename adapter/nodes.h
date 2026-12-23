@@ -5,11 +5,10 @@
 
 namespace psion {
 
-    // Counts the nodes of Psion's search by watching the board it searches
-    // on (see psion-uci's docs/search-internals.md), as psion-uci does: the
-    // writes of 0 to it, two per node. The count only grows, so a search
-    // takes the difference. (From psion-uci's nodes.cpp; here the engine
-    // counts them: psion_board_zero_writes().)
+    // Psion's own node count, for --strict: the writes of 0 to the search
+    // board, two per node, as the engine counts them
+    // (psion_board_zero_writes()). The count only grows, so a search takes
+    // the difference.
     unsigned long long Nodes_Count();
     // The writes of 0 behind Nodes_Count().
     unsigned long long Nodes_Writes();

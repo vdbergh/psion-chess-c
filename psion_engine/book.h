@@ -3,8 +3,8 @@
  * Freely distributable by permission of Richard Lang; not under this
  * project's MIT licence (see LICENSE).
  */
-#ifndef PSION_GAME_H
-#define PSION_GAME_H
+#ifndef PSION_BOOK_H
+#define PSION_BOOK_H
 
 #include "psion_engine.h"
 

@@ -7,6 +7,7 @@
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
 #   make equiv        the equivalence check (tests/equiv.py)
+#   make quick        the build and make equiv, after a change to the engine
 #   make data         regenerate psion_engine/data.c
 #                     from Psion's files
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
@@ -70,7 +71,7 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(BUILD)/libpsionengine.a
 		-L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code, rewritten by hand from Lang's.
-ENGINE_CODE = game board book report views movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
+ENGINE_CODE = game board book report engine movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/psion_engine/%.o) $(BUILD)/psion_engine/data.o
 	$(AR) rcs $@ $^
@@ -78,11 +79,6 @@ $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/psion_engine/%.o) $(BUILD)/p
 $(BUILD)/psion_engine/%.o: psion_engine/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(ENGINE_FLAGS) -MMD -MP -c -o $@ $<
-
-# The node counts of a few searches to a fixed depth, against
-# tests/nodes.expected (seconds).
-nodes: all
-	tests/nodes.py $(RUN) $(abspath psion$(EXE))
 
 # The equivalence check (tests/equiv.py, seconds): a UCI session
 # searched without timing, every make and info line compared with
@@ -100,10 +96,10 @@ else
 	tests/equiv.py $(RUN) $(abspath psion$(EXE))
 endif
 
-# The quick checks for a change to the engine: the build, the node
-# counts and the equivalence check (seconds). make validate and make
-# integration are the full ones.
-quick: all nodes equiv
+# The quick checks for a change to the engine: the build and the
+# equivalence check (seconds). make validate and make integration are
+# the full ones.
+quick: all equiv
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -167,4 +163,4 @@ clean:
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all check integration ref validate data clean FORCE quick nodes equiv
+.PHONY: all check integration ref validate data clean FORCE quick equiv

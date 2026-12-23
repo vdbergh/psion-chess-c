@@ -1,5 +1,5 @@
-/* The host functions: what replaces the engine's calls into Psion's
- * compiled code (see docs/porting/code-map.md).
+/* The host functions: the engine's calls out (psion_engine.h), the poll
+ * and the stops, and the hooks the adapter sets for them.
  * Written for this project. */
 #include <stdio.h>
 #include <stdlib.h>

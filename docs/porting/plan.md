@@ -1308,6 +1308,17 @@ so `make validate` and `make equiv` hold at each step.
     border), `a > b` for `above()`, and the routine that only goes
     deeper. The engine's data is no longer in its interface. Checked:
     `make equiv` and the stateless comparison with v4.6 the same.
+32. **The rest of the review's first group** *(2026-12-23)*. Comments
+    and docs from earlier stages brought up to date (the emulator,
+    psion-uci's keys and ticks, the phases, the moving king as a
+    defender, the open question of bug 2, `handdiff`, the addresses
+    still in the code); `views.c` is `engine.c`, `game.h` is `book.h`;
+    the interface header's order and the piece codes; the two set-up
+    failures share their code; `make nodes` (strict counts against the
+    default mode since phase 24) is gone, and `make quick` is the build
+    and `make equiv`. Checked: `make check`, `make equiv`, the stateless
+    comparison with v4.6, `make integration`, `make validate`, the
+    Windows build.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
