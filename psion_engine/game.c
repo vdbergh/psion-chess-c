@@ -32,10 +32,7 @@ static void user_time(struct psion_searcher *sr)
 /* A move played: the game's board from the search board. */
 static void record_move(struct psion_engine *eng, uint16_t move)
 {
-#ifdef PSION_TRACE
-    psion_trace_move(move);
-#endif
-    (void)move;
+    psion_host_move(move);
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
 }
 
@@ -260,9 +257,16 @@ void psion_game_start(struct psion_engine *eng)
     VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);
 }
 
-int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n, int strict)
+void psion_game_new(struct psion_engine *eng)
 {
+    new_game(eng);
+    psion_stack_reset(eng);
+}
+
+int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
+                            const struct psion_move *moves, int n)
+{
+    int strict = eng->sr.strict;
     new_game(eng);
     if (strict) {
         users_turn(eng);

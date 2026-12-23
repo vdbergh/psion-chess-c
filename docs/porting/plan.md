@@ -1369,6 +1369,18 @@ so `make validate` and `make equiv` hold at each step.
     nodes of a move without a line as psion-uci does. Checked: `make
     check` (629 checks: the others tested only what went), `make
     equiv`, `make integration`, `make validate`, the Windows build.
+37. **The engine's hooks named for what they do; strict set once**
+    *(2026-12-23)*. `psion_trace_make()` and `psion_trace_move()` were
+    built in with `-DPSION_TRACE`, always: they are how the adapter
+    stops a search that does not poll and learns the game's moves. They
+    are `psion_host_make()` and `psion_host_move()` now, without the
+    flag. Strict was kept three times (the adapter's flag, the engine's,
+    and an argument of `psion_game_set_position()`, always the same as
+    the engine's): the engine's setting is set once at start-up, and
+    `psion_game_set_position()` follows it. The adapter's new game after
+    a refused set-up, which passed "not strict" there, is
+    `psion_game_new()`. Checked: `make check`, `make equiv`, `make
+    integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

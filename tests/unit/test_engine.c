@@ -44,13 +44,13 @@ void psion_fault(const char *what)
 }
 static int notices;
 void psion_notice(const char *what) { (void)what; notices++; }
-void psion_trace_make(uint16_t move)
+void psion_host_make(uint16_t move)
 {
     (void)move;
     if (clocked && ++makes % 100 == 0)
         psion_game_clock(clocked, 1);
 }
-void psion_trace_move(uint16_t move) { (void)move; }
+void psion_host_move(uint16_t move) { (void)move; }
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
@@ -65,7 +65,7 @@ static void set_up(struct psion_engine *eng, const char *const *pieces, int n)
     for (int i = 0; i < n; i++)
         s.piece[index_of(pieces[i] + 1)] = pieces[i][0];
     s.white = 1;
-    if (psion_game_set_position(eng, &s, 0, 0, 0) != 0)
+    if (psion_game_set_position(eng, &s, 0, 0) != 0)
         psion_fault("the position is not taken");
 }
 
@@ -178,7 +178,7 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
 {
     uint16_t move;
     psion_game_set_strict(eng, 0);
-    psion_game_set_position(eng, 0, 0, 0, 0);
+    psion_game_new(eng);
     psion_game_set_book(eng, 0);
     psion_game_set_level(eng, 0x0B);
     psion_game_clear_killers(eng);

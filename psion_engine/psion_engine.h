@@ -34,8 +34,9 @@ void psion_game_start(struct psion_engine *eng);
  * piece lists' order is set-up's), then the moves played. A square (0 =
  * a8, 7 = h8, ..., 63 = h1) that keeps the start position's piece keeps
  * its castling rights; the others get the piece of `piece` (a FEN letter,
- * 0 for none) as set-up mode puts it. With strict, the legal moves are
- * scored and the book asked for a hint after each step, as Psion does at
+ * 0 for none) as set-up mode puts it. When strict
+ * (psion_game_set_strict()), the legal moves are scored and the book asked
+ * for a hint after each step, as Psion does at
  * the user's turn, so that the killers and the random number are those of
  * psion-uci (the adapter's --strict). Returns the moves played (fewer if
  * one is not legal or the game is drawn), or -1 if Psion does not take
@@ -54,7 +55,10 @@ struct psion_move {
     uint8_t promotion;              /* 'Q', 'R', 'B', 'N', or 0 */
 };
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n, int strict);
+                            const struct psion_move *moves, int n);
+/* A new game, from the start position, as a new game in Psion: without
+ * the user's turn that psion_game_set_position() has when strict. */
+void psion_game_new(struct psion_engine *eng);
 /* The user's move played: 0 if it is not legal. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Psion's move for the side to move, found but not played: 1 with
@@ -178,12 +182,11 @@ __attribute__((noreturn)) void psion_fault(const char *what);
  * psion_engine/evaluate.c). For the adapter to report. */
 void psion_notice(const char *what);
 
-/* With -DPSION_TRACE, as the Makefile always builds the engine (the
- * adapter stops a search from the first): each move made,
- * in the search or the game (make), and each move recorded in the
- * game. */
-void psion_trace_make(uint16_t move);
-void psion_trace_move(uint16_t move);
+/* Each move made, in the search or the game (make): the adapter stops a
+ * search that does not poll from here (psion_game_move_now()). */
+void psion_host_make(uint16_t move);
+/* Each move recorded in the game, the user's or the engine's. */
+void psion_host_move(uint16_t move);
 
 #ifdef __cplusplus
 }

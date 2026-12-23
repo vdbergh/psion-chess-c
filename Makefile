@@ -58,7 +58,7 @@ endif
 
 # The engine for the UCI program: with the trace hooks (make, moves
 # recorded).
-ENGINE_FLAGS = -DPSION_TRACE -Werror=incompatible-pointer-types
+ENGINE_FLAGS = -Werror=incompatible-pointer-types
 
 IO_OBJS = $(BUILD)/adapter/host.o
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \

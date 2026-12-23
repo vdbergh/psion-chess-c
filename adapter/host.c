@@ -29,13 +29,13 @@ void psion_host_poll(void)
         host_poll_hook();
 }
 
-void psion_trace_make(uint16_t move)
+void psion_host_make(uint16_t move)
 {
     if (host_make_hook)
         host_make_hook(move);
 }
 
-void psion_trace_move(uint16_t move)
+void psion_host_move(uint16_t move)
 {
     if (host_move_hook)
         host_move_hook(move);

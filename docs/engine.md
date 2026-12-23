@@ -78,8 +78,9 @@ from Psion's files by `tools/gendata.py`).
 - **The game** (`game.c`) is a set of operations, and the adapter
   decides what comes next (phase 12 of the [plan](porting/plan.md)):
   - `psion_game_start()`, once;
+  - `psion_game_set_strict()`, once (the adapter's `--strict`);
   - `psion_game_set_position()`: a new game, a FEN set up, the moves
-    played;
+    played; `psion_game_new()`, a new game alone;
   - `psion_game_think()`: Psion's move, not played;
   - `psion_game_play()`, the user's move, and `psion_game_play_found()`,
     Psion's: for a game that goes on from move to move (the interactive
@@ -107,8 +108,9 @@ from Psion's files by `tools/gendata.py`).
   and reads the search's state: the step, the deepest ply, the board,
   the nodes (`psion_game_nodes()`: the moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
-- **Out:** each move made and each move played (`psion_trace_make()`,
-  `psion_trace_move()`), a fault (`psion_fault()`) and a notice of a
+- **Out:** each move made (`psion_host_make()`: there the adapter also
+  stops a search that does not poll) and each move played
+  (`psion_host_move()`), a fault (`psion_fault()`) and a notice of a
   case Lang's code does not handle (`psion_notice()`).
 
 ## The data

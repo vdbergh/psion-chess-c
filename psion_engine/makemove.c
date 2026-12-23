@@ -468,11 +468,9 @@ static uint16_t make_any(struct psion_searcher *sr, uint16_t entry, uint16_t mov
 
 uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uint16_t *bx)
 {
-#ifdef PSION_TRACE
-    /* The host's hook at each make (the adapter's stop, the record of the
-     * makes). */
-    psion_trace_make(move);
-#endif
+    /* Each make, to the host (where the adapter stops a search that does
+     * not poll, and records the makes). */
+    psion_host_make(move);
     struct left l = { 0 };
     uint16_t bp = make_any(sr, entry, move, &l);
     *bx = l.bx;

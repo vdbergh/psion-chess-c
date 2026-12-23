@@ -1114,7 +1114,7 @@ namespace psion {
     // A set-up the engine refused: a new game instead.
     static void setup_failed() {
         cannot_set_up("Set-up failed");
-        psion_game_set_position(host_engine, 0, 0, 0, 0);
+        psion_game_new(host_engine);
         game_state.start = StandardStart();
         game_state.moves.clear();
     }
@@ -1188,12 +1188,8 @@ namespace psion {
         } else {
             game_state.start.halfmoves = uci.target_start.halfmoves;
         }
-        // Psion 2.13 as it was when strict (psion-uci's behaviour);
-        // otherwise long lines and the fixes of docs/bugs.md.
-        psion_game_set_strict(host_engine, strict);
         int played = psion_game_set_position(
-            host_engine, fen ? &setup : 0, moves.data(),
-            (int)moves.size(), strict);
+            host_engine, fen ? &setup : 0, moves.data(), (int)moves.size());
         if (played < 0) {
             game_state.start = StandardStart();
             game_state.moves.clear();
