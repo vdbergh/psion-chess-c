@@ -1,23 +1,32 @@
 /* The host functions: the engine's calls out (psion_engine.h), the poll
- * and the stops, and the hooks the adapter sets for them.
- * Written for this project. */
+ * and the stops, and the hooks the adapter sets for them; and the engine
+ * itself. Written for this project. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include "../psion_engine/psion_engine.h"
 #include "host.h"
 
-unsigned long host_polls;
-void (*host_poll_hook)(unsigned long poll);
+struct psion_engine *host_engine;
+void (*host_poll_hook)(void);
 void (*host_make_hook)(uint16_t move);
 void (*host_move_hook)(uint16_t move);
 void (*host_notice_hook)(const char *what);
 
+int host_start(void)
+{
+    if (!host_engine)
+        host_engine = psion_engine_new();
+    if (!host_engine)
+        return 0;
+    psion_game_start(host_engine);
+    return 1;
+}
+
 void psion_host_poll(void)
 {
-    host_polls++;
     if (host_poll_hook)
-        host_poll_hook(host_polls);
+        host_poll_hook();
 }
 
 void psion_trace_make(uint16_t move)

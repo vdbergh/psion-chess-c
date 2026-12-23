@@ -32,7 +32,6 @@
 #include "chess.h"
 #include "host.h"
 #include "nodes.h"
-#include "psion_io.h"
 #include "uci.h"
 
 unsigned int GetTicks() {
@@ -224,16 +223,15 @@ namespace psion {
     struct GameState {
         StartPosition start;            // the position the game started from
         std::vector<std::string> moves; // from start
-        bool thinking;
     };
     static GameState game_state;
 
-    static void set_level(unsigned char level) { psion_game_set_level(psion_io_engine, level); }
+    static void set_level(unsigned char level) { psion_game_set_level(host_engine, level); }
 
     // Whether Psion considers the game a draw, by repetition or the 50
     // moves (it ignores castling and en passant rights: docs/bugs.md, 1).
     // Mates and stalemates the controller sees itself (GameOver()).
-    static bool psion_draw() { return psion_game_drawn(psion_io_engine) != 0; }
+    static bool psion_draw() { return psion_game_drawn(host_engine) != 0; }
 
     // The board on Psion's search board (which holds the game position
     // outside its searches).
@@ -241,7 +239,7 @@ namespace psion {
         for (int rank = 0; rank < 8; rank++) {
             for (int file = 0; file < 8; file++) {
                 board[file][rank] =
-                    DecodeSearchSquare(psion_game_square(psion_io_engine, file, rank));
+                    DecodeSearchSquare(psion_game_square(host_engine, file, rank));
             }
         }
     }
@@ -279,12 +277,12 @@ namespace psion {
     /* Events from the engine. */
 
     static bool searching = false;   // while Psion searches
-    static void search_poll(unsigned long poll);
+    static void search_poll();
     static void search_makes();
 
-    static void ev_poll(unsigned long poll, void *) {
+    static void ev_poll() {
         if (searching) {
-            search_poll(poll);
+            search_poll();
         }
     }
 
@@ -315,7 +313,7 @@ namespace psion {
         }
     }
 
-    static void ev_make(uint16_t move, void *) {
+    static void ev_make(uint16_t move) {
         if (searching && makes_file) {
             makes_begin();
             fprintf(makes_file, "m %04X\n", move);
@@ -326,7 +324,7 @@ namespace psion {
         }
     }
 
-    static void ev_move(uint16_t m, void *) {
+    static void ev_move(uint16_t m) {
         Board before;
         BoardAfter(game_state.start, game_state.moves,
                    game_state.moves.size(), before);
@@ -356,16 +354,18 @@ namespace psion {
     }
 
     static bool start_psion() {
-        static const struct psion_io_events events = {
-            ev_poll, ev_make, ev_move, NULL};
-        if (!psion_io_start(&events)) {
+        host_poll_hook = ev_poll;
+        host_make_hook = ev_make;
+        host_move_hook = ev_move;
+        host_notice_hook = notice_hook;
+        if (!host_start()) {
             return false;
         }
-        host_notice_hook = notice_hook;
+        // Easy mode (no pondering of Psion's own).
+        psion_game_set_easy(host_engine, 1);
         Nodes_Start();
         game_state.start = StandardStart();
         game_state.moves.clear();
-        game_state.thinking = false;
         psion_started = true;
         return true;
     }
@@ -389,7 +389,7 @@ namespace psion {
             return;
         }
         unsigned int now = GetTicks();
-        psion_game_add_random(psion_io_engine, (uint16_t)((now - idle_since) * 97u));
+        psion_game_add_random(host_engine, (uint16_t)((now - idle_since) * 97u));
     }
 
     // Strict (--strict, off by default): Psion 2.13 as it was, that is
@@ -450,8 +450,8 @@ namespace psion {
                    game_state.moves.size(), board);
         bool white = game_state.start.white ==
                      (game_state.moves.size() % 2 == 0);
-        psion_game_clear_killers(psion_io_engine);
-        psion_game_set_random(psion_io_engine,
+        psion_game_clear_killers(host_engine);
+        psion_game_set_random(host_engine,
                               search_random(position_random(board, white)));
     }
 
@@ -519,7 +519,6 @@ namespace psion {
         bool last_info_sent;
         Board search_board;
         bool search_white;
-        bool level_set;
         std::string info_move;
         std::string info_ponder;
         // Not strict: for each first move of the search's lines, the
@@ -552,7 +551,7 @@ namespace psion {
             unsigned long long w = Nodes_Writes();
             return (unsigned long)(w / 2 - search_start_writes / 2);
         }
-        return (unsigned long)(psion_game_nodes(psion_io_engine) -
+        return (unsigned long)(psion_game_nodes(host_engine) -
                                search_start_nodes);
     }
 
@@ -593,8 +592,7 @@ namespace psion {
     // MOVE-NOW: a stop at the next poll of the search, or within 1024
     // makes for a search that does not poll (search_makes()). psion-uci
     // also sets level 11 for that; here it is not needed.
-    static void press_move_now(unsigned int now) {
-        (void)now;
+    static void press_move_now() {
         uci.below_window = Nodes_BelowWindow(uci.below_alpha);
         uci.below_depth = IterationDepth(Nodes_Iteration());
         uci.stop_pending = true;
@@ -606,7 +604,6 @@ namespace psion {
 
     static void finish_search(const std::string &move) {
         uci.search = SEARCH_NONE;
-        game_state.thinking = false;
         send_bestmove(move);
     }
 
@@ -708,7 +705,6 @@ namespace psion {
 
     // Called when Psion has played a move in a search.
     static void UciEngineMoved(const std::string &move) {
-        game_state.thinking = false;
         UciAnalysis();
         if (!uci.movenow_sent) {
             // Psion stopped by itself (its own time management).
@@ -974,7 +970,7 @@ namespace psion {
             if (uci.search == SEARCH_HOLDING) {
                 finish_search(uci.held_move);
             } else if (uci.search == SEARCH_RUNNING && !uci.movenow_sent) {
-                press_move_now(GetTicks());
+                press_move_now();
             }
         } else if (cmd == "setoption") {
             std::string name, value;
@@ -984,7 +980,7 @@ namespace psion {
             if (SameOptionName(name, "OwnBook")) {
                 if (value == "true" || value == "false") {
                     own_book = value == "true";
-                    psion_game_set_book(psion_io_engine, own_book);
+                    psion_game_set_book(host_engine, own_book);
                 } else {
                     uci_send("info string OwnBook must be true or false\n");
                 }
@@ -1027,21 +1023,6 @@ namespace psion {
         }
     }
 
-    // Level Infinite and easy mode (no pondering of Psion's own); each
-    // search sets its level again.
-    static bool level_set_check() {
-        if (!uci.level_set) {
-            uci.level_set = true;
-            set_level(LEVEL_INFINITE);
-        }
-        return true;
-    }
-
-    static bool easy_check() {
-        psion_game_set_easy(psion_io_engine, 1);
-        return true;
-    }
-
     static void send_analysis(Analysis &a, const std::string &bound) {
         uci.info_depth = a.depth;
         uci.info_seldepth = a.seldepth;
@@ -1062,7 +1043,7 @@ namespace psion {
     }
 
     static void UciAnalysis() {
-        MemoryPv p;
+        ReportedLine p;
         while (Nodes_TakePv(p)) {
             if (uci.search != SEARCH_RUNNING) {
                 continue;
@@ -1081,7 +1062,7 @@ namespace psion {
                 continue;
             }
             Analysis a;
-            if (!MemoryAnalysis(p.score, p.moves, a)) {
+            if (!LineAnalysis(p.score, p.moves, a)) {
                 continue;
             }
             a.depth = IterationDepth(p.iteration);
@@ -1101,7 +1082,7 @@ namespace psion {
                 say("Long line cut to 8 moves: %04X ...\n", p.moves[0]);
             }
             if (!ok) {
-                say("Memory line not used: %04X ...\n", p.moves[0]);
+                say("Line not used: %04X ...\n", p.moves[0]);
                 continue;
             }
             if (p.kind == PV_FAIL_HIGH) {
@@ -1133,7 +1114,7 @@ namespace psion {
     // A set-up the engine refused: a new game instead.
     static void setup_failed() {
         cannot_set_up("Set-up failed");
-        psion_game_set_position(psion_io_engine, 0, 0, 0, 0);
+        psion_game_set_position(host_engine, 0, 0, 0, 0);
         game_state.start = StandardStart();
         game_state.moves.clear();
     }
@@ -1148,8 +1129,8 @@ namespace psion {
         return pm;
     }
 
-    // The set-up of a position as SetupKeys() types it (chess.cpp): from
-    // a new game, the squares whose piece is the start position's keep it
+    // The set-up of a position as psion-uci typed it in Psion's set-up
+    // mode (so the pieces get the same slots): from a new game, the squares whose piece is the start position's keep it
     // (and a king or rook its castling rights), unless the castling is
     // "-" (an empty board first) or a rook has lost its right.
     static void setup_squares(const StartPosition &start,
@@ -1209,9 +1190,9 @@ namespace psion {
         }
         // Psion 2.13 as it was when strict (psion-uci's behaviour);
         // otherwise long lines and the fixes of docs/bugs.md.
-        psion_game_set_strict(psion_io_engine, strict);
+        psion_game_set_strict(host_engine, strict);
         int played = psion_game_set_position(
-            psion_io_engine, fen ? &setup : 0, moves.data(),
+            host_engine, fen ? &setup : 0, moves.data(),
             (int)moves.size(), strict);
         if (played < 0) {
             game_state.start = StandardStart();
@@ -1275,7 +1256,7 @@ namespace psion {
     static void own_tm_ponderhit(unsigned int now) {
         OwnTimes o = own_tm_times(0);
         unsigned int pondered = now - uci.thinking_start;
-        psion_game_set_times(psion_io_engine, o.target, o.limit,
+        psion_game_set_times(host_engine, o.target, o.limit,
                              std::min(pondered, o.target));
         uci.own_tm_fallback = o.fallback_ms;
     }
@@ -1345,12 +1326,12 @@ namespace psion {
         // Psion's clock: the time since the last poll.
         unsigned int elapsed = now - uci.thinking_start;
         if (!deterministic() && elapsed > uci.clock_ms) {
-            psion_game_clock(psion_io_engine, elapsed - uci.clock_ms);
+            psion_game_clock(host_engine, elapsed - uci.clock_ms);
             uci.clock_ms = elapsed;
         }
         UciAnalysis();
         if (!uci.movenow_sent && (time_up(now) || search_limit_reached())) {
-            press_move_now(now);
+            press_move_now();
         }
     }
 
@@ -1370,7 +1351,7 @@ namespace psion {
         if (!validate_depth || validate_stopped) {
             return false;
         }
-        unsigned char it = psion_game_iteration(psion_io_engine);
+        unsigned char it = psion_game_iteration(host_engine);
         if (it == validate_last) {
             return false;
         }
@@ -1384,13 +1365,13 @@ namespace psion {
     }
 
     // MOVE-NOW at a poll of the search, if pending.
-    static void search_poll(unsigned long) {
+    static void search_poll() {
         makes_begin();
         if (validate_stop()) {
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
-            psion_game_move_now(psion_io_engine);
+            psion_game_move_now(host_engine);
             return;
         }
         search_step();
@@ -1399,7 +1380,7 @@ namespace psion {
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
-            psion_game_move_now(psion_io_engine);
+            psion_game_move_now(host_engine);
         }
     }
 
@@ -1407,7 +1388,7 @@ namespace psion {
     static void search_makes() {
         search_step();
         if (uci.stop_pending && uci.movenow_sent) {
-            psion_game_move_now(psion_io_engine);
+            psion_game_move_now(host_engine);
         }
     }
 
@@ -1417,11 +1398,11 @@ namespace psion {
         uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
         if (uci.own_tm) {
             OwnTimes t = own_tm_times(GetTicks() - uci.search_start);
-            psion_game_give_times(psion_io_engine, t.target, t.limit,
+            psion_game_give_times(host_engine, t.target, t.limit,
                                   uci.ponder ? t.target / 4 : PSION_NO_CAP);
             uci.own_tm_fallback = t.fallback_ms;
         } else {
-            psion_game_give_times(psion_io_engine, 0, 0, PSION_NO_CAP);
+            psion_game_give_times(host_engine, 0, 0, PSION_NO_CAP);
         }
         set_level(uci.own_tm ? LEVEL_11 : LEVEL_INFINITE);
         BoardAfter(game_state.start, game_state.moves, game_state.moves.size(),
@@ -1429,7 +1410,7 @@ namespace psion {
         uci.search_white = game_state.start.white ==
                            (game_state.moves.size() % 2 == 0);
         search_start_writes = Nodes_Writes();
-        search_start_nodes = psion_game_nodes(psion_io_engine);
+        search_start_nodes = psion_game_nodes(host_engine);
         Nodes_ClearPv();
         uci.info_move.clear();
         uci.info_ponder.clear();
@@ -1447,7 +1428,6 @@ namespace psion {
         start_search_state();
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
-        game_state.thinking = true;
         searching = true;
         makes_since_check = 0;
         validate_last = 0;
@@ -1462,9 +1442,9 @@ namespace psion {
                            given.size() < PSION_SEARCH_MOVES_MAX; i++) {
             given.push_back(engine_move(uci.searchmoves[i]));
         }
-        psion_game_search_moves(psion_io_engine, given.data(),
+        psion_game_search_moves(host_engine, given.data(),
                                 (int)given.size());
-        int result = psion_game_think(psion_io_engine, &found);
+        int result = psion_game_think(host_engine, &found);
         if (makes_file && result >= 0) {
             makes_begin();
             fprintf(makes_file, "e\n");
@@ -1487,7 +1467,7 @@ namespace psion {
         }
         std::string move = decode_move(found, uci.search_board);
         uint16_t reply;
-        if (!strict && psion_game_book_reply(psion_io_engine, &reply)) {
+        if (!strict && psion_game_book_reply(host_engine, &reply)) {
             // The book's reply, for the move to ponder on (the engine's
             // game is now a move on; the next search sets it again).
             std::vector<std::string> moves = game_state.moves;
@@ -1502,9 +1482,6 @@ namespace psion {
     // Drives Psion towards the state the GUI asked for, after commands.
     static void UciStep() {
         if (uci.search != SEARCH_NONE) {
-            return;
-        }
-        if (!level_set_check() || !easy_check()) {
             return;
         }
         // From scratch before each search, and for a new position.
@@ -1581,7 +1558,7 @@ namespace psion {
             return;
         }
         struct psion_move pm = engine_move(move);
-        if (!psion_game_play(psion_io_engine, &pm)) {
+        if (!psion_game_play(host_engine, &pm)) {
             say("Psion does not accept %s\n", move.c_str());
             return;
         }
@@ -1605,11 +1582,11 @@ namespace psion {
         start_search_state();
         uint16_t found = 0;
         searching = true;
-        int result = psion_game_think(psion_io_engine, &found);
+        int result = psion_game_think(host_engine, &found);
         searching = false;
         uci.search = SEARCH_NONE;
         if (result > 0) {
-            psion_game_play_found(psion_io_engine);
+            psion_game_play_found(host_engine);
             printf("%s\n", game_state.moves.back().c_str());
         }
         std::string over = interactive_over();
@@ -1642,7 +1619,7 @@ namespace psion {
         }
         // Psion 2.13 as it was with --strict, else long lines and the
         // fixes of docs/bugs.md: for the interactive mode too.
-        psion_game_set_strict(psion_io_engine, strict);
+        psion_game_set_strict(host_engine, strict);
         idle_since = GetTicks();
         for (;;) {
             std::string line;

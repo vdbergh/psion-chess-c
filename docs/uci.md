@@ -64,8 +64,8 @@ screen:
     game, the squares that keep the start position's piece keep its
     code, and so a king or rook its castling rights; the others get a
     piece's code as its letter gives it (`2621`). The adapter chooses
-    the squares as `SetupKeys()` in `chess.cpp` types them for
-    psion-uci (`setup_squares()`). Then `267A`, F3's end of set-up mode,
+    the squares as psion-uci typed them in set-up mode
+    (`setup_squares()`). Then `267A`, F3's end of set-up mode,
     builds the pieces' lists from the board, so the piece indices are
     those of psion-uci.
   - Each move is looked up in the user's list as Enter on its squares
@@ -141,9 +141,11 @@ screen:
   - book moves and game ends;
   - the commands deferred during a search.
 
-  `adapter/chess.cpp` started as psion-uci's own file; it now also has
-  the rules' draws (`GameEnd()`), the FEN's move number and
-  `searchmoves`.
+  `adapter/chess.cpp` started as psion-uci's own file, less what only
+  a program driving Psion's keyboard and screen needs (reading moves off
+  the board, set-up keys, takebacks, the speed for `UCI_Elo`, the time
+  rules of psion-uci's `--alt-tm`); it now also has the rules' draws
+  (`GameEnd()`), the FEN's move number and `searchmoves`.
 
 Differences from psion-uci that a GUI can see:
 

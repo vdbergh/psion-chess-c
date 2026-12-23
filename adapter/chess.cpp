@@ -81,10 +81,6 @@ namespace psion {
         return true;
     }
 
-    static bool own_piece(char c, bool white) {
-        return c != '.' && (isupper(c) != 0) == white;
-    }
-
     // Plays move (UCI notation) on b: castling also moves the rook, en
     // passant removes the pawn taken.
     static void make_move(Board b, const std::string &move) {
@@ -105,79 +101,6 @@ namespace psion {
         }
         b[ff][fr] = '.';
         b[tf][tr] = p;
-    }
-
-    bool DeriveMove(const Board before, const Board after, bool white,
-                    std::string &move) {
-        int from[2], to[2], nfrom = 0, nto = 0, other = 0, f, r, i;
-        int ffrom, rfrom, fto, rto;
-        for (f = 0; f < 8; f++) {
-            for (r = 0; r < 8; r++) {
-                char b = before[f][r], a = after[f][r];
-                if (a == b) {
-                    continue;
-                }
-                if (own_piece(b, white)) {
-                    if (nfrom == 2) {
-                        return false;
-                    }
-                    from[nfrom++] = 8 * f + r;
-                }
-                if (own_piece(a, white)) {
-                    if (nto == 2) {
-                        return false;
-                    }
-                    to[nto++] = 8 * f + r;
-                }
-                if (own_piece(a, !white)) {
-                    return false; // opponent piece appeared or changed
-                }
-                if (own_piece(b, !white) && a == '.') {
-                    other++; // captured en passant
-                }
-            }
-        }
-        if (nfrom == 2 && nto == 2) { // castling: report the king move
-            char king = white ? 'K' : 'k';
-            bool king_from = false, king_to = false;
-            for (i = 0; i < 2; i++) {
-                if (before[from[i] / 8][from[i] % 8] == king) {
-                    from[0] = from[i];
-                    king_from = true;
-                }
-                if (after[to[i] / 8][to[i] % 8] == king) {
-                    to[0] = to[i];
-                    king_to = true;
-                }
-            }
-            if (!king_from || !king_to) {
-                return false;
-            }
-        } else if (nfrom != 1 || nto != 1) {
-            return false;
-        }
-        ffrom = from[0] / 8;
-        rfrom = from[0] % 8;
-        fto = to[0] / 8;
-        rto = to[0] % 8;
-        char piece = before[ffrom][rfrom];
-        if (other > 1 || (other == 1 && toupper(piece) != 'P')) {
-            return false;
-        }
-        move = "";
-        move += (char)('a' + ffrom);
-        move += (char)('1' + rfrom);
-        move += (char)('a' + fto);
-        move += (char)('1' + rto);
-        if (toupper(piece) == 'P' && toupper(after[fto][rto]) != 'P') {
-            move += (char)tolower(after[fto][rto]);
-        }
-        // Only a complete move: not, e.g., a castling king whose rook has
-        // not moved yet, while Psion updates its board.
-        Board b;
-        memcpy(b, before, sizeof(b));
-        make_move(b, move);
-        return memcmp(b, after, sizeof(b)) == 0;
     }
 
     bool IsMoveString(const std::string &m) {
@@ -208,7 +131,7 @@ namespace psion {
         return completed != 0 && IterationDepth(completed) >= depth;
     }
 
-    bool MemoryAnalysis(unsigned short score, const unsigned short *moves,
+    bool LineAnalysis(unsigned short score, const unsigned short *moves,
                         Analysis &a) {
         a.mate = false;
         a.score = 0;
@@ -613,17 +536,9 @@ namespace psion {
         tp.increment = 75;
         tp.scale = 100;
         tp.target = 100;
-        tp.soft_stop = 40;
-        tp.drop = 6;
-        tp.drop_extension = 100;
         tp.max = 200;
         tp.max_share = 75;
         tp.buffer = 100;
-        tp.min_moves = 4;
-        tp.min_moves_window = 1;
-        tp.fail_low_max = 1;
-        tp.fail_low_cap = 400;
-        tp.window_cap = 400;
         return tp;
     }
 
@@ -647,28 +562,6 @@ namespace psion {
                              overhead);
     }
 
-    unsigned int FailLowMaxTime(long long allocated, long long remaining,
-                                unsigned int overhead, const TimeParams &tp) {
-        TimeParams t = tp;
-        t.max = std::max(tp.max, tp.fail_low_cap);
-        return MaxThinkTime(allocated, remaining, overhead, t);
-    }
-
-    unsigned int WindowMaxTime(long long allocated, long long remaining,
-                               unsigned int overhead, const TimeParams &tp) {
-        TimeParams t = tp;
-        t.max = std::max(tp.max, tp.window_cap);
-        return MaxThinkTime(allocated, remaining, overhead, t);
-    }
-
-    int ExtensionPercent(const TimeParams &tp, bool drop_known, int drop) {
-        int e = 100;
-        if (drop_known && drop >= tp.drop) {
-            e = std::max(e, tp.drop_extension);
-        }
-        return e;
-    }
-
     unsigned int MoveNowTime(unsigned int think_ms, unsigned int setup_ms) {
         long long setup = setup_ms;
         long long t =
@@ -676,15 +569,6 @@ namespace psion {
         // The sum can exceed UINT_MAX (but not a long long).
         return (unsigned int)std::min(
             setup + std::max(t, 0LL), (long long)UINT_MAX);
-    }
-
-    unsigned int EloCycles(int elo) {
-        // Fitted to matches at 120+1 at 2500, 16000 and 100000 cycles
-        // against TSCP 1.83b and Sargon 1978 1.01b, anchored at their CCRL
-        // Blitz ratings (raised by 8 for the i5-1135G7 against CCRL's
-        // i7-4770K): 86 Elo per doubling, 1597 at 100000 cycles.
-        elo = std::min(std::max(elo, MIN_ELO), MAX_ELO);
-        return (unsigned int)(100000 * pow(2, (elo - 1597) / 86.0) + 0.5);
     }
 
     bool ParseSetOption(const std::vector<std::string> &tokens,
@@ -1103,108 +987,6 @@ namespace psion {
         return req;
     }
 
-    // Moves the cursor from (f,r) to (tf,tr).
-    static void cursor_to(std::string &keys, int &f, int &r, int tf, int tr) {
-        for (; f < tf; f++)
-            keys += 'R';
-        for (; f > tf; f--)
-            keys += 'L';
-        for (; r < tr; r++)
-            keys += 'U';
-        for (; r > tr; r--)
-            keys += 'D';
-    }
-
-    // Places the pieces of one colour, kings or the others, on the squares
-    // in todo.
-    static void place(std::string &keys, int &f, int &r, const Board board,
-                      const bool todo[8][8], bool white, bool kings) {
-        int sf, sr;
-        for (sr = 0; sr < 8; sr++) {
-            for (sf = 0; sf < 8; sf++) {
-                char p = board[sf][sr];
-                if (!todo[sf][sr] || p == '.' || (isupper(p) != 0) != white ||
-                    (toupper(p) == 'K') != kings) {
-                    continue;
-                }
-                cursor_to(keys, f, r, sf, sr);
-                keys += (char)tolower(p);
-            }
-        }
-    }
-
-    std::string SetupKeys(const StartPosition &start, bool colour_white) {
-        const char *initial = "RNBQKBNR"
-                              "PPPPPPPP"
-                              "........"
-                              "........"
-                              "........"
-                              "........"
-                              "pppppppp"
-                              "rnbqkbnr"; // a1..h1, ..., a8..h8
-        std::string keys;
-        int f = 0, r = colour_white ? 1 : 6, sf, sr;
-        bool colour = colour_white, todo[8][8];
-        if (start.castling == "-") {
-            // From an empty board.
-            keys = "e";
-            for (sf = 0; sf < 8; sf++) {
-                for (sr = 0; sr < 8; sr++) {
-                    todo[sf][sr] = true;
-                }
-            }
-        } else {
-            // From the start position, which is on the board in a new
-            // game: kings and rooks that are not typed keep their castling
-            // rights. A rook is typed again to remove its right.
-            for (sf = 0; sf < 8; sf++) {
-                for (sr = 0; sr < 8; sr++) {
-                    todo[sf][sr] = start.board[sf][sr] != initial[sr * 8 + sf];
-                }
-            }
-            for (int i = 0; i < 4; i++) {
-                int rr = i < 2 ? 0 : 7, rf = i % 2 == 0 ? 7 : 0;
-                if (start.castling.find("KQkq"[i]) == std::string::npos) {
-                    todo[rf][rr] = true;
-                }
-            }
-            // First empty the squares whose piece changes (a rook that is
-            // typed again is not removed), so that a king is not placed
-            // while one of its colour is still on the board.
-            for (sr = 0; sr < 8; sr++) {
-                for (sf = 0; sf < 8; sf++) {
-                    if (todo[sf][sr] && initial[sr * 8 + sf] != '.' &&
-                        start.board[sf][sr] != initial[sr * 8 + sf]) {
-                        cursor_to(keys, f, r, sf, sr);
-                        keys += '0';
-                    }
-                }
-            }
-        }
-        // The kings last: until both are on the board, Psion's board is not
-        // taken for a position (see ReadGameState).
-        place(keys, f, r, start.board, todo, colour, false);
-        keys += 'c';
-        place(keys, f, r, start.board, todo, !colour, false);
-        place(keys, f, r, start.board, todo, !colour, true);
-        keys += 'c';
-        place(keys, f, r, start.board, todo, colour, true);
-        // Psion leaves set-up mode with the colour being set up to move.
-        if (colour != start.white) {
-            keys += 'c';
-        }
-        return keys;
-    }
-
-    size_t CommonMoves(const std::vector<std::string> &game,
-                       const std::vector<std::string> &target) {
-        size_t p = 0;
-        while (p < game.size() && p < target.size() && game[p] == target[p]) {
-            p++;
-        }
-        return p;
-    }
-
     void BoardAfter(const StartPosition &start,
                     const std::vector<std::string> &moves, size_t n,
                     Board board) {
@@ -1221,22 +1003,6 @@ namespace psion {
         for (i = 0; i < n && i < moves.size(); i++) {
             make_move(board, moves[i]);
         }
-    }
-
-    SyncAction PlanSync(const std::vector<std::string> &game,
-                        const std::vector<std::string> &target) {
-        size_t p;
-        if (game == target) {
-            return SYNC_DONE;
-        }
-        p = CommonMoves(game, target);
-        if (p == game.size()) {
-            return SYNC_SEND_MOVE;
-        }
-        if (game.size() - p <= MAX_TAKEBACKS) {
-            return SYNC_TAKEBACK;
-        }
-        return SYNC_NEW_GAME;
     }
 
 } // namespace psion

@@ -26,11 +26,6 @@ namespace psion {
 
     bool IsStartPosition(const Board board);
 
-    // Derives the move (UCI notation) by which the side given by white
-    // turns before into after.
-    bool DeriveMove(const Board before, const Board after, bool white,
-                    std::string &move);
-
     bool IsMoveString(const std::string &m);
 
     std::vector<std::string> Tokenize(const char *line);
@@ -70,26 +65,11 @@ namespace psion {
                                 // one (with the clock at the first search
                                 // known, without movestogo)
         int target;            // c: target S = c * ClockTime()
-        int soft_stop;          // x: no new iteration after x * S
-        int drop;               // d: a drop of the first move's score of
-                                // at least d units ...
-        int drop_extension;     // e_drop: ... extends S by this
         int max;                // m: at most m * ClockTime() ...
         int max_share;          // r: ... and r * the remaining time
         int buffer;             // R: ... and the remaining time - R ms,
                                 // also for ClockTime() (0: off; the
                                 // "Clock Buffer" option, not a TM one)
-        int min_moves;          // N: at the target, an iteration that has
-                                // searched its first root move goes on
-                                // until it has searched N (0: off)
-        int min_moves_window;   // 1: ... and until a move has come back
-                                // inside the window (0: off)
-        int fail_low_max;       // 1: an iteration that has failed low
-                                // goes on until the maximum (0: off)
-        int fail_low_cap;       // m_low: ... with m_low instead of m, if
-                                // larger (0: m)
-        int window_cap;         // m_win: the maximum while no move is
-                                // inside the window, if larger than m (0: m)
     };
     TimeParams DefaultTimeParams();
 
@@ -128,20 +108,6 @@ namespace psion {
     // The maximum H (as from ThinkTime()): the cap of ScaledThinkTime().
     unsigned int MaxThinkTime(long long allocated, long long remaining,
                               unsigned int overhead, const TimeParams &tp);
-    // The maximum for an iteration that has failed low: H with m_low
-    // instead of m, if larger.
-    unsigned int FailLowMaxTime(long long allocated, long long remaining,
-                                unsigned int overhead, const TimeParams &tp);
-    // The maximum while no move is inside the window: H with m_win instead
-    // of m, if larger.
-    unsigned int WindowMaxTime(long long allocated, long long remaining,
-                               unsigned int overhead, const TimeParams &tp);
-
-    // The extension of S in percent (100: none): e_drop if the first
-    // line of the current iteration came back at least d units below
-    // the last of the previous one (drop_known: both lines are there
-    // and neither is a mate).
-    int ExtensionPercent(const TimeParams &tp, bool drop_known, int drop);
 
     // Psion thinks until it has completed its first iteration (depth 3,
     // about 5 ms), also when the time for the move was used up before it
@@ -159,14 +125,6 @@ namespace psion {
     // setup + max(think - min(setup, MAX_SETUP_MS), 0). Not before Psion's
     // first iteration is complete (see MIN_THINK_MS).
     unsigned int MoveNowTime(unsigned int think_ms, unsigned int setup_ms);
-
-    // UCI_Elo: the strength on the CCRL Blitz scale (2'+1"), from
-    // MIN_ELO to MAX_ELO, and the fixed speed (cycles per ms) that gives
-    // it.
-    const int MIN_ELO = 1150;
-    const int MAX_ELO = 1650;
-    const int DEFAULT_ELO = 1400;
-    unsigned int EloCycles(int elo);
 
     // "setoption name NAME [value VALUE]": name and value may contain
     // spaces. False if there is no name.
@@ -225,14 +183,6 @@ namespace psion {
                     const std::vector<std::string> &moves,
                     const std::string &move);
 
-    // The keys that set up start in Psion's set-up mode, once it is in
-    // that mode in a new game: 'e' (empty board), '0' (empty the square),
-    // the cursor keys 'U', 'D', 'L', 'R', a piece letter ("kqrbnp") to
-    // place a piece of the colour being set up, 'c' to change that colour.
-    // colour_white: the colour at the start, with the cursor on a2 (White)
-    // or a7. A king or rook that is not typed keeps its castling rights.
-    std::string SetupKeys(const StartPosition &start, bool colour_white);
-
     // A line of Psion's analysis: its score, from the side to move's point
     // of view, and principal variation.
     struct Analysis {
@@ -245,14 +195,14 @@ namespace psion {
         int depth;    // nominal depth of the iteration, in plies
         int seldepth; // deepest ply searched so far
     };
-    // The line from Psion's memory (see Nodes_TakePv()): score with bias
+    // A line the engine reported (see Nodes_TakePv()): score with bias
     // 8000 and 24 per pawn, moves as from and to squares on the search
     // board, ending at a 0. The score is not rounded to tenths
     // of a pawn as on Psion's analysis display. A mate score gives the
     // moves to the mate. False if there is no move.
-    bool MemoryAnalysis(unsigned short score, const unsigned short *moves,
+    bool LineAnalysis(unsigned short score, const unsigned short *moves,
                         Analysis &a);
-    // A score from Psion's memory (bias 8000, 24 per pawn) in centipawns,
+    // A score as the engine gives it (bias 8000, 24 per pawn) in centipawns,
     // or false if it is a mate score.
     bool ScoreCentipawns(unsigned short score, int &cp);
 
@@ -285,19 +235,6 @@ namespace psion {
     bool CorrectPromotion(const Board board, bool white,
                           std::vector<std::string> &pv,
                           const std::string &move);
-
-    enum SyncAction {
-        SYNC_DONE,      // game equals target
-        SYNC_SEND_MOVE, // enter target[game.size()]
-        SYNC_TAKEBACK,  // take back the last move
-        SYNC_NEW_GAME   // start a new game, then replay the target
-    };
-    // The next step to get from the game Psion has played to the target.
-    SyncAction PlanSync(const std::vector<std::string> &game,
-                        const std::vector<std::string> &target);
-    // The number of moves the two have in common at the start.
-    size_t CommonMoves(const std::vector<std::string> &game,
-                       const std::vector<std::string> &target);
 
     // The board after the first n of moves from start.
     void BoardAfter(const StartPosition &start,

@@ -8,15 +8,19 @@
 extern "C" {
 #endif
 
-/* Polls of the search (psion_host_poll()) so far. */
-extern unsigned long host_polls;
+/* The engine (host_start() makes it). */
+extern struct psion_engine *host_engine;
 
-/* Called at each poll of the search (if set); MOVE-NOW is
+/* Makes the engine and starts a new game (psion_game_...() go on from
+ * there). Returns 0 on failure. */
+int host_start(void);
+
+/* Called at each poll of the search (if set): the place to stop it, with
  * psion_game_move_now(). */
-extern void (*host_poll_hook)(unsigned long poll);
+extern void (*host_poll_hook)(void);
 
-/* Called at each move made (make) and each move recorded in the game
- * (if set), with the move. */
+/* Called at each move made (make) and each move recorded in the game, the
+ * user's or Psion's (if set), with the move. */
 extern void (*host_make_hook)(uint16_t move);
 extern void (*host_move_hook)(uint16_t move);
 

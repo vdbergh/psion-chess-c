@@ -224,7 +224,7 @@ are linked together at the end (see
 | Directory | Contents |
 |---|---|
 | `psion_engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `setup.c`, `report.c`), the game (`game.c`), its memory (`engine.c`) and data (`data.c`, from `tools/gendata.py`), and its interface header |
-| `adapter/` | The UCI front end, the functions the engine calls (`host.c`, `psion_io.c`) |
+| `adapter/` | The UCI front end, the functions the engine calls and the engine itself (`host.c`) |
 | `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
 | `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strict mode](docs/strict-mode.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
@@ -232,7 +232,7 @@ are linked together at the end (see
 
 `adapter/chess.cpp` and `chess.h` come from psion-uci, and
 `tests/unit/test_chess.cpp` is psion-uci's, less the tests of its file
-handling. `adapter/uci.cpp` and `adapter/nodes.cpp` follow psion-uci's
+handling and of what only a program driving Psion's screen needed. `adapter/uci.cpp` and `adapter/nodes.cpp` follow psion-uci's
 `psion.cpp` and `nodes.cpp`, and `tests/uci_test.py` is psion-uci's,
 less some tests. They are all by the same author. (psion-uci is GPL only
 because of DOSBox.)

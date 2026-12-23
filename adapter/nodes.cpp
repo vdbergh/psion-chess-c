@@ -2,7 +2,7 @@
 
 #include "../psion_engine/psion_engine.h"
 #include "nodes.h"
-#include "psion_io.h"
+#include "host.h"
 
 /*
  * What the engine reports of a search (struct psion_reports in
@@ -36,7 +36,7 @@ namespace psion {
     static bool fail_high_open = false;
 
     static const int PV_QUEUE = 16;
-    static MemoryPv pv_queue[PV_QUEUE];
+    static ReportedLine pv_queue[PV_QUEUE];
     static int pv_head = 0, pv_size = 0;
 
     // Adds the entry filled in last to the queue.
@@ -50,27 +50,27 @@ namespace psion {
 
     static void queue_bound(PvKind kind, unsigned short score,
                             unsigned short move) {
-        MemoryPv &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
+        ReportedLine &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
         for (int i = 0; i <= PSION_LINE_MAX; i++) {
             pv.moves[i] = 0;
         }
         pv.moves[0] = move;
         pv.iteration = iteration;
-        pv.max_ply = (unsigned char)psion_game_deepest(psion_io_engine);
+        pv.max_ply = (unsigned char)psion_game_deepest(host_engine);
         pv.kind = kind;
         push_pv();
     }
 
     static void queue_pv(uint16_t score, const uint16_t *moves) {
-        MemoryPv &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
+        ReportedLine &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
         for (int i = 0, end = 0; i <= PSION_LINE_MAX; i++) {
             end = end || moves[i] == 0;
             pv.moves[i] = end ? 0 : moves[i];
         }
         pv.iteration = iteration;
-        pv.max_ply = (unsigned char)psion_game_deepest(psion_io_engine);
+        pv.max_ply = (unsigned char)psion_game_deepest(host_engine);
         pv.kind = PV_LINE;
         have_line = true;
         fail_low_open = false;
@@ -120,10 +120,10 @@ namespace psion {
         on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high};
 
     void Nodes_Start() {
-        psion_set_reports(psion_io_engine, &analysis);
+        psion_set_reports(host_engine, &analysis);
     }
 
-    bool Nodes_TakePv(MemoryPv &pv) {
+    bool Nodes_TakePv(ReportedLine &pv) {
         if (!pv_size) {
             return false;
         }
@@ -160,12 +160,8 @@ namespace psion {
         return completed_iteration;
     }
 
-    unsigned long long Nodes_Count() {
-        return psion_board_zero_writes(psion_io_engine) / 2;
-    }
-
     unsigned long long Nodes_Writes() {
-        return psion_board_zero_writes(psion_io_engine);
+        return psion_board_zero_writes(host_engine);
     }
 
 } // namespace psion

@@ -8,9 +8,7 @@ namespace psion {
     // Psion's own node count, for --strict: the writes of 0 to the search
     // board, two per node, as the engine counts them
     // (psion_board_zero_writes()). The count only grows, so a search takes
-    // the difference.
-    unsigned long long Nodes_Count();
-    // The writes of 0 behind Nodes_Count().
+    // the difference (halved: the nodes).
     unsigned long long Nodes_Writes();
 
     // Gives the engine the analysis's handlers (psion_set_reports()):
@@ -31,14 +29,14 @@ namespace psion {
     //   window's upper end, the score: a lower bound for it. Psion plays
     //   it should the search end before its search again shows its line.
     enum PvKind { PV_LINE, PV_FAIL_LOW, PV_FAIL_HIGH };
-    struct MemoryPv {
+    struct ReportedLine {
         unsigned short score;
         unsigned short moves[PSION_LINE_MAX + 1];
         unsigned char iteration;
         unsigned char max_ply;
         PvKind kind;
     };
-    bool Nodes_TakePv(MemoryPv &pv);
+    bool Nodes_TakePv(ReportedLine &pv);
     // At the start of a search: forgets what was reported of the last one.
     void Nodes_ClearPv();
     // The iteration's step as Psion last wrote it since

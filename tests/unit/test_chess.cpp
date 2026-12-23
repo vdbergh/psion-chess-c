@@ -52,18 +52,6 @@ static std::vector<std::string> split(const char *line){
     return Tokenize(line);
 }
 
-// Derives the move between two diagrams; "" if there is none.
-static std::string derive(const char *before, const char *after, bool white){
-    Board b,a;
-    std::string move;
-    make_board(b,before);
-    make_board(a,after);
-    if(!DeriveMove(b,a,white,move)){
-	return "";
-    }
-    return move;
-}
-
 static const char *START=
     "rnbqkbnr"
     "pppppppp"
@@ -139,297 +127,6 @@ static void test_is_start_position(){
     make_board(b,START);
     b[0][0]='.';
     CHECK(!IsStartPosition(b));
-}
-
-static void test_derive_simple_moves(){
-    const char *e4=
-	"rnbqkbnr"
-	"pppppppp"
-	"........"
-	"........"
-	"....P..."
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *e4e5=
-	"rnbqkbnr"
-	"pppp.ppp"
-	"........"
-	"....p..."
-	"....P..."
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *nf3=
-	"rnbqkbnr"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	".....N.."
-	"PPPPPPPP"
-	"RNBQKB.R";
-    CHECK_EQ(derive(START,e4,true),std::string("e2e4"));
-    CHECK_EQ(derive(e4,e4e5,false),std::string("e7e5"));
-    CHECK_EQ(derive(START,nf3,true),std::string("g1f3"));
-    // the wrong side to move
-    CHECK_EQ(derive(START,e4,false),std::string(""));
-    CHECK_EQ(derive(e4,e4e5,true),std::string(""));
-    // no change
-    CHECK_EQ(derive(START,START,true),std::string(""));
-}
-
-static void test_derive_capture(){
-    const char *before=
-	"rnbqkbnr"
-	"ppp.pppp"
-	"........"
-	"...p...."
-	"....P..."
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *after=
-	"rnbqkbnr"
-	"ppp.pppp"
-	"........"
-	"...P...."
-	"........"
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    CHECK_EQ(derive(before,after,true),std::string("e4d5"));
-}
-
-static void test_derive_castling(){
-    const char *before=
-	"r...k..r"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPP"
-	"R...K..R";
-    const char *white_short=
-	"r...k..r"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPP"
-	"R....RK.";
-    const char *white_long=
-	"r...k..r"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPP"
-	"..KR...R";
-    const char *black_short=
-	"r....rk."
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPP"
-	"R...K..R";
-    const char *black_long=
-	"..kr...r"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPP"
-	"R...K..R";
-    CHECK_EQ(derive(before,white_short,true),std::string("e1g1"));
-    CHECK_EQ(derive(before,white_long,true),std::string("e1c1"));
-    CHECK_EQ(derive(before,black_short,false),std::string("e8g8"));
-    CHECK_EQ(derive(before,black_long,false),std::string("e8c8"));
-    // while Psion updates its board: the king has moved, the rook not yet
-    const char *white_short_half=
-	"r...k..r"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPP"
-	"R.....KR";
-    CHECK_EQ(derive(before,white_short_half,true),std::string(""));
-}
-
-static void test_derive_en_passant(){
-    const char *white_before=
-	"rnbqkbnr"
-	"ppppp.pp"
-	"........"
-	"....Pp.."
-	"........"
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *white_after=
-	"rnbqkbnr"
-	"ppppp.pp"
-	".....P.."
-	"........"
-	"........"
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *black_before=
-	"rnbqkbnr"
-	"ppp.pppp"
-	"........"
-	"........"
-	"...pP..."
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *black_after=
-	"rnbqkbnr"
-	"ppp.pppp"
-	"........"
-	"........"
-	"........"
-	"....p..."
-	"PPPP.PPP"
-	"RNBQKBNR";
-    CHECK_EQ(derive(white_before,white_after,true),std::string("e5f6"));
-    CHECK_EQ(derive(black_before,black_after,false),std::string("d4e3"));
-    // the pawn taken has not been removed yet
-    const char *white_half=
-	"rnbqkbnr"
-	"ppppp.pp"
-	".....P.."
-	".....p.."
-	"........"
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    CHECK_EQ(derive(white_before,white_half,true),std::string(""));
-}
-
-static void test_derive_promotion(){
-    const char *before=
-	"rnbqkbr."
-	"pppppp.P"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPP."
-	"RNBQKBNR";
-    const char *queen=
-	"rnbqkbrQ"
-	"pppppp.."
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPP."
-	"RNBQKBNR";
-    const char *knight_capture=
-	"rnbqkbN."
-	"pppppp.."
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPP."
-	"RNBQKBNR";
-    const char *black_before=
-	"rnbqkbnr"
-	"ppppppp."
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPPp"
-	"RNBQKB.."
-	;
-    const char *black_rook=
-	"rnbqkbnr"
-	"ppppppp."
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPPPPP."
-	"RNBQKB.r";
-    CHECK_EQ(derive(before,queen,true),std::string("h7h8q"));
-    CHECK_EQ(derive(before,knight_capture,true),std::string("h7g8n"));
-    CHECK_EQ(derive(black_before,black_rook,false),std::string("h2h1r"));
-}
-
-static void test_derive_rejects_impossible_changes(){
-    const char *two_moves=
-	"rnbqkbnr"
-	"pppppppp"
-	"........"
-	"........"
-	"...PP..."
-	"........"
-	"PPP..PPP"
-	"RNBQKBNR";
-    const char *piece_vanished=
-	"rnbqkbnr"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"........"
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *opponent_appeared=
-	"rnbqkbnr"
-	"pppppppp"
-	"........"
-	"........"
-	"....P..."
-	"....n..."
-	"PPPP.PPP"
-	"RNBQKBNR";
-    const char *two_pieces_no_king=
-	"rnbqkbnr"
-	"pppppppp"
-	"........"
-	"........"
-	"........"
-	"..N..N.."
-	"PPPPPPPP"
-	"R.BQKB.R";
-    // A knight move that also removes a black pawn is not en passant.
-    const char *fake_en_passant_before=
-	"rnbqkbnr"
-	"pppp.ppp"
-	"........"
-	"....p..."
-	"........"
-	"........"
-	"PPPPPPPP"
-	"RNBQKBNR";
-    const char *fake_en_passant_after=
-	"rnbqkbnr"
-	"pppp.ppp"
-	"........"
-	"........"
-	"........"
-	".....N.."
-	"PPPPPPPP"
-	"RNBQKB.R";
-    CHECK_EQ(derive(START,two_moves,true),std::string(""));
-    CHECK_EQ(derive(START,piece_vanished,true),std::string(""));
-    CHECK_EQ(derive(START,opponent_appeared,true),std::string(""));
-    CHECK_EQ(derive(START,two_pieces_no_king,true),std::string(""));
-    CHECK_EQ(derive(fake_en_passant_before,fake_en_passant_after,true),
-	     std::string(""));
 }
 
 static void test_is_move_string(){
@@ -787,8 +484,6 @@ static void test_buffer(){
     CHECK_EQ(ClockTime(g,true,tp),200);
     CHECK_EQ(MaxThinkTime(1000,300,10,tp),190u);
     CHECK_EQ(ScaledThinkTime(1000,300,10,tp,100),190u);
-    CHECK_EQ(FailLowMaxTime(1000,300,10,tp),190u);
-    CHECK_EQ(WindowMaxTime(1000,300,10,tp),190u);
     // below the buffer not below 0, and the minimum think time (1 ms;
     // Psion's first iteration is waited for anyway)
     g=ParseGo(split("go wtime 80 winc 100 movestogo 1"));
@@ -809,14 +504,8 @@ static void test_buffer(){
 // The time management before the tuning: S = H = T.
 static TimeParams plain_time_params(){
     TimeParams tp=DefaultTimeParams();
-    tp.soft_stop=100;
     tp.max=100;
     tp.max_share=100;
-    tp.min_moves=0;
-    tp.min_moves_window=0;
-    tp.fail_low_max=0;
-    tp.fail_low_cap=0;
-    tp.window_cap=0;
     tp.buffer=0;
     return tp;
 }
@@ -831,24 +520,12 @@ static void test_default_time_params(){
     CHECK_EQ(tp.increment,75);
     CHECK_EQ(tp.scale,100);
     CHECK_EQ(tp.target,100);
-    CHECK_EQ(tp.soft_stop,40);
-    CHECK_EQ(tp.drop_extension,100);
     CHECK_EQ(tp.max,200);
     CHECK_EQ(tp.max_share,75);
     CHECK_EQ(tp.buffer,100);
-    CHECK_EQ(tp.min_moves,4);
-    CHECK_EQ(tp.min_moves_window,1);
-    CHECK_EQ(tp.fail_low_max,1);
-    CHECK_EQ(tp.fail_low_cap,400);
-    CHECK_EQ(tp.window_cap,400);
-    // H = 2 T, 4 T while no move is inside the window or after a fail low,
-    // at most 75% of the remaining time
+    // H = 2 T, at most 75% of the remaining time
     CHECK_EQ(MaxThinkTime(1000,60000,10,tp),1990u);
-    CHECK_EQ(WindowMaxTime(1000,60000,10,tp),3990u);
-    CHECK_EQ(FailLowMaxTime(1000,60000,10,tp),3990u);
-    CHECK_EQ(FailLowMaxTime(1000,2000,10,tp),1490u);
-    // the soft stop at 40% of S
-    CHECK_EQ(ScaledThinkTime(1000,60000,10,tp,tp.soft_stop),390u);
+    CHECK_EQ(MaxThinkTime(1000,2000,10,tp),1490u);
 }
 
 static void test_scaled_think_time(){
@@ -887,55 +564,6 @@ static void test_max_think_time(){
     tp.max_share=75;
     CHECK_EQ(MaxThinkTime(1000,2000,10,tp),1490u);
     CHECK_EQ(MaxThinkTime(0,0,10,tp),1u);
-}
-
-static void test_fail_low_max_time(){
-    TimeParams tp=plain_time_params();
-    tp.max=200;
-    // without the cap: H
-    CHECK_EQ(FailLowMaxTime(1000,60000,10,tp),1990u);
-    tp.fail_low_cap=400;
-    CHECK_EQ(FailLowMaxTime(1000,60000,10,tp),3990u);
-    // never below H
-    tp.fail_low_cap=150;
-    CHECK_EQ(FailLowMaxTime(1000,60000,10,tp),1990u);
-    // the share of the remaining time still applies
-    tp.fail_low_cap=400;
-    tp.max_share=75;
-    CHECK_EQ(FailLowMaxTime(1000,4000,10,tp),2990u);
-    CHECK_EQ(MaxThinkTime(1000,4000,10,tp),1990u);
-}
-
-static void test_window_max_time(){
-    TimeParams tp=plain_time_params();
-    tp.max=200;
-    // without the cap: H
-    CHECK_EQ(WindowMaxTime(1000,60000,10,tp),1990u);
-    tp.window_cap=400;
-    CHECK_EQ(WindowMaxTime(1000,60000,10,tp),3990u);
-    // never below H
-    tp.window_cap=150;
-    CHECK_EQ(WindowMaxTime(1000,60000,10,tp),1990u);
-    // the share of the remaining time still applies
-    tp.window_cap=400;
-    tp.max_share=75;
-    CHECK_EQ(WindowMaxTime(1000,4000,10,tp),2990u);
-    // independent of TM Fail Low Cap
-    tp.fail_low_cap=300;
-    CHECK_EQ(WindowMaxTime(1000,60000,10,tp),3990u);
-    CHECK_EQ(FailLowMaxTime(1000,60000,10,tp),2990u);
-}
-
-static void test_extension_percent(){
-    TimeParams tp=DefaultTimeParams();
-    CHECK_EQ(ExtensionPercent(tp,true,30),100);
-    tp.drop_extension=160;
-    CHECK_EQ(ExtensionPercent(tp,false,0),100);
-    CHECK_EQ(ExtensionPercent(tp,true,5),100);
-    CHECK_EQ(ExtensionPercent(tp,true,6),160);
-    CHECK_EQ(ExtensionPercent(tp,true,-30),100);
-    // the drop is not known (no line yet, or a mate)
-    CHECK_EQ(ExtensionPercent(tp,false,30),100);
 }
 
 static void test_think_time(){
@@ -988,20 +616,6 @@ static void test_think_time(){
     CHECK_EQ(ThinkTime(go,true,400),4600u);
     go=ParseGo(split("go infinite"));
     CHECK_EQ(ThinkTime(go,true,400),0u);
-}
-
-static void test_elo_cycles(){
-    CHECK_EQ(EloCycles(1597),100000u);
-    CHECK_EQ(EloCycles(1597-86),50000u);
-    // the range
-    CHECK_EQ(EloCycles(MIN_ELO),2725u);
-    CHECK_EQ(EloCycles(MAX_ELO),153292u);
-    CHECK_EQ(EloCycles(0),EloCycles(MIN_ELO));
-    CHECK_EQ(EloCycles(3000),EloCycles(MAX_ELO));
-    // increasing
-    for(int e=MIN_ELO;e<MAX_ELO;e++){
-        CHECK(EloCycles(e)<EloCycles(e+1));
-    }
 }
 
 static void test_set_option(){
@@ -1210,36 +824,8 @@ static void test_same_start(){
     CHECK(!SameStart(d.start,e.start));
 }
 
-static void test_setup_keys(){
-    // Without castling rights: from an empty board. The cursor starts on
-    // a2 (a7 when setting up Black); the kings last.
-    StartPosition st=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/3QK3 w - - 0 1")).start;
-    CHECK_EQ(SetupKeys(st,true),std::string("eRRRDqcRUUUUUUUkcDDDDDDDk"));
-    CHECK_EQ(SetupKeys(st,false),std::string("ecRRRDDDDDDqRkcUUUUUUUkc"));
-    st.white=false;
-    CHECK_EQ(SetupKeys(st,true),std::string("eRRRDqcRUUUUUUUkcDDDDDDDkc"));
-    // With castling rights: from the start position, emptying the squares
-    // that change ('0'). The rooks that lose their rights are typed again.
-    st=ParsePosition(split("position fen r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1")).start;
-    std::string keys="RD0R0R0RR0R0"        // b1 c1 d1 f1 g1
-	"LLLLLLU0R0R0R0R0R0R0R0"            // a2..h2
-	"LLLLLLLUUUUU0R0R0R0R0R0R0R0"       // a7..h7
-	"LLLLLLU0R0R0RR0R0"                 // b8 c8 d8 f8 g8
-	"LLLLLLDDDDDDDr"                    // the rook on a1 again
-	"c"
-	"RRRRRRRUUUUUUUr"                   // the rook on h8 again
-	"c";
-    CHECK_EQ(SetupKeys(st,true),keys);
-    // Only what differs from the start position
-    st=ParsePosition(split("position fen rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1")).start;
-    CHECK(!st.standard);
-    CHECK_EQ(SetupKeys(st,true),std::string("RRRR0UUUUU0DDDpcUpc"));
-}
-
 static void test_board_after(){
     std::vector<std::string> game=split("e2e4 e7e5 g1f3 b8c6");
-    CHECK_EQ(CommonMoves(game,split("e2e4 e7e5 f1c4")),(size_t)2);
-    CHECK_EQ(CommonMoves(game,game),(size_t)4);
     Board b,c;
     BoardAfter(StandardStart(),game,0,b);
     CHECK(IsStartPosition(b));
@@ -1260,44 +846,15 @@ static void test_board_after(){
     CHECK_EQ(b[3][0],'R');
 }
 
-static void test_plan_sync(){
-    std::vector<std::string> game=split("e2e4 e7e5 g1f3");
-    CHECK_EQ(PlanSync(game,split("e2e4 e7e5 g1f3")),SYNC_DONE);
-    CHECK_EQ(PlanSync(split(""),split("")),SYNC_DONE);
-    // extend the game
-    CHECK_EQ(PlanSync(game,split("e2e4 e7e5 g1f3 b8c6")),SYNC_SEND_MOVE);
-    CHECK_EQ(PlanSync(split(""),split("d2d4")),SYNC_SEND_MOVE);
-    // the target is shorter or differs late: take back
-    CHECK_EQ(PlanSync(game,split("e2e4 e7e5")),SYNC_TAKEBACK);
-    CHECK_EQ(PlanSync(game,split("e2e4 e7e5 b1c3")),SYNC_TAKEBACK);
-    CHECK_EQ(PlanSync(game,split("")),SYNC_TAKEBACK);
-    CHECK_EQ(PlanSync(game,split("d2d4")),SYNC_TAKEBACK);
-    // up to 100 takebacks, then a new game
-    std::vector<std::string> long_game;
-    for(int i=0;i<51;i++){
-        long_game.push_back("g1f3");
-        long_game.push_back("g8f6");
-        long_game.push_back("f3g1");
-        long_game.push_back("f6g8");
-    }
-    long_game.resize(102);
-    std::vector<std::string> start(long_game.begin(),long_game.begin()+2);
-    CHECK_EQ(PlanSync(long_game,start),SYNC_TAKEBACK);
-    start.pop_back();
-    CHECK_EQ(PlanSync(long_game,start),SYNC_NEW_GAME);
-    CHECK_EQ(PlanSync(long_game,split("d2d4 d7d5")),SYNC_NEW_GAME);
-    CHECK_EQ(PlanSync(game,split("d2d4 d7d5")),SYNC_TAKEBACK);
-}
-
-// A line from Psion's memory as "cp|mate N pv...", "" if there is none.
-static std::string memory_analysis(unsigned short score,
+// A line the engine reported as "cp|mate N pv...", "" if there is none.
+static std::string line_analysis(unsigned short score,
 				   std::vector<unsigned short> moves){
     unsigned short m[32]={0};
     for(size_t i=0;i<moves.size();i++){
 	m[i]=moves[i];
     }
     Analysis a;
-    if(!MemoryAnalysis(score,m,a)){
+    if(!LineAnalysis(score,m,a)){
 	return "";
     }
     char buf[32];
@@ -1311,48 +868,48 @@ static std::string memory_analysis(unsigned short score,
 
 // The pieces of promotions in the engine's moves: the from-square + 0, 1,
 // 10h, 11h for q, r, b, n (c7c8 here).
-static void test_memory_analysis_promotions(){
+static void test_line_analysis_promotions(){
     unsigned short m[]={0x2404,0x2504,0x3404,0x3504,0};
     Analysis a;
-    CHECK(MemoryAnalysis(0x8000,m,a));
+    CHECK(LineAnalysis(0x8000,m,a));
     CHECK_EQ(a.promotions,"qrbn");
     for(int i=0;i<4;i++){
 	CHECK_EQ(a.pv[i],"c7c8");
     }
 }
 
-static void test_memory_analysis(){
+static void test_line_analysis(){
     // seen in searches: from square in the high byte, to square in the
     // low one; bit 0 marks a double pawn move (from) and a capture (to)
-    CHECK_EQ(memory_analysis(0x7FF9,{0xC988,0x2968,0xECAA,0x0C4A,0xC786,
+    CHECK_EQ(line_analysis(0x7FF9,{0xC988,0x2968,0xECAA,0x0C4A,0xC786,
 				      0x4A89,0x8669,0x2766}),
 	     "cp -29 e2e4 e7e5 g1f3 g8f6 d2d4 f6e4 d4e5 d7d5");
     // 24 units per pawn, rounded to centipawns
-    CHECK_EQ(memory_analysis(0x800B,{0xC841}),"cp 46 e2a6");
-    CHECK_EQ(memory_analysis(0x8000,{0xC841}),"cp 0 e2a6");
-    CHECK_EQ(memory_analysis(0x7FFF,{0xC841}),"cp -4 e2a6");
-    CHECK_EQ(memory_analysis(0x8000+24*255+23,{0xC841}),"cp 25596 e2a6");
+    CHECK_EQ(line_analysis(0x800B,{0xC841}),"cp 46 e2a6");
+    CHECK_EQ(line_analysis(0x8000,{0xC841}),"cp 0 e2a6");
+    CHECK_EQ(line_analysis(0x7FFF,{0xC841}),"cp -4 e2a6");
+    CHECK_EQ(line_analysis(0x8000+24*255+23,{0xC841}),"cp 25596 e2a6");
     // corner squares
-    CHECK_EQ(memory_analysis(0x8000,{0x00EE}),"cp 0 a8h1");
+    CHECK_EQ(line_analysis(0x8000,{0x00EE}),"cp 0 a8h1");
     // a mate (256 pawns or more): 2 units per ply to the mate, as seen
     // in Psion's searches (FFFE: mate in 1, FFFA: in 2, FFF6: in 3,
     // 0004: mated in 1), whatever the length of the line
-    CHECK_EQ(memory_analysis(0xFFFE,{0xC841}),"mate 1 e2a6");
-    CHECK_EQ(memory_analysis(0xFFFA,{0xC841,0x2766,0xECAA}),
+    CHECK_EQ(line_analysis(0xFFFE,{0xC841}),"mate 1 e2a6");
+    CHECK_EQ(line_analysis(0xFFFA,{0xC841,0x2766,0xECAA}),
 	     "mate 2 e2a6 d7d5 g1f3");
-    CHECK_EQ(memory_analysis(0xFFF6,{0xC841}),"mate 3 e2a6");
-    CHECK_EQ(memory_analysis(0x0004,{0xC841,0x2766}),
+    CHECK_EQ(line_analysis(0xFFF6,{0xC841}),"mate 3 e2a6");
+    CHECK_EQ(line_analysis(0x0004,{0xC841,0x2766}),
 	     "mate -1 e2a6 d7d5");
-    CHECK_EQ(memory_analysis(0x0008,{0xC841}),"mate -2 e2a6");
+    CHECK_EQ(line_analysis(0x0008,{0xC841}),"mate -2 e2a6");
     // a mate in 6, beyond the 8 moves of the line
-    CHECK_EQ(memory_analysis(0x10000-2*11,{0xC841,0x2766,0xECAA,0x0C4A,
+    CHECK_EQ(line_analysis(0x10000-2*11,{0xC841,0x2766,0xECAA,0x0C4A,
 					       0xC841,0x2766,0xECAA,0x0C4A}),
 	     "mate 6 e2a6 d7d5 g1f3 g8f6 e2a6 d7d5 g1f3 g8f6");
     // the edges of the range
-    CHECK_EQ(memory_analysis(0x8000+24*256,{0xC841}).substr(0,4),"mate");
-    CHECK_EQ(memory_analysis(0x8000-24*256,{0xC841}).substr(0,4),"mate");
+    CHECK_EQ(line_analysis(0x8000+24*256,{0xC841}).substr(0,4),"mate");
+    CHECK_EQ(line_analysis(0x8000-24*256,{0xC841}).substr(0,4),"mate");
     // no line
-    CHECK_EQ(memory_analysis(0x8000,{}),"");
+    CHECK_EQ(line_analysis(0x8000,{}),"");
 }
 
 // Checks a line from a diagram; the line as completed, "" if rejected.
@@ -1519,12 +1076,6 @@ int main(){
     test_decode_square();
     test_decode_search_square();
     test_is_start_position();
-    test_derive_simple_moves();
-    test_derive_capture();
-    test_derive_castling();
-    test_derive_en_passant();
-    test_derive_promotion();
-    test_derive_rejects_impossible_changes();
     test_is_move_string();
     test_tokenize();
     test_parse_go();
@@ -1535,9 +1086,6 @@ int main(){
     test_default_time_params();
     test_scaled_think_time();
     test_max_think_time();
-    test_fail_low_max_time();
-    test_window_max_time();
-    test_extension_percent();
     test_move_now_time();
     test_iteration_depth();
     test_depth_reached();
@@ -1546,17 +1094,14 @@ int main(){
     test_insufficient_material();
     test_fen_plies();
     test_set_option();
-    test_elo_cycles();
     test_parse_position();
     test_illegal_moves();
     test_parse_fen();
     test_same_start();
-    test_setup_keys();
     test_board_after();
-    test_plan_sync();
-    test_memory_analysis();
+    test_line_analysis();
     test_check_pv();
-    test_memory_analysis_promotions();
+    test_line_analysis_promotions();
     test_correct_promotion();
     printf("%d checks, %d failures\n",checks,failures);
     return failures?1:0;

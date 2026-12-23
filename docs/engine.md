@@ -72,7 +72,7 @@ from Psion's files by `tools/gendata.py`).
   made by `psion_engine_new()` and passed as the first argument of
   every call (`eng`). The engine has no global data of its own, so
   there can be any number of them (phase 11 of the
-  [plan](porting/plan.md)); the adapter makes one (`psion_io_engine`).
+  [plan](porting/plan.md)); the adapter makes one (`host_engine`, `adapter/host.c`).
 - **The data:** `psion_engine_new()` gives the engine what Lang's data
   (`data.c`) holds at the start; the engine needs nothing else.
 - **The game** (`game.c`) is a set of operations, and the adapter

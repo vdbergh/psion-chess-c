@@ -60,7 +60,7 @@ endif
 # recorded).
 ENGINE_FLAGS = -DPSION_TRACE -Werror=incompatible-pointer-types
 
-IO_OBJS = $(BUILD)/adapter/host.o $(BUILD)/adapter/psion_io.o
+IO_OBJS = $(BUILD)/adapter/host.o
 UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
 	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
 

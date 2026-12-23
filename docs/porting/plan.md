@@ -1352,6 +1352,23 @@ so `make validate` and `make equiv` hold at each step.
     for after its move; `quit` still quits at once. Test:
     `test_interactive_mode`, in both modes (v4.6 fails it). Checked:
     `make check`, `make equiv`, `make integration`, `make validate`.
+36. **psion-uci's leftovers in the adapter** *(2026-12-23)*. Removed from
+    `chess.cpp` what only a program driving Psion's keyboard and screen
+    needed, with its tests: `DeriveMove()` (a move from two boards),
+    `SetupKeys()`, `PlanSync()` and `CommonMoves()` (takebacks),
+    `EloCycles()` (DOSBox's speed), and the time rules of `--alt-tm`
+    (`FailLowMaxTime()`, `WindowMaxTime()`, `ExtensionPercent()`, and
+    the eight `TimeParams` fields only they read). In `uci.cpp`:
+    `level_set_check()` and `easy_check()` (easy mode is set once at
+    start-up; each search sets its level), `game_state.thinking`, the
+    unused arguments of the poll. `psion_io.c` is folded into `host.c`
+    (`host_engine`, `host_start()`), the poll count is gone, and the
+    names from reading DOSBox's memory (`MemoryPv`, `MemoryAnalysis()`)
+    are `ReportedLine` and `LineAnalysis()`; `Nodes_Count()` was
+    unused. Kept: `BOOK_MOVE_NODES`, as `--strict` must report the
+    nodes of a move without a line as psion-uci does. Checked: `make
+    check` (629 checks: the others tested only what went), `make
+    equiv`, `make integration`, `make validate`, the Windows build.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
