@@ -349,6 +349,30 @@ than the ply's bound becomes the new bound, the move the ply's killer
 and the first move of its line (`new_bound()`). The search keeps
 no transposition table; a repetition is scored as a draw.
 
+### Paths the adapter does not reach
+
+The adapter only sets level 11 (Psion's time rules, with the adapter's
+times) or Infinite. Lang's code for the other levels stays, complete,
+for experiments with Psion's own way of managing its time over a game
+(phase 42 of the [plan](porting/plan.md)):
+
+- **The levels 1 to 10** (`psion_game_set_level()`): each level's time
+  per move (`DATA_LEVEL_TIMES`) and Psion's schedule over the game,
+  20 moves in 20 times that, then 10 moves in 10 times
+  (`time_used()`, `psion_time_for_move()`, the clock account in
+  `search_driver()`). The seconds are Psion's, about 1.044 s, but a
+  search's time is in ms: a level's times run 300 times too fast until
+  `level_ms()` is made real time (`schedule.h`).
+- **Level 0**, a random move among the best (`random_move()`, with easy
+  mode, `psion_game_set_easy()`).
+- **A level of its own** (80h and up): one iteration, its step the
+  level (`psion_next_iteration()`). An even step there would reach Lang's
+  per-ply routines for the even steps (`ROUTINE_EVEN_*`, `ply.c`, and
+  the root list's rotation in `rootlist.c`), which were never ported: the
+  search faults. Only odd steps work.
+- **A search that is not Psion's own** (`own_search` clear): the
+  branches for it stay, though the driver always sets it.
+
 ## What a search inherits
 
 A search depends on more than the position and the game's history:

@@ -1423,6 +1423,11 @@ so `make validate` and `make equiv` hold at each step.
     it). UCI play is unchanged. Checked: `make check`, `make equiv`,
     `make integration` (the interactive test times the replies), `make
     validate`.
+42. **Lang's level code kept** *(2026-12-23)*. The levels other than 11
+    and Infinite, level 0 and the levels of their own are not reached by
+    the adapter (review a6) but stay, for experiments with Psion's own
+    time management over a game; `engine.md` ("Paths the adapter does
+    not reach") lists them, and what would fault (an even step).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
