@@ -16,7 +16,7 @@ struct book_vars {
     uint8_t choice;
     uint16_t list_end;
 };
-#define BOOK_VARS(eng) (&psion_book(eng))
+#define BOOK_VARS(eng) (&(eng)->book)
 
 #define BOOK_PATH_WORDS 0x20
 
@@ -50,12 +50,8 @@ PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng) {
 #undef PSION_SEARCH
 #define PSION_SEARCH(x) (_Generic((x), struct psion_engine *: psion_search_of_, \
                                         struct psion_searcher *: psion_search_self_)(x))
-PSION_ACCESS uint16_t *psion_book_path_(struct psion_engine *eng) { return eng->book_path; }
-PSION_ACCESS struct book_vars *psion_book_(struct psion_engine *eng) { return &eng->book; }
-PSION_ACCESS uint8_t *psion_o_game_board_(struct psion_engine *eng) { return eng->o_game_board; }
-#define psion_book_path(eng) (psion_book_path_(eng))
-#define psion_book(eng) (*psion_book_(eng))
-#define psion_o_game_board(eng) (psion_o_game_board_(eng))
+#define psion_book_path(eng) ((eng)->book_path)
+#define psion_o_game_board(eng) ((eng)->o_game_board)
 
 /* The game's board: a byte a square, 0 = a8 .. 63 = h1, then the end mark
  * (FFh). */

@@ -1381,6 +1381,17 @@ so `make validate` and `make equiv` hold at each step.
     a refused set-up, which passed "not strict" there, is
     `psion_game_new()`. Checked: `make check`, `make equiv`, `make
     integration`, `make validate`.
+38. **The accessors are member access** *(2026-12-23)*. A field was
+    reached through three layers: `POSV(x)`, then `psion_posv(x)`, then
+    an inline function `psion_posv_()` of the part `PSION_POS(x)`. The
+    functions are gone: `POSV(x)` is `&PSION_POS(x)->posv`, and
+    `psion_o_board(x)` and the other arrays' names are
+    `PSION_POS(x)->o_board` and so on; `PSION_POS()` and
+    `PSION_SEARCH()` stay (`_Generic`: any part that holds the member).
+    The call sites are unchanged: writing them all as member access
+    (`eng->sr.pos.posv.balance`) would have changed about a thousand
+    lines of Lang's code for little gain. Checked: `make check`, `make
+    equiv`, `make integration`, `make validate`, the speed the same.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

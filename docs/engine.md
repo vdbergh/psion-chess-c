@@ -201,7 +201,7 @@ All of the engine's data is in one structure, `struct psion_engine`
 (`vars_engine.h`, 37.0 KB), made by `psion_engine_new()` and
 passed to every function that uses it, directly or through a callee,
 as its first argument `eng` (phase 11 of the
-[plan](porting/plan.md)). The names below are accessors that take
+[plan](porting/plan.md)). The macros below reach its members from
 that argument (`STATE(eng)`, `CELL(eng, sq)`); each function is given
 only the part of the engine it uses (below). Sizes in bytes, as built (v4.6, 64-bit
 Linux).
@@ -224,7 +224,7 @@ of the three that has what it uses:
   evaluation, the plies' search, the quiescence, the sub-searches, the
   repetitions and the time schedule take it (128 functions).
 - **The engine:** besides the search, the book and its path, the game's
-  board and start position, the move Psion's search found and whether
+  board, the move Psion's search found and whether
   it is the book's, whether the game is drawn, and the settings that are
   not Psion's (the moves to choose among, the book off). The game, the reports, the book, set-up,
   the search's driver and the public calls (`psion_game_*`) take it.
@@ -238,28 +238,28 @@ argument, any of the three that holds the member (`PSION_POS()`,
 `-Werror=incompatible-pointer-types`, so that a function cannot pass
 its part where a larger one is wanted.
 
-**Psion's variables** (members of the same names without `psion_`):
+**Psion's variables** (the members, and the macros that reach them):
 
-| Object | What it holds |
+| Member | What it holds |
 |---|---|
-| `psion_posv` (`POSV`) | the position's variables |
-| `psion_state` (`STATE`) | the search's state |
-| `psion_routines` | the per-ply routines |
-| `psion_o_board` | the board, the attack counts |
-| `psion_o_tables` | the evaluation's tables |
-| `psion_pieces` (`PIECES`) | the piece lists |
-| `psion_roots` (`ROOTS`) | the root moves' table |
-| `psion_search` (`SEARCH`) | the search's variables |
-| `psion_bounds` (`BOUND`) | the bounds of the plies 3 and on |
-| `psion_game` (`GAME`) | the game's variables |
-| `psion_history` (`HIST`) | the history |
-| `psion_o_lists` | the search's move lists |
-| `psion_user_lists` | the user's move list |
-| `psion_book_path` | the book's path |
-| `psion_book` | the book's choice, the list's end |
-| `psion_o_game_board` | the game's board |
-| `psion_sorted` | the sub-search's sorted list |
-| `psion_scratch` | the generator's and the evaluation's scratch |
+| `posv` (`POSV`) | the position's variables |
+| `state` (`STATE`) | the search's state |
+| `routines` (`psion_routines`) | the per-ply routines |
+| `o_board` (`psion_o_board`) | the board, the attack counts |
+| `o_tables` (`psion_o_tables`) | the evaluation's tables |
+| `pieces` (`psion_pieces`, `PIECES`) | the piece lists |
+| `roots` (`psion_roots`, `ROOTS`) | the root moves' table |
+| `search` (`SEARCH`) | the search's variables |
+| `bounds` (`psion_bounds`, `BOUND`) | the bounds of the plies 3 and on |
+| `game` (`GAME`) | the game's variables |
+| `history` (`psion_history`, `HIST`) | the history |
+| `o_lists` (`psion_o_lists`) | the search's move lists |
+| `user_lists` (`psion_user_lists`) | the user's move list |
+| `book_path` (`psion_book_path`) | the book's path |
+| `book` (`BOOK_VARS`) | the book's choice, the list's end |
+| `o_game_board` (`psion_o_game_board`) | the game's board |
+| `sorted` (`psion_sorted`) | the sub-search's sorted list |
+| `scratch` (`SCRATCH`) | the generator's and the evaluation's scratch |
 
 **Used in one file only** (members too, with macros of their names in
 their files):

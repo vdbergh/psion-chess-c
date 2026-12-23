@@ -53,7 +53,7 @@ struct game_vars {
     uint16_t time_used;     /* the time the level's schedule says has
                                been used */
 };
-#define GAME(eng) (&psion_game(eng))
+#define GAME(eng) (&PSION_SEARCH(eng)->game)
 
 /* The state of the search. */
 struct state {
@@ -73,7 +73,7 @@ struct state {
     uint32_t time_most;     /* the most time for this move */
     uint32_t search_time;   /* the time of the search so far */
 };
-#define STATE(eng) (&psion_state(eng))
+#define STATE(eng) (&PSION_SEARCH(eng)->state)
 
 /* The root window's lower end, the clock, the phase, the depth budget and
  * the random number. */
@@ -117,7 +117,7 @@ struct search_vars {
     } plies;
     struct search_misc vars;       /* VARS */
 };
-#define SEARCH(eng) (&psion_search(eng))
+#define SEARCH(eng) (&PSION_SEARCH(eng)->search)
 #define COUNTS(eng) (&SEARCH(eng)->counts)
 #define VARS(eng) (&SEARCH(eng)->vars)
 
@@ -175,26 +175,13 @@ PSION_ACCESS struct psion_position *psion_pos_of_search_(struct psion_searcher *
                                      struct psion_position *: psion_pos_self_)(x))
 PSION_ACCESS struct psion_searcher *psion_search_self_(struct psion_searcher *sr) { return sr; }
 #define PSION_SEARCH(x) (_Generic((x), struct psion_searcher *: psion_search_self_)(x))
-PSION_ACCESS struct state *psion_state_(struct psion_searcher *sr) { return &sr->state; }
-PSION_ACCESS uint16_t *psion_routines_(struct psion_searcher *sr) { return sr->routines; }
-PSION_ACCESS struct search_vars *psion_search_(struct psion_searcher *sr) { return &sr->search; }
-PSION_ACCESS struct game_vars *psion_game_(struct psion_searcher *sr) { return &sr->game; }
-PSION_ACCESS uint8_t *psion_user_lists_(struct psion_searcher *sr) { return sr->user_lists; }
-PSION_ACCESS uint16_t *psion_history_(struct psion_searcher *sr) { return sr->history; }
-PSION_ACCESS uint8_t *psion_o_lists_(struct psion_searcher *sr) { return sr->o_lists; }
-PSION_ACCESS uint16_t *psion_bounds_(struct psion_searcher *sr) { return sr->bounds; }
-PSION_ACCESS uint16_t *psion_sorted_(struct psion_searcher *sr) { return sr->sorted; }
-PSION_ACCESS uint16_t *psion_roots_(struct psion_searcher *sr) { return sr->roots; }
-#define psion_state(eng) (*psion_state_(PSION_SEARCH(eng)))
-#define psion_routines(eng) (psion_routines_(PSION_SEARCH(eng)))
-#define psion_search(eng) (*psion_search_(PSION_SEARCH(eng)))
-#define psion_game(eng) (*psion_game_(PSION_SEARCH(eng)))
-#define psion_user_lists(eng) (psion_user_lists_(PSION_SEARCH(eng)))
-#define psion_history(eng) (psion_history_(PSION_SEARCH(eng)))
-#define psion_o_lists(eng) (psion_o_lists_(PSION_SEARCH(eng)))
-#define psion_bounds(eng) (psion_bounds_(PSION_SEARCH(eng)))
-#define psion_sorted(eng) (psion_sorted_(PSION_SEARCH(eng)))
-#define psion_roots(eng) (psion_roots_(PSION_SEARCH(eng)))
+#define psion_routines(eng) (PSION_SEARCH(eng)->routines)
+#define psion_user_lists(eng) (PSION_SEARCH(eng)->user_lists)
+#define psion_history(eng) (PSION_SEARCH(eng)->history)
+#define psion_o_lists(eng) (PSION_SEARCH(eng)->o_lists)
+#define psion_bounds(eng) (PSION_SEARCH(eng)->bounds)
+#define psion_sorted(eng) (PSION_SEARCH(eng)->sorted)
+#define psion_roots(eng) (PSION_SEARCH(eng)->roots)
 
 /* An entry by its handle: in the search's lists, the user's, or the state's
  * (the move made last). */

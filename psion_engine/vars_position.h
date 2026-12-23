@@ -16,11 +16,11 @@
 
 /* The engine's data, in three nested parts: the engine (vars_engine.h) holds
  * the search (vars_searcher.h), which holds the position (here). A function
- * is given the smallest part that holds what it uses. The macros reach a
- * part's objects through an accessor of that part, and take the part or a
- * larger one: PSION_POS(x) is the position of x, PSION_SEARCH(x) its search
- * (both _Generic, completed in each header as its part's type is defined; a
- * part beyond those included is a compile error). */
+ * is given the smallest part that holds what it uses. The macros (POSV(x),
+ * STATE(x), psion_o_board(x), ...) are member access, and take the part or
+ * a larger one: PSION_POS(x) is the position of x, PSION_SEARCH(x) its
+ * search (both _Generic, completed in each header as its part's type is
+ * defined; a part beyond those included is a compile error). */
 #define PSION_ACCESS static inline __attribute__((always_inline))
 
 /* The piece lists (see PIECES below). */
@@ -39,7 +39,7 @@ struct pos_state {
     uint8_t reversible;     /* the plies since the last
                                irreversible move */
 };
-#define PSTATE(eng) (&psion_pstate(eng))
+#define PSTATE(eng) (&PSION_POS(eng)->pstate)
 
 /* The position's variables. */
 struct pos_vars {
@@ -52,7 +52,7 @@ struct pos_vars {
     uint8_t pawn_score;     /* the pawn structure's score */
     uint8_t last_file;      /* the last file bit */
 };
-#define POSV(eng) (&psion_posv(eng))
+#define POSV(eng) (&PSION_POS(eng)->posv)
 
 /* The move generator's and the evaluation's scratch. */
 struct scratch {
@@ -68,7 +68,7 @@ struct scratch {
     uint8_t marks;          /* the evaluation's flags for the entry
                                (80h check, 40h, 18h, 10h) */
 };
-#define SCRATCH(eng) (&psion_scratch(eng))
+#define SCRATCH(eng) (&PSION_POS(eng)->scratch)
 
 /* The position (see PSION_POS above). */
 struct psion_position {
@@ -82,22 +82,12 @@ struct psion_position {
     unsigned long long board_zeros;
 };
 
-PSION_ACCESS unsigned long long *psion_board_zeros_(struct psion_position *pos) { return &pos->board_zeros; }
-PSION_ACCESS struct pos_vars *psion_posv_(struct psion_position *pos) { return &pos->posv; }
-PSION_ACCESS struct pos_state *psion_pstate_(struct psion_position *pos) { return &pos->pstate; }
-PSION_ACCESS uint8_t *psion_o_board_(struct psion_position *pos) { return pos->o_board; }
-PSION_ACCESS uint8_t *psion_o_tables_(struct psion_position *pos) { return pos->o_tables; }
-PSION_ACCESS struct pieces *psion_pieces_(struct psion_position *pos) { return pos->pieces; }
-PSION_ACCESS struct scratch *psion_scratch_(struct psion_position *pos) { return &pos->scratch; }
 PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) { return pos; }
 #define PSION_POS(x) (_Generic((x), struct psion_position *: psion_pos_self_)(x))
-#define psion_board_zeros(eng) (*psion_board_zeros_(PSION_POS(eng)))
-#define psion_posv(eng) (*psion_posv_(PSION_POS(eng)))
-#define psion_pstate(eng) (*psion_pstate_(PSION_POS(eng)))
-#define psion_o_board(eng) (psion_o_board_(PSION_POS(eng)))
-#define psion_o_tables(eng) (psion_o_tables_(PSION_POS(eng)))
-#define psion_pieces(eng) (psion_pieces_(PSION_POS(eng)))
-#define psion_scratch(eng) (*psion_scratch_(PSION_POS(eng)))
+#define psion_board_zeros(eng) (PSION_POS(eng)->board_zeros)
+#define psion_o_board(eng) (PSION_POS(eng)->o_board)
+#define psion_o_tables(eng) (PSION_POS(eng)->o_tables)
+#define psion_pieces(eng) (PSION_POS(eng)->pieces)
 
 /* The handle of the move made last (its entry, in the search's state:
  * ENTRY(LAST_MOVE)). */
