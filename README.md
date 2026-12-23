@@ -229,7 +229,7 @@ are linked together at the end (see
 |---|---|
 | `psion_engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `setup.c`, `report.c`), the game (`game.c`), its memory (`engine.c`) and data (`data.c`, from `tools/gendata.py`), and its interface header |
 | `adapter/` | The UCI front end, the functions the engine calls and the engine itself (`host.c`) |
-| `tools/` | Extraction, the data generator; the code map and the lifter, kept as the record of phases 1 and 2 |
+| `tools/` | Extraction and the data generator (`make data`); the code map and the lifter are at the tag `port-tools` |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
 | `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strict mode](docs/strict-mode.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
 | `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [addresses](docs/porting/addresses.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
