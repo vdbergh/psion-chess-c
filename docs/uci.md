@@ -314,8 +314,10 @@ Between the validations, `make equiv` (`tests/equiv.py`) checks a change
 in seconds without psion-uci: a UCI session of 30 searches at depth 5
 with `--strict`, searched without timing (`$PSION_DETERMINISTIC`: no
 time waited added to the book's random number, no clock), every make
-and `info` line the same as in `tests/equiv.expected`. With
-`BASE=<revision>` it compares with that revision's program instead and
-names the first make that differs. `tests/equiv.py --stateless --base
-OLD NEW` compares two builds in the default mode, where the book's
-random number is the position's hash under `$PSION_DETERMINISTIC`.
+and `info` line the same as in `tests/equiv.expected`; then the same
+session in the default mode (`--stateless`, 29 searches: the rules end
+the game of king against king before a search), against `tests/equiv-default.expected`,
+where the book's random number is the position's hash under
+`$PSION_DETERMINISTIC`. With `BASE=<revision>` it compares with that
+revision's program instead and names the first make that differs. CI
+runs both on every platform, the big-endian one included.

@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """The equivalence check: one UCI session, searched without timing
 ($PSION_DETERMINISTIC), and every make of every search ($PSION_MAKES)
-and every info line compared, with tests/equiv.expected or with another
-build. It checks the program as a whole, through what it does, so it
+and every info line compared, with the expected file or with another
+build. With --strict (tests/equiv.expected) or in the default mode
+(--stateless, tests/equiv-default.expected). It checks the program as a whole, through what it does, so it
 holds whatever the engine's data look like inside.
 
-    tests/equiv.py ENGINE...               compare with tests/equiv.expected
-    tests/equiv.py --write ENGINE...       write tests/equiv.expected
+    tests/equiv.py ENGINE...               compare with the expected file
+    tests/equiv.py --write ENGINE...       write the expected file
     tests/equiv.py --base BASE ENGINE...   compare with the build BASE (a
                                            path), make by make
-    tests/equiv.py --stateless ...         without --strict (the default):
-                                           with --base only (the expected
-                                           file is --strict's)
+    tests/equiv.py --stateless ...         without --strict (the default
+                                           mode), against
+                                           tests/equiv-default.expected
 
 ENGINE... is the command, e.g. wine psion.exe. The session: positions
 from the start and from FENs, book moves, castling, en passant,
@@ -70,6 +71,7 @@ SESSION = [
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPECTED = os.path.join(HERE, "equiv.expected")
+EXPECTED_DEFAULT = os.path.join(HERE, "equiv-default.expected")
 
 
 STATELESS = False
@@ -175,14 +177,15 @@ def main():
         base, args = [args[1]], args[2:]
     if not args:
         sys.exit(__doc__)
+    expected_file = EXPECTED_DEFAULT if STATELESS else EXPECTED
     out, searches = run(args)
     n = sum(len(s) for s in searches)
     lines = summary(out, searches)
     if write:
-        with open(EXPECTED, "w") as f:
+        with open(expected_file, "w") as f:
             f.write("\n".join(lines) + "\n")
         print("equiv: wrote %s (%d searches, %d makes)"
-              % (EXPECTED, len(searches), n))
+              % (expected_file, len(searches), n))
         return
     if base:
         out_b, searches_b = run(base)
@@ -199,11 +202,12 @@ def main():
                                              len(a), len(b)))
                 break
     else:
-        with open(EXPECTED) as f:
+        with open(expected_file) as f:
             expected = f.read().splitlines()
         ok = compare(expected, lines, "expected", "this")
-    print("equiv: %d searches, %d makes: %s"
-          % (len(searches), n, "the same" if ok else "DIFFERENT"))
+    print("equiv%s: %d searches, %d makes: %s"
+          % (" (default mode)" if STATELESS else "", len(searches), n,
+             "the same" if ok else "DIFFERENT"))
     sys.exit(0 if ok else 1)
 
 

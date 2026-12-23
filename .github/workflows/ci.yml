@@ -35,9 +35,12 @@ jobs:
         run: make LTO=1 LDFLAGS=-static check
 
       # A UCI session without timing, every make and info line against
-      # tests/equiv.expected (tests/equiv.py).
+      # tests/equiv.expected (--strict) and tests/equiv-default.expected
+      # (the default mode) (tests/equiv.py).
       - name: Equivalence
-        run: tests/equiv.py ./psion
+        run: |
+          tests/equiv.py ./psion
+          tests/equiv.py --stateless ./psion
 
       # A tarball keeps the executable bit, which artifact zips lose.
       - name: Package
@@ -220,7 +223,9 @@ jobs:
           grep -q "bestmove [a-h][1-8][a-h][1-8]" start.txt
 
       - name: Equivalence
-        run: python -I source/tests/equiv.py "$PACKAGE/psion.exe"
+        run: |
+          python -I source/tests/equiv.py "$PACKAGE/psion.exe"
+          python -I source/tests/equiv.py --stateless "$PACKAGE/psion.exe"
 
       - name: Integration tests
         run: python -I source/tests/uci_test.py "$PACKAGE/psion.exe"
@@ -265,6 +270,7 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)" LTO=1
           make LTO=1 check
           tests/equiv.py ./psion
+          tests/equiv.py --stateless ./psion
 
       - uses: actions/upload-artifact@v4
         with:
@@ -280,7 +286,9 @@ jobs:
             grep -E "Searched|bestmove"
 
       - name: Equivalence
-        run: tests/equiv.py "$PWD/$PACKAGE/psion"
+        run: |
+          tests/equiv.py "$PWD/$PACKAGE/psion"
+          tests/equiv.py --stateless "$PWD/$PACKAGE/psion"
 
       - name: Integration tests
         run: python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
@@ -294,8 +302,9 @@ jobs:
   # For version tags (v4.0, ...), once every other job has passed: publish
   # the packages as a GitHub Release. They need none of Psion's files. The
   # notes are docs/releases/<tag>.md if there is one, else GitHub's.
-  # A big-endian host: built with the s390x cross compiler, the
-  # equivalence check run under QEMU (the same makes as on the others).
+  # A big-endian host: built with the s390x cross compiler, and the unit
+  # tests, the equivalence checks (the same makes as on the others) and
+  # the integration tests run under QEMU.
   big-endian:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -316,8 +325,16 @@ jobs:
           make -j"$(nproc)" CC=s390x-linux-gnu-gcc CXX=s390x-linux-gnu-g++ LDFLAGS=-static
           file psion
 
+      - name: Unit tests
+        run: make check CC=s390x-linux-gnu-gcc CXX=s390x-linux-gnu-g++ LDFLAGS=-static RUN=qemu-s390x
+
       - name: Equivalence
-        run: tests/equiv.py qemu-s390x ./psion
+        run: |
+          tests/equiv.py qemu-s390x ./psion
+          tests/equiv.py --stateless qemu-s390x ./psion
+
+      - name: Integration tests
+        run: make integration CC=s390x-linux-gnu-gcc CXX=s390x-linux-gnu-g++ LDFLAGS=-static RUN=qemu-s390x
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

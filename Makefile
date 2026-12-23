@@ -82,7 +82,8 @@ $(BUILD)/psion_engine/%.o: psion_engine/%.c
 
 # The equivalence check (tests/equiv.py, seconds): a UCI session
 # searched without timing, every make and info line compared with
-# tests/equiv.expected. With BASE=<git revision>, compared make by make
+# tests/equiv.expected (--strict) and tests/equiv-default.expected (the
+# default mode). With BASE=<git revision>, compared make by make
 # with that revision's program instead, built in build-base/<revision>
 # (a revision that has $$PSION_DETERMINISTIC).
 equiv: all
@@ -92,8 +93,11 @@ ifdef BASE
 	$(MAKE) -s -C build-base/$(BASE) psion$(EXE)
 	tests/equiv.py --base "$(abspath build-base/$(BASE)/psion$(EXE))" \
 		$(RUN) $(abspath psion$(EXE))
+	tests/equiv.py --stateless --base "$(abspath build-base/$(BASE)/psion$(EXE))" \
+		$(RUN) $(abspath psion$(EXE))
 else
 	tests/equiv.py $(RUN) $(abspath psion$(EXE))
+	tests/equiv.py --stateless $(RUN) $(abspath psion$(EXE))
 endif
 
 # The quick checks for a change to the engine: the build and the

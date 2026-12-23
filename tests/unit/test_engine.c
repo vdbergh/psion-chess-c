@@ -5,12 +5,20 @@
  * of the moving side defends, reaches make only as a killer from another
  * branch. The test takes the list's entry of a legal king move and makes
  * it to that square instead, as such a killer would be made: strict (Psion
- * 2.13 as it was) make takes it; with the fix it is taken back. */
+ * 2.13 as it was) make takes it; with the fix it is taken back.
+ *
+ * Then, strict, the king next to the other is taken: the evaluation scores
+ * the capture as won (and tells the adapter), and the move generator of the
+ * side without a king ends its list before the king's moves (and tells it
+ * too).
+ *
+ * And Psion's time rules, with a clock driven by the makes. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "psion_engine.h"
 #include "moves.h"
+#include "eval.h"
 #include "vars_engine.h"
 
 static int failures, checks;
@@ -24,15 +32,24 @@ static int failures, checks;
         }                                                                   \
     } while (0)
 
-/* What the engine asks of its host. */
+/* What the engine asks of its host. The clock: a millisecond every 100
+ * makes, as if the engine made 100,000 a second (timed_search()). */
+static struct psion_engine *clocked;
+static unsigned long makes;
 void psion_host_poll(void) {}
 void psion_fault(const char *what)
 {
     printf("engine fault: %s\n", what);
     exit(1);
 }
-void psion_notice(const char *what) { (void)what; }
-void psion_trace_make(uint16_t move) { (void)move; }
+static int notices;
+void psion_notice(const char *what) { (void)what; notices++; }
+void psion_trace_make(uint16_t move)
+{
+    (void)move;
+    if (clocked && ++makes % 100 == 0)
+        psion_game_clock(clocked, 1);
+}
 void psion_trace_move(uint16_t move) { (void)move; }
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
@@ -98,6 +115,101 @@ static void test_king_next_to_king(struct psion_engine *eng)
     CHECK(!makes_king_move(eng, "d4", "c5", "e5"));
 }
 
+/* The entry of the move from `from` to `to` in a list of the side to move,
+ * generated from `top`; 0 if there is none. */
+static uint16_t entry_of(struct psion_engine *eng, uint16_t top, const char *from, const char *to)
+{
+    LIST_BASE(eng, 2) = top;
+    gen_moves_except(PSION_SEARCH(eng), 0, 0);
+    LIST_BASE(eng, 2) = SEARCH_LIST_TOP;
+    uint16_t want = (uint16_t)(code_of(from) << 8 | code_of(to));
+    for (uint16_t at = top;;) {
+        at = (uint16_t)(at - 4);
+        uint16_t m = entry_move(eng, at);
+        if (!(m & 0xEEEE))
+            return 0;
+        if ((m & 0xEEEE) == want)
+            return at;
+    }
+}
+
+static void test_king_captured(struct psion_engine *eng)
+{
+    /* As above, strict, with a black rook on d8 behind its pawn on d7: the
+     * king goes to d5, and the rook takes it as a killer would (made from
+     * the entry of its move to c8; make does not test a slider's way). */
+    static const char *const pieces[] = { "Kd4", "Pc4", "ke6", "rd8", "pd7" };
+    struct psion_searcher *sr = PSION_SEARCH(eng);
+    uint16_t bx;
+    set_up(eng, pieces, 5);
+    psion_game_set_strict(eng, 1);
+    uint16_t entry = entry_of(eng, USER_LIST_TOP, "d4", "c5");
+    CHECK(entry != 0);
+    if (!entry)
+        return;
+    uint16_t move = (uint16_t)(code_of("d4") << 8 | code_of("d5"));
+    set_entry_move(eng, entry, move);
+    CHECK(make_move(sr, entry, move, &bx));
+    next_ply(sr, entry);
+    entry = entry_of(eng, SEARCH_LIST_TOP, "d8", "c8");
+    CHECK(entry != 0);
+    if (!entry)
+        return;
+    move = (uint16_t)((code_of("d8") << 8 | code_of("d5")) + 1);   /* a capture */
+    set_entry_move(eng, entry, move);
+    CHECK(make_move(sr, entry, move, &bx));
+    struct eval e;
+    notices = 0;
+    evaluation(sr, entry, &e);
+    CHECK(notices == 1);
+    CHECK(e.score == 0xE000);           /* won, for Black that moved */
+    next_ply(sr, entry);
+    /* White, without a king: its other moves, the list ended where the
+     * king's would be. */
+    notices = 0;
+    CHECK(entry_of(eng, USER_LIST_TOP, "c4", "c5") != 0);
+    CHECK(notices == 1);
+}
+
+/* A search from the start position, without the book, with the target and
+ * the limit given (ms): the time it took by the clock above, and the
+ * iteration it reached. */
+static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t limit, unsigned *iteration)
+{
+    uint16_t move;
+    psion_game_set_strict(eng, 0);
+    psion_game_set_position(eng, 0, 0, 0, 0);
+    psion_game_set_book(eng, 0);
+    psion_game_set_level(eng, 0x0B);
+    psion_game_clear_killers(eng);
+    psion_game_set_random(eng, 1);
+    psion_game_give_times(eng, target, limit, PSION_NO_CAP);
+    makes = 0;
+    clocked = eng;
+    CHECK(psion_game_think(eng, &move) == 1);
+    clocked = 0;
+    *iteration = psion_game_iteration(eng);
+    return (unsigned)(makes / 100);
+}
+
+/* Psion's time rules, which the equivalence check (run without a clock)
+ * does not reach: no new iteration once half the target is used, and a
+ * stop at the limit within an iteration. */
+static void test_time_rules(struct psion_engine *eng)
+{
+    unsigned it_short, it_long, it_limited;
+    unsigned t_short = timed_search(eng, 100, 1000, &it_short);
+    unsigned t_long = timed_search(eng, 2000, 20000, &it_long);
+    unsigned t_limited = timed_search(eng, 2000, 150, &it_limited);
+    /* An iteration ends past half the target, and none starts after. */
+    CHECK(t_short >= 50 && t_short < 1000);
+    CHECK(t_long >= 1000 && t_long < 20000);
+    CHECK(it_long > it_short);
+    /* The limit stops the search within its iteration. */
+    CHECK(t_limited == 150);
+    (void)it_limited;
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
@@ -105,6 +217,8 @@ int main(void)
         return 1;
     psion_game_start(eng);
     test_king_next_to_king(eng);
+    test_king_captured(eng);
+    test_time_rules(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
     return failures != 0;
 }

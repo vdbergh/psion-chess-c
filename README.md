@@ -165,7 +165,7 @@ Psion's files: the engine's data is in `psion_engine/data.c`.
     make                # ./psion
     make check          # unit tests
     make integration    # UCI tests against ./psion
-    make equiv          # the same searches as tests/equiv.expected, make by make
+    make equiv          # the same searches as tests/equiv*.expected, make by make
     make TARGET=windows # psion.exe, with MinGW-w64 (x86-64, posix threads)
     make LTO=1          # with link-time optimisation, about 6% faster
                         # (the Linux and Windows releases are built so)

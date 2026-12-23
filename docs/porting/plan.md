@@ -1319,6 +1319,17 @@ so `make validate` and `make equiv` hold at each step.
     and `make equiv`. Checked: `make check`, `make equiv`, the stateless
     comparison with v4.6, `make integration`, `make validate`, the
     Windows build.
+33. **Tests from the review** *(2026-12-23)*. `make equiv` checks the
+    default mode too, against `tests/equiv-default.expected`, and CI
+    runs both modes on every platform; the big-endian job also runs the
+    unit tests and the integration tests (under QEMU). New tests: the
+    interactive mode (replies, and a move that is not legal ignored);
+    a captured king (`tests/unit/test_engine.c`: strict, the king next
+    to the other taken as a killer would take it, the evaluation and the
+    generator's end); Psion's time rules with a clock driven by the
+    makes (no new iteration past half the target, the limit within an
+    iteration). Checked: `make check` (also under Wine), `make equiv`,
+    `make integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

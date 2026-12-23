@@ -710,6 +710,25 @@ class UciTest(unittest.TestCase):
         self.assertIn('score mate 2 pv c4f7 e8e7 c3d5',
                       ' '.join(l for l in before if l.startswith('info ')))
 
+    def test_interactive_mode(self):
+        """Without "uci": Psion replies to each move typed, and a move
+        that is not legal is ignored."""
+        e = Engine(args=())
+        try:
+            board = Board()
+            for typed in ('e2e4', 'e1e3', 'g1f3'):
+                e.send(typed)
+                if typed == 'e1e3':
+                    self.assertEqual(e.silent(1), [])
+                    continue
+                board.play(typed)
+                reply, before = e.expect('', 30)
+                self.assertEqual(before, [])
+                self.assertTrue(board.plausible(reply), reply)
+                board.play(reply)
+        finally:
+            e.close()
+
     def test_locked_pawn_ending(self):
         """Every move of Black's king repeats a position, so Psion searches
         nothing below the root and never reads the keyboard: at level
