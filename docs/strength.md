@@ -127,8 +127,9 @@ fifty-move rule and 64 by insufficient material, all by the rules.
 ## v4.7 against v4.3
 
 v4.7 (23 December 2026) is v4.6's engine after the clean-up of a code
-review (phases 31 to 44 of the [plan](porting/plan.md)); since v4.5 the
-book also chooses at random again. It was built on the test machine
+review (phases 31 to 44 of the [plan](porting/plan.md)). Compared with
+v4.5, it also has v4.6's random book, which here only matters once the
+openings' 8 moves are played. It was built on the test machine
 from the tag v4.7 (an ordinary `make`, not the release package). It
 played the same games as v4.3's, and scored 799 points against v4.3's
 799: **+0.0 ± 18 Elo** (95%, computed as above). 800 of the 1,200
