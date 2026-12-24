@@ -70,7 +70,8 @@ declares them with the names of the places in them (`DATA_LINE_STEP`,
 rows; the slider steps, whose queen's begin inside the bishop's) they stay
 one array. The pins' rows hold the sliders' and the knight's steps as an
 index in `data_steps` where Lang's have an address; the bytes of his data
-segment that only Psion's interface used are left out.
+segment the engine never reads are left out. Where each table and name
+was in his data segment: [data-tables.md](data-tables.md).
 
 ## The interface
 

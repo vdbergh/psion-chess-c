@@ -231,7 +231,7 @@ are linked together at the end (see
 | `adapter/` | The UCI front end, the functions the engine calls and the engine itself (`host.c`) |
 | `tools/` | Extraction and the data generator (`make data`); the code map and the lifter are at the tag `port-tools` |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
-| `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strict mode](docs/strict-mode.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
+| `docs/` | The engine as it is: [architecture](docs/engine.md), [UCI front end](docs/uci.md), [strict mode](docs/strict-mode.md), [Lang's tables](docs/data-tables.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
 | `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [addresses](docs/porting/addresses.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
 
 `adapter/chess.cpp` and `chess.h` come from psion-uci, and

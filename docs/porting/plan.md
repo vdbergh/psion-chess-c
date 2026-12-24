@@ -1462,9 +1462,11 @@ so `make validate` and `make equiv` hold at each step.
     interleaves stay one array (the search's budgets, plies' routines and
     level times; the pieces' and pins' rows; the slider steps). The
     pins' rows hold the sliders' and the knight's steps as an index in
-    `data_steps` (Lang's: an address). The 324 bytes only Psion's
-    interface used (display, keys, start-up values the engine now sets)
-    are left out. Checked: `make check`, `make equiv` (both modes the
+    `data_steps` (Lang's: an address). The 330 bytes the engine never
+    reads (mostly Psion's interface's: display, keys, start-up values the
+    engine now sets) are left out. The comments carry no addresses;
+    `docs/data-tables.md` (generated) maps each table and name to Lang's
+    data segment. Checked: `make check`, `make equiv` (both modes the
     same), `make integration`, `make validate`, AddressSanitizer and
     UBSan over both equivalence sessions and the integration tests
     (each array has its own bounds now), the speed (the same).
