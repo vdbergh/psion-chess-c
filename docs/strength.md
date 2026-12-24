@@ -6,13 +6,13 @@ match, and psion-uci v3.6.3 1782 ± 23, measured the same way (in psion-uci's
 docs/strength.md; that repository is now private).
 The search is Psion's in all four; the differences come from speed.
 Two development versions after v4.3 (below) rate 2054 ± 19
-(v4.3-12-gdec0db6) and 2061 ± 19 (v4.3-30-gab7d05b), v4.4 2060 ± 20 and
-v4.5 2056 ± 20: no measurable change.
+(v4.3-12-gdec0db6) and 2061 ± 19 (v4.3-30-gab7d05b), v4.4 2060 ± 20,
+v4.5 2056 ± 20 and v4.7 2062 ± 19: no measurable change.
 
 ## The matches
 
-Seven gauntlets, v4.0, v4.2.1, v4.3, v4.3-12-gdec0db6,
-v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below), v4.4 and v4.5, against four engines from the CCRL Blitz list of 28 November
+Eight gauntlets, v4.0, v4.2.1, v4.3, v4.3-12-gdec0db6,
+v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below), v4.4, v4.5 and v4.7, against four engines from the CCRL Blitz list of 28 November
 2026, with the same settings:
 
 - **Games:** 300 against each opponent, 1,200 in all.
@@ -30,13 +30,13 @@ v4.3-30-gab7d05b ("v4.3-12" and "v4.3-30" below), v4.4 and v4.5, against four en
 
 Each entry is the score, then the performance.
 
-| Opponent | CCRL Blitz | v4.5 | v4.4 | v4.3-30 | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
-|---|---|---|---|---|---|---|---|---|
-| micro-Max 4.8 | 1853 | 71.5%, 2013 | 73.0%, 2026 | 74.7%, 2041 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
-| Rustic Alpha 3.0.0 | 1792 | 77.0%, 2002 | 80.2%, 2035 | 79.2%, 2024 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
-| Stash 14.0 | 2057 | 55.2%, 2093 | 49.8%, 2056 | 51.8%, 2070 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
-| BBC 1.1 | 2018 | 59.8%, 2087 | 62.7%, 2108 | 60.3%, 2091 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
-| All four | | 65.9%, **2056** | 66.4%, **2060** | 66.5%, **2061** | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
+| Opponent | CCRL Blitz | v4.7 | v4.5 | v4.4 | v4.3-30 | v4.3-12 | v4.3 | v4.2.1 | v4.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| micro-Max 4.8 | 1853 | 75.0%, 2044 | 71.5%, 2013 | 73.0%, 2026 | 74.7%, 2041 | 76.7%, 2060 | 75.8%, 2052 | 72.3%, 2020 | 61.8%, 1937 |
+| Rustic Alpha 3.0.0 | 1792 | 78.0%, 2012 | 77.0%, 2002 | 80.2%, 2035 | 79.2%, 2024 | 77.7%, 2009 | 78.3%, 2015 | 78.2%, 2014 | 72.7%, 1962 |
+| Stash 14.0 | 2057 | 50.5%, 2060 | 55.2%, 2093 | 49.8%, 2056 | 51.8%, 2070 | 48.0%, 2043 | 50.8%, 2063 | 46.2%, 2030 | 36.7%, 1962 |
+| BBC 1.1 | 2018 | 62.8%, 2109 | 59.8%, 2087 | 62.7%, 2108 | 60.3%, 2091 | 60.5%, 2092 | 61.3%, 2098 | 60.5%, 2092 | 51.7%, 2030 |
+| All four | | 66.6%, **2062** | 65.9%, **2056** | 66.4%, **2060** | 66.5%, **2061** | 65.7%, **2054** | 66.6%, **2062** | 64.3%, **2043** | 55.7%, **1974** |
 
 ## How the ratings were computed
 
@@ -52,11 +52,11 @@ Each entry is the score, then the performance.
   for v4.2.1 and 1975 ± 21 for v4.0. Ordo treats the games as
   independent. The anchors move by at most 10 Elo; in all four matches
   BBC goes down (to 2011, 2011, 2009 and 2008). This check was not run
-  for v4.3-30, v4.4 and v4.5.
+  for v4.3-30, v4.4, v4.5 and v4.7.
 - **Agreement between opponents:** the four performances agree with one
   rating within their errors (about ± 40 each at 300 games). BBC's is
-  the highest in all four matches; in v4.5's, Stash's is the highest
-  and BBC's next.
+  the highest in all four matches, and again in v4.7's; in v4.5's,
+  Stash's is the highest and BBC's next.
 
 ## v4.2.1 against v4.0
 
@@ -124,7 +124,37 @@ Psion answered no position with `bestmove 0000` and made no illegal
 move. 101 games were drawn by threefold repetition, 98 by the
 fifty-move rule and 64 by insufficient material, all by the rules.
 
+## v4.7 against v4.3
+
+v4.7 (23 December 2026) is v4.6's engine after the clean-up of a code
+review (phases 31 to 44 of the [plan](porting/plan.md)); since v4.5 the
+book also chooses at random again. It was built on the test machine
+from the tag v4.7 (an ordinary `make`, not the release package). It
+played the same games as v4.3's, and scored 799 points against v4.3's
+799: **+0.0 ± 18 Elo** (95%, computed as above). 800 of the 1,200
+games had the same result.
+
+Psion made no illegal move and lost no game on time. 87 games were
+drawn by threefold repetition, 80 by the fifty-move rule, 72 by
+insufficient material and 3 by stalemate, all by the rules.
+
 ## Games not decided on the board
+
+**v4.7's match:** the opponents lost 17 games other than on the board:
+
+- BBC 1.1 lost 8 on time.
+- micro-Max lost 7 by a stalled connection.
+- micro-Max claimed twice that a legal move of Psion's was illegal,
+  and cutechess gave both games to Psion (both moves checked with
+  python-chess):
+  - game 442, Kd5-d6 out of the check Ba2+: micro-Max was winning (queen
+    and bishop against the bare king, +11.9), so Psion gained a point;
+  - game 897, Qd6xa6, taking the queen that gave check: Psion was
+    winning (+5.8).
+
+Psion had no time losses, stalls or illegal moves. Without these 17
+games, the rating is 2058 ± 19.
+
 
 **v4.5's match:** the opponents lost 18 games other than on the board:
 

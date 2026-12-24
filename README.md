@@ -134,7 +134,7 @@ some 500 times as many nodes per second.
 
 ### Strength
 
-The engine rates about 2060 on the CCRL Blitz scale (v4.5 2056 ± 20,
+The engine rates about 2060 on the CCRL Blitz scale (v4.7 2062 ± 19,
 against four engines from the CCRL list, at CCRL's time control scaled
 to the test machine), against 1782 for psion-uci v3.6.3. The search is
 Psion's in both; the difference comes from speed. The matches are in
