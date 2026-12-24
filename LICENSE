@@ -26,7 +26,7 @@ Not covered by this licence:
 
 - psion_engine/: Richard Lang's chess engine of Psion Chess 2.13 (1985),
   translated to C, including a very small amount of glue code, and its
-  data (psion_engine/data.c). Richard Lang kept the copyright of his
+  data (psion_engine/data.c, data.h). Richard Lang kept the copyright of his
   engine, and in October 2026 gave permission for it to be freely
   distributable.
 

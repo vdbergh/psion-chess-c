@@ -8,7 +8,7 @@
 #   make validate     check the port against the reference (docs/uci.md)
 #   make equiv        the equivalence check (tests/equiv.py)
 #   make quick        the build and make equiv, after a change to the engine
-#   make data         regenerate psion_engine/data.c
+#   make data         regenerate psion_engine/data.c and data.h
 #                     from Psion's files
 #   make TARGET=windows   psion.exe for Windows, with MinGW-w64 (x86-64,
 #                     posix threads); "make check TARGET=windows" runs

@@ -38,7 +38,7 @@ there.
 | The evaluation | `evaluate.c`, `sliders.c`, `evalend.c` |
 | The set-up before a search | `setup.c`, `tables.c`, `kings.c`, `pawns.c`, `board.c` |
 | The opening book | `book.c` |
-| The data | `names.h`, `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `engine.c`, `data.c` |
+| The data | `names.h`, `vars_position.h`, `vars_searcher.h`, `vars_engine.h`, `engine.c`, `data.c`, `data.h` |
 
 The routines the files call of each other are declared by subsystem:
 
@@ -61,8 +61,16 @@ see the position only; the evaluation, the move generator and the
 per-ply search the search's part; the game, the reports, the book,
 the search's driver and the time the whole engine.
 
-`data.c` is Lang's constant data (the tables and the book, generated
-from Psion's files by `tools/gendata.py`).
+`data.c` is Lang's constant data, generated from Psion's files by
+`tools/gendata.py`: his tables and the book as 18 named arrays
+(`data_lines`, `data_pieces`, `data_rows`, `data_book`, ...), and `data.h`
+declares them with the names of the places in them (`DATA_LINE_STEP`,
+`DATA_PINS`, ...) as indices. Where Lang's layout interleaves tables
+(the search's budgets, routines and level times; the pieces' and the pins'
+rows; the slider steps, whose queen's begin inside the bishop's) they stay
+one array. The pins' rows hold the sliders' and the knight's steps as an
+index in `data_steps` where Lang's have an address; the bytes of his data
+segment that only Psion's interface used are left out.
 
 ## The interface
 
@@ -277,8 +285,7 @@ their files):
 | `found`, `drawn` | `game.c` | 2, 4 | the entry of the move Psion's search found; whether the game is drawn |
 | `reports` | `report.c` | 8 | the adapter's handlers of the reports |
 
-**Constant:** `psion_engine_data` (`data.c`, 8,928: Lang's start-up
-data) and small tables in `attacks.c`, `movegen.c` and `setup.c`.
+**Constant:** Lang's tables (`data.c`, 8,604, of which the book 7,396) and small tables in `attacks.c`, `movegen.c` and `setup.c`.
 
 In all about 38 KB written at run time.
 

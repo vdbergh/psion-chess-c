@@ -56,12 +56,12 @@ void ply_schedule(struct psion_searcher *sr)
         uint16_t row = (uint16_t)(DATA_STEP_PLIES + ((step & 0x03) << 4));
         uint16_t from = (uint16_t)(row - (uint16_t)(plies - 8));
         for (int k = 0; k < 16; k++, p2 += 2) {
-            uint16_t w = data16(from);
+            uint16_t w = data_word(data_search, from);
             from = (uint16_t)(from + 2);
             PLY_ROUTINE(sr, p2) = from <= row ? ROUTINE_DEEPER : w;
         }
         for (int k = 0; k < 3; k++, p2 += 2, from = (uint16_t)(from + 2))
-            PLY_ROUTINE(sr, p2) = data16(from);
+            PLY_ROUTINE(sr, p2) = data_word(data_search, from);
         return;
     }
 
@@ -95,13 +95,13 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
 {
     uint8_t to_byte = (uint8_t)move, from_byte = (uint8_t)(move >> 8);
     uint16_t t = (uint16_t)(DATA_LINE_KINDS + to - from);
-    uint8_t kinds = data8(t);
+    uint8_t kinds = data_lines[t];
     uint8_t sliding = piece & PIECE_SLIDES;
     if (sliding) {
         /* A slider: the squares between empty. */
         if (!(kinds & sliding))
             return 0;
-        int step = (int8_t)data8((uint16_t)(t - 1));
+        int step = (int8_t)data_lines[t - 1];
         for (int at = from + step;; at += step) {
             if (at == to)
                 return arrive(PSION_POS(sr), to, to_byte, piece);
@@ -114,7 +114,7 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
     if (!(piece & 0x1A)) {
         if (!(piece & 0x01)) {
             /* A knight: no step between the squares */
-            if (data8((uint16_t)(t - 1)) != 0)
+            if (data_lines[t - 1] != 0)
                 return 0;
             return arrive(PSION_POS(sr), to, to_byte, piece);
         }
@@ -124,7 +124,7 @@ static int by_table(struct psion_searcher *sr, int from, int to, uint8_t piece, 
         return arrive(PSION_POS(sr), to, to_byte, piece);
     }
     /* A pawn: forwards for its side. */
-    if (!((data8((uint16_t)(t - 1)) ^ piece) & 0x80))
+    if (!((data_lines[t - 1] ^ piece) & 0x80))
         return 0;
     if ((uint8_t)to == to_byte) {
         /* a step straight on, to an empty square */

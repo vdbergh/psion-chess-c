@@ -107,7 +107,7 @@ static void slider(struct psion_searcher *sr, struct gen *g, int black, int n, u
             /* Back to the piece's square. */
             s = fsq;
         }
-        step = (uint8_t)(step + data8(++dirs));
+        step = (uint8_t)(step + data_steps[++dirs]);
         if (step == 0)
             break;
     }
@@ -135,7 +135,7 @@ static void leaper(struct psion_searcher *sr, struct gen *g, int black, int n)
                     add(sr, g, g->side, move);
             }
         }
-        uint8_t d = data8(++dirs);
+        uint8_t d = data_steps[++dirs];
         if (d == 0)
             break;
         s += d;
@@ -282,7 +282,7 @@ static void king(struct psion_searcher *sr, struct gen *g, int black, int n)
                     add(sr, g, 0, move);
             }
         }
-        step = data8(++dirs);
+        step = data_steps[++dirs];
         if (step == 0)
             break;
     }

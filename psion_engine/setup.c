@@ -50,7 +50,7 @@ static uint8_t count_material(struct psion_searcher *sr, uint16_t *kinds)
                 break;                  /* the end of the board */
         }
         /* The piece's value by its kind */
-        uint8_t v = data8((uint16_t)(DATA_MATERIAL + ((code & 0x38) >> 3)));
+        uint8_t v = data_material[DATA_MATERIAL + ((code & 0x38) >> 3)];
         if (v == 0)
             continue;
         if (v & 0x80) {
@@ -240,11 +240,11 @@ static void kings_and_pawns(struct psion_searcher *sr)
         uint16_t list = (bk & 0x08) ? DATA_STORM_KINGSIDE : DATA_STORM_QUEENSIDE;
         uint8_t v = (PSTATE(sr)->side & 0x40) ? 3 : 2;
         for (;;) {
-            uint8_t sq = data8(list++);
+            uint8_t sq = data_storms[list++];
             if (sq == 0)
                 break;
             add8(PSION_POS(sr), AT(PAWNS, WHITE, sq), (uint8_t)-v);
-            sq = data8(list++);
+            sq = data_storms[list++];
             add8(PSION_POS(sr), AT(PAWNS, BLACK, sq), v);
         }
     } else {
@@ -272,9 +272,9 @@ static void ending(struct psion_searcher *sr, uint8_t material)
         king = SQUARE_OF(sr, 0, 15);
     }
     for (int k = 0; k < 8; k++) {
-        uint8_t rank = data8((uint16_t)(DATA_KING_EDGE + k));
+        uint8_t rank = data_rows[DATA_KING_EDGE + k];
         for (int j = 0; j < 8; j++) {
-            uint8_t v = (uint8_t)(data8((uint16_t)(DATA_KING_EDGE + j)) + rank);
+            uint8_t v = (uint8_t)(data_rows[DATA_KING_EDGE + j] + rank);
             if (v == 0)
                 v = 6;
             uint8_t quarter = (uint8_t)(v >> 2);

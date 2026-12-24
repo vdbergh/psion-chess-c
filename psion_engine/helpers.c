@@ -55,10 +55,10 @@ void square_tables(struct psion_position *pos)
         uint16_t row = DATA_EXCHANGES;
         if ((files & 0xC0) == 0xC0)
             row = (uint16_t)(row + 3);
-        while (!(data8(row) & files))
+        while (!(data_exchanges[row] & files))
             row = (uint16_t)(row + 3);
-        set_eval8(pos, (uint16_t)(LEAST_OFF + files), (uint8_t)(files - data8((uint16_t)(row + 1))));
-        set_eval8(pos, (uint16_t)(LEAST_VALUE + files), data8((uint16_t)(row + 2)));
+        set_eval8(pos, (uint16_t)(LEAST_OFF + files), (uint8_t)(files - data_exchanges[row + 1]));
+        set_eval8(pos, (uint16_t)(LEAST_VALUE + files), data_exchanges[row + 2]);
     }
 }
 

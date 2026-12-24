@@ -626,7 +626,8 @@ The arrays and tables, with the macro that reaches them:
 
 ## Lang's constant data
 
-In `psion_engine/data.c`, which holds `0360`..`263F`.
+In `psion_engine/data.c`, which held `0360`..`263F` as one block until
+phase 45; since then it holds the tables below as named arrays (`data.h`).
 
 | Table | Address |
 |---|---|

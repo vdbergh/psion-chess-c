@@ -49,7 +49,7 @@ static void unpin_slider(struct psion_position *pos, int at, int black, uint16_t
 {
     if (pin & 0x80)
         pin = (uint8_t)-pin;
-    uint16_t step = data16(steps);
+    uint16_t step = data_word(data_steps, steps);
     steps = (uint16_t)(steps + 2);
     int sq = at;
     /* Back to the piece's square, in the board page of the square before
@@ -76,7 +76,7 @@ static void unpin_slider(struct psion_position *pos, int at, int black, uint16_t
             step = (uint16_t)(int16_t)(int8_t)step;
             sq = (((BOARD_AT + square_add(sq, step)) & 0xFF00) | (at & 0xFF)) - BOARD_AT;
         }
-        uint8_t next = data8(steps);
+        uint8_t next = data_steps[steps];
         steps = (uint16_t)(steps + 1);
         step = (uint16_t)((step & 0xFF00) | next);
         if (next == 0)
@@ -93,7 +93,7 @@ static void unpin_knight(struct psion_position *pos, int at, int black, uint16_t
         uint8_t hit = board_byte(pos, sq);
         if (hit != 0 && !EVEN(hit))
             unpin_hit(pos, sq, black, weight);
-        uint8_t step = data8(steps);
+        uint8_t step = data_steps[steps];
         steps = (uint16_t)(steps + 1);
         if (step == 0)
             return;
@@ -144,9 +144,9 @@ static void work_list(struct psion_position *pos, struct eval *e)
             int at = item >> 8;
             uint8_t pin = (uint8_t)item;
             uint16_t row = (uint16_t)((CELL(pos, at).piece & PIECE_KIND) + DATA_PINS);
-            uint16_t table = data16(row), steps = data16((uint16_t)(row + 2));
-            uint16_t handler = data16((uint16_t)(row + 4));
-            uint16_t weight = data16((uint16_t)(row + 6));
+            uint16_t table = data_word(data_pieces, row), steps = data_word(data_pieces, row + 2u);
+            uint16_t handler = data_word(data_pieces, row + 4u);
+            uint16_t weight = data_word(data_pieces, row + 6u);
             if (table != PIN_WHITE_RAYS && table != PIN_BLACK_RAYS)
                 psion_fault("evaluation: not a sliders' table");
             int black = table == PIN_BLACK_RAYS;

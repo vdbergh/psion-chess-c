@@ -297,10 +297,10 @@ static int matters_under_threat(struct psion_searcher *sr, uint16_t move, uint16
         return 1;
     uint8_t king = (uint8_t)SQUARE_OF(sr, !(PSTATE(sr)->side & 0x80), 15);
     uint16_t line = (uint16_t)(DATA_LINE_KINDS + king - to);
-    uint8_t dirs = data8(line);
+    uint8_t dirs = data_lines[line];
     if (dirs == 0)
         return 0;
-    int8_t step = (int8_t)data8((uint16_t)(line - 1));
+    int8_t step = (int8_t)data_lines[line - 1];
     uint8_t piece = CELL(sr, from & 0xEE).piece;
     if (piece & PIECE_SLIDES) {
         /* a slider */

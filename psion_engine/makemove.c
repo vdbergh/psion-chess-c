@@ -90,7 +90,7 @@ static void end_block(struct psion_searcher *sr)
 
 static uint16_t piece_info(uint16_t code, int k)
 {
-    return data16((uint16_t)(DATA_PIECES + (code & PIECE_KIND) + 2 * k));
+    return data_word(data_pieces, DATA_PIECES + (code & PIECE_KIND) + 2u * k);
 }
 
 /* The undo records: for each square the old contents and the square,
@@ -204,10 +204,10 @@ static uint16_t answer_check(struct psion_searcher *sr, uint16_t entry, uint16_t
     if (!(piece & 0x80))
         king = (uint16_t)((king & 0xFF00) | (uint8_t)PIECES(sr, 0)->at[15]);
     uint16_t d = (uint16_t)(to_sq - king);
-    int8_t step = (int8_t)data8((uint16_t)(DATA_LINE_STEP + d));
+    int8_t step = (int8_t)data_lines[(uint16_t)(DATA_LINE_STEP + d)];
     if (step == 0)
         return not_legal(l, d);
-    if ((uint8_t)step != data8((uint16_t)(DATA_LINE_STEP + (uint16_t)(checker - king))))
+    if ((uint8_t)step != data_lines[(uint16_t)(DATA_LINE_STEP + (uint16_t)(checker - king))])
         return not_legal(l, d);
     for (int sq = (int16_t)king + step;; sq += step) {
         if (sq == to_sq)
@@ -229,12 +229,12 @@ static uint16_t take_back(struct psion_searcher *sr, struct left *l)
  * side's half). */
 #define PIECE_ENTRY(code) ((uint16_t)(DATA_PIECES + ((code) & PIECE_KIND)))
 
-static uint8_t entry_kind(uint16_t e) { return data8((uint16_t)(e + 5)); }
+static uint8_t entry_kind(uint16_t e) { return data_pieces[e + 5]; }
 
 /* The piece's value at a square: in its table's page, from its start. */
 static uint16_t value_at(struct psion_position *pos, uint16_t e, uint8_t sq)
 {
-    uint16_t table = data16((uint16_t)(e + 6));
+    uint16_t table = data_word(data_pieces, e + 6u);
     return eval16(pos, (uint16_t)((table & 0xFF00) | (uint8_t)(table + sq)));
 }
 
@@ -288,7 +288,7 @@ static void promote(struct psion_searcher *sr, uint16_t entry, struct pieces *p,
             ne = (uint16_t)(ne - 0x10);
             if (promo == 0x11) {
                 ne = (uint16_t)(ne + 0x18);
-                psion_attacks_add(PSION_POS(sr), (uint8_t)p->at[n], data8((uint16_t)(ne - 1)));
+                psion_attacks_add(PSION_POS(sr), (uint8_t)p->at[n], data_pieces[ne - 1]);
                 newcode = 0x64;
             }
         }
@@ -303,10 +303,10 @@ static void promote(struct psion_searcher *sr, uint16_t entry, struct pieces *p,
     if (n < POSV(sr)->head[side])
         POSV(sr)->head[side] = (int16_t)n;
     set_piece(PSION_POS(sr), sq, newcode);
-    add_balance(PSION_POS(sr), eval16(sr, (uint16_t)(data16(ne) + sq)));
-    p->flags[n] = data16((uint16_t)(ne - 2));
-    p->gen[n] = data16((uint16_t)(ne - 4));
-    p->eval[n] = data16((uint16_t)(ne - 6));
+    add_balance(PSION_POS(sr), eval16(sr, (uint16_t)(data_word(data_pieces, ne) + sq)));
+    p->flags[n] = data_word(data_pieces, ne - 2u);
+    p->gen[n] = data_word(data_pieces, ne - 4u);
+    p->eval[n] = data_word(data_pieces, ne - 6u);
 }
 
 /* The piece from the square f to t, its code marked as moved (bit
@@ -380,7 +380,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
     uint8_t side = PSTATE(sr)->side;
     uint8_t king = (uint8_t)PIECES(sr, (side & 0x80) != 0)->at[15];
     uint16_t line = (uint16_t)(DATA_LINE_STEP + ((move >> 8) & 0xEE) - king);
-    int8_t step = (int8_t)data8(line);
+    int8_t step = (int8_t)data_lines[line];
     l->residue = (uint16_t)(side << 8);
     if (step == 0)
         return 0;
@@ -392,7 +392,7 @@ static int line_opened(struct psion_searcher *sr, uint16_t move, struct left *l)
     } while (c == 0);
     l->residue = (uint16_t)(BOARD_AT + sq);
     return !psion_parity(c) && ((side ^ c) & 0x80) &&
-           (c & PIECE_SLIDES & data8((uint16_t)(line + 1)));
+           (c & PIECE_SLIDES & data_lines[line + 1]);
 }
 
 /* The move, legal, into the history. Returns 2, or for a move back (it takes

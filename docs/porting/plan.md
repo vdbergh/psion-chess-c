@@ -1450,6 +1450,24 @@ so `make validate` and `make equiv` hold at each step.
     (`report.c`): inlined into make it cost 2.5% of the speed; out of
     line the speed is the same. Checked: `make check`, `make equiv`,
     `make integration`, `make validate`, the speed.
+45. **Lang's data as named tables** *(2026-12-24)*. `data.c` was one
+    block of 8,928 bytes (`0360`..`263F`), read by Lang's offsets
+    through `data8()`/`data16()`. `tools/gendata.py` now writes 18 named
+    arrays (`data_lines`, `data_pieces`, `data_rows`, `data_book`, ...)
+    and `data.h` with the names of the places in them as indices; the
+    engine reads `data_lines[DATA_LINE_STEP + d]` and the like. An
+    instrumented build recorded every read site's range over the
+    equivalence sessions and the tests: each function reads from one
+    table, so each read maps to one array. Tables Lang's layout
+    interleaves stay one array (the search's budgets, plies' routines and
+    level times; the pieces' and pins' rows; the slider steps). The
+    pins' rows hold the sliders' and the knight's steps as an index in
+    `data_steps` (Lang's: an address). The 324 bytes only Psion's
+    interface used (display, keys, start-up values the engine now sets)
+    are left out. Checked: `make check`, `make equiv` (both modes the
+    same), `make integration`, `make validate`, AddressSanitizer and
+    UBSan over both equivalence sessions and the integration tests
+    (each array has its own bounds now), the speed (the same).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

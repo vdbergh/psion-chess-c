@@ -57,7 +57,7 @@ static int pinned(struct psion_position *pos, int sq)
 {
     int king = king_sq(pos);
     uint16_t line = line_of(sq, king);
-    int8_t step = (int8_t)data8(line);
+    int8_t step = (int8_t)data_lines[line];
     if (step == 0)
         return king == sq;      /* not on a line: the king's square itself */
     uint8_t colour = CELL(pos, king).piece;
@@ -80,7 +80,7 @@ static int pinned(struct psion_position *pos, int sq)
         return 0;
     if (!((colour ^ code) & 0x80))
         return 0;
-    return (code & PIECE_SLIDES & data8((uint16_t)(line + 1))) != 0;
+    return (code & PIECE_SLIDES & data_lines[line + 1]) != 0;
 }
 
 /* Can the king step to a square that is not attacked? Its steps: 2, then
@@ -112,7 +112,7 @@ static uint16_t king_escape(struct psion_position *pos)
                 }
             }
         }
-        step = (int8_t)data8(steps++);
+        step = (int8_t)data_king_escapes[steps++];
         if (step == 0)
             break;
     }
@@ -216,7 +216,7 @@ static uint16_t interpose(struct psion_searcher *sr, uint16_t entry)
 {
     int king = king_sq(PSION_POS(sr));
     int checker = 0xEE & ENTRY(sr, entry)->target;
-    int8_t step = (int8_t)data8(line_of(checker, king));
+    int8_t step = (int8_t)data_lines[line_of(checker, king)];
     if (step == 0)
         return 0;               /* not on a line */
     int dir = (CELL(sr, king).piece & 0x80) ? 0x20 : -0x20;

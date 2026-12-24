@@ -439,7 +439,8 @@ The steps:
 
 1. **Constants.** *Done* (2026-12-14): Lang's tables and the book are
    read from `psion_engine/data.c` (`data8()`, `data16()` in
-   `psion_engine/psion_vars.h`) instead of from the segment. The map's
+   `psion_engine/psion_vars.h`) instead of from the segment. (Since
+   phase 45 they are named arrays, `data.h`.) The map's
    tracer finds 127 bytes of constants still read from the segment
    (8,468 before): the key tables and letters of Psion's interface
    (`0360`..`0367`, `0682`..`06CD`, `06DE`..`06EA`, `4038`..), the

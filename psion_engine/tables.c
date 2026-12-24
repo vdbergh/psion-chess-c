@@ -48,7 +48,7 @@ void setup_piece_values(struct psion_searcher *sr)
     uint16_t at = KNIGHTS, src = DATA_PIECE_VALUES, v = 0x48;
     do {
         v = value_rows(sr, &at, v);
-        v = (uint16_t)((v & 0xFF00) | data8(src++));
+        v = (uint16_t)((v & 0xFF00) | data_piece_values[src++]);
     } while (v != 0);
     PSTATE(sr)->king_white = 0;
     PSTATE(sr)->king_black = 0;
@@ -78,9 +78,9 @@ void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks,
     uint8_t add = (uint8_t)(base + style);
     mirrored = (uint8_t)(mirrored - 2 * style);
     for (int k = 0; k < 8; k++) {
-        uint8_t rank = (uint8_t)(data8((uint16_t)(ranks + k)) + add);
+        uint8_t rank = (uint8_t)(data_rows[ranks + k] + add);
         for (int j = 0; j < 8; j++) {
-            uint8_t v = (uint8_t)(data8((uint16_t)(rows + j)) + rank);
+            uint8_t v = (uint8_t)(data_rows[rows + j] + rank);
             set_eval8(sr, (uint16_t)(table + 0x20 * k + 2 * j), v);
             set_eval8(sr, (uint16_t)(table + 0xF0 - 0x20 * k + 2 * j), (uint8_t)-(uint8_t)(v + mirrored));
         }
@@ -189,7 +189,7 @@ void setup_opening_tables(struct psion_searcher *sr)
 static void square_table(struct psion_position *pos, uint16_t rows)
 {
     for (int k = 0; k < 8; k++) {
-        uint16_t v = (uint16_t)(int16_t)(int8_t)data8((uint16_t)(rows + k));
+        uint16_t v = (uint16_t)(int16_t)(int8_t)data_rows[rows + k];
         for (int j = 0; j < 8; j++) {
             set_eval16(pos, AT(PAWNS, WHITE, 0x20 * k + 2 * j), v);
             set_eval16(pos, AT(PAWNS, BLACK, 0xE0 - 0x20 * k + 2 * j), (uint16_t)-v);
@@ -204,14 +204,14 @@ void setup_square_tables(struct psion_position *pos, uint16_t rows)
     square_table(pos, rows);
     for (int black = 0; black < 2; black++) {
         uint16_t src = DATA_CENTRE_PAWNS;
-        uint8_t v = data8(src++);
+        uint8_t v = data_centre_pawns[src++];
         do {
-            uint8_t sq = data8(src++);
+            uint8_t sq = data_centre_pawns[src++];
             if (black)
                 add8(pos, AT(PAWNS, WHITE, (uint8_t)(sq ^ 0xF0)), (uint8_t)-v);
             else
                 add8(pos, AT(PAWNS, WHITE, sq), v);
-            v = data8(src++);
+            v = data_centre_pawns[src++];
         } while (v != 0);
     }
 }

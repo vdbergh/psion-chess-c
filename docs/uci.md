@@ -27,7 +27,8 @@ positions to depth 6 and a 160-ply game with a clock, and read:
 | the rest of `Chess2.ovl`'s data segment (Psion's runtime data, file names, texts, buffers) | 3,142 | 1 byte (at `5A40`) |
 | the block of `Chess7.ovl` (texts, key letters) | 1,942 | 10 bytes (the key letters) |
 
-The first goes to `psion_engine/data.c` (Lang's). The others were carried too
+The first goes to `psion_engine/data.c` (Lang's; since phase 45 as named
+tables, without the bytes only Psion's interface used). The others were carried too
 (in `adapter/psion_data.c`) until phase 12: the key letters went with
 the keys, and the byte at `5A40` is the end mark of the game's board,
 which the engine now sets itself. So the program holds none of the data

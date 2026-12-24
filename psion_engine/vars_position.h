@@ -12,6 +12,7 @@
 
 #include "psion_engine.h"
 #include "names.h"
+#include "data.h"
 #include <string.h>
 
 /* The engine's data, in three nested parts: the engine (vars_engine.h) holds
@@ -102,20 +103,8 @@ PSION_ACCESS struct psion_position *psion_pos_self_(struct psion_position *pos) 
  * eval16() over the byte arrays); a word kept as a uint16_t is only read as
  * that word. */
 
-/* Lang's constant data (psion_engine/data.c): the tables and the book, by the
- * offsets of his data segment. Only for the parts the engine never writes. */
-#define DATA_START 0x0360       /* the offset of its first byte */
-extern const uint16_t psion_engine_data_offset;  /* DATA_START, as generated */
-extern const uint8_t psion_engine_data[];
-static inline uint8_t data8(uint16_t a)
-{
-    return psion_engine_data[(uint16_t)(a - DATA_START)];
-}
-static inline uint16_t data16(uint16_t a)
-{
-    return (uint16_t)(data8(a) | data8((uint16_t)(a + 1)) << 8);
-}
-
+/* Lang's constant data: his tables and the book, as named arrays
+ * (psion_engine/data.h, generated). */
 /* The evaluation's tables: built before each search, or at the start of a
  * game. First the pieces' values by square: 0x88 tables of words, a row of
  * 20h bytes a rank, white's in the left half and black's in the right. Then

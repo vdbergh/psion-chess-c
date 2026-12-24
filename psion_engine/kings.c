@@ -25,14 +25,14 @@ static int pawn_at(struct psion_position *pos, int s) { return is_pawn(CELL(pos,
  * values: added for white, or subtracted at the mirrored square for black. */
 static void list_into_table(struct psion_position *pos, uint16_t list, uint8_t side)
 {
-    uint8_t v = data8(list++);
+    uint8_t v = data_shelters[list++];
     do {
-        uint8_t sq = data8(list++);
+        uint8_t sq = data_shelters[list++];
         if (side & 0x80)
             add8(pos, AT(PAWNS, BLACK, (uint8_t)(sq ^ side)), (uint8_t)-v);
         else
             add8(pos, AT(PAWNS, WHITE, sq), v);
-        v = data8(list++);
+        v = data_shelters[list++];
     } while (v != 0);
 }
 
@@ -46,17 +46,17 @@ static uint8_t list_score(struct psion_position *pos, uint16_t list, uint8_t sid
 {
     uint8_t score = 0;
     for (;;) {
-        uint8_t v = data8(list++);
+        uint8_t v = data_shelters[list++];
         if (v == 0)
             break;
-        uint8_t sq = (uint8_t)(data8(list++) ^ side);
+        uint8_t sq = (uint8_t)(data_shelters[list++] ^ side);
         if (pawn_at(pos, sq)) {
             score = (uint8_t)(score + v - 1);
             list = (uint16_t)(list + 2);
             continue;
         }
-        v = data8(list++);
-        sq = (uint8_t)(data8(list++) ^ side);
+        v = data_shelters[list++];
+        sq = (uint8_t)(data_shelters[list++] ^ side);
         if (pawn_at(pos, sq))
             score = (uint8_t)(score + v);
     }

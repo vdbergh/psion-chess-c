@@ -78,7 +78,7 @@ static int same_path(struct psion_engine *eng)
  * there), and the choice. `played`: 0 or FFh, by same_path(). */
 static void candidate(struct psion_engine *eng, uint16_t entry, uint8_t played)
 {
-    uint16_t book = data16(entry);
+    uint16_t book = data_word(data_book, entry);
     uint8_t flags = played;
     if (book & 0x10)
         flags = (uint8_t)(flags + 2);
@@ -136,7 +136,7 @@ static uint16_t past_subtree(uint16_t at)
     unsigned open = 1;
     while (open) {
         at = (uint16_t)(at + 2);
-        switch (data16(at) & 0x1100) {
+        switch (data_word(data_book, at) & 0x1100) {
         case 0x1000:
             open++;
             break;
@@ -153,12 +153,12 @@ static uint16_t past_subtree(uint16_t at)
  * of the book. */
 static int next_entry(struct psion_engine *eng, struct book_walk *w)
 {
-    while (!(data16(w->at) & 0x1000) || (BOOK_VARS(eng)->choice & 0x80)) {
+    while (!(data_word(data_book, w->at) & 0x1000) || (BOOK_VARS(eng)->choice & 0x80)) {
         if (w->depth == 0)
             return 0;
         w->at = w->up[--w->depth];      /* the end of a list: back up */
     }
-    if (!(data16(w->at) & 0x0100))
+    if (!(data_word(data_book, w->at) & 0x0100))
         w->at = past_subtree(w->at);
     w->at = (uint16_t)(w->at + 2);
     return 1;
@@ -183,7 +183,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
     struct book_walk w = { .at = DATA_BOOK, .depth = 0 };
     do {
         /* Down from the entry while its moves were played. */
-        uint16_t m = data16(w.at);
+        uint16_t m = data_word(data_book, w.at);
         while (w.depth != GAME(eng)->ply && !(m & 0x0100)) {
             BOOK_PATH(eng, 1 + w.depth) = m & 0xEEEE;
             if (!was_played(eng, m & 0xEEEE))
@@ -192,7 +192,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
                 psion_fault("book too deep");
             w.up[w.depth++] = w.at;
             w.at = (uint16_t)(w.at + 2);
-            m = data16(w.at);
+            m = data_word(data_book, w.at);
         }
         if (w.depth == GAME(eng)->ply && !(m & 0x0001)) {
             /* A candidate. */
@@ -211,7 +211,7 @@ static int walk_list(uint16_t *at, uint16_t *path, int depth,
                      int (*visit)(const uint16_t *, int, int, void *), void *ctx)
 {
     for (;;) {
-        uint16_t m = data16(*at);
+        uint16_t m = data_word(data_book, *at);
         if (depth >= PSION_BOOK_DEPTH_MAX)
             psion_fault("book too deep");
         path[depth] = m & 0xEEEE;

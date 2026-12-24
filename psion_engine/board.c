@@ -54,12 +54,12 @@ static int put_pieces(struct psion_engine *eng, uint8_t kind, struct lists *l)
         struct pieces *list = PIECES(eng, black);
         uint16_t entry = (uint16_t)(DATA_PIECES + (code & PIECE_KIND));
         list->at[n] = (uint16_t)square;
-        list->eval[n] = data16(entry);
-        list->gen[n] = data16((uint16_t)(entry + 2));
-        uint16_t attacks = data16((uint16_t)(entry + 4));
+        list->eval[n] = data_word(data_pieces, entry);
+        list->gen[n] = data_word(data_pieces, entry + 2u);
+        uint16_t attacks = data_word(data_pieces, entry + 4u);
         list->flags[n] = attacks;
         /* The piece's value on its square, from the kind's table. */
-        uint16_t value = eval16(eng, (uint16_t)((square & 0xFF) + data16((uint16_t)(entry + 6))));
+        uint16_t value = eval16(eng, (uint16_t)((square & 0xFF) + data_word(data_pieces, entry + 6u)));
         if (!value)
             return 0;
         l->material = (uint16_t)(l->material + value);
@@ -110,7 +110,7 @@ int new_board(struct psion_engine *eng)
     PSTATE(eng)->side = PSTATE(eng)->reversible = 0;
     /* The back ranks from the data, the pawns between. */
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(eng, k) = data8((uint16_t)(DATA_BACK_RANK_BLACK + k));
+        GAME_BOARD(eng, k) = data_back_ranks[DATA_BACK_RANK_BLACK + k];
     for (int k = 0; k < 8; k++)
         GAME_BOARD(eng, 0x08 + k) = 0xAC;
     for (int k = 0; k < 0x20; k++)
@@ -118,6 +118,6 @@ int new_board(struct psion_engine *eng)
     for (int k = 0; k < 8; k++)
         GAME_BOARD(eng, 0x30 + k) = 0x2C;
     for (int k = 0; k < 8; k++)
-        GAME_BOARD(eng, 0x38 + k) = data8((uint16_t)(DATA_BACK_RANK_WHITE + k));
+        GAME_BOARD(eng, 0x38 + k) = data_back_ranks[DATA_BACK_RANK_WHITE + k];
     return setup_board(eng);
 }

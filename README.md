@@ -165,7 +165,7 @@ rules, or with `--strict` as Psion 2.13 ends it.
 
 Requirements: gcc, g++ and GNU make (Linux), or the Xcode command line
 tools (macOS); Python 3 for the tests. No other libraries, and none of
-Psion's files: the engine's data is in `psion_engine/data.c`.
+Psion's files: the engine's data is in `psion_engine/data.c` and `data.h`.
 
     make                # ./psion
     make check          # unit tests
@@ -211,8 +211,8 @@ those of what the program does:
 
 CI (`.github/workflows/ci.yml`) builds for Linux, Windows and macOS, runs
 the unit, equivalence and integration tests, and runs `make validate`
-with Psion's files. `make data` generates `psion_engine/data.c` from Psion's
-files.
+with Psion's files. `make data` generates `psion_engine/data.c` and `data.h`
+from Psion's files.
 
 [docs/engine.md](docs/engine.md) describes the engine as it is, and
 [docs/uci.md](docs/uci.md) the front end and how it differs from

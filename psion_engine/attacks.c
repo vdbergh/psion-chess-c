@@ -48,7 +48,7 @@ static uint16_t pawn(struct psion_position *pos, int black, int s, uint8_t v)
     ATTACKS(pos, black, s + ahead + 2).near += v;
     uint8_t square = (uint8_t)(black ? s | 0x10 : s);
     uint8_t r = (uint8_t)(square >> 1 | square << 7);   /* ror 1 */
-    uint8_t bit = data8((uint16_t)(DATA_FILE_BIT + (r & 0x07)));
+    uint8_t bit = data_file_bits[DATA_FILE_BIT + (r & 0x07)];
     POSV(pos)->last_file = bit;
     int mask = (r & 0x78) >> 3;         /* the rank's and side's mask */
     POSV(pos)->pawn_files[mask] ^= bit;

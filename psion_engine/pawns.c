@@ -26,7 +26,7 @@ uint16_t setup_pawn_pattern(struct psion_position *pos, uint16_t list, uint16_t 
 {
     uint8_t v;
     do {
-        v = data8(list++);
+        v = data_corners[list++];
         if (black)
             v = (uint8_t)-v;
         uint16_t at = sq;
@@ -48,11 +48,11 @@ uint16_t setup_pawn_pattern(struct psion_position *pos, uint16_t list, uint16_t 
  * the mirrored king and pair. */
 void setup_pawn_pairs(struct psion_position *pos, uint16_t list, uint8_t king)
 {
-    uint16_t pair = data16(list);
+    uint16_t pair = data_word(data_corners, list);
     list = (uint16_t)(list + 2);
     for (;;) {
-        if (king == data8(list) || king == data8((uint16_t)(list + 1)) ||
-            king == data8((uint16_t)(list + 2)))
+        if (king == data_corners[list] || king == data_corners[list + 1] ||
+            king == data_corners[list + 2])
             break;
         king ^= 0xEE;
         pair ^= 0xEEEE;
@@ -227,7 +227,7 @@ void setup_passed_pawn(struct psion_searcher *sr, int sq, int black)
             add8(PSION_POS(sr), AT(KINGS, WHITE, a), weight);
             add8(PSION_POS(sr), AT(KINGS, BLACK, a), (uint8_t)-weight);
         }
-        d = (int8_t)data8(steps++);
+        d = (int8_t)data_around[steps++];
     } while (d != 0);
 }
 
@@ -280,10 +280,10 @@ static void file_groups(struct psion_position *pos, uint16_t table, uint16_t val
         for (unsigned f = pawn_from(mask, 0); f < 8; f = pawn_from(mask, f)) {
             unsigned first = f;
             do
-                sum = (uint8_t)(sum + data8((uint16_t)(values + f++)));
+                sum = (uint8_t)(sum + data_files[values + f++]);
             while (mask >> f & 1);
             if (f == first + 1) {
-                sum = (uint8_t)(sum - gap - data8((uint16_t)(gaps + f)));
+                sum = (uint8_t)(sum - gap - data_files[gaps + f]);
                 gap = 1;
             }
         }
