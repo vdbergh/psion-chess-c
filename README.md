@@ -19,10 +19,11 @@ an embedded DOSBox and drove it by pressing keys. The version numbers go
 on from psion-uci's (v3.6.3). Without DOSBox the engine searches 10 to
 17 times as fast, and so plays much stronger.
 
-With the option `--strict` the engine plays exactly as Psion 2.13 (and
-as psion-uci). By default it differs in these points, none of which
-changes its strength ([docs/strict-mode.md](docs/strict-mode.md) has the
-details):
+As far as the search is concerned, the engine differs from Psion's
+original code in these points, none of which changes its strength. With
+the option `--strict` it plays as Psion 2.13 (and as psion-uci), except
+for the points marked "also with `--strict`"
+([docs/strict-mode.md](docs/strict-mode.md) has the details):
 
 - **Each search stands on its own.** Psion carries its killer moves and
   its random number from one search to the next, and scores the user's
@@ -36,11 +37,13 @@ details):
 - **The game ends by the rules:** a threefold repetition counts castling
   and en passant rights, and insufficient material is a draw.
 - **Bug fix:** deep in a search, a king could move next to the
-  other king ([docs/bugs.md](docs/bugs.md)).
-
-In both modes the move lists are larger, so that positions with very
-many moves no longer crash the engine (bugs 3 and 4), and a captured
-king is handled.
+  other king ([docs/bugs.md](docs/bugs.md), bug 2).
+- **Bug fix, also with `--strict`:** in positions with very many moves
+  the move lists overflowed and the engine crashed (bugs 3 and 4).
+- **Bug fix, also with `--strict`:** when a king was captured deep in a
+  search, which bug 2 allows, Lang's code ran off the end of its piece
+  list. Such a position is now scored as lost for the side without a
+  king.
 
 Psion Chess is playing at Lichess as
 [psion-chess](https://lichess.org/@/psion-chess). Feel free to
