@@ -30,11 +30,11 @@ for the points marked "also with `--strict`"
   scoring of the user's moves when the user's turn begins), so a search
   depends on everything before it. Here the same position and `go`
   always give the same search.
-- **A FEN's move number counts** for the evaluation's opening term
-  (Psion's set-up mode takes every position as at move 11), and the book
-  is used after a FEN when the position is in it.
+- **A FEN is now set up with the correct move number.** This
+  influences Psion's search, as its evaluation has terms depending on
+  the move number.
 - **The opening book** chooses with a fresh random number before each
-  search.
+  search, and is also used after a FEN when the position is in it.
 - **The game ends by the rules:** a threefold repetition counts castling
   and en passant rights, and insufficient material is a draw.
 - **Bug fix:** deep in a search, a king could move next to the
