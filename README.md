@@ -33,8 +33,7 @@ for the points marked "also with `--strict`"
 - **A FEN is now set up with the correct move number.** This
   influences Psion's search, as its evaluation has terms depending on
   the move number.
-- **The opening book** is also used after a FEN when the position is in
-  it.
+- **The opening book** is now also consulted after a FEN setup.
 - **The game ends by the rules:** a threefold repetition counts castling
   and en passant rights, and insufficient material is a draw.
 - **Bug fix:** deep in a search, a king could move next to the
