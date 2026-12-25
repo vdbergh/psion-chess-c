@@ -35,7 +35,7 @@ details):
   search.
 - **The game ends by the rules:** a threefold repetition counts castling
   and en passant rights, and insufficient material is a draw.
-- **Bug 2 is fixed:** deep in a search, a king could move next to the
+- **Bug fix:** deep in a search, a king could move next to the
   other king ([docs/bugs.md](docs/bugs.md)).
 
 In both modes the move lists are larger, so that positions with very
