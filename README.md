@@ -34,8 +34,7 @@ details):
 - **The opening book** chooses with a fresh random number before each
   search.
 - **The game ends by the rules:** a threefold repetition counts castling
-  and en passant rights, the fifty-move rule starts from a FEN's
-  halfmove clock, and insufficient material is a draw.
+  and en passant rights, and insufficient material is a draw.
 - **Bug 2 is fixed:** deep in a search, a king could move next to the
   other king ([docs/bugs.md](docs/bugs.md)).
 
