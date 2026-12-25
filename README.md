@@ -37,9 +37,6 @@ details):
   and en passant rights, the fifty-move rule starts from a FEN's
   halfmove clock, and insufficient material is a draw.
 - **`go searchmoves`** is honoured.
-- **Principal variations** go to the deepest ply searched (Psion's:
-  8 moves), with the promotion piece Psion actually chose, and there is
-  a move to ponder on after a book move or a fail high.
 - **Node counts** are the moves made.
 - **Bug 2 is fixed:** deep in a search, a king could move next to the
   other king ([docs/bugs.md](docs/bugs.md)).
