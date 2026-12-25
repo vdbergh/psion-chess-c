@@ -18,8 +18,6 @@ static void usage(FILE *f) {
                "  --strict        play exactly as Psion 2.13 (and psion-uci):\n"
                "                  state kept between searches, 8-move PVs,\n"
                "                  Psion's own draw rules and bugs\n"
-               "  --movetime MS   the interactive mode (without \"uci\"):\n"
-               "                  Psion's time per move (default 5000)\n"
                "  -v, --version   print the version and exit\n"
                "  -h, --help      print this help and exit\n");
 }
@@ -43,9 +41,6 @@ int main(int argc, char *argv[]) {
             psion::SetVerbose(true);
         } else if (arg == "--strict") {
             psion::SetStrict(true);
-        } else if (arg == "--movetime" && i + 1 < argc &&
-                   atoi(argv[i + 1]) > 0) {
-            psion::SetMoveTime((unsigned int)atoi(argv[++i]));
         } else if (arg == "--tm-options") {
             // Not in the help: the UCI options for tuning the time Psion
             // is given for a move (docs/uci.md), for development.

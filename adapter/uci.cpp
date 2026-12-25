@@ -63,7 +63,6 @@ unsigned int GetTicks() {
 
 namespace psion {
 
-    static bool uci_mode = false;
     static bool verbose = false;
     static bool time_options = false;
     void SetVerbose(bool on) { verbose = on; }
@@ -82,8 +81,8 @@ namespace psion {
         pending.erase(0, end + 1);
     }
 
-    // Diagnostics, only with --verbose (or "debug on"): to stderr in UCI
-    // mode, where stdout is reserved for the protocol, else to stdout.
+    // Diagnostics, only with --verbose (or "debug on"): to stderr, as
+    // stdout is reserved for the protocol.
     static void say(const char *format, ...) {
         static std::string pending;
         if (!verbose) {
@@ -94,7 +93,7 @@ namespace psion {
         va_start(args, format);
         vsnprintf(buf, sizeof(buf), format, args);
         va_end(args);
-        WriteLines(uci_mode ? stderr : stdout, pending, buf);
+        WriteLines(stderr, pending, buf);
     }
 
     static void uci_send(const char *format, ...) {
@@ -402,10 +401,6 @@ namespace psion {
     // book's should be (docs/engine.md, "What a search inherits"). Set
     // once, before the first command.
     static bool strict = false;
-    // The interactive mode's time per move (--movetime).
-    const unsigned int DEFAULT_INTERACTIVE_MS = 5000;
-    static unsigned int interactive_ms = DEFAULT_INTERACTIVE_MS;
-    void SetMoveTime(unsigned int ms) { interactive_ms = ms; }
 
     void SetStrict(bool on) { strict = on; }
 
@@ -904,7 +899,6 @@ namespace psion {
             return;
         }
         if (cmd == "uci") {
-            uci_mode = true;
             uci_send("id name Psion Chess 2.13 (1985)\n");
             uci_send("id author Richard Lang\n");
             uci_send("option name Ponder type check default false\n");
@@ -1303,22 +1297,12 @@ namespace psion {
 
     // At every poll of a search: the input, Psion's clock, the analysis,
     // and whether to stop the search (MOVE-NOW).
-    // What is typed in the interactive mode while Psion thinks: for after
-    // its move.
-    static std::vector<std::string> typed_lines;
-
     static void search_step() {
         unsigned int now = GetTicks();
         std::string line;
         bool eof;
         while (read_input_line(line, eof)) {
-            if (uci_mode) {
-                UciCommand(line.c_str());
-            } else if (Tokenize(line.c_str()) == std::vector<std::string>{"quit"}) {
-                quit_now(0);
-            } else {
-                typed_lines.push_back(line);
-            }
+            UciCommand(line.c_str());
         }
         if (eof) {
             quit_now(0);
@@ -1530,93 +1514,8 @@ namespace psion {
         }
     }
 
-    // How the interactive game is over: with --strict as Psion sees it
-    // (mates by the rules, its own draws), else by the rules; "" if not.
-    static std::string interactive_over() {
-        if (!strict) {
-            return GameEnd(game_state.start, game_state.moves);
-        }
-        std::string over = GameOver(game_state.start, game_state.moves);
-        if (over.empty() && psion_draw()) {
-            over = "DRAW";
-        }
-        return over;
-    }
-
-    // The interactive mode (no "uci"): the user plays White, typing moves;
-    // Psion answers after thinking a fixed time (--movetime), as for
-    // "go movetime".
-    static void interactive_line(const std::string &line) {
-        std::string move(line);
-        move.erase(move.find_last_not_of(" \r\n") + 1);
-        if (!IsMoveString(move)) {
-            return;
-        }
-        if (strict ? psion_draw() : !interactive_over().empty()) {
-            say("The game is over\n");
-            return;
-        }
-        struct psion_move pm = engine_move(move);
-        if (!psion_game_play(host_engine, &pm)) {
-            say("Psion does not accept %s\n", move.c_str());
-            return;
-        }
-        if (!strict) {
-            // The rules may end the game with the user's move.
-            std::string over = interactive_over();
-            if (!over.empty()) {
-                printf("%s\n", over.c_str());
-                fflush(stdout);
-                return;
-            }
-        }
-        // Psion thinks the time per move, at level Infinite: the adapter
-        // stops it (MOVE-NOW), as for "go movetime".
-        psion_game_give_times(host_engine, 0, 0, PSION_NO_CAP);
-        set_level(LEVEL_INFINITE);
-        uci.search_start = uci.thinking_start = GetTicks();
-        uci.clock_ms = 0;
-        uci.think_ms = interactive_ms;
-        uci.infinite = false;
-        uci.clock_search = false;
-        uci.own_tm = false;
-        uci.depth_limit = 0;
-        uci.nodes_limit = 0;
-        uci.search = SEARCH_RUNNING;
-        uci.movenow_sent = false;
-        Nodes_ClearPv();
-        start_search_state();
-        uint16_t found = 0;
-        searching = true;
-        int result = psion_game_think(host_engine, &found);
-        searching = false;
-        uci.search = SEARCH_NONE;
-        if (result > 0) {
-            psion_game_play_found(host_engine);
-            printf("%s\n", game_state.moves.back().c_str());
-        }
-        std::string over = interactive_over();
-        if (!over.empty()) {
-            printf("%s\n", over.c_str());
-        }
-        fflush(stdout);
-        Board b;
-        read_board(b);
-        say_board(b);
-    }
-
-    // A line of input outside a search: a UCI command, or in the
-    // interactive mode a move (or "uci" to change to UCI, or "quit").
-    static void input_line(const std::string &line) {
-        std::vector<std::string> tokens = Tokenize(line.c_str());
-        if (uci_mode || (!tokens.empty() && tokens[0] == "uci")) {
-            UciCommand(line.c_str());
-        } else if (tokens.size() == 1 && tokens[0] == "quit") {
-            quit_now(0);
-        } else {
-            interactive_line(line);
-        }
-    }
+    // A line of input outside a search: a UCI command.
+    static void input_line(const std::string &line) { UciCommand(line.c_str()); }
 
     int UciMain() {
         std::thread(input_thread).detach();
@@ -1624,13 +1523,13 @@ namespace psion {
             return 1;
         }
         // Psion 2.13 as it was with --strict, else long lines and the
-        // fixes of docs/bugs.md: for the interactive mode too.
+        // fixes of docs/bugs.md.
         psion_game_set_strict(host_engine, strict);
         idle_since = GetTicks();
         for (;;) {
             std::string line;
             bool eof = false;
-            if (uci_mode && !deferred_commands.empty() &&
+            if (!deferred_commands.empty() &&
                 !must_wait(Tokenize(deferred_commands.front().c_str()))) {
                 line = deferred_commands.front();
                 deferred_commands.erase(deferred_commands.begin());
@@ -1641,19 +1540,12 @@ namespace psion {
                     !must_wait(Tokenize(deferred_commands.front().c_str()))) {
                     continue;
                 }
-            } else if (!uci_mode && !typed_lines.empty()) {
-                // Typed while Psion thought.
-                line = typed_lines.front();
-                typed_lines.erase(typed_lines.begin());
-                input_line(line);
             } else if (read_input_line(line, eof)) {
                 input_line(line);
             } else if (eof) {
                 quit_now(0);
             } else {
-                if (uci_mode) {
-                    UciStep();
-                }
+                UciStep();
                 if (!deferred_commands.empty() &&
                     !must_wait(Tokenize(deferred_commands.front().c_str()))) {
                     continue;
@@ -1662,9 +1554,7 @@ namespace psion {
                 wait_for_input();
                 continue;
             }
-            if (uci_mode) {
-                UciStep();
-            }
+            UciStep();
         }
     }
 

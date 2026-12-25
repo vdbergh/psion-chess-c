@@ -1470,6 +1470,12 @@ so `make validate` and `make equiv` hold at each step.
     same), `make integration`, `make validate`, AddressSanitizer and
     UBSan over both equivalence sessions and the integration tests
     (each array has its own bounds now), the speed (the same).
+46. **No interactive mode.** The program no longer plays moves typed
+    without `uci` (phase 41's mode, with `--movetime`): too limited to be
+    used. Every line of input is a UCI command, and the diagnostics of
+    `--verbose` always go to stderr. The engine's `psion_game_play()` and
+    `psion_game_play_found()` stay in its interface, unused by the
+    adapter.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

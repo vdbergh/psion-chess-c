@@ -45,8 +45,6 @@ not affected by this restriction. See [Building](#building).
 - `-V`, `--verbose`: augment the UCI output with lots of diagnostics
   written to stderr. Equivalent to issuing the UCI command `debug on`.
 - `--strict`: play exactly like Psion Chess 2.13 (i.e. without the small [changes](#Changes) listed below). See also [docs/strict-mode.md](docs/strict-mode.md).
-- `--movetime MS`: in the interactive mode (below), Psion's time per
-  move in milliseconds (default 5000).
 
 ### Supported UCI commands
 
@@ -165,12 +163,6 @@ some 500 times as many nodes per second.
 ### Strength
 
 The engine rates about 2060 on the CCRL Blitz scale (tested against four engines from the CCRL list). See [docs/strength.md](docs/strength.md).
-
-### Interactive mode
-
-Started without the `uci` command, the program reads moves like `e2e4`
-from stdin, and Psion replies to them after thinking a fixed time per
-move (5 seconds, or `--movetime`).
 
 ## Building
 

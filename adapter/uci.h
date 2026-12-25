@@ -10,8 +10,7 @@ namespace psion {
     void SetTimeOptions(bool on);
     // Psion 2.13 as it was, psion-uci's behaviour (--strict).
     void SetStrict(bool on);
-    void SetMoveTime(unsigned int ms);
-    // Reads UCI commands (or moves, in the interactive mode) from stdin
+    // Reads UCI commands from stdin
     // until "quit" or the end of the input. Returns the exit code.
     int UciMain();
 }

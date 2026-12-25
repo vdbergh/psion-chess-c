@@ -94,8 +94,8 @@ was in his data segment: [data-tables.md](data-tables.md).
     played; `psion_game_new()`, a new game alone;
   - `psion_game_think()`: Psion's move, not played;
   - `psion_game_play()`, the user's move, and `psion_game_play_found()`,
-    Psion's: for a game that goes on from move to move (the interactive
-    mode);
+    Psion's: for a game that goes on from move to move (not used by
+    the adapter);
   - `psion_game_book_reply()`: after a book move, the book's reply, a
     move to ponder on;
   - `psion_game_drawn()`: whether the last move made a draw as Psion

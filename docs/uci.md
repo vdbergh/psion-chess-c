@@ -79,11 +79,7 @@ screen:
   slots either way, and the searches the same makes (`make validate`).
   The adapter follows the game through the engine's recording of each
   move (`0C26`), not through the board, and after setting up a
-  position checks Psion's search board against the game. The
-  interactive mode plays the game on from move to move instead
-  (`psion_game_play()`, `psion_game_play_found()`), Psion thinking a
-  fixed time per move (`--movetime`, 5 s by default) at level Infinite,
-  stopped by the adapter as for `go movetime`.
+  position checks Psion's search board against the game.
 - **The screen**, its messages and the cursor are gone. Mates and
   stalemates the adapter sees itself (`GameOver()`); draws it decides by
   the rules, or with `--strict` asks the engine (`psion_game_drawn()`; "The
@@ -126,8 +122,7 @@ screen:
   phase 27 the search's time is in ms: Psion's decisions compare the
   time used with fractions of the normal time, so they are the same,
   only less coarse. The levels' own times per move are no longer used:
-  the UCI searches are given their times, and the interactive mode
-  thinks a fixed time (phase 41 of the [plan](porting/plan.md)).
+  the UCI searches are given their times.
 - **The rest** is psion-uci's logic, which `adapter/uci.cpp` follows
   closely:
   - the time management: Psion's own with a clock. psion-uci's older

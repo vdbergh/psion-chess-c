@@ -710,43 +710,6 @@ class UciTest(unittest.TestCase):
         self.assertIn('score mate 2 pv c4f7 e8e7 c3d5',
                       ' '.join(l for l in before if l.startswith('info ')))
 
-    def test_interactive_mode(self):
-        """Without "uci": Psion replies to each move typed, a move that
-        is not legal is ignored, moves typed while Psion thinks are
-        kept for after its move, and out of the book Psion thinks the
-        time per move (--movetime)."""
-        for args in (('--movetime', '1000'), ('--strict', '--movetime', '1000')):
-            e = Engine(args=args)
-            try:
-                board = Board()
-                for typed in ('e2e4', 'e1e3', 'g1f3'):
-                    e.send(typed)
-                    if typed == 'e1e3':
-                        self.assertEqual(e.silent(1), [])
-                        continue
-                    board.play(typed)
-                    reply, before = e.expect('', 30)
-                    self.assertEqual(before, [])
-                    self.assertTrue(board.plausible(reply), (args, reply))
-                    board.play(reply)
-                # Two moves at once, out of the book: a reply to each.
-                white = [m for m in ('a2a3', 'h2h3', 'a3a4', 'h3h4')
-                         if board.plausible(m)][:2]
-                e.send(white[0])
-                e.send(white[1])
-                start = time.monotonic()
-                for i, m in enumerate(white):
-                    board.play(m)
-                    reply, before = e.expect('', 30)
-                    took = time.monotonic() - start
-                    self.assertTrue(0.9 * (i + 1) <= took <= 1.5 * (i + 1),
-                                    (args, i, took))
-                    self.assertEqual(before, [])
-                    self.assertTrue(board.plausible(reply), (args, reply))
-                    board.play(reply)
-            finally:
-                e.close()
-
     def test_locked_pawn_ending(self):
         """Every move of Black's king repeats a position, so Psion searches
         nothing below the root and never reads the keyboard: at level
