@@ -10,17 +10,43 @@ of its time. This project is the chess engine of Psion Chess 2.13 for
 MS-DOS, translated to portable C, with a front end that speaks the UCI
 protocol, so that it can be used in any modern chess GUI.
 
-The engine is Lang's: his routines, his data and his search, which make
-the same moves in the same searches as the original program. Only
+The engine is Lang's: his routines, his data and his search. Only
 Psion's own code around it (screen, keyboard, files) is left out: the
 front end takes its place.
 
 It succeeds psion-uci (now private), which ran the original program in
 an embedded DOSBox and drove it by pressing keys. The version numbers go
 on from psion-uci's (v3.6.3). Without DOSBox the engine searches 10 to
-17 times as fast, and so plays much stronger. With the option
-`--strict` it behaves exactly as psion-uci (see
-[docs/strict-mode.md](docs/strict-mode.md)).
+17 times as fast, and so plays much stronger.
+
+With the option `--strict` the engine plays exactly as Psion 2.13 (and
+as psion-uci). By default it differs in these points, none of which
+changes its strength ([docs/strict-mode.md](docs/strict-mode.md) has the
+details):
+
+- **Each search stands on its own.** Psion carries its killer moves and
+  its random number from one search to the next, and scores the user's
+  moves while it waits, so a search depends on everything before it.
+  Here the same position and `go` always give the same search.
+- **A FEN's move number counts** for the evaluation's opening term
+  (Psion's set-up mode takes every position as at move 11), and the book
+  is used after a FEN when the position is in it.
+- **The opening book** chooses with a fresh random number before each
+  search.
+- **The game ends by the rules:** a threefold repetition counts castling
+  and en passant rights, the fifty-move rule starts from a FEN's
+  halfmove clock, and insufficient material is a draw.
+- **`go searchmoves`** is honoured.
+- **Principal variations** go to the deepest ply searched (Psion's:
+  8 moves), with the promotion piece Psion actually chose, and there is
+  a move to ponder on after a book move or a fail high.
+- **Node counts** are the moves made.
+- **Bug 2 is fixed:** deep in a search, a king could move next to the
+  other king ([docs/bugs.md](docs/bugs.md)).
+
+In both modes the move lists are larger, so that positions with very
+many moves no longer crash the engine (bugs 3 and 4), and a captured
+king is handled.
 
 Psion Chess is playing at Lichess as
 [psion-chess](https://lichess.org/@/psion-chess). Feel free to
@@ -50,8 +76,8 @@ not affected by this restriction. See [Building](#building).
 - `-h`, `--help`: list the options and exit.
 - `-V`, `--verbose`: augment the UCI output with lots of diagnostics
   written to stderr. Equivalent to issuing the UCI command `debug on`.
-- `--strict`: plays exactly as Psion Chess (i.e. with the small bugs
-  found during porting). See [docs/strict-mode.md](docs/strict-mode.md).
+- `--strict`: plays exactly as Psion Chess 2.13, without the changes
+  listed at the top. See [docs/strict-mode.md](docs/strict-mode.md).
 - `--movetime MS`: in the interactive mode (below), Psion's time per
   move in milliseconds (default 5000).
 
