@@ -30,11 +30,9 @@ for the points marked "also with `--strict`"
   scoring of the user's moves when the user's turn begins), so a search
   depends on everything before it. Here the same position and `go`
   always give the same search.
-- **A FEN is now set up with the correct move number.** Psion's
-  evaluation has terms depending on the move number, so a FEN used to be
-  searched differently from the same position reached by moves. Now both
-  give the same search, apart from repetitions of earlier positions,
-  which a FEN doesn't give.
+- **A FEN is now set up with the correct move number.** This
+  influences Psion's search, as its evaluation has terms depending on
+  the move number.
 - **The opening book** is now also consulted after a FEN setup.
 - **Bug fix:** the engine now uses the correct rules for terminating
   the game (see [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)).
