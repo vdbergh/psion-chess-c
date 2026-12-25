@@ -12,8 +12,7 @@ protocol.
 On current hardware it is about 500 times faster
 than when it ran on the hardware of its days.
 
-It succeeds psion-uci (its code is this repository's branch
-[`psion-uci`](https://github.com/vdbergh/psion-chess-c/tree/psion-uci)), which ran the original program in
+It succeeds psion-uci (see the branch psion-uci in this repository), which ran the original program in
 an embedded DOSBox and drove it by pressing keys. Without DOSBox the engine searches 10 to
 17 times as fast, and so plays much stronger.
 
