@@ -34,8 +34,8 @@ for the points marked "also with `--strict`"
   influences Psion's search, as its evaluation has terms depending on
   the move number.
 - **The opening book** is now also consulted after a FEN setup.
-- **The game ends by the rules:** a threefold repetition counts castling
-  and en passant rights, and insufficient material is a draw.
+- **Bug fix:** the engine now uses the correct rules for terminating
+  the game (see [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)).
 - **Bug fix:** deep in a search, a king could move next to the
   other king ([docs/bugs.md](docs/bugs.md), bug 2).
 - **Bug fix, also with `--strict`:** in positions with very many moves
