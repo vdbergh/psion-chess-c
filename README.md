@@ -26,9 +26,10 @@ for the points marked "also with `--strict`"
 ([docs/strict-mode.md](docs/strict-mode.md) has the details):
 
 - **Each search stands on its own.** Psion carries its killer moves
-  from one search to the next, and scores the user's moves while it
-  waits, so a search depends on everything before it. Here the same
-  position and `go` always give the same search.
+  from one search to the next (including those left by the quick
+  scoring of the user's moves when the user's turn begins), so a search
+  depends on everything before it. Here the same position and `go`
+  always give the same search.
 - **A FEN's move number counts** for the evaluation's opening term
   (Psion's set-up mode takes every position as at move 11), and the book
   is used after a FEN when the position is in it.
