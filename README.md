@@ -7,43 +7,14 @@
 
 Psion Chess (Richard Lang, 1985) was one of the strongest chess programs
 of its time. This project is the chess engine of Psion Chess 2.13 for
-MS-DOS, translated to portable C, with a front end that speaks the UCI
-protocol, so that it can be used in any modern chess GUI.
-
-The engine is Lang's: his routines, his data and his search. Only
-Psion's own code around it (screen, keyboard, files) is left out: the
-front end takes its place.
+MS-DOS, translated to portable C, with a front end that speaks the standard UCI
+protocol.
+On current hardware it is about 500 times faster
+than when it ran on the hardware of its days.
 
 It succeeds psion-uci (now private), which ran the original program in
-an embedded DOSBox and drove it by pressing keys. The version numbers go
-on from psion-uci's (v3.6.3). Without DOSBox the engine searches 10 to
+an embedded DOSBox and drove it by pressing keys. Without DOSBox the engine searches 10 to
 17 times as fast, and so plays much stronger.
-
-As far as the search is concerned, the engine differs from Psion's
-original code in these points, none of which changes its strength. With
-the option `--strict` it plays as Psion 2.13 (and as psion-uci), except
-for the points marked "also with `--strict`"
-([docs/strict-mode.md](docs/strict-mode.md) has the details):
-
-- **Each search stands on its own.** Psion carries its killer moves
-  from one search to the next (including those left by the quick
-  scoring of the user's moves when the user's turn begins), so a search
-  depends on everything before it. Here the same position and `go`
-  always give the same search.
-- **A FEN is now set up with the correct move number.** This
-  influences Psion's search, as its evaluation has terms depending on
-  the move number.
-- **The opening book** is now also consulted after a FEN setup.
-- **Bug fix:** the engine now uses the correct rules for terminating
-  the game (see [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)).
-- **Bug fix:** deep in a search, a king could move next to the
-  other king ([docs/bugs.md](docs/bugs.md), bug 2).
-- **Bug fix, also with `--strict`:** in positions with very many moves
-  the move lists overflowed and the engine crashed (bugs 3 and 4).
-- **Bug fix, also with `--strict`:** when a king was captured deep in a
-  search, which bug 2 allows, Lang's code ran off the end of its piece
-  list. Such a position is now scored as lost for the side without a
-  king.
 
 Psion Chess is playing at Lichess as
 [psion-chess](https://lichess.org/@/psion-chess). Feel free to
@@ -73,8 +44,7 @@ not affected by this restriction. See [Building](#building).
 - `-h`, `--help`: list the options and exit.
 - `-V`, `--verbose`: augment the UCI output with lots of diagnostics
   written to stderr. Equivalent to issuing the UCI command `debug on`.
-- `--strict`: plays exactly as Psion Chess 2.13, without the changes
-  listed at the top. See [docs/strict-mode.md](docs/strict-mode.md).
+- `--strict`: play exactly like Psion Chess 2.13 (i.e. without the small [changes](#Changes) listed below). See also [docs/strict-mode.md](docs/strict-mode.md).
 - `--movetime MS`: in the interactive mode (below), Psion's time per
   move in milliseconds (default 5000).
 
@@ -138,10 +108,47 @@ Psion does.
 ### Opening book
 
 Psion comes with its own opening book of 3,691 moves, with lines up to
-23 plies deep. It is part of the engine's data. Where the book has
-several moves, it chooses among them at random, as in Psion, some moves
-more often than others, so games vary. A position given as a FEN that
-is in the book gets its book moves too.
+23 plies deep.
+
+### Changes ###
+
+The engine in its default mode fixes some small bugs and quirks in the interaction
+of Psion's search with its environment. Two very rare
+issues with Psion's search itself that may lead to an engine crash have
+also been fixed (these fixes apply even when the engine is started with
+`--strict`).
+
+- _Each search stands on its own._ Psion carries its killer moves
+  from one search to the next, so a search
+  depends on what came before it. Here the same position and `go`
+  always give the same search.
+- _A FEN is now set up with the correct move number._ This
+  influences Psion's search, as its evaluation has terms depending on
+  the move number.
+- _The opening book is now also consulted after a FEN setup._
+- _Bug fix:_ the engine now uses the correct rules for terminating
+  the game (see [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)).
+- _Bug fix:_ deep in a search, a king could move next to the
+  other king ([docs/bugs.md](docs/bugs.md), bug 2).
+- _Bug fix, also with `--strict`:_ in positions with very many moves
+  the move lists overflowed and the engine crashed (bugs 3 and 4).
+- _Bug fix, also with `--strict`:_ when a king was captured deep in a
+  search, which bug 2 allows, Lang's code ran off the end of its piece
+  list. Such a position is now scored as lost for the side without a
+  king.
+
+### Time allocation
+
+Psion's own time management depends on the user selecting a level L,
+the number of seconds per move. It plays at a fictitious time control of
+20 moves per 20\*L seconds, and then repeatedly 10 moves per 10\*L
+seconds. Depending on how the searches go, individual moves take more or
+less than L seconds.
+
+That is not flexible enough for the full range of UCI time controls.
+So, for every move, the front end computes a nominal time and a cutoff
+time and gives them to the engine, and leaves it to Psion to decide when
+to stop the search within these limits.
 
 ### Speed
 
@@ -157,32 +164,13 @@ some 500 times as many nodes per second.
 
 ### Strength
 
-The engine rates about 2060 on the CCRL Blitz scale (v4.7 2062 ± 19,
-against four engines from the CCRL list, at CCRL's time control scaled
-to the test machine), against 1782 for psion-uci v3.6.3. The search is
-Psion's in both; the difference comes from speed. The matches are in
-[docs/strength.md](docs/strength.md).
-
-### Time allocation
-
-Psion's own time management depends on the user selecting a level L,
-the number of seconds per move. It plays at a fictitious time control of
-20 moves per 20\*L seconds, and then repeatedly 10 moves per 10\*L
-seconds. Depending on how the searches go, individual moves take more or
-less than L seconds.
-
-That is not flexible enough for the full range of UCI time controls.
-So, for every move, the front end computes a nominal time and a cutoff
-time and gives them to the engine, and leaves it to Psion to decide when
-to stop the search within these limits.
+The engine rates about 2060 on the CCRL Blitz scale (tested against four engines from the CCRL list). See [docs/strength.md](docs/strength.md).
 
 ### Interactive mode
 
 Started without the `uci` command, the program reads moves like `e2e4`
 from stdin, and Psion replies to them after thinking a fixed time per
-move (5 seconds, or `--movetime`). Moves typed
-while Psion thinks are answered after its move. The game ends by the
-rules, or with `--strict` as Psion 2.13 ends it.
+move (5 seconds, or `--movetime`).
 
 ## Building
 
