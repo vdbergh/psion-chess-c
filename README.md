@@ -37,7 +37,6 @@ details):
   and en passant rights, the fifty-move rule starts from a FEN's
   halfmove clock, and insufficient material is a draw.
 - **`go searchmoves`** is honoured.
-- **Node counts** are the moves made.
 - **Bug 2 is fixed:** deep in a search, a king could move next to the
   other king ([docs/bugs.md](docs/bugs.md)).
 
