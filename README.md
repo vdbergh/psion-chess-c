@@ -12,7 +12,8 @@ protocol.
 On current hardware it is about 500 times faster
 than when it ran on the hardware of its days.
 
-It succeeds psion-uci (now private), which ran the original program in
+It succeeds psion-uci (its code is this repository's branch
+[`psion-uci`](https://github.com/vdbergh/psion-chess-c/tree/psion-uci)), which ran the original program in
 an embedded DOSBox and drove it by pressing keys. Without DOSBox the engine searches 10 to
 17 times as fast, and so plays much stronger.
 
@@ -208,7 +209,8 @@ those of what the program does:
 - `make validate` against psion-uci, make by make
   ([docs/uci.md](docs/uci.md#validation)). `make ref` builds the
   reference first: psion-uci with `validation/reference.patch`, cloned
-  from `$(PSION_UCI)` (by default `../PSION/psion-uci`) into `ref/`. It
+  from `$(PSION_UCI)` (by default `../PSION/psion-uci`; or this
+  repository itself, whose branch `psion-uci` has it) into `ref/`. It
   needs Psion's files, from `$PSION_DIR` or psion-uci's `data` directory.
 - `make equiv` against the program before a change.
 

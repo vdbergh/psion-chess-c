@@ -91,9 +91,8 @@ jobs:
 
   # The port against psion-uci (make validate): psion-uci is cloned from
   # GitHub at the commit validation/reference.patch was made for, patched
-  # and built (make ref), and both run the same searches. Its repository
-  # (vdbergh/psion-chess-old) is private: it is read with a read-only
-  # deploy key, the secret PSION_UCI_DEPLOY_KEY.
+  # and built (make ref), and both run the same searches. psion-uci's
+  # history is this repository's branch psion-uci.
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -106,14 +105,7 @@ jobs:
         run: make -j"$(nproc)" all
 
       - name: Build the reference
-        env:
-          DEPLOY_KEY: ${{ secrets.PSION_UCI_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/psion_uci && chmod 600 ~/.ssh/psion_uci
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/psion_uci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          make -j"$(nproc)" ref PSION_UCI=git@github.com:vdbergh/psion-chess-old.git
-          rm -f ~/.ssh/psion_uci
+        run: make -j"$(nproc)" ref PSION_UCI=https://github.com/${{ github.repository }}.git
 
       - name: Cache Psion Chess
         id: psion-cache
