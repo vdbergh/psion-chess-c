@@ -1476,6 +1476,12 @@ so `make validate` and `make equiv` hold at each step.
     `--verbose` always go to stderr. The engine's `psion_game_play()` and
     `psion_game_play_found()` stay in its interface, unused by the
     adapter.
+47. **The interface documented.** `docs/api.md` is a reference for
+    programs that use the engine through `psion_engine.h`: squares and
+    move words, each call, the callbacks, time, the book and faults.
+    `tests/unit/example.c`, a minimal program using the interface alone
+    (a search for a fixed number of nodes), is built and run by
+    `make check`, which checks its move.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

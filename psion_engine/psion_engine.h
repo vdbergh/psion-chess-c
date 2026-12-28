@@ -6,7 +6,7 @@
  * the code written for this project (adapter/): the adapter calls the
  * engine through the functions declared below, and the
  * engine calls out only through the host functions declared below, which
- * the adapter implements.
+ * the adapter implements. docs/api.md is the reference for using it.
  */
 #ifndef PSION_ENGINE_H
 #define PSION_ENGINE_H

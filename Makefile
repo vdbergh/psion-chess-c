@@ -134,9 +134,17 @@ $(BUILD)/test_engine$(EXE): tests/unit/test_engine.c \
 	$(CC) $(CFLAGS) $(LDFLAGS) -Ipsion_engine -o $@ \
 		tests/unit/test_engine.c -L$(BUILD) -lpsionengine
 
-check: $(BUILD)/test_chess$(EXE) $(BUILD)/test_engine$(EXE)
+# The example of docs/api.md: a program using the engine's interface alone.
+$(BUILD)/example$(EXE): tests/unit/example.c psion_engine/psion_engine.h \
+		$(BUILD)/libpsionengine.a
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(LDFLAGS) -Ipsion_engine -o $@ \
+		tests/unit/example.c -L$(BUILD) -lpsionengine
+
+check: $(BUILD)/test_chess$(EXE) $(BUILD)/test_engine$(EXE) $(BUILD)/example$(EXE)
 	cd tests/unit && $(RUN) ../../$(BUILD)/test_chess$(EXE)
 	$(RUN) $(BUILD)/test_engine$(EXE)
+	$(RUN) $(BUILD)/example$(EXE) | tail -1 | grep -q '^bestmove b5c6 '
 
 integration: psion$(EXE)
 	python3 -I tests/uci_test.py "$(strip $(RUN) $(abspath psion$(EXE)))"

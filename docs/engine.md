@@ -75,7 +75,9 @@ was in his data segment: [data-tables.md](data-tables.md).
 
 ## The interface
 
-`psion_engine.h` is the only contact with the adapter (`adapter/`):
+`psion_engine.h` is the only contact with the adapter (`adapter/`).
+[api.md](api.md) is the reference for each call; this section says how
+the adapter uses them:
 
 - **The engine** is a `struct psion_engine`, opaque to the adapter,
   made by `psion_engine_new()` and passed as the first argument of
