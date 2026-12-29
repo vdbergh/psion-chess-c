@@ -254,7 +254,7 @@ depend only on its position, call these before each
 ## Time
 
 The engine measures nothing itself: the caller feeds it the time passed
-with `psion_game_clock()`. One of four modes decides when a search
+with `psion_game_clock()`. One of three modes decides when a search
 ends; it holds for the searches to come, and a new engine's is
 infinite.
 
@@ -280,12 +280,6 @@ infinite.
   the schedule of Psion's levels 1 to 12, computed in ms and 32 bits
   instead of Psion's seconds and 16 bits. The UCI program doesn't use
   it; it's for experiments with Psion's own time management.
-
-`int psion_game_time_step(struct psion_engine *eng, uint8_t step)`
-: One iteration at the given step, with no time: Psion's "level of its
-  own", for tests and experiments. The step must be odd, at most 7Fh
-  (Lang's routines for even steps were never ported); otherwise it
-  returns 0 and changes nothing.
 
 `void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)`
 : At a ponderhit, with the caller's times: the times for the move now,
