@@ -62,61 +62,6 @@ static const char *START=
     "PPPPPPPP"
     "RNBQKBNR";
 
-static void test_decode_square(){
-    CHECK_EQ(DecodeSquare(0x00),'.');
-    CHECK_EQ(DecodeSquare(0x2C),'P');
-    CHECK_EQ(DecodeSquare(0x24),'N');
-    CHECK_EQ(DecodeSquare(0x1C),'B');
-    CHECK_EQ(DecodeSquare(0x0A),'R');
-    CHECK_EQ(DecodeSquare(0x17),'Q');
-    CHECK_EQ(DecodeSquare(0x01),'K');
-    CHECK_EQ(DecodeSquare(0xAC),'p');
-    CHECK_EQ(DecodeSquare(0xA4),'n');
-    CHECK_EQ(DecodeSquare(0xDC),'b');
-    CHECK_EQ(DecodeSquare(0x8A),'r');
-    CHECK_EQ(DecodeSquare(0x97),'q');
-    CHECK_EQ(DecodeSquare(0xC1),'k');
-    // codes seen after pieces moved or castled
-    CHECK_EQ(DecodeSquare(0x64),'N');
-    CHECK_EQ(DecodeSquare(0xEC),'p');
-    CHECK_EQ(DecodeSquare(0x4A),'R');
-    CHECK_EQ(DecodeSquare(0x0E),'R');
-    CHECK_EQ(DecodeSquare(0x57),'Q');
-    CHECK_EQ(DecodeSquare(0x45),'K');
-    // unknown codes
-    CHECK_EQ(DecodeSquare(0x02),'?');
-    CHECK_EQ(DecodeSquare(0xFF),'?');
-    CHECK_EQ(DecodeSquare(0x80),'?');
-}
-
-static void test_decode_search_square(){
-    // the codes of promoted pieces on the search board, as seen
-    CHECK_EQ(DecodeSearchSquare(0x57),'Q');
-    CHECK_EQ(DecodeSearchSquare(0x0E),'R');
-    CHECK_EQ(DecodeSearchSquare(0x1C),'B');
-    CHECK_EQ(DecodeSearchSquare(0x64),'N');
-    CHECK_EQ(DecodeSearchSquare(0xD3),'q');
-    CHECK_EQ(DecodeSearchSquare(0x8A),'r');
-    CHECK_EQ(DecodeSearchSquare(0x98),'b');
-    CHECK_EQ(DecodeSearchSquare(0xE0),'n');
-    // on the game board too, but for the bishop (98 is a prompt code too)
-    CHECK_EQ(DecodeSquare(0xD3),'q');
-    CHECK_EQ(DecodeSquare(0x98),'?');
-    CHECK_EQ(DecodeSquare(0xE0),'n');
-    // the codes of the promotion prompt are no pieces
-    CHECK_EQ(DecodeSquare(0x08),'?');
-    CHECK_EQ(DecodeSquare(0x10),'?');
-    CHECK_EQ(DecodeSquare(0x18),'?');
-    CHECK_EQ(DecodeSquare(0x20),'?');
-    CHECK_EQ(DecodeSearchSquare(0x10),'?');
-    CHECK_EQ(DecodeSearchSquare(0x18),'?');
-    CHECK_EQ(DecodeSearchSquare(0x20),'?');
-    CHECK_EQ(DecodeSearchSquare(0x90),'?');
-    CHECK_EQ(DecodeSquare(0x88),'?');
-    CHECK_EQ(DecodeSquare(0x90),'?');
-    CHECK_EQ(DecodeSquare(0xA0),'?');
-}
-
 static void test_is_start_position(){
     Board b;
     make_board(b,START);
@@ -1073,8 +1018,6 @@ static void test_check_pv(){
 }
 
 int main(){
-    test_decode_square();
-    test_decode_search_square();
     test_is_start_position();
     test_is_move_string();
     test_tokenize();

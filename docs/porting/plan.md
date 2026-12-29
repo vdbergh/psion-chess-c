@@ -1482,6 +1482,14 @@ so `make validate` and `make equiv` hold at each step.
     `tests/unit/example.c`, a minimal program using the interface alone
     (a search for a fixed number of nodes), is built and run by
     `make check`, which checks its move.
+48. **Pieces as letters.** `psion_game_square()`, which gave Psion's
+    code of a square's piece, is replaced by `psion_game_piece()`, which
+    gives it as a FEN letter. It decodes the code by the bits that say
+    what the piece does (vars_position.h), which also covers the codes a
+    promoted piece has until it moves (D3h, 98h, E0h for Black). The
+    adapter's `DecodeSquare()` and `DecodeSearchSquare()` and their tests
+    are gone; the engine's unit test reads each promotion of both sides
+    before and after the new piece moves.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

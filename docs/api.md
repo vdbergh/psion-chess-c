@@ -78,13 +78,10 @@ uint8_t from = m >> 8;
 char piece = "qrbn"[(from & 1) | ((from >> 3) & 2)];
 ```
 
-**Pieces on the board:** `psion_game_square(eng, file, rank)` (file
-0..7 = a..h, rank 0..7 = 1..8) gives the code of the piece on a square
-of the engine's board. It's 0 for an empty square; otherwise bit 7 is set
-for Black, and the low six bits give the piece: 2Ch pawn, 24h knight,
-1Ch bishop, 0Ah or 0Eh rook, 17h queen, 01h or 05h king. A promoted
-piece has another code until it moves (see `DecodeSearchSquare()` in
-`adapter/chess.cpp`).
+**Pieces on the board:** `char psion_game_piece(eng, file, rank)`
+(file 0..7 = a..h, rank 0..7 = 1..8) gives the piece on a square of the
+engine's board as a FEN letter (`'P'`, `'n'`, …), or `'.'` for an empty
+square.
 
 The board holds the game's position between searches. During a search
 it holds the search's position, so the callbacks shouldn't read it to

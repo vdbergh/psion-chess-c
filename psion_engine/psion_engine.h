@@ -83,7 +83,7 @@ void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *
 void psion_game_set_book(struct psion_engine *eng, int on);
 /* Every entry of the opening book, depth first: visit() with the moves from
  * the start position to it, its own the last (from-square high, to-square
- * low, as on the board of psion_game_square(): a8 = 00h, h1 = EEh), and
+ * low, as offsets on the engine's board: a8 = 00h, h1 = EEh), and
  * whether it has moves after it. The walk stops when visit() returns
  * non-zero, and returns that. Not Psion's: for a FEN set up as the book's
  * moves to it. */
@@ -115,13 +115,10 @@ unsigned psion_game_deepest(struct psion_engine *eng);
  * in check): the nodes, counted from 0 at the start of a search by the
  * difference. Not Psion's. */
 unsigned long long psion_game_nodes(struct psion_engine *eng);
-/* The piece code on a square of the search board (file 0..7 = a..h,
- * rank 0..7 = 1..8): 0 empty, else Psion's code: bit 7 black, the low six
- * bits the piece (2Ch pawn, 24h knight, 1Ch bishop, 0Ah or 0Eh rook, 17h
- * queen, 01h or 05h king; a promoted piece has another code until it
- * moves). The adapter decodes them (DecodeSearchSquare(),
- * adapter/chess.cpp). */
-uint8_t psion_game_square(struct psion_engine *eng, int file, int rank);
+/* The piece on a square of the engine's board (file 0..7 = a..h, rank
+ * 0..7 = 1..8) as a FEN letter ('P', 'n', ...), '.' if empty. The board
+ * holds the game's position between searches, the search's during one. */
+char psion_game_piece(struct psion_engine *eng, int file, int rank);
 /* Adds to the random number Psion counts up while it waits. */
 void psion_game_add_random(struct psion_engine *eng, uint16_t n);
 /* Sets the random number: for searches that do not depend on

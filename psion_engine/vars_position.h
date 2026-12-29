@@ -140,7 +140,7 @@ static inline void set_eval16_(struct psion_position *pos, uint16_t a, uint16_t 
  * the piece lists. A slot keeps its square (SQUARE_OF; CAPTURED for a
  * captured piece) as a uint16_t. */
 
-/* A piece's code (psion_game_square() in psion_engine.h): bit 7 black, and
+/* A piece's code (decoded by psion_game_piece()): bit 7 black, and
  * of the low six bits: 10h moves along diagonals, 02h along ranks and files;
  * 28h both set a pawn; 3Ah all clear a king; 04h set on a king or rook that
  * has moved (and on the pawns, knights and bishops); B8h the side and kind,

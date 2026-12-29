@@ -15,54 +15,6 @@ namespace psion {
     // (about 0.35 s a ply).
     const size_t MAX_TAKEBACKS = 100;
 
-    // Square codes: bit 0x80 is set for Black. Bit 0x40 (and 0x04 for
-    // rooks and kings) is some flag that does not change the piece.
-    char DecodeSquare(unsigned char v) {
-        char c;
-        if (v == 0) {
-            return '.';
-        }
-        // Make gives a promoted piece the White code with bit 04 toggled
-        // and 80 added for Black (see psion_engine/makemove.c).
-        // Bit 04 is set again once the piece moves, which gives the usual
-        // codes.
-        if (v == 0xD3) {
-            return 'q';
-        }
-        if (v == 0xE0) {
-            return 'n';
-        }
-        switch (v & 0x3F) {
-        case 0x2C:
-            c = 'P';
-            break;
-        case 0x24:
-            c = 'N';
-            break;
-        case 0x1C:
-            c = 'B';
-            break;
-        case 0x0A:
-        case 0x0E:
-            c = 'R';
-            break;
-        case 0x17:
-            c = 'Q';
-            break;
-        case 0x01:
-        case 0x05:
-            c = 'K';
-            break;
-        default:
-            return '?';
-        }
-        return (v & 0x80) ? c - 'A' + 'a' : c;
-    }
-
-    char DecodeSearchSquare(unsigned char v) {
-        return v == 0x98 ? 'b' : DecodeSquare(v);
-    }
-
     bool IsStartPosition(const Board board) {
         const char *rank1 = "RNBQKBNR";
         const char *rank8 = "rnbqkbnr";

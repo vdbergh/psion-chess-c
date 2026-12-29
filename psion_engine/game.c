@@ -363,9 +363,21 @@ void psion_game_set_strict(struct psion_engine *eng, int strict) { eng->sr.stric
 unsigned psion_game_deepest(struct psion_engine *eng) { return eng->sr.deepest / 2u; }
 unsigned long long psion_game_nodes(struct psion_engine *eng) { return eng->sr.made; }
 
-uint8_t psion_game_square(struct psion_engine *eng, int file, int rank)
+/* The piece by its code's bits (vars_position.h), which say what it does:
+ * a promoted piece's code, until it moves, is not the usual one, but its
+ * bits are. */
+char psion_game_piece(struct psion_engine *eng, int file, int rank)
 {
-    return CELL(eng, (7 - rank) * 0x20 + file * 2).piece;
+    uint8_t code = CELL(eng, (7 - rank) * 0x20 + file * 2).piece;
+    if (!code)
+        return '.';
+    char piece = is_pawn(code) ? 'P'
+               : is_king(code) ? 'K'
+               : (code & 0x12) == 0x12 ? 'Q'       /* diagonals, ranks and files */
+               : code & 0x10 ? 'B'
+               : code & 0x02 ? 'R'
+               : 'N';
+    return code & PIECE_BLACK ? (char)(piece - 'A' + 'a') : piece;
 }
 
 void psion_game_add_random(struct psion_engine *eng, uint16_t n)

@@ -237,8 +237,7 @@ namespace psion {
     static void read_board(Board board) {
         for (int rank = 0; rank < 8; rank++) {
             for (int file = 0; file < 8; file++) {
-                board[file][rank] =
-                    DecodeSearchSquare(psion_game_square(host_engine, file, rank));
+                board[file][rank] = psion_game_piece(host_engine, file, rank);
             }
         }
     }

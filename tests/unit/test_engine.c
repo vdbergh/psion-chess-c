@@ -239,6 +239,48 @@ static void test_two_engines(struct psion_engine *eng)
     psion_engine_free(b);
 }
 
+/* A square number (0 = a8, 63 = h1) of a square's name. */
+static uint8_t sq(const char *s) { return (uint8_t)((7 - (s[1] - '1')) * 8 + (s[0] - 'a')); }
+
+/* psion_game_piece(): the start position, and each promotion of both
+ * sides, whose piece has a code of its own until it moves: read before
+ * and after it moves. */
+static void test_pieces(struct psion_engine *eng)
+{
+    static const char *start = "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR";
+    CHECK(psion_game_set_position(eng, 0, 0, 0) == 0);
+    int same = 1;
+    for (int i = 0; i < 64; i++)
+        same &= psion_game_piece(eng, i % 8, 7 - i / 8) == start[i];
+    CHECK(same);
+
+    static const char pieces[] = "QRBN";
+    /* White: a7-a8, the black king's move, the new piece's move. Black:
+     * h2-h1, the white king's, the new piece's. */
+    static const char *after[2][4] = {{"a4", "a4", "b7", "b6"}, {"h4", "h4", "g2", "g3"}};
+    for (int black = 0; black < 2; black++) {
+        for (int k = 0; k < 4; k++) {
+            struct psion_setup s = {{0}, {0}, !black, -1};
+            s.piece[sq(black ? "h2" : "a7")] = black ? 'p' : 'P';
+            s.piece[sq(black ? "a3" : "h1")] = black ? 'k' : 'K';
+            s.piece[sq(black ? "a6" : "h6")] = black ? 'K' : 'k';
+            const char *to = black ? "h1" : "a8";
+            struct psion_move m[3] = {
+                {sq(black ? "h2" : "a7"), sq(to), (uint8_t)pieces[k]},
+                {sq(black ? "a6" : "h6"), sq(black ? "a5" : "h5"), 0},
+                {sq(to), sq(after[black][k]), 0},
+            };
+            char want = black ? (char)(pieces[k] - 'A' + 'a') : pieces[k];
+            CHECK(psion_game_set_position(eng, &s, m, 1) == 1);
+            CHECK(psion_game_piece(eng, to[0] - 'a', to[1] - '1') == want);
+            CHECK(psion_game_set_position(eng, &s, m, 3) == 3);
+            const char *t = after[black][k];
+            CHECK(psion_game_piece(eng, t[0] - 'a', t[1] - '1') == want);
+            CHECK(psion_game_piece(eng, to[0] - 'a', to[1] - '1') == '.');
+        }
+    }
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
@@ -250,6 +292,7 @@ int main(void)
     test_king_next_to_king(eng);
     test_king_captured(eng);
     test_time_rules(eng);
+    test_pieces(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
