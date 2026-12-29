@@ -46,24 +46,18 @@ psion_game_set_level(eng, 0x0D);           /* Infinite: the caller stops it */
 psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
 psion_game_clear_killers(eng);             /* a search on its own */
 psion_game_set_random(eng, r);
-uint16_t move;
+struct psion_move move;
 int result = psion_game_think(eng, &move);  /* the callbacks run in here */
 ```
 
 ## Squares and moves
 
-The interface uses two numberings of the squares.
+**Squares** are numbered 0 = a8, 1 = b8, …, 7 = h8, 8 = a7, …, 63 = h1,
+in `struct psion_move` and `struct psion_setup`. For a file `f` (0 = a)
+and a rank `r` (0 = rank 1) that is `(7 - r) * 8 + f`.
 
-- **Square numbers**, in `struct psion_move` and `struct psion_setup`:
-  0 = a8, 1 = b8, …, 7 = h8, 8 = a7, …, 63 = h1. For a file `f` (0 =
-  a) and a rank `r` (0 = rank 1) that is `(7 - r) * 8 + f`.
-- **Move words**, the 16-bit moves the engine gives (`uint16_t`): the
-  from-square in the high byte, the to-square in the low byte, each as
-  an offset on the engine's board: `(7 - r) * 32 + f * 2`, so a8 = 00h
-  and h1 = EEh. Bits 0 and 4 of each byte are flags. Mask them off with
-  `& 0xEE` to get the square.
-
-A move given to the engine:
+**Moves**, given to the engine and given by it, are all
+`struct psion_move`:
 
 ```c
 struct psion_move {
@@ -72,20 +66,10 @@ struct psion_move {
 };
 ```
 
-**A promotion in a move word:** bits 0 and 4 of the from-square's byte
-give the new piece: none = queen, bit 0 = rook, bit 4 = bishop, both =
-knight. The word doesn't say that it is a promotion. Whether it is, the
-position tells: a pawn moving to the last rank. In C:
-
-```c
-uint8_t from = m >> 8;
-char piece = "qrbn"[(from & 1) | ((from >> 3) & 2)];
-```
-
-**The position:** `psion_game_get_position()` (below) gives the game's
-position, so a move word can be decoded against it. During a search the
-engine's board holds the search's position, so the callbacks shouldn't
-read it to decode moves. Decode against a position you keep yourself.
+A move the engine gives is complete: a promotion has its piece, and
+castling is the king's move (e1g1). The only exception is the `make`
+callback's argument, Psion's own 16-bit word for the move, which is
+for counting and tracing.
 
 **Scores**, in the reports, are for the side to move, 24 to a pawn,
 biased by 8000h: in centipawns, `((int)score - 0x8000) * 100 / 24`.
@@ -204,9 +188,9 @@ struct psion_setup {
 
 ## Searching
 
-`int psion_game_think(struct psion_engine *eng, uint16_t *move)`
+`int psion_game_think(struct psion_engine *eng, struct psion_move *move)`
 : Searches the game's position for the side to move, and gives the
-  move found in `*move` (a move word), without playing it. Returns 1
+  move found in `*move`, without playing it. Returns 1
   with a move, 0 if the search found none, or -1 if the game is drawn
   as Psion counts it (then Psion doesn't search). From the book, the
   move comes at once. After the search the board holds the game's
@@ -234,7 +218,7 @@ struct psion_setup {
   `psion_game_think()` returns the best move so far. Call it from a
   callback, `poll` or `make`.
 
-`int psion_game_book_reply(struct psion_engine *eng, uint16_t *move)`
+`int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)`
 : When the move found was the book's: plays it, and gives the book's
   reply to it in `*move`, a move to ponder on. Returns 0 if the move
   wasn't the book's or the book has no reply. The game is then a move
@@ -342,9 +326,14 @@ goes for `psion_set_reports()`.
   (`psion_game_move_now()`).
 
 `make`
-: Called for each move made, in the search or the game. A caller can
-  check a node limit here, to stop a search exactly at it. Keep it
-  quick: it's called millions of times a second.
+: Called for each move made, in the search or the game, with Psion's
+  word for the move: the from-square in the high byte and the to-square
+  in the low byte, as offsets on its board (a8 = 00h, h1 = EEh), with
+  flags in bits 0 and 4 of each. It's for counting and tracing (`make
+  equiv` compares these words with Psion's); decoding it needs the
+  position, which only the engine has. A caller can check a node limit
+  here, to stop a search exactly at it. Keep it quick: it's called
+  millions of times a second.
 
 `move`
 : Called for each move played in the game, the caller's or the
@@ -384,12 +373,16 @@ turns the reports off.
 : The search of a root move begins.
 
 `line`
-: A new best line at the root: its score and its moves, move words
-  ending in 0, at most `PSION_LINE_MAX` (20). When strict, 8 at most.
+: A new best line at the root: its score and its `n` moves, at most
+  `PSION_LINE_MAX` (20); when strict, 8 at most. The engine decodes
+  them by following the line from the root. Psion's lines can go on
+  with moves left from earlier searches that no longer fit the
+  position, so check a line before using it: the UCI program cuts it
+  to Psion's 8 moves, or drops it, if it isn't legal.
 
 `fail_low`, `fail_high`
-: No root move got above the window's lower end, or this move reached
-  its upper end. The iteration is searched again without that end.
+: No root move got above the window's lower end, or this move
+  (`fail_high`'s `move`) reached its upper end. The iteration is searched again without that end.
 
 ### The search's state
 
@@ -412,10 +405,10 @@ These may be called at any time, also from the callbacks.
 
 ## The book
 
-`int psion_book_walk(int (*visit)(const uint16_t *path, int n, int subtree, void *ctx), void *ctx)`
+`int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx)`
 : Goes through every entry of the opening book, depth first, without an
-  engine. For each, `visit()` gets the move words from the start
-  position to it, its own the last (`n` of them, at most
+  engine. For each, `visit()` gets the moves from the start position
+  to it, its own the last (`n` of them, at most
   `PSION_BOOK_DEPTH_MAX`), and whether it has moves after it. The walk
   stops when `visit()` returns non-zero, and returns that. The UCI
   program uses it to find whether a FEN is a book position, so that

@@ -236,7 +236,7 @@ are linked together at the end (see
 
 | Directory | Contents |
 |---|---|
-| `psion_engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `setup.c`, `report.c`), the game (`game.c`), its memory (`engine.c`) and data (`data.c`, from `tools/gendata.py`), and its interface header |
+| `psion_engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `setup.c`, `report.c`, `words.c`), the game (`game.c`), its memory (`engine.c`) and data (`data.c`, from `tools/gendata.py`), and its interface header |
 | `adapter/` | The UCI front end, the functions the engine calls and the engine itself (`host.c`) |
 | `tools/` | Extraction and the data generator (`make data`); the code map and the lifter are at the tag `port-tools` |
 | `tests/`, `validation/` | Tests, and the patches for the reference |

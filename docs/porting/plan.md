@@ -1528,6 +1528,17 @@ so `make validate` and `make equiv` hold at each step.
     end (`make equiv`, `make validate`). Tests: `test_search_end` in
     the engine's unit test, and `test_locked_pawn_ending` (`go movetime
     5000` answers within a second; `go infinite` waits for `stop`).
+53. **One kind of move.** Every move the interface gives is now a
+    `struct psion_move`, as the moves it is given are: the move found and
+    the book's reply, the game's moves (`move` callback), the reported
+    lines and fail highs, and the book walk's paths. The engine decodes
+    Psion's words itself (`psion_engine/words.c`): a line by following it
+    from the root position, kept as letters at the search's start. Only
+    the `make` callback keeps Psion's word, a trace that `make equiv`
+    compares. The adapter's own decoding and the example's are gone. No
+    search changes (`make equiv`, `make validate`). Test:
+    `test_moves_out` in the engine's unit test (castling, en passant,
+    each promotion's bits, the game's moves, the search's move and line).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

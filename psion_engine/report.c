@@ -8,6 +8,7 @@
 #include "psion_engine.h"
 #include "search.h"
 #include "vars_engine.h"
+#include "words.h"
 
 void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a, void *ctx)
 {
@@ -56,13 +57,29 @@ void failed_low(struct psion_searcher *sr)
 /* The root move at `entry` reached the window's upper end. */
 void failed_high(struct psion_searcher *sr, uint16_t entry)
 {
-    if (sr->reports && sr->reports->fail_high)
-        sr->reports->fail_high(sr->reports_ctx, (uint16_t)-BOUND(sr, 2), entry_move(sr, entry));
+    if (sr->reports && sr->reports->fail_high) {
+        struct psion_move m;
+        psion_word_move(sr->root, entry_move(sr, entry), &m);
+        sr->reports->fail_high(sr->reports_ctx, (uint16_t)-BOUND(sr, 2), &m);
+    }
 }
 
 /* A new best line at the root: the root's line and its score. */
 void line_found(struct psion_searcher *sr)
 {
-    if (sr->reports && sr->reports->line)
-        sr->reports->line(sr->reports_ctx, SCORE(sr), sr->strict ? LINE(sr, 2) : LONG_LINE(sr, 2));
+    if (!sr->reports || !sr->reports->line)
+        return;
+    /* The line's words, ending in 0, followed from the root. */
+    const uint16_t *words = sr->strict ? LINE(sr, 2) : LONG_LINE(sr, 2);
+    struct psion_move moves[PSION_LINE_MAX];
+    char board[64];
+    int n = 0;
+    for (int k = 0; k < 64; k++)
+        board[k] = sr->root[k];
+    while (n < PSION_LINE_MAX && words[n]) {
+        psion_word_move(board, words[n], &moves[n]);
+        psion_apply_move(board, &moves[n]);
+        n++;
+    }
+    sr->reports->line(sr->reports_ctx, SCORE(sr), moves, n);
 }

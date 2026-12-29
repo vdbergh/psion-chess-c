@@ -66,15 +66,6 @@ namespace psion {
         return m.size() == 4 || (m[4] != 0 && strchr("qrbn", m[4]) != NULL);
     }
 
-    // A square of Psion's search board (0x88, two bytes per square, a8
-    // first); bit 0 holds a flag.
-    static std::string search_square(unsigned int b) {
-        std::string s;
-        s += (char)('a' + ((b & 0x0E) >> 1));
-        s += (char)('8' - ((b & 0xE0) >> 5));
-        return s;
-    }
-
     int IterationDepth(unsigned char counter) {
         return (counter + 1) / 2;
     }
@@ -83,20 +74,36 @@ namespace psion {
         return completed != 0 && IterationDepth(completed) >= depth;
     }
 
-    bool LineAnalysis(unsigned short score, const unsigned short *moves,
-                        Analysis &a) {
+    static std::string square_name(int square) {
+        std::string s;
+        s += (char)('a' + (square & 7));
+        s += (char)('8' - (square >> 3));
+        return s;
+    }
+
+    std::string MoveName(const struct psion_move &m) {
+        std::string s = square_name(m.from) + square_name(m.to);
+        if (m.promotion) {
+            s += (char)tolower((unsigned char)m.promotion);
+        }
+        return s;
+    }
+
+    bool LineAnalysis(unsigned short score, const struct psion_move *moves,
+                      int n, Analysis &a) {
         a.mate = false;
         a.score = 0;
         a.pv.clear();
         a.promotions.clear();
         a.depth = 0;
         a.seldepth = 0;
-        for (int i = 0; moves[i]; i++) {
-            a.pv.push_back(search_square(moves[i] >> 8) +
-                           search_square(moves[i] & 0xFF));
-            // The from-square + 0, 1, 10h or 11h (psion_engine/movegen.c).
-            a.promotions += "qrbn"[((moves[i] >> 8) & 1) |
-                                   ((moves[i] >> 11) & 2)];
+        for (int i = 0; i < n; i++) {
+            // The squares only; a promotion's piece apart, for CheckPv().
+            a.pv.push_back(square_name(moves[i].from) +
+                           square_name(moves[i].to));
+            a.promotions += moves[i].promotion
+                                ? (char)tolower((unsigned char)moves[i].promotion)
+                                : 'q';
         }
         if (a.pv.empty()) {
             return false;

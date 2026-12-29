@@ -49,25 +49,26 @@ namespace psion {
     }
 
     static void queue_bound(PvKind kind, unsigned short score,
-                            unsigned short move) {
+                            const struct psion_move *move) {
         ReportedLine &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
-        for (int i = 0; i <= PSION_LINE_MAX; i++) {
-            pv.moves[i] = 0;
+        pv.n = move ? 1 : 0;
+        if (move) {
+            pv.moves[0] = *move;
         }
-        pv.moves[0] = move;
         pv.iteration = iteration;
         pv.max_ply = (unsigned char)psion_game_deepest(host_engine);
         pv.kind = kind;
         push_pv();
     }
 
-    static void queue_pv(void *, uint16_t score, const uint16_t *moves) {
+    static void queue_pv(void *, uint16_t score,
+                         const struct psion_move *moves, int n) {
         ReportedLine &pv = pv_queue[(pv_head + pv_size) % PV_QUEUE];
         pv.score = score;
-        for (int i = 0, end = 0; i <= PSION_LINE_MAX; i++) {
-            end = end || moves[i] == 0;
-            pv.moves[i] = end ? 0 : moves[i];
+        pv.n = n;
+        for (int i = 0; i < n; i++) {
+            pv.moves[i] = moves[i];
         }
         pv.iteration = iteration;
         pv.max_ply = (unsigned char)psion_game_deepest(host_engine);
@@ -105,11 +106,12 @@ namespace psion {
         root_moves = 0;
         line_seen = false;
         if (have_line) {
-            queue_bound(PV_FAIL_LOW, low, 0);
+            queue_bound(PV_FAIL_LOW, low, nullptr);
         }
     }
 
-    static void on_fail_high(void *, uint16_t high, uint16_t move) {
+    static void on_fail_high(void *, uint16_t high,
+                             const struct psion_move *move) {
         if (have_line) {
             fail_high_open = true;
             queue_bound(PV_FAIL_HIGH, high, move);

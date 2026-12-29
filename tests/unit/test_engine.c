@@ -18,6 +18,7 @@
 #include <string.h>
 #include "psion_engine.h"
 #include "moves.h"
+#include "words.h"
 #include "eval.h"
 #include "vars_engine.h"
 
@@ -51,7 +52,7 @@ static void on_make(void *ctx, uint16_t move)
         psion_game_clock(clocked, 1);
 }
 static int moves_recorded;
-static void on_recorded(void *ctx, uint16_t move) { (void)ctx; (void)move; moves_recorded++; }
+static void on_recorded(void *ctx, const struct psion_move *move) { (void)ctx; (void)move; moves_recorded++; }
 static const struct psion_host host = { 0, on_make, on_recorded, on_notice };
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
@@ -189,7 +190,7 @@ static void test_king_captured(struct psion_engine *eng)
  * iteration it reached. */
 static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t limit, unsigned *iteration)
 {
-    uint16_t move;
+    struct psion_move move;
     psion_game_set_strict(eng, 0);
     psion_game_new(eng);
     psion_game_set_book(eng, 0);
@@ -226,7 +227,7 @@ static void test_time_rules(struct psion_engine *eng)
 
 /* Two engines in one process: each one's calls out come with its own
  * context. */
-static void on_move(void *ctx, uint16_t move) { (void)move; ++*(int *)ctx; }
+static void on_move(void *ctx, const struct psion_move *move) { (void)move; ++*(int *)ctx; }
 static void test_two_engines(struct psion_engine *eng)
 {
     (void)eng;
@@ -476,7 +477,7 @@ static void test_no_poll(struct psion_engine *eng)
         psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
         stop_polls = 0;
         makes = 0;
-        uint16_t found;
+        struct psion_move found;
         CHECK(psion_game_think(eng, &found) == 1);
         if (strict) {
             CHECK(stop_polls >= 50);
@@ -495,7 +496,7 @@ static void test_no_poll(struct psion_engine *eng)
  * from poll() (strict, where Psion iterates on); no legal move. */
 static void test_search_end(struct psion_engine *eng)
 {
-    uint16_t found;
+    struct psion_move found;
     psion_game_set_strict(eng, 0);
     psion_game_set_book(eng, 1);
     psion_game_set_level(eng, 0x0D);
@@ -534,6 +535,96 @@ static void test_search_end(struct psion_engine *eng)
     psion_game_set_strict(eng, 1);
 }
 
+/* The moves the engine gives out (psion_engine/words.c): a word's
+ * promotion piece from the bits 11h of its from-square, castling and en
+ * passant on the letters' board; and the moves of the game as the move
+ * callback, the search and its lines give them. */
+static struct psion_move recorded[8];
+static int n_recorded;
+static void on_record(void *ctx, const struct psion_move *move)
+{
+    (void)ctx;
+    if (n_recorded < 8)
+        recorded[n_recorded++] = *move;
+}
+static struct psion_move line_first;
+static int lines;
+static void on_first(void *ctx, uint16_t score, const struct psion_move *moves, int n)
+{
+    (void)ctx;
+    (void)score;
+    if (n > 0) {
+        line_first = moves[0];
+        lines++;
+    }
+}
+static int same_move(struct psion_move a, struct psion_move b)
+{
+    return a.from == b.from && a.to == b.to && a.promotion == b.promotion;
+}
+static void test_moves_out(struct psion_engine *eng)
+{
+    /* The words: c7c8 with the bits 00h, 01h, 10h, 11h. */
+    char board[64] = {0};
+    board[index_of("c7")] = 'P';
+    static const uint16_t c7c8[4] = {0x2404, 0x2504, 0x3404, 0x3504};
+    for (int i = 0; i < 4; i++) {
+        struct psion_move m;
+        psion_word_move(board, c7c8[i], &m);
+        CHECK(m.from == index_of("c7") && m.to == index_of("c8") && m.promotion == "QRBN"[i]);
+    }
+    /* Not a pawn: no promotion. */
+    board[index_of("c7")] = 'R';
+    struct psion_move m;
+    psion_word_move(board, 0x2504, &m);
+    CHECK(m.promotion == 0);
+    /* Castling and en passant on the board. */
+    memset(board, 0, sizeof board);
+    board[index_of("e1")] = 'K';
+    board[index_of("a1")] = 'R';
+    board[index_of("e5")] = 'P';
+    board[index_of("d5")] = 'p';
+    struct psion_move castle = move_of("e1c1"), ep = move_of("e5d6");
+    psion_apply_move(board, &castle);
+    psion_apply_move(board, &ep);
+    CHECK(board[index_of("c1")] == 'K' && board[index_of("d1")] == 'R' && !board[index_of("a1")]);
+    CHECK(board[index_of("d6")] == 'P' && !board[index_of("d5")] && !board[index_of("e5")]);
+
+    /* The game's moves through the move callback: a double step, en
+     * passant, castling and an underpromotion. */
+    static const struct psion_host record = {0, 0, on_record, 0};
+    psion_set_host(eng, &record, 0);
+    psion_game_set_strict(eng, 0);
+    static const char *pieces[] = {"Ke1", "Rh1", "Pb7", "Pe2", "ka5", "pd4"};
+    struct psion_setup s = setup_of(pieces, 6, 1, PSION_CASTLE_WK, "");
+    struct psion_move game[5] = {move_of("e2e4"), move_of("d4e3"), move_of("e1g1"),
+                                 move_of("a5a4"), move_of("b7b8")};
+    game[4].promotion = 'N';
+    n_recorded = 0;
+    CHECK(psion_game_set_position(eng, &s, game, 5) == 5);
+    CHECK(n_recorded == 5);
+    for (int i = 0; i < 5 && i < n_recorded; i++)
+        CHECK(same_move(recorded[i], game[i]));
+
+    /* The search's move and its lines: b7b8 promotes. */
+    static const char *promote[] = {"Ka1", "Pb7", "kh1"};
+    s = setup_of(promote, 3, 1, 0, "");
+    CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
+    static const struct psion_reports first = {0, 0, on_first, 0, 0};
+    psion_set_reports(eng, &first, 0);
+    psion_game_set_level(eng, 0x83);       /* one iteration, step 3 */
+    lines = 0;
+    struct psion_move found;
+    CHECK(psion_game_think(eng, &found) == 1);
+    struct psion_move b8q = move_of("b7b8");
+    b8q.promotion = 'Q';
+    CHECK(same_move(found, b8q));
+    CHECK(lines > 0 && same_move(line_first, b8q));
+    psion_set_reports(eng, 0, 0);
+    psion_set_host(eng, &host, 0);
+    psion_game_set_strict(eng, 1);
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
@@ -550,6 +641,7 @@ int main(void)
     test_get_position(eng);
     test_no_poll(eng);
     test_search_end(eng);
+    test_moves_out(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

@@ -178,6 +178,9 @@ struct psion_searcher {
      * its calls out (struct psion_host), each with its context. */
     const struct psion_reports *reports;
     void *reports_ctx;
+    /* The position the search began from, as FEN letters by square (for
+     * the moves reported: psion_engine/words.h). */
+    char root[64];
     const struct psion_host *host;
     void *host_ctx;
 };
@@ -190,7 +193,7 @@ static inline void host_poll(struct psion_searcher *sr)
 }
 /* Each move made (out of line: inlined into make, the call slows it). */
 void host_make(struct psion_searcher *sr, uint16_t move);
-static inline void host_move(struct psion_searcher *sr, uint16_t move)
+static inline void host_move(struct psion_searcher *sr, const struct psion_move *move)
 {
     if (sr->host && sr->host->move)
         sr->host->move(sr->host_ctx, move);

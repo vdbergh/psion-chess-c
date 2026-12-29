@@ -257,24 +257,6 @@ namespace psion {
     // A move as the engine gives it (to-square low, from-square high,
     // offsets on the search board, flags in bits 11), in UCI notation,
     // from the position before it.
-    static std::string decode_move(unsigned short m, const Board before) {
-        int from = (m >> 8) & 0xEE, to = m & 0xEE;
-        int ff = (from >> 1) & 7, fr = 7 - (from >> 5);
-        int tf = (to >> 1) & 7, tr = 7 - (to >> 5);
-        std::string s;
-        s += (char)('a' + ff);
-        s += (char)('1' + fr);
-        s += (char)('a' + tf);
-        s += (char)('1' + tr);
-        char piece = before[ff][fr];
-        if ((piece == 'P' && tr == 7) || (piece == 'p' && tr == 0)) {
-            // The piece in bits 11 of the from-square (psion_engine/makemove.c).
-            static const char promo[] = "qrbn";
-            s += promo[((m >> 8) & 1) | ((m >> 11) & 2)];
-        }
-        return s;
-    }
-
     /* Events from the engine. */
 
     static bool searching = false;   // while Psion searches
@@ -325,12 +307,8 @@ namespace psion {
         }
     }
 
-    static void ev_move(void *, uint16_t m) {
-        Board before;
-        BoardAfter(game_state.start, game_state.moves,
-                   game_state.moves.size(), before);
-        std::string move = decode_move(m, before);
-        game_state.moves.push_back(move);
+    static void ev_move(void *, const struct psion_move *m) {
+        game_state.moves.push_back(MoveName(*m));
         if (verbose) {
             for (size_t i = 0; i < game_state.moves.size(); i++) {
                 say("%s ", game_state.moves[i].c_str());
@@ -788,17 +766,15 @@ namespace psion {
         bool any;
     };
 
-    static int book_visit(const uint16_t *path, int n, int subtree,
+    static int book_visit(const struct psion_move *path, int n, int subtree,
                           void *ctx) {
         BookSearch &s = *(BookSearch *)ctx;
         if (!subtree) {
             return 0; // nothing in the book after it
         }
         std::vector<std::string> moves;
-        Board board;
         for (int i = 0; i < n; i++) {
-            BoardAfter(StandardStart(), moves, moves.size(), board);
-            moves.push_back(decode_move(path[i], board));
+            moves.push_back(MoveName(path[i]));
         }
         std::string key;
         if (PositionKey(StandardStart(), moves, key) && key == s.key) {
@@ -1063,7 +1039,7 @@ namespace psion {
                 continue;
             }
             Analysis a;
-            if (!LineAnalysis(p.score, p.moves, a)) {
+            if (!LineAnalysis(p.score, p.moves, p.n, a)) {
                 continue;
             }
             a.depth = IterationDepth(p.iteration);
@@ -1080,10 +1056,10 @@ namespace psion {
                 a.pv.assign(whole.begin(), whole.begin() + 8);
                 ok = CheckPv(uci.search_board, uci.search_white, a.pv,
                              promotions);
-                say("Long line cut to 8 moves: %04X ...\n", p.moves[0]);
+                say("Long line cut to 8 moves: %s ...\n", whole[0].c_str());
             }
             if (!ok) {
-                say("Line not used: %04X ...\n", p.moves[0]);
+                say("Line not used: %s ...\n", whole[0].c_str());
                 continue;
             }
             if (p.kind == PV_FAIL_HIGH) {
@@ -1417,7 +1393,7 @@ namespace psion {
         makes_begun = false;
         // The search: Psion's move, not played; the next search sets the
         // game from scratch again.
-        uint16_t found = 0;
+        struct psion_move found;
         std::vector<struct psion_move> given;
         for (size_t i = 0; i < uci.searchmoves.size() &&
                            given.size() < PSION_SEARCH_MOVES_MAX; i++) {
@@ -1446,16 +1422,12 @@ namespace psion {
             finish_search("0000");
             return;
         }
-        std::string move = decode_move(found, uci.search_board);
-        uint16_t reply;
+        std::string move = MoveName(found);
+        struct psion_move reply;
         if (!strict && psion_game_book_reply(host_engine, &reply)) {
             // The book's reply, for the move to ponder on (the engine's
             // game is now a move on; the next search sets it again).
-            std::vector<std::string> moves = game_state.moves;
-            moves.push_back(move);
-            Board after;
-            BoardAfter(game_state.start, moves, moves.size(), after);
-            uci.book_reply = decode_move(reply, after);
+            uci.book_reply = MoveName(reply);
         }
         UciEngineMoved(move);
     }

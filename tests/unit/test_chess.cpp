@@ -791,15 +791,25 @@ static void test_board_after(){
     CHECK_EQ(b[3][0],'R');
 }
 
+// A move of a line given as Psion's word: from-square high, to-square low,
+// as board offsets (a8 = 00h, h1 = EEh; bits 11h ignored), no promotion.
+static struct psion_move word_move(unsigned short w){
+    struct psion_move m;
+    m.from=(unsigned char)(((w>>13)&7)*8+((w>>9)&7));
+    m.to=(unsigned char)(((w>>5)&7)*8+((w>>1)&7));
+    m.promotion=0;
+    return m;
+}
+
 // A line the engine reported as "cp|mate N pv...", "" if there is none.
 static std::string line_analysis(unsigned short score,
 				   std::vector<unsigned short> moves){
-    unsigned short m[32]={0};
+    struct psion_move m[32];
     for(size_t i=0;i<moves.size();i++){
-	m[i]=moves[i];
+	m[i]=word_move(moves[i]);
     }
     Analysis a;
-    if(!LineAnalysis(score,m,a)){
+    if(!LineAnalysis(score,m,(int)moves.size(),a)){
 	return "";
     }
     char buf[32];
@@ -811,16 +821,24 @@ static std::string line_analysis(unsigned short score,
     return r;
 }
 
-// The pieces of promotions in the engine's moves: the from-square + 0, 1,
-// 10h, 11h for q, r, b, n (c7c8 here).
+// The pieces of promotions in the engine's moves, apart from the squares
+// (c7c8 here); q for a move that is no promotion.
 static void test_line_analysis_promotions(){
-    unsigned short m[]={0x2404,0x2504,0x3404,0x3504,0};
+    struct psion_move m[5];
+    const char pieces[]="QRBN";
+    for(int i=0;i<5;i++){
+	m[i].from=10;
+	m[i].to=2;
+	m[i].promotion=i<4?pieces[i]:0;
+    }
     Analysis a;
-    CHECK(LineAnalysis(0x8000,m,a));
-    CHECK_EQ(a.promotions,"qrbn");
-    for(int i=0;i<4;i++){
+    CHECK(LineAnalysis(0x8000,m,5,a));
+    CHECK_EQ(a.promotions,"qrbnq");
+    for(int i=0;i<5;i++){
 	CHECK_EQ(a.pv[i],"c7c8");
     }
+    CHECK_EQ(MoveName(m[2]),"c7c8b");
+    CHECK_EQ(MoveName(m[4]),"c7c8");
 }
 
 static void test_line_analysis(){

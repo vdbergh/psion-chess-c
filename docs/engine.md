@@ -29,7 +29,7 @@ there.
 
 | Part | Files |
 |---|---|
-| The interface | `psion_engine.h` |
+| The interface | `psion_engine.h`, `words.c` (Psion's move words as the interface's moves) |
 | The game | `game.c`, `helpers.c` |
 | The search | `search.c`, `plies.c`, `ply.c`, `lines.c`, `rootlist.c`, `schedule.c`, `repeat.c`, `report.c` |
 | Make and unmake | `makemove.c`, `attacks.c` |
@@ -50,6 +50,7 @@ The routines the files call of each other are declared by subsystem:
 | `search.h` | the search's driver, the per-ply routines, the root moves and lines, the killers, the reports to the adapter (`search.c`, `plies.c`, `ply.c`, `rootlist.c`, `lines.c`, `report.c`) |
 | `schedule.h` | the time per move, the iterations, the time used (`schedule.c`) |
 | `book.h` | the opening book's move (`book.c`) |
+| `words.h` | Psion's move words as `struct psion_move`, on a board of FEN letters (`words.c`) |
 
 The data is declared in three headers, one for each part of the engine
 (see [The globals](#the-globals)), each including the one before:

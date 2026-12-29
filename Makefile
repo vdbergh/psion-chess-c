@@ -71,7 +71,7 @@ psion$(EXE): $(UCI_OBJS) $(IO_OBJS) $(BUILD)/libpsionengine.a
 		-L$(BUILD) -lpsionengine $(LIBS)
 
 # The engine's code, rewritten by hand from Lang's.
-ENGINE_CODE = game board book report engine movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
+ENGINE_CODE = game board book report words engine movegen sliders evalend evaluate attacks attacked escape rootlist helpers schedule lines ply tables kings pawns repeat makemove plies search setup
 
 $(BUILD)/libpsionengine.a: $(ENGINE_CODE:%=$(BUILD)/psion_engine/%.o) $(BUILD)/psion_engine/data.o
 	$(AR) rcs $@ $^

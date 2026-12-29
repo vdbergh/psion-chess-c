@@ -31,7 +31,8 @@ namespace psion {
     enum PvKind { PV_LINE, PV_FAIL_LOW, PV_FAIL_HIGH };
     struct ReportedLine {
         unsigned short score;
-        unsigned short moves[PSION_LINE_MAX + 1];
+        struct psion_move moves[PSION_LINE_MAX];
+        int n;
         unsigned char iteration;
         unsigned char max_ply;
         PvKind kind;

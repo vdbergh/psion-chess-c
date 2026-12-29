@@ -69,9 +69,8 @@ void psion_game_new(struct psion_engine *eng);
 /* The user's move played: 0 if it is not legal. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Psion's move for the side to move, found but not played: 1 with
- * the move (as the game records it, from-square high, to-square low, on
- * the word board), 0 if the search found none, -1 if the game is drawn. */
-int psion_game_think(struct psion_engine *eng, uint16_t *move);
+ * the move, 0 if the search found none, -1 if the game is drawn. */
+int psion_game_think(struct psion_engine *eng, struct psion_move *move);
 /* Why the last psion_game_think() ended. */
 enum psion_search_end {
     PSION_END_NONE,         /* no search: no legal move, or the game drawn */
@@ -89,7 +88,7 @@ void psion_game_play_found(struct psion_engine *eng);
  * to ponder on. 0 if the move was not the book's or the book has no reply.
  * The game is then a move on, and the random number drawn on: the next
  * search sets the position again. */
-int psion_game_book_reply(struct psion_engine *eng, uint16_t *move);
+int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move);
 /* The moves the next searches choose among (UCI's go searchmoves): n of
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
  * With moves given the book is not asked. Not Psion's. */
@@ -99,13 +98,12 @@ void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *
  * engine). Not Psion's. */
 void psion_game_set_book(struct psion_engine *eng, int on);
 /* Every entry of the opening book, depth first: visit() with the moves from
- * the start position to it, its own the last (from-square high, to-square
- * low, as offsets on the engine's board: a8 = 00h, h1 = EEh), and
- * whether it has moves after it. The walk stops when visit() returns
+ * the start position to it, its own the last, and whether it has moves
+ * after it. The walk stops when visit() returns
  * non-zero, and returns that. Not Psion's: for a FEN set up as the book's
  * moves to it. */
 #define PSION_BOOK_DEPTH_MAX 32
-int psion_book_walk(int (*visit)(const uint16_t *path, int n, int subtree, void *ctx), void *ctx);
+int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx);
 /* Whether the last move played made a draw, by repetition or the 50
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):
  * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
@@ -168,13 +166,14 @@ struct psion_reports {
     void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
     /* The search of a root move begins. */
     void (*root_move)(void *ctx);
-    /* A new best line at the root: its score, and its moves, ending in 0
-     * (PSION_LINE_MAX at most). */
-    void (*line)(void *ctx, uint16_t score, const uint16_t *moves);
+    /* A new best line at the root: its score, and its n moves
+     * (PSION_LINE_MAX at most). Psion's lines may go on with moves that
+     * no longer fit the position: the caller checks them. */
+    void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
     /* No root move got above the window's lower end, or this one reached its
      * upper end: the iteration is searched again without that end. */
     void (*fail_low)(void *ctx, uint16_t low);
-    void (*fail_high)(void *ctx, uint16_t high, uint16_t move);
+    void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
 /* The reports' handlers (0: none; a member 0 is not called), each called
  * with ctx. */
@@ -189,11 +188,12 @@ struct psion_host {
     /* A poll of the search (where Psion read its keyboard): the host reads
      * its input there, and stops the search with psion_game_move_now(). */
     void (*poll)(void *ctx);
-    /* Each move made, in the search or the game (make): the host stops a
-     * search that does not poll from here (psion_game_move_now()). */
+    /* Each move made, in the search or the game (make), as Psion's word
+     * (from-square high, to-square low, on its board): for counting and
+     * tracing; the host may also stop the search here. */
     void (*make)(void *ctx, uint16_t move);
     /* Each move recorded in the game, the user's or the engine's. */
-    void (*move)(void *ctx, uint16_t move);
+    void (*move)(void *ctx, const struct psion_move *move);
     /* The engine met a case that Lang's code does not handle, and went on
      * in a way of its own (e.g. a king captured in the search: see
      * psion_engine/evaluate.c). For the host to report. */

@@ -3,6 +3,7 @@
 
 #include <string>
 #include <vector>
+#include "../psion_engine/psion_engine.h"
 
 // Chess and UCI logic that does not depend on the engine, so that it can
 // be unit tested (see tests/).
@@ -189,8 +190,10 @@ namespace psion {
     // board, ending at a 0. The score is not rounded to tenths
     // of a pawn as on Psion's analysis display. A mate score gives the
     // moves to the mate. False if there is no move.
-    bool LineAnalysis(unsigned short score, const unsigned short *moves,
-                        Analysis &a);
+    bool LineAnalysis(unsigned short score, const struct psion_move *moves,
+                      int n, Analysis &a);
+    // An engine's move in UCI notation (e2e4, e7e8q).
+    std::string MoveName(const struct psion_move &m);
     // A score as the engine gives it (bias 8000, 24 per pawn) in centipawns,
     // or false if it is a mate score.
     bool ScoreCentipawns(unsigned short score, int &cp);

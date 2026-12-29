@@ -30,6 +30,7 @@
  */
 #include "psion_engine.h"
 #include "moves.h"
+#include "words.h"
 #include "book.h"
 #include "vars_engine.h"
 
@@ -207,27 +208,36 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
 /* The entries of the list at *at (a word each, its subtree after an entry
  * without 0100h, 1000h on all but the last), and their subtrees, depth
  * first; *at past them. Not Psion's: for psion_book_walk(). */
-static int walk_list(uint16_t *at, uint16_t *path, int depth,
-                     int (*visit)(const uint16_t *, int, int, void *), void *ctx)
+static int walk_list(uint16_t *at, struct psion_move *path, const char *board, int depth,
+                     int (*visit)(const struct psion_move *, int, int, void *), void *ctx)
 {
     for (;;) {
         uint16_t m = data_word(data_book, *at);
         if (depth >= PSION_BOOK_DEPTH_MAX)
             psion_fault("book too deep");
-        path[depth] = m & 0xEEEE;
+        psion_word_move(board, m & 0xEEEE, &path[depth]);
         *at = (uint16_t)(*at + 2);
         int subtree = !(m & 0x0100);
         if (visit(path, depth + 1, subtree, ctx))
             return 1;
-        if (subtree && walk_list(at, path, depth + 1, visit, ctx))
-            return 1;
+        if (subtree) {
+            char after[64];
+            for (int k = 0; k < 64; k++)
+                after[k] = board[k];
+            psion_apply_move(after, &path[depth]);
+            if (walk_list(at, path, after, depth + 1, visit, ctx))
+                return 1;
+        }
         if (!(m & 0x1000))
             return 0;
     }
 }
 
-int psion_book_walk(int (*visit)(const uint16_t *path, int n, int subtree, void *ctx), void *ctx)
+int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx)
 {
-    uint16_t at = DATA_BOOK, path[PSION_BOOK_DEPTH_MAX];
-    return walk_list(&at, path, 0, visit, ctx);
+    static const char start[64] = "rnbqkbnrpppppppp\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
+                                  "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0PPPPPPPPRNBQKBNR";
+    uint16_t at = DATA_BOOK;
+    struct psion_move path[PSION_BOOK_DEPTH_MAX];
+    return walk_list(&at, path, start, 0, visit, ctx);
 }

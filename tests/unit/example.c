@@ -34,51 +34,29 @@ static void on_make(void *ctx, __attribute__((unused)) uint16_t move)
     }
 }
 
-/* A square of a move word (a8 = 00h, h1 = EEh) as "e4". */
-static void square_name(uint8_t b, char *out)
+/* A square number (0 = a8, 63 = h1) as "e4". */
+static void square_name(uint8_t square, char *out)
 {
-    out[0] = (char)('a' + ((b >> 1) & 7));
-    out[1] = (char)('1' + 7 - ((b >> 5) & 7));
+    out[0] = (char)('a' + (square & 7));
+    out[1] = (char)('8' - (square >> 3));
 }
 
-/* A move word in UCI notation. A promotion's piece is in the from-square's
- * bits 0 and 4; whether it is a promotion at all, the board tells (a pawn
- * moving to the last rank): `pawn` says so. */
-static void move_name(uint16_t m, int pawn, char *out)
+/* A move in UCI notation ("e2e4", "e7e8q"). */
+static void move_name(const struct psion_move *m, char *out)
 {
-    uint8_t from = (uint8_t)(m >> 8), to = (uint8_t)m;
-    square_name(from & 0xEE, out);
-    square_name(to & 0xEE, out + 2);
-    int last = ((to & 0xEE) >> 5) == 0 || ((to & 0xEE) >> 5) == 7;
-    if (pawn && last) {
-        out[4] = "qrbn"[(from & 1) | ((from >> 3) & 2)];
-        out[5] = 0;
-    } else {
-        out[4] = 0;
-    }
-}
-
-/* Whether the piece on a move word's from-square is a pawn, on the board
- * of the game's position (psion_game_get_position()). */
-static int is_pawn(struct psion_engine *eng, uint16_t m)
-{
-    uint8_t from = (uint8_t)(m >> 8) & 0xEE;
-    struct psion_setup position;
-    psion_game_get_position(eng, &position);
-    char piece = position.piece[(from >> 5) * 8 + ((from >> 1) & 7)];
-    return piece == 'P' || piece == 'p';
+    square_name(m->from, out);
+    square_name(m->to, out + 2);
+    out[4] = m->promotion ? (char)(m->promotion - 'A' + 'a') : 0;
+    out[5] = 0;
 }
 
 /* A new best line at the root: its score in centipawns for the side to
- * move (24 a pawn, biased by 8000h) and its first move. During a search
- * the board is the search's, not the root's: a host that wants the
- * promotions in a line decodes it against the game's position it keeps
- * itself. Here: the squares only. */
+ * move (24 a pawn, biased by 8000h) and its first move. */
 static void on_line(__attribute__((unused)) void *ctx, uint16_t score,
-                    const uint16_t *moves)
+                    const struct psion_move *moves, __attribute__((unused)) int n)
 {
     char name[6];
-    move_name(moves[0], 0, name);
+    move_name(&moves[0], name);
     printf("line: %s, score %d\n", name, ((int)score - 0x8000) * 100 / 24);
 }
 
@@ -122,11 +100,11 @@ int main(void)
     psion_game_set_random(eng, 1);
     s.start = psion_game_nodes(eng);
 
-    uint16_t found;
+    struct psion_move found;
     int result = psion_game_think(eng, &found);
     if (result > 0) {
         char name[6];
-        move_name(found, is_pawn(eng, found), name);
+        move_name(&found, name);
         printf("bestmove %s (%llu nodes)\n", name,
                psion_game_nodes(eng) - s.start);
     } else {

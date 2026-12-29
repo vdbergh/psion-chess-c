@@ -13,6 +13,7 @@
 #include "psion_engine.h"
 #include "board.h"
 #include "moves.h"
+#include "words.h"
 #include "eval.h"
 #include "search.h"
 #include "schedule.h"
@@ -29,8 +30,11 @@ static void user_time(struct psion_searcher *sr)
     GAME(sr)->time_default = (uint16_t)(a ? a : 1);
 }
 
+/* The board's pieces as FEN letters by square (0 = a8). */
+static void board_letters(struct psion_engine *eng, char board[64]);
+
 /* A move played: the game's board from the search board. */
-static void record_move(struct psion_engine *eng, uint16_t move)
+static void record_move(struct psion_engine *eng, const struct psion_move *move)
 {
     host_move(PSION_SEARCH(eng), move);
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
@@ -259,6 +263,10 @@ static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *mo
 static void play(struct psion_engine *eng, uint16_t entry, int users)
 {
     uint16_t move = entry_move(eng, entry), tried;
+    char board[64];
+    struct psion_move played;
+    board_letters(eng, board);
+    psion_word_move(board, move, &played);
     make_move(PSION_SEARCH(eng), entry, move, &tried);
     if (users) {
         user_time(PSION_SEARCH(eng));
@@ -266,7 +274,7 @@ static void play(struct psion_engine *eng, uint16_t entry, int users)
         evaluation(PSION_SEARCH(eng), entry, &ev);
     }
     HIST(eng, next_ply(PSION_SEARCH(eng), entry)) = 0;
-    record_move(eng, move);
+    record_move(eng, &played);
     psion_stack_reset(eng);
     /* By repetition, or the 50 moves; but not strict, the adapter decides
      * by the rules (bug 1, docs/bugs.md: Psion's test ignores the en
@@ -391,12 +399,13 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
     return 1;
 }
 
-int psion_game_think(struct psion_engine *eng, uint16_t *move)
+int psion_game_think(struct psion_engine *eng, struct psion_move *move)
 {
     if (eng->drawn)
         return -1;
     eng->search_end = PSION_END_NONE;
     turn_begins(eng);
+    board_letters(eng, eng->sr.root);
     eng->from_book = 0;
     eng->moved_now = 0;
     STATE(eng)->own_search = 0xFF;
@@ -408,7 +417,7 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
         eng->search_end = PSION_END_NONE;
         return 0;
     }
-    *move = entry_move(eng, eng->found);
+    psion_word_move(eng->sr.root, entry_move(eng, eng->found), move);
     return 1;
 }
 
@@ -424,7 +433,7 @@ void psion_game_play_found(struct psion_engine *eng)
     eng->found = 0;
 }
 
-int psion_game_book_reply(struct psion_engine *eng, uint16_t *move)
+int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)
 {
     if (!eng->found || !eng->from_book)
         return 0;
@@ -435,7 +444,9 @@ int psion_game_book_reply(struct psion_engine *eng, uint16_t *move)
     uint16_t list = user_moves(eng);
     if (!book_move(eng, list))
         return 0;
-    *move = entry_move(eng, (uint16_t)(list - 4));
+    char board[64];
+    board_letters(eng, board);
+    psion_word_move(board, entry_move(eng, (uint16_t)(list - 4)), move);
     return 1;
 }
 
@@ -479,6 +490,12 @@ static char piece_letter(uint8_t code)
                : code & 0x02 ? 'R'
                : 'N';
     return code & PIECE_BLACK ? (char)(piece - 'A' + 'a') : piece;
+}
+
+static void board_letters(struct psion_engine *eng, char board[64])
+{
+    for (int k = 0; k < 64; k++)
+        board[k] = piece_letter(CELL(eng, (k >> 3) * 0x20 + (k & 7) * 2).piece);
 }
 
 void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)
