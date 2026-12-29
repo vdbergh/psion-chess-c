@@ -25,10 +25,9 @@ struct search {
 
 /* Each move made: stop the search once its nodes are spent. A host with a
  * clock would rather stop it from poll() (and feed psion_game_clock()). */
-static void on_make(void *ctx, uint16_t move)
+static void on_make(void *ctx, __attribute__((unused)) uint16_t move)
 {
     struct search *s = ctx;
-    (void)move;
     if (!s->stopped && psion_game_nodes(s->eng) - s->start >= s->nodes) {
         s->stopped = 1;
         psion_game_move_now(s->eng);
@@ -73,10 +72,10 @@ static int is_pawn(struct psion_engine *eng, uint16_t m)
  * the board is the search's, not the root's: a host that wants the
  * promotions in a line decodes it against the game's position it keeps
  * itself. Here: the squares only. */
-static void on_line(void *ctx, uint16_t score, const uint16_t *moves)
+static void on_line(__attribute__((unused)) void *ctx, uint16_t score,
+                    const uint16_t *moves)
 {
     char name[6];
-    (void)ctx;
     move_name(moves[0], 0, name);
     printf("line: %s, score %d\n", name, ((int)score - 0x8000) * 100 / 24);
 }
