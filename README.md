@@ -124,6 +124,9 @@ also been fixed (these fixes apply even when the engine is started with
   influences Psion's search, as its evaluation has terms depending on
   the move number.
 - _The opening book is now also consulted after a FEN setup._
+- _A search ends once it has searched all it can_ (when every move
+  repeats a position, or at the deepest iteration), instead of
+  repeating its last iteration until it is stopped.
 - _Bug fix:_ the engine now uses the correct rules for terminating
   the game (see [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)).
 - _Bug fix:_ deep in a search, a king could move next to the
