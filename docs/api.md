@@ -11,7 +11,7 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 
 ## Overview
 
-- **An engine** is an opaque `struct psion_engine`. It is created
+- **An engine** is an opaque struct named `psion_engine`. It is created
   via `psion_engine_new()`. Every api call takes the engine as its first argument.
   An engine has no mutable global data, so a program can use any
   number of them at the same time.
@@ -50,12 +50,13 @@ int result = psion_game_think(eng, &move);  /* the callbacks run in here */
 
 ## Squares and moves
 
-**Squares** are numbered 0 = a8, 1 = b8, …, 7 = h8, 8 = a7, …, 63 = h1,
-in `struct psion_move` and `struct psion_setup`. For a file `f` (0 = a)
-and a rank `r` (0 = rank 1) that is `(7 - r) * 8 + f`.
+**Squares** A square with file `f` (0 = a) and rank `r` (0 = rank 1) is
+numbered `(7 - r) * 8 + f`. Thus a8 = 0, b8 = 1, …, h8 = 7, a7 = 8, …, h1 = 63.
+This numbering is used in the structs `psion_move` and `psion_setup`.
 
-**Moves**, given to the engine and given by it, are all
-`struct psion_move`:
+
+**Moves** are represented by the struct
+`psion_move`:
 
 ```c
 struct psion_move {
@@ -63,25 +64,22 @@ struct psion_move {
     uint8_t promotion;     /* 'Q', 'R', 'B', 'N', or 0 */
 };
 ```
+where castling is represented by the king's move (like e1g1).
+The only exception is the move callback argument for `make` which uses
+Psion's internal 16-bit encoding. Decoding
+millions of moves a second would slow the search too much.
 
-A move the engine gives is complete: a promotion has its piece, and
-castling is the king's move (e1g1). The only exception is the `make`
-callback's argument, Psion's own 16-bit word for the move: decoding
-millions of moves a second would slow the search.
-
-**Scores**, in the reports, are for the side to move, 24 to a pawn,
-biased by 8000h: in centipawns, `((int)score - 0x8000) * 100 / 24`.
+**Scores** in the reports, are for the side to move. To obtain
+the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 
 ## Making an engine
 
 `struct psion_engine *psion_engine_new(void)`
-: Makes an engine, with the data of Psion's program as it starts, or
-  returns 0 if there's no memory. Nothing else is needed: the engine's
-  constant data is compiled in.
+: Creates the engine. Returns 0 if the memory allocation fails.
 
 `void psion_engine_free(struct psion_engine *eng)`
-: Frees an engine. Don't call it during a search, that is, from a
-  callback.
+: Frees the engine. Don't call it from a
+  callback!
 
 `void psion_game_start(struct psion_engine *eng)`
 : Must be called once, first: sets up the board and a new game, at
