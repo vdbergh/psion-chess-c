@@ -122,10 +122,12 @@ unsigned psion_game_deepest(struct psion_engine *eng);
  * in check): the nodes, counted from 0 at the start of a search by the
  * difference. Not Psion's. */
 unsigned long long psion_game_nodes(struct psion_engine *eng);
-/* The piece on a square of the engine's board (file 0..7 = a..h, rank
- * 0..7 = 1..8) as a FEN letter ('P', 'n', ...), '.' if empty. The board
- * holds the game's position between searches, the search's during one. */
-char psion_game_piece(struct psion_engine *eng, int file, int rank);
+/* The game's position, between searches, as a setup that
+ * psion_game_set_position() would set up again: the pieces (FEN letters),
+ * the side to move, the castling rights (a king and a rook that have not
+ * moved), the en passant square (after a double step, if a pawn can take
+ * there), the plies (-1 if not known). During a search: the search's. */
+void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position);
 /* Adds to the random number Psion counts up while it waits. */
 void psion_game_add_random(struct psion_engine *eng, uint16_t n);
 /* Sets the random number: for searches that do not depend on

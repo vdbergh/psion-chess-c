@@ -170,6 +170,10 @@ struct psion_searcher {
     /* Not strict: the game's plies at a set-up position less Psion's ply
      * there (20 or 21), for the evaluation's opening term. 0 otherwise. */
     int ply_offset;
+    /* For psion_game_get_position(): the game's plies less Psion's ply, if
+     * known (plies_known; in a new game, and after a set-up position with
+     * its plies). */
+    int plies_base, plies_known;
     /* psion_engine/report.c: the adapter's handlers of the reports, and
      * its calls out (struct psion_host), each with its context. */
     const struct psion_reports *reports;

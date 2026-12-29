@@ -1502,6 +1502,14 @@ so `make validate` and `make equiv` hold at each step.
     test covers each right, a right without its rook, en passant for
     both sides, a square no pawn can use, squares that don't fit, and
     the start position.
+50. **The position out.** `psion_game_get_position()` fills a
+    `struct psion_setup` from the game: the pieces (decoded from their
+    codes' bits), the side to move, the castling rights (a king and a
+    rook that haven't moved), the en passant square (after a double step
+    a pawn can take), and the plies (-1 if a set-up's were not known: the
+    engine now keeps whether they were). It replaces `psion_game_piece()`.
+    The adapter's check of the board after a set-up uses it. The engine's
+    unit test covers each field, and positions set up and read back.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

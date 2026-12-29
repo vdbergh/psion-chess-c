@@ -59,6 +59,16 @@ static const struct psion_host host = { 0, on_make, on_recorded, on_notice };
 static int index_of(const char *sq) { return (7 - (sq[1] - '1')) * 8 + (sq[0] - 'a'); }
 static uint16_t code_of(const char *sq) { return (uint16_t)((7 - (sq[1] - '1')) * 0x20 + (sq[0] - 'a') * 2); }
 
+/* The piece on a square (file 0..7 = a..h, rank 0..7 = 1..8) of the game's
+ * position, '.' if none. */
+static char piece_at(struct psion_engine *eng, int file, int rank)
+{
+    struct psion_setup p;
+    psion_game_get_position(eng, &p);
+    char c = p.piece[(7 - rank) * 8 + file];
+    return c ? c : '.';
+}
+
 /* Sets up the pieces ("Kd4" white, "ke6" black), White to move. */
 static void set_up(struct psion_engine *eng, const char *const *pieces, int n)
 {
@@ -245,7 +255,7 @@ static void test_two_engines(struct psion_engine *eng)
 /* A square number (0 = a8, 63 = h1) of a square's name. */
 static uint8_t sq(const char *s) { return (uint8_t)((7 - (s[1] - '1')) * 8 + (s[0] - 'a')); }
 
-/* psion_game_piece(): the start position, and each promotion of both
+/* psion_game_get_position()'s pieces: the start position, and each promotion of both
  * sides, whose piece has a code of its own until it moves: read before
  * and after it moves. */
 static void test_pieces(struct psion_engine *eng)
@@ -254,7 +264,7 @@ static void test_pieces(struct psion_engine *eng)
     CHECK(psion_game_set_position(eng, 0, 0, 0) == 0);
     int same = 1;
     for (int i = 0; i < 64; i++)
-        same &= psion_game_piece(eng, i % 8, 7 - i / 8) == start[i];
+        same &= piece_at(eng, i % 8, 7 - i / 8) == start[i];
     CHECK(same);
 
     static const char pieces[] = "QRBN";
@@ -275,11 +285,11 @@ static void test_pieces(struct psion_engine *eng)
             };
             char want = black ? (char)(pieces[k] - 'A' + 'a') : pieces[k];
             CHECK(psion_game_set_position(eng, &s, m, 1) == 1);
-            CHECK(psion_game_piece(eng, to[0] - 'a', to[1] - '1') == want);
+            CHECK(piece_at(eng, to[0] - 'a', to[1] - '1') == want);
             CHECK(psion_game_set_position(eng, &s, m, 3) == 3);
             const char *t = after[black][k];
-            CHECK(psion_game_piece(eng, t[0] - 'a', t[1] - '1') == want);
-            CHECK(psion_game_piece(eng, to[0] - 'a', to[1] - '1') == '.');
+            CHECK(piece_at(eng, t[0] - 'a', t[1] - '1') == want);
+            CHECK(piece_at(eng, to[0] - 'a', to[1] - '1') == '.');
         }
     }
 }
@@ -328,7 +338,7 @@ static void test_setup(struct psion_engine *eng)
     static const char *no_rook[] = {"Ke1", "Rh2", "ke8"};
     struct psion_setup s = setup_of(no_rook, 3, 1, PSION_CASTLE_WK, "");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
-    CHECK(psion_game_piece(eng, 7, 0) == '.');
+    CHECK(piece_at(eng, 7, 0) == '.');
     CHECK(!psion_game_play(eng, &oo));
 
     /* En passant: Black's d7-d5 is played (not reported to move()), and
@@ -339,9 +349,9 @@ static void test_setup(struct psion_engine *eng)
     moves_recorded = 0;
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
     CHECK(moves_recorded == 0);
-    CHECK(psion_game_piece(eng, 3, 4) == 'p' && psion_game_piece(eng, 3, 6) == '.');
+    CHECK(piece_at(eng, 3, 4) == 'p' && piece_at(eng, 3, 6) == '.');
     CHECK(psion_game_play(eng, &exd6));
-    CHECK(psion_game_piece(eng, 3, 4) == '.' && psion_game_piece(eng, 3, 5) == 'P');
+    CHECK(piece_at(eng, 3, 4) == '.' && piece_at(eng, 3, 5) == 'P');
     s = setup_of(ep, 4, 1, 0, "");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
     CHECK(!psion_game_play(eng, &exd6));
@@ -350,12 +360,12 @@ static void test_setup(struct psion_engine *eng)
     struct psion_move bxc3 = move_of("b4c3");
     s = setup_of(ep_black, 4, 0, 0, "c3");
     CHECK(psion_game_set_position(eng, &s, &bxc3, 1) == 1);
-    CHECK(psion_game_piece(eng, 2, 2) == 'p' && psion_game_piece(eng, 2, 3) == '.');
+    CHECK(piece_at(eng, 2, 2) == 'p' && piece_at(eng, 2, 3) == '.');
     /* No pawn can take: the square is ignored. */
     static const char *ep_none[] = {"Ke1", "Pa5", "ke8", "pd5"};
     s = setup_of(ep_none, 4, 1, 0, "d6");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
-    CHECK(psion_game_piece(eng, 3, 4) == 'p');
+    CHECK(piece_at(eng, 3, 4) == 'p');
     /* A square that does not fit: -1. */
     s = setup_of(ep, 4, 1, 0, "d3");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == -1);
@@ -371,7 +381,50 @@ static void test_setup(struct psion_engine *eng)
     s = setup_of(start, 32, 1, 0x0F, "");
     struct psion_move e4 = move_of("e2e4");
     CHECK(psion_game_set_position(eng, &s, &e4, 1) == 1);
-    CHECK(psion_game_piece(eng, 4, 3) == 'P');
+    CHECK(piece_at(eng, 4, 3) == 'P');
+}
+
+/* psion_game_get_position(): the side to move, the castling rights, the
+ * en passant square, the plies; and what it gives set up again. */
+static void test_get_position(struct psion_engine *eng)
+{
+    struct psion_setup p;
+    CHECK(psion_game_set_position(eng, 0, 0, 0) == 0);
+    psion_game_get_position(eng, &p);
+    CHECK(p.white && p.castling == 0x0F && p.ep == -1 && p.plies == 0);
+
+    /* 1.e4: no pawn can take on e3. 1...d5 2.e5 f5: on f6. */
+    static const char *game[] = {"e2e4", "d7d5", "e4e5", "f7f5", "e1e2"};
+    struct psion_move m[5];
+    for (int i = 0; i < 5; i++)
+        m[i] = move_of(game[i]);
+    CHECK(psion_game_set_position(eng, 0, m, 1) == 1);
+    psion_game_get_position(eng, &p);
+    CHECK(!p.white && p.ep == -1 && p.plies == 1 && p.castling == 0x0F);
+    CHECK(psion_game_set_position(eng, 0, m, 4) == 4);
+    psion_game_get_position(eng, &p);
+    CHECK(p.white && p.ep == index_of("f6") && p.plies == 4);
+    /* The king moved: White's rights gone, Black's kept. */
+    CHECK(psion_game_set_position(eng, 0, m, 5) == 5);
+    psion_game_get_position(eng, &p);
+    CHECK(!p.white && p.ep == -1 && p.castling == (PSION_CASTLE_BK | PSION_CASTLE_BQ));
+
+    /* Set up again: the same position, with its rights and plies. */
+    static const char *pieces[] = {"Ke1", "Ra1", "Rh1", "Pe5", "ke8", "ra8", "pd5"};
+    unsigned rights[3] = {PSION_CASTLE_WK, PSION_CASTLE_WQ | PSION_CASTLE_BQ, 0};
+    for (int i = 0; i < 3; i++) {
+        struct psion_setup s = setup_of(pieces, 7, 1, rights[i], i == 2 ? "d6" : "");
+        s.plies = i == 1 ? -1 : 40;
+        CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
+        psion_game_get_position(eng, &p);
+        CHECK(memcmp(p.piece, s.piece, sizeof p.piece) == 0);
+        CHECK(p.white == s.white && p.castling == s.castling && p.ep == s.ep && p.plies == s.plies);
+        /* And the position given back sets up the same position. */
+        struct psion_setup again = p, q;
+        CHECK(psion_game_set_position(eng, &again, 0, 0) == 0);
+        psion_game_get_position(eng, &q);
+        CHECK(memcmp(&p, &q, sizeof p) == 0);
+    }
 }
 
 int main(void)
@@ -387,6 +440,7 @@ int main(void)
     test_time_rules(eng);
     test_pieces(eng);
     test_setup(eng);
+    test_get_position(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

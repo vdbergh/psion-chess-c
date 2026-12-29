@@ -235,9 +235,12 @@ namespace psion {
     // The board on Psion's search board (which holds the game position
     // outside its searches).
     static void read_board(Board board) {
+        struct psion_setup p;
+        psion_game_get_position(host_engine, &p);
         for (int rank = 0; rank < 8; rank++) {
             for (int file = 0; file < 8; file++) {
-                board[file][rank] = psion_game_piece(host_engine, file, rank);
+                char c = p.piece[square_number(file, rank)];
+                board[file][rank] = c ? c : '.';
             }
         }
     }

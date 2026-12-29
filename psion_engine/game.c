@@ -55,6 +55,8 @@ static void new_game(struct psion_engine *eng)
         HIST(eng, HISTORY_FIRST) = 0;
     eng->drawn = 0;
     eng->sr.ply_offset = 0;
+    eng->sr.plies_base = 0;
+    eng->sr.plies_known = 1;
     if (!new_board(eng))
         psion_fault("the start position not set up");
     time_used(PSION_SEARCH(eng));
@@ -159,6 +161,8 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup, con
     GAME(eng)->ply = colour ? 0x15 : 0x14;
     if (!eng->sr.strict && setup->plies >= 0 && setup->plies < 0x4000)
         eng->sr.ply_offset = setup->plies - GAME(eng)->ply;
+    eng->sr.plies_known = setup->plies >= 0;
+    eng->sr.plies_base = setup->plies - GAME(eng)->ply;
     if (!setup_board(eng))
         return 0;
     no_last_move(PSION_SEARCH(eng));
@@ -456,11 +460,10 @@ unsigned long long psion_game_nodes(struct psion_engine *eng) { return eng->sr.m
 /* The piece by its code's bits (vars_position.h), which say what it does:
  * a promoted piece's code, until it moves, is not the usual one, but its
  * bits are. */
-char psion_game_piece(struct psion_engine *eng, int file, int rank)
+static char piece_letter(uint8_t code)
 {
-    uint8_t code = CELL(eng, (7 - rank) * 0x20 + file * 2).piece;
     if (!code)
-        return '.';
+        return 0;
     char piece = is_pawn(code) ? 'P'
                : is_king(code) ? 'K'
                : (code & 0x12) == 0x12 ? 'Q'       /* diagonals, ranks and files */
@@ -468,6 +471,46 @@ char psion_game_piece(struct psion_engine *eng, int file, int rank)
                : code & 0x02 ? 'R'
                : 'N';
     return code & PIECE_BLACK ? (char)(piece - 'A' + 'a') : piece;
+}
+
+void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)
+{
+    struct psion_setup *p = position;
+    uint8_t code[64];
+    for (int k = 0; k < 64; k++) {
+        code[k] = CELL(eng, (k >> 3) * 0x20 + (k & 7) * 2).piece;
+        p->piece[k] = piece_letter(code[k]);
+    }
+    p->white = !(PSTATE(eng)->side & 0x80);
+    /* A right: the king and the rook on their squares, neither moved. */
+    static const struct {
+        unsigned right;
+        int king, rook;
+        uint8_t black;
+    } rights[4] = {
+        {PSION_CASTLE_WK, 60, 63, 0}, {PSION_CASTLE_WQ, 60, 56, 0},
+        {PSION_CASTLE_BK, 4, 7, PIECE_BLACK}, {PSION_CASTLE_BQ, 4, 0, PIECE_BLACK},
+    };
+    p->castling = 0;
+    for (int i = 0; i < 4; i++) {
+        uint8_t king = code[rights[i].king], rook = code[rights[i].rook];
+        if (king && is_king(king) && !(king & PIECE_MOVED) && (king & PIECE_BLACK) == rights[i].black &&
+            is_unmoved_rook(rook) && (rook & PIECE_BLACK) == rights[i].black)
+            p->castling |= rights[i].right;
+    }
+    /* The square a double step passed, if a pawn can take there (as the
+     * move generator finds en passant). */
+    p->ep = -1;
+    const struct entry *last = ENTRY(PSION_SEARCH(eng), LAST_MOVE);
+    if (last->from & 1) {
+        int to = ((last->to >> 5) & 7) * 8 + ((last->to >> 1) & 7);
+        char pawn = p->piece[to], own = pawn == 'p' ? 'P' : 'p';
+        int file = to & 7;
+        if ((pawn == 'p' || pawn == 'P') &&
+            ((file > 0 && p->piece[to - 1] == own) || (file < 7 && p->piece[to + 1] == own)))
+            p->ep = pawn == 'p' ? to - 8 : to + 8;
+    }
+    p->plies = eng->sr.plies_known ? GAME(eng)->ply + eng->sr.plies_base : -1;
 }
 
 void psion_game_add_random(struct psion_engine *eng, uint16_t n)

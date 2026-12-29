@@ -59,11 +59,13 @@ static void move_name(uint16_t m, int pawn, char *out)
 }
 
 /* Whether the piece on a move word's from-square is a pawn, on the board
- * of the game's position (psion_game_piece(): file, rank from 0). */
+ * of the game's position (psion_game_get_position()). */
 static int is_pawn(struct psion_engine *eng, uint16_t m)
 {
     uint8_t from = (uint8_t)(m >> 8) & 0xEE;
-    char piece = psion_game_piece(eng, (from >> 1) & 7, 7 - (from >> 5));
+    struct psion_setup position;
+    psion_game_get_position(eng, &position);
+    char piece = position.piece[(from >> 5) * 8 + ((from >> 1) & 7)];
     return piece == 'P' || piece == 'p';
 }
 

@@ -78,14 +78,10 @@ uint8_t from = m >> 8;
 char piece = "qrbn"[(from & 1) | ((from >> 3) & 2)];
 ```
 
-**Pieces on the board:** `char psion_game_piece(eng, file, rank)`
-(file 0..7 = a..h, rank 0..7 = 1..8) gives the piece on a square of the
-engine's board as a FEN letter (`'P'`, `'n'`, …), or `'.'` for an empty
-square.
-
-The board holds the game's position between searches. During a search
-it holds the search's position, so the callbacks shouldn't read it to
-decode moves. Decode against a position you keep yourself.
+**The position:** `psion_game_get_position()` (below) gives the game's
+position, so a move word can be decoded against it. During a search the
+engine's board holds the search's position, so the callbacks shouldn't
+read it to decode moves. Decode against a position you keep yourself.
 
 **Scores**, in the reports, are for the side to move, 24 to a pawn,
 biased by 8000h: in centipawns, `((int)score - 0x8000) * 100 / 24`.
@@ -164,6 +160,23 @@ struct psion_setup {
   rights; a rook without its right doesn't. Every other square gets the
   piece in `piece`. The start position with White to move and all four
   rights is set up as a new game.
+
+`void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)`
+: The game's position, as a setup that `psion_game_set_position()`
+  would set up again:
+
+  - `piece`: the pieces, as FEN letters, 0 for an empty square.
+  - `white`: the side to move.
+  - `castling`: a right for each king and rook on their squares that
+    haven't moved.
+  - `ep`: after a pawn's double step, the square it passed, if a pawn
+    of the other side stands beside it; -1 otherwise.
+  - `plies`: the half-moves since the start of the game, or since a set-up
+    position's `plies` plus the moves played since. -1 if the set-up's
+    `plies` were -1.
+
+  Call it between searches. During a search it gives the search's
+  position.
 
 `void psion_game_new(struct psion_engine *eng)`
 : A new game from the start position, as Psion starts one, without the
