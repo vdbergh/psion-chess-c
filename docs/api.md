@@ -3,35 +3,34 @@
 This is a reference for programs that use the Psion engine
 (`psion_engine/`, built as `libpsionengine.a`) through its interface,
 `psion_engine/psion_engine.h`. The UCI program in `adapter/` is one such
-program. [engine.md](engine.md) explains how the engine works inside;
-this document only says how to use it.
+program. [engine.md](engine.md) explains the inner workings of the engine
+and the current document explains how to use it.
 
 A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 `make check` builds and runs it.
 
 ## Overview
 
-- **An engine** is a `struct psion_engine`, opaque to the caller, made
-  by `psion_engine_new()`. Every call takes it as its first argument.
-  The engine has no global data that changes, so a program can use any
-  number of engines, also on different threads.
-- **Calls are synchronous.** No call waits for input or starts a
-  thread. `psion_game_think()` searches until the search ends or the
-  caller stops it, and returns. While it searches, the engine calls the
-  caller's callbacks, on the same thread, from inside the call.
+- **An engine** is an opaque `struct psion_engine`. It is created
+  via `psion_engine_new()`. Every api call takes the engine as its first argument.
+  An engine has no mutable global data, so a program can use any
+  number of them at the same time.
+- **Api calls are synchronous.** No api call waits for input or starts a
+  thread. While searching, the engine communicates
+  with the caller through callbacks, executed in the same thread.
+  A search continues until a stop condition is met or until
+  the caller stops it from a callback. 
 - **The engine is completely deterministic.** It has no clock and no
   randomness of its own. The caller tells it how much time has passed
-  (`psion_game_clock()`, typically from the `poll` callback) and sets
-  its random number (`psion_game_set_random()`), which decides the
-  book's choice. Given the same calls in the same order, an engine
-  searches the same way. The caller may stop searches with
-  `psion_game_move_now()`, also from a callback.
+  via `psion_game_clock()`, typically from the `poll` callback, and it passes
+  the random number  used for selecting book moves via `psion_game_set_random()`.
+  Thus, given the same sequence of calls, an engine
+  searches exactly the same way.
 - **The caller keeps the game.** The engine plays the moves it is
-  given, but it doesn't decide when a game is over by mate, stalemate
-  or the rules of draws. The caller does. It also keeps the position
-  itself, to turn the engine's moves into notation.
-- **One function must be defined** by the program: `psion_fault()`,
-  called when the engine meets a case it can't go on from.
+  given, but it doesn't decide when a game is over by the rules
+  of chess. This is the responsibility of the caller.
+- **One function must be defined** by the program: `psion_fault()`.
+  It is called when the engine encounters a situation it does not know how to handle.
 
 A typical search:
 
