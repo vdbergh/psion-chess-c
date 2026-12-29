@@ -22,9 +22,9 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 - **The engine is completely deterministic.** It has no clock and no
   randomness of its own. The caller tells it how much time has passed
   (`psion_game_clock()`, typically from the `poll` callback) and sets
-  its random number
-  (`psion_game_set_random()`), which decides the book's choice. Given
-  the same calls in the same order, an engine searches the same way.
+  its random number (`psion_game_set_random()`), which decides the
+  book's choice. Given the same calls in the same order, an engine
+  searches the same way.
   The caller may stop searches with `psion_game_move_now()`, also from
   a callback.
 - **The caller keeps the game.** The engine plays the moves it is
