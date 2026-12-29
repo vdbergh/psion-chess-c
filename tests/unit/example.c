@@ -94,8 +94,7 @@ int main(void)
     /* Level Infinite, with no times of its own: the search runs until the
      * host stops it. The same killers and random number before every
      * search make it depend on the position alone. */
-    psion_game_set_level(eng, 0x0D);
-    psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
+    psion_game_time_infinite(eng);
     psion_game_clear_killers(eng);
     psion_game_set_random(eng, 1);
     s.start = psion_game_nodes(eng);

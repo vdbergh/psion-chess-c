@@ -217,15 +217,11 @@ namespace psion {
 
     /* Psion's state, from the engine (psion_game_...()). */
 
-    const unsigned char LEVEL_11 = 0x0B, LEVEL_INFINITE = 0x0D;
-
     struct GameState {
         StartPosition start;            // the position the game started from
         std::vector<std::string> moves; // from start
     };
     static GameState game_state;
-
-    static void set_level(unsigned char level) { psion_game_set_level(host_engine, level); }
 
     // Whether Psion considers the game a draw, by repetition or the 50
     // moves (it ignores castling and en passant rights: docs/bugs.md, 1).
@@ -340,8 +336,6 @@ namespace psion {
         static const struct psion_host calls = {ev_poll, ev_make, ev_move,
                                                  notice_hook};
         psion_set_host(host_engine, &calls, nullptr);
-        // Easy mode (no pondering of Psion's own).
-        psion_game_set_easy(host_engine, 1);
         Nodes_Start();
         game_state.start = StandardStart();
         game_state.moves.clear();
@@ -1221,8 +1215,8 @@ namespace psion {
     static void own_tm_ponderhit(unsigned int now) {
         OwnTimes o = own_tm_times(0);
         unsigned int pondered = now - uci.thinking_start;
-        psion_game_set_times(host_engine, o.target, o.limit,
-                             std::min(pondered, o.target));
+        psion_game_time_ponderhit(host_engine, o.target, o.limit,
+                                  std::min(pondered, o.target));
         uci.own_tm_fallback = o.fallback_ms;
     }
 
@@ -1355,13 +1349,12 @@ namespace psion {
         uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
         if (uci.own_tm) {
             OwnTimes t = own_tm_times(GetTicks() - uci.search_start);
-            psion_game_give_times(host_engine, t.target, t.limit,
+            psion_game_time_given(host_engine, t.target, t.limit,
                                   uci.ponder ? t.target / 4 : PSION_NO_CAP);
             uci.own_tm_fallback = t.fallback_ms;
         } else {
-            psion_game_give_times(host_engine, 0, 0, PSION_NO_CAP);
+            psion_game_time_infinite(host_engine);
         }
-        set_level(uci.own_tm ? LEVEL_11 : LEVEL_INFINITE);
         BoardAfter(game_state.start, game_state.moves, game_state.moves.size(),
                    uci.search_board);
         uci.search_white = game_state.start.white ==

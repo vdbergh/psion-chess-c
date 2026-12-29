@@ -83,9 +83,9 @@ screen:
 - **The screen**, its messages and the cursor are gone. Mates and
   stalemates the adapter sees itself (`GameOver()`); draws it decides by
   the rules, or with `--strict` asks the engine (`psion_game_drawn()`; "The
-  end of the game", below). It sets the level, only 11 or Infinite
-  (whether Psion's time rules apply), and easy mode
-  (`psion_game_set_level()`, `psion_game_set_easy()`).
+  end of the game", below). It sets the time mode, only given or
+  infinite (whether Psion's time rules apply;
+  `psion_game_time_given()`, `psion_game_time_infinite()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
   reports what happens (`struct psion_reports`, `psion_engine/report.c`): an
@@ -94,7 +94,7 @@ screen:
   (seldepth) the adapter asks for (`psion_game_deepest()`). For its own
   time management it gives the engine its target and limit, and while
   pondering a cap on the time of the search, before the search
-  (`psion_game_give_times()`).
+  (`psion_game_time_given()`).
 
   The node count is the moves the search made, not those refused (a
   king left in check; `psion_game_nodes()`, since phase 24). With

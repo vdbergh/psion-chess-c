@@ -194,10 +194,12 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
     psion_game_set_strict(eng, 0);
     psion_game_new(eng);
     psion_game_set_book(eng, 0);
-    psion_game_set_level(eng, 0x0B);
     psion_game_clear_killers(eng);
     psion_game_set_random(eng, 1);
-    psion_game_give_times(eng, target, limit, PSION_NO_CAP);
+    if (limit)
+        psion_game_time_given(eng, target, limit, PSION_NO_CAP);
+    else
+        psion_game_time_per_move(eng, target);
     makes = 0;
     clocked = eng;
     CHECK(psion_game_think(eng, &move) == 1);
@@ -223,6 +225,19 @@ static void test_time_rules(struct psion_engine *eng)
     /* The limit stops the search within its iteration. */
     CHECK(t_limited == 150);
     (void)it_limited;
+    /* Psion's schedule, 100 ms a move: at the start, 20 moves to the
+     * control, so a normal time of 100 less a quarter (75) and a most of
+     * 3 times that (226); no iteration past half the normal time. */
+    unsigned it_100, it_1000;
+    unsigned t_100 = timed_search(eng, 100, 0, &it_100);
+    unsigned t_1000 = timed_search(eng, 1000, 0, &it_1000);
+    CHECK(t_100 >= 37 && t_100 <= 226);
+    CHECK(t_1000 >= 375 && t_1000 <= 2251);
+    CHECK(it_1000 > it_100);
+    /* The step of a search of one iteration: odd, at most 7Fh. */
+    CHECK(!psion_game_time_step(eng, 2));
+    CHECK(!psion_game_time_step(eng, 0x81));
+    psion_game_time_infinite(eng);
 }
 
 /* Two engines in one process: each one's calls out come with its own
@@ -473,8 +488,7 @@ static void test_no_poll(struct psion_engine *eng)
     for (int strict = 0; strict < 2; strict++) {
         psion_game_set_strict(eng, strict);
         CHECK(psion_game_set_position(eng, 0, m, n) == n);
-        psion_game_set_level(eng, 0x0D);
-        psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
+        psion_game_time_infinite(eng);
         stop_polls = 0;
         makes = 0;
         struct psion_move found;
@@ -499,8 +513,7 @@ static void test_search_end(struct psion_engine *eng)
     struct psion_move found;
     psion_game_set_strict(eng, 0);
     psion_game_set_book(eng, 1);
-    psion_game_set_level(eng, 0x0D);
-    psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
+    psion_game_time_infinite(eng);
     CHECK(psion_game_set_position(eng, 0, 0, 0) == 0);
     CHECK(psion_game_think(eng, &found) == 1);
     CHECK(psion_game_search_end(eng) == PSION_END_BOOK);
@@ -516,7 +529,7 @@ static void test_search_end(struct psion_engine *eng)
         psion_game_set_strict(eng, strict);
         struct psion_setup s = setup_of(kings, 2, 1, 0, "");
         CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
-        psion_game_set_level(eng, 0x0D);
+        psion_game_time_infinite(eng);
         stop_polls = 0;
         makes = 0;
         CHECK(psion_game_think(eng, &found) == 1);
@@ -612,7 +625,7 @@ static void test_moves_out(struct psion_engine *eng)
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
     static const struct psion_reports first = {0, 0, on_first, 0, 0};
     psion_set_reports(eng, &first, 0);
-    psion_game_set_level(eng, 0x83);       /* one iteration, step 3 */
+    CHECK(psion_game_time_step(eng, 3));    /* one iteration, step 3 */
     lines = 0;
     struct psion_move found;
     CHECK(psion_game_think(eng, &found) == 1);

@@ -1539,6 +1539,19 @@ so `make validate` and `make equiv` hold at each step.
     search changes (`make equiv`, `make validate`). Test:
     `test_moves_out` in the engine's unit test (castling, en passant,
     each promotion's bits, the game's moves, the search's move and line).
+54. **Time modes instead of levels.** `psion_game_set_level()` and
+    `psion_game_give_times()` gave way to four modes, each set by its own
+    call and applied to Lang's level at each search's start: infinite
+    (level Infinite), given (level 11 with the caller's times), per move
+    (Psion's schedule over the game, as its levels 1 to 12, in ms and
+    32 bits) and step (one iteration, Lang's level of its own; odd steps
+    only). `psion_game_set_times()` is `psion_game_time_ponderhit()`. A
+    new engine's mode is infinite. Level 0, the random move, is no
+    longer reachable, and with it easy mode, which only widened its
+    choice: `psion_game_set_easy()` is gone. The UCI program uses only
+    infinite and given, as before: no search changes (`make equiv`,
+    `make validate`). Test: `test_time_rules` covers the schedule at
+    100 and 1000 ms a move, and the steps refused.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

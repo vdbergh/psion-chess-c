@@ -404,6 +404,7 @@ int psion_game_think(struct psion_engine *eng, struct psion_move *move)
     if (eng->drawn)
         return -1;
     eng->search_end = PSION_END_NONE;
+    GAME(eng)->level = eng->sr.mode_level;
     turn_begins(eng);
     board_letters(eng, eng->sr.root);
     eng->from_book = 0;
@@ -469,8 +470,6 @@ void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *
 void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on; }
 
 int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
-void psion_game_set_level(struct psion_engine *eng, uint8_t level) { GAME(eng)->level = level; }
-void psion_game_set_easy(struct psion_engine *eng, int on) { GAME(eng)->easy = on ? 0xFF : 0; }
 uint8_t psion_game_iteration(struct psion_engine *eng) { return STATE(eng)->step; }
 void psion_game_set_strict(struct psion_engine *eng, int strict) { eng->sr.strict = strict; }
 unsigned psion_game_deepest(struct psion_engine *eng) { return eng->sr.deepest / 2u; }
@@ -560,14 +559,45 @@ void psion_game_move_now(struct psion_engine *eng)
     STATE(eng)->time_up = 1;
 }
 
-void psion_game_give_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)
+/* The modes as Lang's levels: Infinite (0Dh), level 11 (0Bh) with the
+ * caller's times or the schedule's in ms, a level of its own (80h..). */
+#define MODE_INFINITE 0x0D
+#define MODE_TIMED 0x0B
+
+static void set_mode(struct psion_engine *eng, uint8_t level, uint32_t target, uint32_t limit,
+                     uint32_t cap, uint32_t per_move)
 {
+    eng->sr.mode_level = level;
     eng->sr.given_normal = target;
     eng->sr.given_most = limit;
     eng->sr.time_cap = cap;
+    eng->sr.per_move_ms = per_move;
 }
 
-void psion_game_set_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)
+void psion_game_time_infinite(struct psion_engine *eng)
+{
+    set_mode(eng, MODE_INFINITE, 0, 0, PSION_NO_CAP, 0);
+}
+
+void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)
+{
+    set_mode(eng, MODE_TIMED, target, limit, cap, 0);
+}
+
+void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)
+{
+    set_mode(eng, MODE_TIMED, 0, 0, PSION_NO_CAP, ms ? ms : 1);
+}
+
+int psion_game_time_step(struct psion_engine *eng, uint8_t step)
+{
+    if (!(step & 1) || step > 0x7F)
+        return 0;
+    set_mode(eng, (uint8_t)(0x80 | step), 0, 0, PSION_NO_CAP, 0);
+    return 1;
+}
+
+void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)
 {
     STATE(eng)->time_normal = target;
     STATE(eng)->time_most = limit;

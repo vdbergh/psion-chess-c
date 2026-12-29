@@ -972,8 +972,10 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     *entry = choose_move(eng, list);
     /* The search's time into the clock account; the
      * history's next word 0. */
-    if (*entry && (STATE(sr)->own_search & 0x80))
+    if (*entry && (STATE(sr)->own_search & 0x80)) {
         GAME(sr)->time_used = (uint16_t)(GAME(sr)->time_used + level_seconds(STATE(sr)->search_time));
+        sr->used_ms += STATE(sr)->search_time;     /* the schedule in ms */
+    }
     HIST(sr, GAME(sr)->history_end) = 0;
     return *entry != 0;
 }

@@ -113,11 +113,6 @@ int psion_game_drawn(struct psion_engine *eng);
 void psion_game_clock(struct psion_engine *eng, uint32_t ms);
 
 /* The game's state, for the adapter (psion_engine/game.c). */
-/* The level: 0..0Dh (0Bh level 11, 0Dh Infinite), 80h.. its
- * own. */
-void psion_game_set_level(struct psion_engine *eng, uint8_t level);
-/* Easy mode (no pondering) on or off, as 'E' sets it. */
-void psion_game_set_easy(struct psion_engine *eng, int on);
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */
 /* Strict: Psion 2.13 as it was, for the comparisons with psion-uci (the
  * adapter's --strict): lines of 8 moves at most, and none of the fixes of
@@ -146,15 +141,26 @@ void psion_game_clear_killers(struct psion_engine *eng);
 /* Stops the search (MOVE-NOW: time up), from a poll or between polls for a
  * search that does not poll. */
 void psion_game_move_now(struct psion_engine *eng);
-/* The time management of the searches to come, in ms: the target and the
- * limit instead of those Psion computes from its level (target 0: its own).
- * The time of the search counts to cap at most (PSION_NO_CAP: no cap), for
- * pondering, until psion_game_set_times(). */
+/* The time management of the searches to come (docs/api.md, "Time"); a new
+ * engine's is infinite. Times in ms, fed by psion_game_clock(). */
+/* Infinite: the caller stops the search (psion_game_move_now()). */
+void psion_game_time_infinite(struct psion_engine *eng);
+/* The caller's times: Psion starts no iteration past half the target, and
+ * stops at the limit. The time of the search counts to cap at most
+ * (PSION_NO_CAP: no cap), for pondering, until psion_game_time_ponderhit(). */
 #define PSION_NO_CAP 0xFFFFFFFFu
-void psion_game_give_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap);
-/* For a ponderhit with Psion's own time management: the time targets (ms),
- * the time already spent; the search's clock starts again, without a cap. */
-void psion_game_set_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent);
+void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap);
+/* Psion's own schedule (as its levels 1 to 12), for an average time per
+ * move: 20 moves in 20 times it, then 10 in 10 times it. Not Psion's
+ * arithmetic (its seconds and 16 bits): ms and 32 bits. */
+void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms);
+/* One iteration, at the step given (odd, 1..7Fh; Psion's level of its
+ * own), with no time; for tests and experiments. Returns 0, and changes
+ * nothing, for an even step or one out of range. */
+int psion_game_time_step(struct psion_engine *eng, uint8_t step);
+/* For a ponderhit with the caller's times: the time targets (ms), the time
+ * already spent; the search's clock starts again, without a cap. */
+void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent);
 
 /* The most moves of a line the search reports. */
 #define PSION_LINE_MAX 20

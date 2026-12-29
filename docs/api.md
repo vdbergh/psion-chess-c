@@ -42,8 +42,7 @@ psion_game_set_strict(eng, 0);
 psion_set_host(eng, &host, ctx);           /* the callbacks */
 
 psion_game_set_position(eng, setup, moves, n);
-psion_game_set_level(eng, 0x0D);           /* Infinite: the caller stops it */
-psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
+psion_game_time_infinite(eng);             /* the caller stops it */
 psion_game_clear_killers(eng);             /* a search on its own */
 psion_game_set_random(eng, r);
 struct psion_move move;
@@ -254,49 +253,49 @@ depend only on its position, call these before each
 
 ## Time
 
-The engine measures nothing itself. The caller has two ways to end a
-search:
+The engine measures nothing itself: the caller feeds it the time passed
+with `psion_game_clock()`. One of four modes decides when a search
+ends; it holds for the searches to come, and a new engine's is
+infinite.
 
-- **The caller decides:** level Infinite (`psion_game_set_level(eng,
-  0x0D)`) and `psion_game_give_times(eng, 0, 0, PSION_NO_CAP)`. The
-  search runs until the caller calls `psion_game_move_now()`, for a
-  fixed time, depth or number of nodes. This is how the UCI program
-  runs `go movetime`, `depth`, `nodes` and `infinite`.
-- **Psion decides**, with its own time management: level 11
-  (`psion_game_set_level(eng, 0x0B)`), the times given with
-  `psion_game_give_times()`, and the time passed fed with
-  `psion_game_clock()` from the `poll` callback. Psion then decides
-  between iterations whether to go on, and stops at the limit. This is
-  how the UCI program plays with a clock. [uci.md](uci.md) describes
-  how it computes the times.
+`void psion_game_time_infinite(struct psion_engine *eng)`
+: The caller decides: the search runs until the caller calls
+  `psion_game_move_now()`, for a fixed time, depth or number of nodes,
+  or until it is complete (`psion_game_search_end()`). This is how the
+  UCI program runs `go movetime`, `depth`, `nodes` and `infinite`.
 
-`void psion_game_give_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)`
-: The times of the searches to come, in ms: the time to aim for and the
-  most to use. `target = 0` lets Psion compute them from its level.
-  The search's time counts up to `cap` at most (`PSION_NO_CAP`: no
-  cap). A cap is for pondering: the time thought on the opponent's
-  clock counts only so far, until `psion_game_set_times()`.
+`void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)`
+: Psion decides, with the caller's times, in ms: the time to aim for
+  and the most to use. Psion starts no new iteration once half the
+  target is used, and stops at the limit. The search's time counts up
+  to `cap` at most (`PSION_NO_CAP`: no cap). A cap is for pondering:
+  the time thought on the opponent's clock counts only so far, until
+  `psion_game_time_ponderhit()`. This is how the UCI program plays with
+  a clock; [uci.md](uci.md) describes how it computes the times.
 
-`void psion_game_set_times(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)`
-: At a ponderhit, with Psion's own time management: the times for the
-  move now, the time already spent pondering, and the search's clock
-  starting again without a cap.
+`void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)`
+: Psion decides, with its own schedule over the game, for an average
+  of `ms` a move: 20 moves in 20 times that, then 10 moves in 10 times,
+  each move's target and limit from the time left to the control. It's
+  the schedule of Psion's levels 1 to 12, computed in ms and 32 bits
+  instead of Psion's seconds and 16 bits. The UCI program doesn't use
+  it; it's for experiments with Psion's own time management.
+
+`int psion_game_time_step(struct psion_engine *eng, uint8_t step)`
+: One iteration at the given step, with no time: Psion's "level of its
+  own", for tests and experiments. The step must be odd, at most 7Fh
+  (Lang's routines for even steps were never ported); otherwise it
+  returns 0 and changes nothing.
+
+`void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)`
+: At a ponderhit, with the caller's times: the times for the move now,
+  the time already spent pondering, and the search's clock starting
+  again without a cap.
 
 `void psion_game_clock(struct psion_engine *eng, uint32_t ms)`
 : During a search: `ms` more of the search's time. Psion's timer
   interrupt counted its seconds; here the caller adds the time passed
   since its last call, usually from `poll`.
-
-`void psion_game_set_level(struct psion_engine *eng, uint8_t level)`
-: Psion's level: 0 to 0Dh (0Bh level 11, 0Dh Infinite), or 80h and up
-  for a level of its own (one iteration of the step the level gives).
-  The UCI program uses only 11 and Infinite. The levels' own times per
-  move still run 300 times too fast, and a level of its own with an
-  even step stops the program with a fault ([engine.md](engine.md#paths-the-adapter-does-not-reach)).
-
-`void psion_game_set_easy(struct psion_engine *eng, int on)`
-: Easy mode, as Psion's key E sets it. Here it only widens level 0's
-  random choice. The UCI program sets it on.
 
 ## Callbacks
 

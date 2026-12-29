@@ -33,6 +33,38 @@ void time_used(struct psion_searcher *sr)
             used = (uint16_t)(per_move * (uint16_t)moves);
     }
     GAME(sr)->time_used = (uint16_t)(used);
+    sr->used_unknown = 1;               /* the same for the schedule in ms */
+}
+
+/* psion_game_time_per_move(): the normal time and the most as Lang's
+ * schedule computes them, in ms and 32 bits. Not Psion's. */
+static void schedule_ms(struct psion_engine *eng, uint32_t *normal_ms, uint32_t *most_ms)
+{
+    struct psion_searcher *sr = PSION_SEARCH(eng);
+    uint32_t per_move = sr->per_move_ms;
+    uint32_t moves_played = GAME(eng)->ply >> 1;
+    if (sr->used_unknown) {
+        sr->used_ms = moves_played >= 2 ? per_move * (moves_played - 2) : 0;
+        sr->used_unknown = 0;
+    }
+    uint32_t control = 20;
+    while (control <= moves_played)
+        control += 10;
+    uint32_t to_go = control - moves_played;
+    if (sr->used_ms > per_move * control)   /* behind the schedule */
+        sr->used_ms = moves_played >= 2 ? per_move * (moves_played - 2) : 0;
+    uint32_t left = per_move * control - sr->used_ms;
+    uint32_t normal = left / to_go;
+    if (normal <= per_move)
+        normal -= normal >> 2;
+    uint32_t uncapped = normal;
+    if (normal > 2 * per_move)
+        normal = 2 * per_move;
+    uint32_t most = uncapped * (to_go + 3) / 4;
+    if (most > 3 * normal)
+        most = 3 * normal;
+    *normal_ms = normal;
+    *most_ms = most + 1;
 }
 
 /* The time for this move (the normal time, and the most), in Psion's seconds,
@@ -49,6 +81,17 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
         return;                         /* a level of its own */
     uint16_t moves_played = GAME(eng)->ply >> 1;
     uint16_t per_move, control, to_go, left;
+    if (eng->sr.per_move_ms) {
+        uint32_t normal_ms, most_ms;
+        schedule_ms(eng, &normal_ms, &most_ms);
+        STATE(eng)->time_normal = normal_ms;
+        STATE(eng)->time_most = most_ms;
+        control = 20;
+        while (control <= moves_played)
+            control += 10;
+        to_go = (uint16_t)(control - moves_played);
+        goto adjust;
+    }
     for (;;) {
         per_move = data_search[DATA_LEVEL_TIMES + level];
         if (per_move == 0)
@@ -83,7 +126,7 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
     if (most > most_cap)
         most = most_cap;
     STATE(eng)->time_most = level_ms((uint16_t)(most + 1));
-    /* The adapter's times instead (psion_game_give_times()). */
+    /* The caller's times instead (psion_game_time_given()). */
     if (eng->sr.given_normal != 0) {
         STATE(eng)->time_normal = eng->sr.given_normal;
         STATE(eng)->time_most = eng->sr.given_most;
@@ -92,6 +135,7 @@ void psion_time_for_move(struct psion_engine *eng, uint16_t first)
      * before the control, and for a recapture: the move tried first a
      * capture on the square of the opponent's last move, which was not a
      * capture. */
+adjust:;
     int last_before_control = to_go == 1;
     if (!last_before_control) {
         uint8_t m = ENTRY(eng, first)->to;

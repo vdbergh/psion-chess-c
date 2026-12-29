@@ -157,9 +157,16 @@ struct psion_searcher {
     int nundo;
     int blocks[UNDO_BLOCKS];
     int nblocks;
-    /* psion_game_give_times(): the adapter's times for the move (0: none),
-     * and the most the time of the search counts to, in ms. */
+    /* The time mode (psion_game_time_*()): the level it sets at each
+     * search's start; the caller's times for the move (0: none) and the
+     * most the time of the search counts to, in ms; the time per move of
+     * Psion's schedule, the time it has used, and whether that is to be
+     * counted again from the moves played (after a new game or a set-up),
+     * in ms. Not Psion's. */
+    uint8_t mode_level;
     uint32_t given_normal, given_most, time_cap;
+    uint32_t per_move_ms, used_ms;
+    int used_unknown;
     /* psion_engine/lines.c: the long lines (LONG_LINE()). */
     uint16_t long_lines[MAX_PLY2 / 2 + 2][PSION_LINE_MAX + 1];
     /* psion_game_set_strict(): Psion 2.13 as it was (the reports, the

@@ -108,7 +108,7 @@ the adapter uses them:
   strict or not (`psion_game_set_strict()`), the book on or off
   (`psion_game_set_book()`), the moves to choose among
   (`psion_game_search_moves()`), the time in ms
-  (`psion_game_give_times()`, `psion_game_set_times()` at a ponderhit),
+  (`psion_game_time_given()`, `psion_game_time_ponderhit()` at a ponderhit),
   and for a search on its own the killers cleared and the random number
   set (`psion_game_clear_killers()`, `psion_game_set_random()`).
 - **The book:** `psion_book_walk()` goes through its tree, for a FEN
@@ -368,25 +368,25 @@ no transposition table; a repetition is scored as a draw.
 
 ### Paths the adapter does not reach
 
-The adapter only sets level 11 (Psion's time rules, with the adapter's
-times) or Infinite. Lang's code for the other levels stays, complete,
-for experiments with Psion's own way of managing its time over a game
-(phase 42 of the [plan](porting/plan.md)):
+The adapter only uses the modes infinite and given (Lang's level
+Infinite and level 11, with the adapter's times). Lang's code for the
+rest stays, for experiments with Psion's own way of managing its time
+over a game (phases 42 and 54 of the [plan](porting/plan.md)):
 
-- **The levels 1 to 10** (`psion_game_set_level()`): each level's time
-  per move (`DATA_LEVEL_TIMES`) and Psion's schedule over the game,
-  20 moves in 20 times that, then 10 moves in 10 times
-  (`time_used()`, `psion_time_for_move()`, the clock account in
-  `search_driver()`). The seconds are Psion's, about 1.044 s, but a
-  search's time is in ms: a level's times run 300 times too fast until
-  `level_ms()` is made real time (`schedule.h`).
-- **Level 0**, a random move among the best (`random_move()`, with easy
-  mode, `psion_game_set_easy()`).
-- **A level of its own** (80h and up): one iteration, its step the
-  level (`psion_next_iteration()`). An even step there would reach Lang's
-  per-ply routines for the even steps (`ROUTINE_EVEN_*`, `ply.c`, and
-  the root list's rotation in `rootlist.c`), which were never ported: the
-  search faults. Only odd steps work.
+- **Psion's schedule** (`psion_game_time_per_move()`): 20 moves in 20
+  times the time per move, then 10 moves in 10 times (`time_used()`,
+  `psion_time_for_move()`, the clock account in `search_driver()`).
+  Lang's levels 1 to 12 take the time per move from a table
+  (`DATA_LEVEL_TIMES`) in Psion's seconds, which here would run 300
+  times too fast; the interface's mode computes the same schedule in
+  ms instead (`schedule_ms()`, `schedule.c`).
+- **Level 0**, a random move among the best (`random_move()`, wider in
+  easy mode). The interface no longer reaches it.
+- **A level of its own** (`psion_game_time_step()`): one iteration, its
+  step the level (`psion_next_iteration()`). An even step would reach
+  Lang's per-ply routines for the even steps (`ROUTINE_EVEN_*`,
+  `ply.c`, and the root list's rotation in `rootlist.c`), which were
+  never ported, so the interface takes only odd steps.
 - **A search that is not Psion's own** (`own_search` clear): the
   branches for it stay, though the driver always sets it.
 
