@@ -89,16 +89,53 @@ static uint8_t piece_code(char letter)
     return 0;
 }
 
+/* The start position by square numbers (0 = a8). */
+static const char start_pieces[] =
+    "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR";
+
+/* The squares that keep the start position's piece (and so a king's or a
+ * rook's castling rights), as psion-uci typed a position into Psion's
+ * set-up mode: with any castling right, every square as in the start
+ * position, empty ones too; but not a rook without its right. A right
+ * counts only with its king and rook on their squares. Returns whether
+ * the position is the start position, White to move with all four rights. */
+static int kept_squares(const struct psion_setup *setup, uint8_t keep[64])
+{
+    static const struct {
+        unsigned right;
+        int king, rook;
+    } rights[4] = {
+        {PSION_CASTLE_WK, 60, 63}, {PSION_CASTLE_WQ, 60, 56},
+        {PSION_CASTLE_BK, 4, 7}, {PSION_CASTLE_BQ, 4, 0},
+    };
+    unsigned valid = 0;
+    for (int i = 0; i < 4; i++)
+        if ((setup->castling & rights[i].right) &&
+            setup->piece[rights[i].king] == start_pieces[rights[i].king] &&
+            setup->piece[rights[i].rook] == start_pieces[rights[i].rook])
+            valid |= rights[i].right;
+    int start = setup->white && valid == 0x0F;
+    for (int k = 0; k < 0x40; k++) {
+        char c = setup->piece[k] ? setup->piece[k] : '.';
+        keep[k] = valid && c == start_pieces[k];
+        start &= c == start_pieces[k];
+    }
+    for (int i = 0; i < 4; i++)
+        if (!(valid & rights[i].right))
+            keep[rights[i].rook] = 0;
+    return start;
+}
+
 /* A position set up from a new game, as set-up mode does it: the pieces
  * on the game's board (a piece's code with its colour and its
- * parity bit), then, if anything was changed, its end: the piece
- * lists, the side to move, the checks. Returns 0 for a position Psion
- * does not take (ILLEGAL POSITION). */
-static int set_up(struct psion_engine *eng, const struct psion_setup *setup)
+ * parity bit), but for those kept (kept_squares()), then, if anything was
+ * changed, its end: the piece lists, the side to move, the checks.
+ * Returns 0 for a position Psion does not take (ILLEGAL POSITION). */
+static int set_up(struct psion_engine *eng, const struct psion_setup *setup, const uint8_t keep[64])
 {
     int changed = !setup->white;
     for (int k = 0; k < 0x40; k++) {
-        if (setup->keep[k])
+        if (keep[k])
             continue;
         changed = 1;
         uint8_t piece = 0;
@@ -261,22 +298,75 @@ void psion_game_new(struct psion_engine *eng)
     psion_stack_reset(eng);
 }
 
+/* An en passant square (setup->ep) as Psion can take it: from the last
+ * move played. The position before the pawn's double step in *before, and
+ * the step in *step: 1. 0 if no pawn can take (the square is ignored), -1
+ * if the square does not fit the position. */
+static int en_passant(const struct psion_setup *setup, struct psion_setup *before,
+                      struct psion_move *step)
+{
+    int e = setup->ep, white = setup->white;
+    int dir = white ? 8 : -8;           /* from the square to the pawn */
+    char pawn = white ? 'p' : 'P', own = white ? 'P' : 'p';
+    if (e < 0 || e > 63 || e / 8 != (white ? 2 : 5) || setup->piece[e + dir] != pawn ||
+        setup->piece[e] || setup->piece[e - dir])
+        return -1;
+    int at = e + dir, file = e % 8;
+    if ((file == 0 || setup->piece[at - 1] != own) && (file == 7 || setup->piece[at + 1] != own))
+        return 0;
+    *before = *setup;
+    before->piece[at] = 0;
+    before->piece[e - dir] = pawn;
+    before->white = !white;
+    before->ep = -1;
+    if (before->plies > 0)
+        before->plies--;
+    step->from = (uint8_t)(e - dir);
+    step->to = (uint8_t)at;
+    step->promotion = 0;
+    return 1;
+}
+
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n)
 {
     int strict = eng->sr.strict;
+    struct psion_setup before;
+    struct psion_move step;
+    int stepped = 0;
+    uint8_t keep[64];
+    if (setup && setup->ep >= 0) {
+        stepped = en_passant(setup, &before, &step);
+        if (stepped < 0)
+            return -1;
+        if (stepped)
+            setup = &before;
+    }
+    if (setup && kept_squares(setup, keep) && !stepped)
+        setup = 0;                      /* the start position: a new game */
     new_game(eng);
     if (strict) {
         users_turn(eng);
         VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);  /* psion-uci's key '2' */
     }
     if (setup) {
-        if (!set_up(eng, setup))
+        if (!set_up(eng, setup, keep))
             return -1;
         if (strict)
             users_turn(eng);
     }
     psion_stack_reset(eng);
+    if (stepped) {
+        /* The double step: part of the set-up, not a move of the host's. */
+        const struct psion_host *host = eng->sr.host;
+        eng->sr.host = 0;
+        int played = psion_game_play(eng, &step);
+        eng->sr.host = host;
+        if (!played)
+            return -1;
+        if (strict && !eng->drawn)
+            users_turn(eng);
+    }
     for (int i = 0; i < n; i++) {
         if (eng->drawn || !psion_game_play(eng, &moves[i]))
             return i;

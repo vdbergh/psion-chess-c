@@ -1126,35 +1126,27 @@ namespace psion {
         return pm;
     }
 
-    // The set-up of a position as psion-uci typed it in Psion's set-up
-    // mode (so the pieces get the same slots): from a new game, the squares whose piece is the start position's keep it
-    // (and a king or rook its castling rights), unless the castling is
-    // "-" (an empty board first) or a rook has lost its right.
+    // The set-up of a FEN for the engine: the pieces, the side to move,
+    // the castling rights and the plies before it. ParsePosition() has
+    // already turned an en passant square into the pawn's double step,
+    // the first of the moves, so there is none here.
     static void setup_squares(const StartPosition &start,
                               struct psion_setup &s) {
-        static const char *initial = "RNBQKBNR"
-                                     "PPPPPPPP"
-                                     "........"
-                                     "........"
-                                     "........"
-                                     "........"
-                                     "pppppppp"
-                                     "rnbqkbnr"; // a1..h1, ..., a8..h8
         for (int f = 0; f < 8; f++) {
             for (int r = 0; r < 8; r++) {
-                int k = square_number(f, r);
                 char c = start.board[f][r];
-                s.piece[k] = c == '.' ? 0 : c;
-                s.keep[k] = start.castling != "-" &&
-                            c == initial[r * 8 + f];
+                s.piece[square_number(f, r)] = c == '.' ? 0 : c;
             }
         }
+        static const unsigned rights[4] = {PSION_CASTLE_WK, PSION_CASTLE_WQ,
+                                           PSION_CASTLE_BK, PSION_CASTLE_BQ};
+        s.castling = 0;
         for (int i = 0; i < 4; i++) {
-            int r = i < 2 ? 0 : 7, f = i % 2 == 0 ? 7 : 0;
-            if (start.castling.find("KQkq"[i]) == std::string::npos) {
-                s.keep[square_number(f, r)] = 0;
+            if (start.castling.find("KQkq"[i]) != std::string::npos) {
+                s.castling |= rights[i];
             }
         }
+        s.ep = -1;
         s.white = start.white;
         s.plies = start.plies;
     }

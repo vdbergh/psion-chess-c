@@ -64,9 +64,9 @@ screen:
   - A FEN is put on the game's board as set-up mode puts it: from a new
     game, the squares that keep the start position's piece keep its
     code, and so a king or rook its castling rights; the others get a
-    piece's code as its letter gives it (`2621`). The adapter chooses
-    the squares as psion-uci typed them in set-up mode
-    (`setup_squares()`). Then `267A`, F3's end of set-up mode,
+    piece's code as its letter gives it (`2621`). The engine chooses
+    the squares from the castling rights, as psion-uci typed them in
+    set-up mode (`kept_squares()` in `game.c`). Then `267A`, F3's end of set-up mode,
     builds the pieces' lists from the board, so the piece indices are
     those of psion-uci.
   - Each move is looked up in the user's list as Enter on its squares

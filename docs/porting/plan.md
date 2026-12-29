@@ -1490,6 +1490,18 @@ so `make validate` and `make equiv` hold at each step.
     adapter's `DecodeSquare()` and `DecodeSearchSquare()` and their tests
     are gone; the engine's unit test reads each promotion of both sides
     before and after the new piece moves.
+49. **A setup like a FEN.** `struct psion_setup` has the castling rights
+    (`PSION_CASTLE_*`) and an en passant square instead of `keep`. The
+    engine chooses the squares that keep the start position's piece from
+    the rights, as the adapter's `setup_squares()` did (psion-uci's way
+    of typing a position into set-up mode), and sets up an en passant
+    square as the position before the pawn's double step, then plays it
+    (not reported to the host). The start position with all rights is a
+    new game. The adapter's own bookkeeping still turns a FEN's en
+    passant square into that move, so it passes none. The engine's unit
+    test covers each right, a right without its rook, en passant for
+    both sides, a square no pawn can use, squares that don't fit, and
+    the start position.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

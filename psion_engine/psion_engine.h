@@ -30,21 +30,28 @@ void psion_engine_free(struct psion_engine *eng);
 /* The start, once, before all else: a new game. */
 void psion_game_start(struct psion_engine *eng);
 /* A game set from scratch: from the start position, or with `setup` the
- * position set up from a new game (as Psion's set-up mode sets it up: the
- * piece lists' order is set-up's), then the moves played. A square (0 =
- * a8, 7 = h8, ..., 63 = h1) that keeps the start position's piece keeps
- * its castling rights; the others get the piece of `piece` (a FEN letter,
- * 0 for none) as set-up mode puts it. When strict
+ * position set up from a new game (as Psion's set-up mode sets it up, the
+ * way psion-uci typed it in: docs/api.md), then the moves played. Squares
+ * are numbered 0 = a8, 7 = h8, ..., 63 = h1. A castling right whose king
+ * and rook are not on their squares is ignored, and so is an en passant
+ * square where no pawn can take: Psion takes en passant from the last move
+ * played, so the position is set up before the pawn's double step, which
+ * is then played (and not reported to the host's move()). When strict
  * (psion_game_set_strict()), the legal moves are scored and the book asked
  * for a hint after each step, as Psion does at
  * the user's turn, so that the killers and the random number are those of
  * psion-uci (the adapter's --strict). Returns the moves played (fewer if
  * one is not legal or the game is drawn), or -1 if Psion does not take
- * the position. */
+ * the position (or the en passant square does not fit it). */
+#define PSION_CASTLE_WK 1u              /* White's O-O */
+#define PSION_CASTLE_WQ 2u              /* White's O-O-O */
+#define PSION_CASTLE_BK 4u
+#define PSION_CASTLE_BQ 8u
 struct psion_setup {
-    char piece[64];
-    uint8_t keep[64];
+    char piece[64];                 /* a FEN letter, 0 for none */
     int white;                      /* White to move */
+    unsigned castling;              /* PSION_CASTLE_* */
+    int ep;                         /* the en passant square, -1 for none */
     /* The game's plies before the position (from a FEN's move number), -1
      * if not known. Not strict, the evaluation's opening term counts from
      * it; Psion's set-up mode takes every position as at move 11. */

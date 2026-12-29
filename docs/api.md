@@ -130,28 +130,40 @@ biased by 8000h: in centipawns, `((int)score - 0x8000) * 100 / 24`.
 ```c
 struct psion_setup {
     char piece[64];      /* a FEN letter per square number, 0 for empty */
-    uint8_t keep[64];    /* 1: the square keeps the start position's piece */
     int white;           /* 1: White to move */
+    unsigned castling;   /* PSION_CASTLE_WK | _WQ | _BK | _BQ */
+    int ep;              /* the en passant square (square number), -1 for none */
     int plies;           /* the game's plies before it, -1 if not known */
 };
 ```
 
-  The position is set up as Psion's set-up mode does, from a new game.
-  A square marked in `keep` keeps the start position's piece, and with
-  it a king's or a rook's castling rights. Every other square gets the
-  piece in `piece`. So for a position whose castling rights are
-  incomplete, don't mark the rook (or king) that has lost its right.
-  `plies` is the number of half-moves before the position, from a FEN's
-  move number: `(move - 1) * 2`, plus 1 if Black is to move. The UCI
-  program gives -1 for move 1, since FENs not taken from a game mostly
-  say "1". Not
-  strict, the evaluation's opening term counts from it. Psion's set-up
-  mode took every position as at move 11. `setup_squares()` in
-  `adapter/uci.cpp` makes a setup from a FEN.
+  The fields are those of a FEN, but for the halfmove clock, which the
+  engine doesn't use:
 
-  There's no en passant square in the setup: an en passant capture is
-  possible only after the pawn's move has been played as one of the
-  `moves`.
+  - `castling`: the rights, `PSION_CASTLE_WK` and `PSION_CASTLE_WQ` for
+    White's castling short and long, `PSION_CASTLE_BK` and
+    `PSION_CASTLE_BQ` for Black's. A right whose king and rook aren't on
+    their squares is ignored.
+  - `ep`: the square a pawn passed with a double step, as in a FEN. Psion
+    takes en passant only from the last move played, so the engine sets
+    up the position before the double step and plays it. That move
+    isn't reported to the host's `move` callback, nor counted in the
+    return value. If no pawn can take, the square is ignored. If it
+    doesn't fit the position (not on the 3rd or 6th rank, no pawn beyond
+    it, or squares not empty), `psion_game_set_position()` returns -1.
+  - `plies`: the number of half-moves before the position, from a FEN's
+    move number: `(move - 1) * 2`, plus 1 if Black is to move. The UCI
+    program gives -1 for move 1, since FENs not taken from a game mostly
+    say "1". Not strict, the evaluation's opening term counts from it.
+    Psion's set-up mode took every position as at move 11.
+
+  The engine sets the position up as psion-uci typed it into Psion's
+  set-up mode, so that strict searches are psion-uci's. With any
+  castling right, every square that is as in the start position keeps
+  the start position's piece, and with it a king's or a rook's castling
+  rights; a rook without its right doesn't. Every other square gets the
+  piece in `piece`. The start position with White to move and all four
+  rights is set up as a new game.
 
 `void psion_game_new(struct psion_engine *eng)`
 : A new game from the start position, as Psion starts one, without the
