@@ -254,8 +254,6 @@ static void test_two_engines(struct psion_engine *eng)
     static const struct psion_host counting = { 0, 0, on_move, 0 };
     psion_set_host(a, &counting, &moves_a);
     psion_set_host(b, &counting, &moves_b);
-    psion_game_start(a);
-    psion_game_start(b);
     psion_game_new(a);
     psion_game_new(b);
     /* e2e4 to a, then e7e5 too: two moves to a, none to b. */
@@ -644,7 +642,6 @@ int main(void)
     if (!eng)
         return 1;
     psion_set_host(eng, &host, 0);
-    psion_game_start(eng);
     test_two_engines(eng);
     test_king_next_to_king(eng);
     test_king_captured(eng);

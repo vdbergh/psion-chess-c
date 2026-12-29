@@ -18,8 +18,8 @@ extern "C" {
 #endif
 
 /* An engine: all its data (psion_engine/vars_engine.h), passed to every call.
- * psion_engine_new() makes one (0 if there is no memory), for
- * psion_game_start(). */
+ * psion_engine_new() makes one, at the start of a new game (0 if there is
+ * no memory). */
 struct psion_engine;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);
@@ -27,8 +27,6 @@ void psion_engine_free(struct psion_engine *eng);
 /* The game (psion_engine/game.c): the operations between which the adapter
  * decides what comes next. None waits or loops. */
 
-/* The start, once, before all else: a new game. */
-void psion_game_start(struct psion_engine *eng);
 /* A game set from scratch: from the start position, or with `setup` the
  * position set up from a new game (as Psion's set-up mode sets it up, the
  * way psion-uci typed it in: docs/api.md), then the moves played. Squares

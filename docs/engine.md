@@ -91,7 +91,6 @@ the adapter uses them:
   (`data.c`) holds at the start; the engine needs nothing else.
 - **The game** (`game.c`) is a set of operations, and the adapter
   decides what comes next (phase 12 of the [plan](porting/plan.md)):
-  - `psion_game_start()`, once;
   - `psion_game_set_strict()`, once (the adapter's `--strict`);
   - `psion_game_set_position()`: a new game, a FEN set up, the moves
     played; `psion_game_new()`, a new game alone;

@@ -73,4 +73,9 @@ static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
 }
 #define BOOK_PATH(eng, j) (*path_word(eng, j))
 
+/* psion_engine/game.c: the start of a new engine (psion_engine_new()): the
+ * board from scratch, the evaluation's tables, a new game, and Psion's
+ * user's turn, as psion-uci starts. */
+void game_start(struct psion_engine *eng);
+
 #endif

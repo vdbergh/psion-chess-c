@@ -12,10 +12,7 @@ int host_start(void)
 {
     if (!host_engine)
         host_engine = psion_engine_new();
-    if (!host_engine)
-        return 0;
-    psion_game_start(host_engine);
-    return 1;
+    return host_engine != 0;
 }
 
 void psion_fault(const char *what)

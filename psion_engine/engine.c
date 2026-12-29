@@ -21,6 +21,7 @@ struct psion_engine *psion_engine_new(void)
     eng->sr.mode_level = 0x0D;          /* infinite (psion_game_time_infinite()) */
     eng->sr.strict = 1;                 /* Psion 2.13 as it was */
     GAME_BOARD(eng, 0x40) = GAME_BOARD(eng, 0x41) = 0xFF;       /* its end mark */
+    game_start(eng);
     return eng;
 }
 

@@ -71,7 +71,6 @@ int main(void)
     struct psion_engine *eng = psion_engine_new();
     if (!eng)
         return 1;
-    psion_game_start(eng);
     psion_game_set_strict(eng, 0);      /* the fixes (a new engine is strict) */
     psion_game_set_book(eng, 0);        /* search, even in the book */
 

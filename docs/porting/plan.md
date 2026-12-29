@@ -1552,6 +1552,12 @@ so `make validate` and `make equiv` hold at each step.
     infinite and given, as before: no search changes (`make equiv`,
     `make validate`). Test: `test_time_rules` covers the schedule at
     100 and 1000 ms a move, and the steps refused.
+55. **No psion_game_start().** `psion_engine_new()` now sets the engine
+    up for a new game itself (the board from scratch, the evaluation's
+    tables, a new game and Psion's user's turn, as psion-uci starts), so
+    the interface loses a call that had to come first, and once. No
+    callback is set yet then, as before in the UCI program. No search
+    changes (`make equiv`, `make validate`).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

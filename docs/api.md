@@ -36,7 +36,6 @@ A typical search:
 
 ```c
 struct psion_engine *eng = psion_engine_new();
-psion_game_start(eng);
 psion_game_set_strict(eng, 0);
 psion_set_host(eng, &host, ctx);           /* the callbacks */
 
@@ -75,15 +74,12 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 ## Making an engine
 
 `struct psion_engine *psion_engine_new(void)`
-: Creates the engine. Returns 0 if the memory allocation fails.
+: Creates the engine, set up for a new game. Returns 0 if the memory
+  allocation fails.
 
 `void psion_engine_free(struct psion_engine *eng)`
 : Frees the engine. Don't call it from a
   callback!
-
-`void psion_game_start(struct psion_engine *eng)`
-: Must be called once, first: sets up the board and a new game, at
-  level 3.
 
 `void psion_game_set_strict(struct psion_engine *eng, int strict)`
 : Strict (the default for a new engine): Psion 2.13 as it was, with
@@ -91,7 +87,7 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
   [bugs.md](bugs.md) that change a search. This mode exists to compare
   with psion-uci. Not strict (`strict = 0`): lines to the deepest ply,
   the fixes, and a FEN's move number used ([strict-mode.md](strict-mode.md)).
-  Most programs should set it to 0, once, after `psion_game_start()`.
+  Most programs should set it to 0, once, after `psion_engine_new()`.
 
 ## Setting up the game
 

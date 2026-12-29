@@ -286,7 +286,7 @@ static void play(struct psion_engine *eng, uint16_t entry, int users)
     }
 }
 
-void psion_game_start(struct psion_engine *eng)
+void game_start(struct psion_engine *eng)
 {
     /* The board, all off; the evaluation's tables; level 3. */
     for (int sq = -GUARD; sq < 0x100 + GUARD; sq += 2)
