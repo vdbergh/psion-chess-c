@@ -239,7 +239,7 @@ namespace psion {
         psion_game_get_position(host_engine, &p);
         for (int rank = 0; rank < 8; rank++) {
             for (int file = 0; file < 8; file++) {
-                char c = p.piece[square_number(file, rank)];
+                char c = p.piece[(7 - rank) * 8 + file];
                 board[file][rank] = c ? c : '.';
             }
         }
