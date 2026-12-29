@@ -134,6 +134,8 @@ also been fixed (these fixes apply even when the engine is started with
   search, which bug 2 allows, Lang's code ran off the end of its piece
   list. Such a position is now scored as lost for the side without a
   king.
+- _Bug fix, also with `--strict`:_ at level Infinite, a search in which
+  every move repeats a position could not be stopped (bug 5).
 
 ### Time allocation
 
