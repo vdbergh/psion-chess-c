@@ -19,9 +19,13 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   thread. `psion_game_think()` searches until the search ends or the
   caller stops it, and returns. While it searches, the engine calls the
   caller's callbacks, on the same thread, from inside the call.
-- **The engine has no clock.** The caller tells it how much time has
-  passed (`psion_game_clock()`), and stops searches with
-  `psion_game_move_now()`, from a callback.
+- **The engine is completely deterministic.** It has no clock and no
+  randomness of its own. The caller tells it how much time has passed
+  (`psion_game_clock()`) and sets its random number
+  (`psion_game_set_random()`), which decides the book's choice. Given
+  the same calls in the same order, an engine searches the same way.
+  The caller stops searches with `psion_game_move_now()`, from a
+  callback.
 - **The caller keeps the game.** The engine plays the moves it is
   given, but it doesn't decide when a game is over by mate, stalemate
   or the rules of draws. The caller does. It also keeps the position
