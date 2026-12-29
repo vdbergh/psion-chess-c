@@ -299,7 +299,7 @@ infinite.
 struct psion_host {
     void (*poll)(void *ctx);
     void (*make)(void *ctx, uint16_t move);
-    void (*move)(void *ctx, uint16_t move);
+    void (*move)(void *ctx, const struct psion_move *move);
     void (*notice)(void *ctx, const char *what);
 };
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
@@ -346,9 +346,9 @@ read its state (below).
 struct psion_reports {
     void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
     void (*root_move)(void *ctx);
-    void (*line)(void *ctx, uint16_t score, const uint16_t *moves);
+    void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
     void (*fail_low)(void *ctx, uint16_t low);
-    void (*fail_high)(void *ctx, uint16_t high, uint16_t move);
+    void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
 void psion_set_reports(struct psion_engine *eng, const struct psion_reports *reports, void *ctx);
 ```
