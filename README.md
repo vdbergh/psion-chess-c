@@ -111,8 +111,8 @@ Psion comes with its own opening book of 3,691 moves, with lines up to
 ### Changes ###
 
 The engine in its default mode fixes some small bugs and quirks in the interaction
-of Psion's search with its environment. Two very rare
-issues with Psion's search itself that may lead to an engine crash have
+of Psion's search with its environment. Three very rare
+issues with Psion's search itself that may lead to an engine crash or freeze have
 also been fixed (these fixes apply even when the engine is started with
 `--strict`).
 
