@@ -395,18 +395,26 @@ int psion_game_think(struct psion_engine *eng, uint16_t *move)
 {
     if (eng->drawn)
         return -1;
+    eng->search_end = PSION_END_NONE;
     turn_begins(eng);
     eng->from_book = 0;
+    eng->moved_now = 0;
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
     int found = search_driver(eng, &eng->found);
     VARS(eng)->clock_on = 0;
     if (!found) {
         eng->found = 0;
+        eng->search_end = PSION_END_NONE;
         return 0;
     }
     *move = entry_move(eng, eng->found);
     return 1;
+}
+
+enum psion_search_end psion_game_search_end(struct psion_engine *eng)
+{
+    return (enum psion_search_end)eng->search_end;
 }
 
 void psion_game_play_found(struct psion_engine *eng)
@@ -531,6 +539,7 @@ void psion_game_clear_killers(struct psion_engine *eng)
 
 void psion_game_move_now(struct psion_engine *eng)
 {
+    eng->moved_now = 1;
     STATE(eng)->time_up = 1;
 }
 

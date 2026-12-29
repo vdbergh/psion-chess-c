@@ -72,6 +72,16 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
  * the move (as the game records it, from-square high, to-square low, on
  * the word board), 0 if the search found none, -1 if the game is drawn. */
 int psion_game_think(struct psion_engine *eng, uint16_t *move);
+/* Why the last psion_game_think() ended. */
+enum psion_search_end {
+    PSION_END_NONE,         /* no search: no legal move, or the game drawn */
+    PSION_END_BOOK,         /* the book's move */
+    PSION_END_STOPPED,      /* stopped by the host (psion_game_move_now()) */
+    PSION_END_TIME,         /* Psion's time management ended it */
+    PSION_END_COMPLETE      /* searched all it can: nothing below the root, or
+                               the deepest step; not strict, at any level */
+};
+enum psion_search_end psion_game_search_end(struct psion_engine *eng);
 /* The move psion_game_think() found played. */
 void psion_game_play_found(struct psion_engine *eng);
 /* When the move psion_game_think() found is the book's: plays it, and gives

@@ -1517,6 +1517,17 @@ so `make validate` and `make equiv` hold at each step.
     check every 1,024 makes: the strict info lines' node counts depend on
     it. `test_no_poll` in the engine's unit test stops a search from
     `poll` alone, and faults without the fix.
+52. **A complete search ends.** Not strict, the search ends by itself
+    once it has searched all it can: after an iteration that searched
+    nothing below the root, or after the deepest step (1Bh), which at
+    level Infinite Psion repeated for ever. `psion_game_search_end()`
+    says why a search ended (book, stopped, time, complete). The adapter
+    already holds a `bestmove` until `stop` or `ponderhit` when a
+    search ends early under `go infinite` or `ponder`; under `go
+    movetime` the move now comes at once. No search changes up to its
+    end (`make equiv`, `make validate`). Tests: `test_search_end` in
+    the engine's unit test, and `test_locked_pawn_ending` (`go movetime
+    5000` answers within a second; `go infinite` waits for `stop`).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

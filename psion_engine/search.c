@@ -857,6 +857,7 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
     uint16_t root = (uint16_t)(list - 4);
     if (book) {
         eng->from_book = 1;
+        eng->search_end = PSION_END_BOOK;
         poll_adapter(eng);
         return root;
     }
@@ -867,28 +868,42 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
         ROOTS(eng, 6 * k + 1) = 0;
     }
     psion_time_for_move(eng, root);
+    /* Unless the iterations end otherwise, Psion's time management. */
+    eng->search_end = PSION_END_TIME;
     while (psion_next_iteration(eng)) {
         ply_schedule(PSION_SEARCH(eng));
         psion_iteration_window(eng);
         iteration_begins(PSION_SEARCH(eng));
         eng->polled = 0;
         if (!iterate(eng, root)) {
+            eng->search_end = eng->moved_now ? PSION_END_STOPPED : PSION_END_TIME;
             int even = (STATE(eng)->step & 0x03) == 0 && (SCORE(eng) >> 8) != 0xFF;
             return even ? 0 : root;
         }
         /* An iteration that searched nothing below the root (every root
-         * move repeats a position) has not polled: a poll at its end, so
-         * that the host can stop the search (docs/bugs.md, bug 5). Not
-         * Psion's, and it changes no search. */
-        if (!eng->polled)
+         * move repeats a position) has not polled, and the next would
+         * only repeat it. Not strict, the search ends: complete. Strict
+         * (Psion's: at the level Infinite it iterates on), a poll at its
+         * end, so that the host can stop the search (docs/bugs.md,
+         * bug 5). Neither is Psion's, and neither changes a search. */
+        if (!eng->polled) {
+            if (!eng->sr.strict) {
+                eng->search_end = PSION_END_COMPLETE;
+                break;
+            }
             poll_adapter(eng);
+        }
         /* On, but at level 0 (a random move), and at step 1Bh unless at
          * level 0Dh. */
         uint8_t level = GAME(eng)->level;
         if (level == 0)
             return random_move(eng, root);
-        if (STATE(eng)->step == 0x1B && level != 0x0D)
+        /* The deepest step done: Psion stops there, but at the level
+         * Infinite, where it repeats it; not strict, there too. */
+        if (STATE(eng)->step == 0x1B && (level != 0x0D || !eng->sr.strict)) {
+            eng->search_end = PSION_END_COMPLETE;
             break;
+        }
     }
     return root;
 }

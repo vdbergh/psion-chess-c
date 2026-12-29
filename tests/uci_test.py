@@ -713,7 +713,9 @@ class UciTest(unittest.TestCase):
     def test_locked_pawn_ending(self):
         """Every move of Black's king repeats a position, so Psion searches
         nothing below the root and never reads the keyboard: at level
-        Infinite it would not move. MOVE-NOW also sets level 11."""
+        Infinite it would not move (docs/bugs.md, bug 5). The search is
+        complete at once: with a movetime the move comes at once, with
+        go infinite after stop."""
         e = self.engine
         moves = (
         'e2e4 c7c6 d2d4 g7g6 b1c3 d7d5 h2h3 h7h5 g1f3 f8g7 c1f4 d5e4 c3e4 '
@@ -732,6 +734,17 @@ class UciTest(unittest.TestCase):
         line, before = e.expect('bestmove', 30)
         move = line.split()[1]
         self.assertTrue(Board(moves).plausible(move), move)
+        start = time.monotonic()
+        e.send('go movetime 5000')
+        line, before = e.expect('bestmove', 30)
+        self.assertLess(time.monotonic() - start, 1.0)
+        self.assertTrue(Board(moves).plausible(line.split()[1]), line)
+        e.send('go infinite')
+        self.assertFalse(any(l.startswith('bestmove')
+                             for l in e.silent(1.5)))
+        e.send('stop')
+        line, before = e.expect('bestmove', 5)
+        self.assertTrue(Board(moves).plausible(line.split()[1]), line)
 
     def test_repetition_after_reply(self):
         """From a match: Black, in check, can play Kf7, which repeats a

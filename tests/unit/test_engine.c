@@ -202,6 +202,7 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
     CHECK(psion_game_think(eng, &move) == 1);
     clocked = 0;
     *iteration = psion_game_iteration(eng);
+    CHECK(psion_game_search_end(eng) == PSION_END_TIME);
     return (unsigned)(makes / 100);
 }
 
@@ -428,9 +429,11 @@ static void test_get_position(struct psion_engine *eng)
 }
 
 /* Bug 5 (docs/bugs.md): every move of Black's king repeats a position,
- * so the search goes no deeper than the root. A host that stops searches
- * only from poll() still gets a move: the engine polls at the end of an
- * iteration that has not. */
+ * so the search goes no deeper than the root. Not strict, the search ends
+ * by itself after the first iteration: complete. Strict, at the level
+ * Infinite it iterates on, and a host that stops searches only from
+ * poll() still gets a move: the engine polls at the end of an iteration
+ * that has not. */
 static struct psion_engine *poll_stops;
 static int stop_polls;
 static void on_stop_poll(void *ctx)
@@ -475,10 +478,60 @@ static void test_no_poll(struct psion_engine *eng)
         makes = 0;
         uint16_t found;
         CHECK(psion_game_think(eng, &found) == 1);
-        CHECK(stop_polls >= 50);
+        if (strict) {
+            CHECK(stop_polls >= 50);
+            CHECK(psion_game_search_end(eng) == PSION_END_STOPPED);
+        } else {
+            CHECK(stop_polls < 50 && makes < 1000);
+            CHECK(psion_game_search_end(eng) == PSION_END_COMPLETE);
+        }
     }
     psion_game_set_strict(eng, 1);
     psion_set_host(eng, &host, 0);
+}
+
+/* psion_game_search_end(): the book's move; king against king at the
+ * level Infinite, complete at the deepest step (not strict) or stopped
+ * from poll() (strict, where Psion iterates on); no legal move. */
+static void test_search_end(struct psion_engine *eng)
+{
+    uint16_t found;
+    psion_game_set_strict(eng, 0);
+    psion_game_set_book(eng, 1);
+    psion_game_set_level(eng, 0x0D);
+    psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
+    CHECK(psion_game_set_position(eng, 0, 0, 0) == 0);
+    CHECK(psion_game_think(eng, &found) == 1);
+    CHECK(psion_game_search_end(eng) == PSION_END_BOOK);
+
+    static const char *kings[] = {"Ka1", "kh8"};
+    /* Not strict, a host that never stops it; strict, one that stops it
+     * from poll(). */
+    static const struct psion_host never = {0, on_stop_make, 0, 0};
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0};
+    poll_stops = eng;
+    for (int strict = 0; strict < 2; strict++) {
+        psion_set_host(eng, strict ? &stop : &never, 0);
+        psion_game_set_strict(eng, strict);
+        struct psion_setup s = setup_of(kings, 2, 1, 0, "");
+        CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
+        psion_game_set_level(eng, 0x0D);
+        stop_polls = 0;
+        makes = 0;
+        CHECK(psion_game_think(eng, &found) == 1);
+        CHECK(psion_game_search_end(eng) == (strict ? PSION_END_STOPPED : PSION_END_COMPLETE));
+        CHECK(strict || psion_game_iteration(eng) == 0x1B);
+    }
+    psion_set_host(eng, &host, 0);
+
+    /* Stalemate: no move, no search. */
+    static const char *stalemate[] = {"Kf7", "Qg6", "kh8"};
+    psion_game_set_strict(eng, 0);
+    struct psion_setup s = setup_of(stalemate, 3, 0, 0, "");
+    CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
+    CHECK(psion_game_think(eng, &found) == 0);
+    CHECK(psion_game_search_end(eng) == PSION_END_NONE);
+    psion_game_set_strict(eng, 1);
 }
 
 int main(void)
@@ -496,6 +549,7 @@ int main(void)
     test_setup(eng);
     test_get_position(eng);
     test_no_poll(eng);
+    test_search_end(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

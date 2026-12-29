@@ -35,6 +35,9 @@ struct psion_engine {
     /* Whether the search has polled the host since the iteration began
      * (docs/bugs.md, bug 5). */
     int polled;
+    /* Why the last search ended (enum psion_search_end), and whether the
+     * host stopped it. */
+    int search_end, moved_now;
     /* The root moves to choose among (psion_game_search_moves()), as the
      * root list's words: from-square high, to-square low, the bits 11h of
      * the from-square a promotion's piece; 0 moves: all. */

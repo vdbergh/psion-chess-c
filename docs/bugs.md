@@ -208,12 +208,14 @@ root moves, takes them back and ends without reading the keyboard; at
 level Infinite the iterations never end, so nothing can stop the search.
 At the other levels the search stops at step 1Bh.
 
-**The fix:** at the end of an iteration that has not polled the host,
-the engine polls it once (`choose_move()`). Other iterations poll many
-times, so no search changes (`make equiv`, `make validate`), and there is
-no switch for it. A host can therefore stop every search from its
-`poll` callback ([api.md](api.md)). The UCI program also checks every
-1,024 makes, as before. Tests: `test_no_poll` in
+**The fix:** by default the search ends after such an iteration, since
+the next would only repeat it: the search is complete
+(`psion_game_search_end()`, [api.md](api.md)). With `--strict`, where
+Psion iterates on, the engine polls the host once at the end of an
+iteration that has not polled (`choose_move()`), so a host can stop
+every search from its `poll` callback. Other iterations poll many times,
+so in neither mode does a search change (`make equiv`, `make validate`).
+The UCI program also checks every 1,024 makes, as before. Tests: `test_no_poll` in
 `tests/unit/test_engine.c` (a host that stops only from `poll`), and
 `test_locked_pawn_ending` and `test_repetition_after_reply` in
 `tests/uci_test.py`.

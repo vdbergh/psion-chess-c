@@ -208,6 +208,23 @@ struct psion_setup {
   move comes at once. After the search the board holds the game's
   position again.
 
+`enum psion_search_end psion_game_search_end(struct psion_engine *eng)`
+: Why the last `psion_game_think()` ended:
+  - `PSION_END_BOOK`: the move is the book's.
+  - `PSION_END_STOPPED`: the caller stopped it (`psion_game_move_now()`).
+  - `PSION_END_TIME`: Psion's own time management ended it.
+  - `PSION_END_COMPLETE`: it searched all it can. Either an iteration
+    searched nothing below the root (every root move repeats a
+    position), or the deepest step, 1Bh, is done. Not in strict mode,
+    where at level Infinite Psion iterates on until it is stopped, as
+    it always did.
+  - `PSION_END_NONE`: no search (no legal move, or the game drawn).
+
+  A search that ends before the caller wants a move (UCI's `go
+  infinite`, or pondering) has its move kept until it's wanted; the
+  UCI program sends `bestmove` only after `stop` or `ponderhit`, as it
+  does for a book move.
+
 `void psion_game_move_now(struct psion_engine *eng)`
 : Stops the search ("time up"): it ends at its next check and
   `psion_game_think()` returns the best move so far. Call it from a
