@@ -322,11 +322,10 @@ goes for `psion_set_reports()`.
 : Called for each move made, in the search or the game, with Psion's
   word for the move: the from-square in the high byte and the to-square
   in the low byte, as offsets on its board (a8 = 00h, h1 = EEh), with
-  flags in bits 0 and 4 of each. It's for counting and tracing (`make
-  equiv` compares these words with Psion's); decoding it needs the
-  position, which only the engine has. A caller can check a node limit
-  here, to stop a search exactly at it. Keep it quick: it's called
-  millions of times a second.
+  flags in bits 0 and 4 of each. It's for counting and tracing;
+  decoding it needs the position, which only the engine has. A caller
+  can check a node limit here, to stop a search exactly at it. Keep it
+  quick: it's called millions of times a second.
 
 `move`
 : Called for each move played in the game, the caller's or the
