@@ -871,10 +871,17 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
         ply_schedule(PSION_SEARCH(eng));
         psion_iteration_window(eng);
         iteration_begins(PSION_SEARCH(eng));
+        eng->polled = 0;
         if (!iterate(eng, root)) {
             int even = (STATE(eng)->step & 0x03) == 0 && (SCORE(eng) >> 8) != 0xFF;
             return even ? 0 : root;
         }
+        /* An iteration that searched nothing below the root (every root
+         * move repeats a position) has not polled: a poll at its end, so
+         * that the host can stop the search (docs/bugs.md, bug 5). Not
+         * Psion's, and it changes no search. */
+        if (!eng->polled)
+            poll_adapter(eng);
         /* On, but at level 0 (a random move), and at step 1Bh unless at
          * level 0Dh. */
         uint8_t level = GAME(eng)->level;

@@ -65,7 +65,8 @@ ignored and the game ends by the rules.
 off in strict mode; at present that is bug 2 (a king can move next to
 the other king, deep in the search). The fixes that change no search
 that did not crash (the handling of a captured king, and the larger move
-lists of bugs 3 and 4) are on in both modes.
+lists of bugs 3 and 4), and the poll at the end of an iteration that has
+not polled (bug 5), are on in both modes.
 
 **Node counts.** By default a search's node count is the number of
 moves it made (not those refused because they leave the king in check).

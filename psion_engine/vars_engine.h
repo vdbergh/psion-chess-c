@@ -32,6 +32,9 @@ struct psion_engine {
     int drawn;
     /* Whether the move found is the book's (psion_game_book_reply()). */
     int from_book;
+    /* Whether the search has polled the host since the iteration began
+     * (docs/bugs.md, bug 5). */
+    int polled;
     /* The root moves to choose among (psion_game_search_moves()), as the
      * root list's words: from-square high, to-square low, the bits 11h of
      * the from-square a promotion's piece; 0 moves: all. */

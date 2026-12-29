@@ -314,17 +314,16 @@ copy, so the struct must stay valid while the engine uses it. The same
 goes for `psion_set_reports()`.
 
 `poll`
-: Called regularly during a search, where Psion read its keyboard.
-  Here the caller reads its input, feeds the
+: Called regularly during a search, where Psion read its keyboard, and
+  at least once an iteration ([bugs.md](bugs.md), bug 5). Here the
+  caller reads its input, feeds the
   clock (`psion_game_clock()`) and stops the search if it must
   (`psion_game_move_now()`).
 
 `make`
-: Called for each move made, in the search or the game. A few
-  positions are searched without any poll at all (when every move
-  repeats a position), so a caller that must be able to stop every
-  search also checks here, for example the nodes for a node limit.
-  Keep it quick: it's called millions of times a second.
+: Called for each move made, in the search or the game. A caller can
+  check a node limit here, to stop a search exactly at it. Keep it
+  quick: it's called millions of times a second.
 
 `move`
 : Called for each move played in the game, the caller's or the

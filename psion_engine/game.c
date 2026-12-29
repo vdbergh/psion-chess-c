@@ -574,5 +574,6 @@ void psion_game_clock(struct psion_engine *eng, uint32_t ms)
  * input there, and calls psion_game_move_now() to stop the search. */
 void poll_adapter(struct psion_engine *eng)
 {
+    eng->polled = 1;
     host_poll(PSION_SEARCH(eng));
 }

@@ -1510,6 +1510,13 @@ so `make validate` and `make equiv` hold at each step.
     engine now keeps whether they were). It replaces `psion_game_piece()`.
     The adapter's check of the board after a set-up uses it. The engine's
     unit test covers each field, and positions set up and read back.
+51. **Bug 5: a poll each iteration.** A search in which every root move
+    repeats a position never polled, so at level Infinite nothing could
+    stop it (psion-uci set level 11). The engine now polls at the end of
+    an iteration that has not; no search changes. The adapter keeps its
+    check every 1,024 makes: the strict info lines' node counts depend on
+    it. `test_no_poll` in the engine's unit test stops a search from
+    `poll` alone, and faults without the fix.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

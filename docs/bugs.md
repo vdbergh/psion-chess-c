@@ -5,7 +5,7 @@ search is on by default and off with the command line option
 `--strict`, with which the engine is Psion 2.13 as it was (psion-uci's behaviour,
 `psion_game_set_strict()`). The crash handling of v4.1 (below) and the
 longer lists of bugs 3 and 4 change no search that did not crash, and
-are always on.
+the poll of bug 5 none at all; they are always on.
 
 The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
@@ -191,4 +191,29 @@ faulted where it ended. The list is made for each move of the UCI
 **The fix:** a buffer with room for 972 entries (`USER_LISTS`,
 `psion_engine/vars_searcher.h`); 16 pieces have at most 432 moves. No search
 changes, so there is no switch for it. Test: `test_many_moves` in
+`tests/uci_test.py`.
+
+## 5. A search that goes no deeper than the root never reads the keyboard (fixed in the port)
+
+**Seen:** in psion-uci, in a locked pawn ending where every move of
+Black's king repeats a position: at level Infinite Psion did not move,
+and MOVE-NOW (the key `M`) did not stop it. psion-uci then also set
+level 11, which ends the search at step 1Bh.
+
+**The cause:** Psion reads its keyboard only below the root, where it
+generates a ply's moves (`generate_moves()` in `psion_engine/search.c`).
+A root move that repeats a position is scored as a draw at once, without
+a search below it. When every root move does, each iteration makes the
+root moves, takes them back and ends without reading the keyboard; at
+level Infinite the iterations never end, so nothing can stop the search.
+At the other levels the search stops at step 1Bh.
+
+**The fix:** at the end of an iteration that has not polled the host,
+the engine polls it once (`choose_move()`). Other iterations poll many
+times, so no search changes (`make equiv`, `make validate`), and there is
+no switch for it. A host can therefore stop every search from its
+`poll` callback ([api.md](api.md)). The UCI program also checks every
+1,024 makes, as before. Tests: `test_no_poll` in
+`tests/unit/test_engine.c` (a host that stops only from `poll`), and
+`test_locked_pawn_ending` and `test_repetition_after_reply` in
 `tests/uci_test.py`.

@@ -427,6 +427,60 @@ static void test_get_position(struct psion_engine *eng)
     }
 }
 
+/* Bug 5 (docs/bugs.md): every move of Black's king repeats a position,
+ * so the search goes no deeper than the root. A host that stops searches
+ * only from poll() still gets a move: the engine polls at the end of an
+ * iteration that has not. */
+static struct psion_engine *poll_stops;
+static int stop_polls;
+static void on_stop_poll(void *ctx)
+{
+    (void)ctx;
+    if (++stop_polls == 50)
+        psion_game_move_now(poll_stops);
+}
+static void on_stop_make(void *ctx, uint16_t move)
+{
+    (void)ctx;
+    (void)move;
+    if (++makes > 50000000ul)
+        psion_fault("bug 5: the search never polled");
+}
+static void test_no_poll(struct psion_engine *eng)
+{
+    static const char *game =
+        "e2e4 c7c6 d2d4 g7g6 b1c3 d7d5 h2h3 h7h5 g1f3 f8g7 c1f4 d5e4 c3e4 "
+        "c8f5 e4g3 e7e6 g3f5 e6f5 d1e2 g8e7 e1c1 d8d5 d1e1 g7f6 e2c4 b8d7 "
+        "c4d5 c6d5 f1b5 a7a6 b5d3 a8c8 c2c3 e8g8 e1e2 e7c6 d3c2 f8e8 h1e1 "
+        "e8e2 e1e2 b7b5 a2a3 d7b6 f3e5 f6e5 f4e5 c8e8 c2d3 c6e5 e2e5 e8e5 "
+        "d4e5 b6c4 d3c4 d5c4 c1c2 g6g5 b2b4 f5f4 c2d2 g8g7 g2g4 h5h4 d2e2 "
+        "f7f6 e5f6 g7f6 f2f3 f6e5 e2d2 e5d5 d2e2 a6a5 e2d2 a5a4 d2e2 d5d6 "
+        "e2d2 d6e6 d2e2 e6d7 e2d2 d7d6 d2e2 d6e6 e2d2 e6e7 d2e2 e7f7 e2d2 "
+        "f7g6 d2e2 g6h6 e2d2 h6h7 d2e2 h7g6 e2d1 g6g7 d1e2 g7f8 e2d1 f8e8 "
+        "d1d2 e8d7 d2d1 d7c7 d1d2 c7b6 d2e2 b6b7 e2f2 b7c7 f2e1 c7c8 e1d2 "
+        "c8b7 d2d1 b7b8 d1e2 b8a8 e2d2 a8a7 d2e1 a7a6 e1d2 ";
+    struct psion_move m[127];
+    int n = 0;
+    for (const char *p = game; *p; p += 5)
+        m[n++] = move_of(p);
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0};
+    psion_set_host(eng, &stop, 0);
+    poll_stops = eng;
+    for (int strict = 0; strict < 2; strict++) {
+        psion_game_set_strict(eng, strict);
+        CHECK(psion_game_set_position(eng, 0, m, n) == n);
+        psion_game_set_level(eng, 0x0D);
+        psion_game_give_times(eng, 0, 0, PSION_NO_CAP);
+        stop_polls = 0;
+        makes = 0;
+        uint16_t found;
+        CHECK(psion_game_think(eng, &found) == 1);
+        CHECK(stop_polls >= 50);
+    }
+    psion_game_set_strict(eng, 1);
+    psion_set_host(eng, &host, 0);
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
@@ -441,6 +495,7 @@ int main(void)
     test_pieces(eng);
     test_setup(eng);
     test_get_position(eng);
+    test_no_poll(eng);
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
