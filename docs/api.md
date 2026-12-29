@@ -67,8 +67,8 @@ struct psion_move {
 
 A move the engine gives is complete: a promotion has its piece, and
 castling is the king's move (e1g1). The only exception is the `make`
-callback's argument, Psion's own 16-bit word for the move, which is
-for counting and tracing.
+callback's argument, Psion's own 16-bit word for the move: decoding
+millions of moves a second would slow the search.
 
 **Scores**, in the reports, are for the side to move, 24 to a pawn,
 biased by 8000h: in centipawns, `((int)score - 0x8000) * 100 / 24`.
