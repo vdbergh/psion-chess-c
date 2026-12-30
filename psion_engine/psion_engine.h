@@ -189,8 +189,7 @@ struct psion_reports {
     /* The search of a root move begins. */
     void (*root_move)(void *ctx);
     /* A new best line at the root: its score, and its n moves
-     * (PSION_LINE_MAX at most). Psion's lines may go on with moves that
-     * no longer fit the position: the caller checks them. */
+     * (PSION_LINE_MAX at most), legal from the root position. */
     void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
     /* No root move got above the window's lower end, or this one reached its
      * upper end: the iteration is searched again without that end. */

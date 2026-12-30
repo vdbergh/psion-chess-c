@@ -1642,6 +1642,16 @@ so `make validate` and `make equiv` hold at each step.
     `info string Draw by the rules (...)`, since the game goes on;
     `Game over (...)` stays for a mate or a stalemate, and with
     `--strict` for Psion's draw.
+65. **Legal lines.** The engine's reported lines were said to go on with
+    moves left from earlier searches (psion-uci read Lang's lines out of
+    the 8086 program's memory). In the port they don't: Lang's search
+    clears the next ply's line whenever a move is scored without a search
+    below it. Checked: self-play at steps 9, B and D in both modes, 9,733
+    lines, each played out after the game on a second engine (which
+    refuses illegal moves) and checked by the adapter's `CheckPv()`: none
+    illegal. `api.md` and the header now say the line is legal; the unit
+    test `test_legal_lines` plays out every line of 3 games of 40 plies
+    at step 7 in both modes (and fails when a line is corrupted).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

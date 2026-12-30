@@ -934,6 +934,57 @@ static void test_rules_draw_cases(void)
 /* Insufficient material (not strict): a dead position by the material, the
  * bishops' squares counting, not their side; with --strict Psion's, which
  * knows none. */
+/* Every line the engine reports is legal from the root: played out after
+ * the game's moves on a second engine, which refuses illegal moves (phase
+ * 58). Self-play from the start position, the book's random choices for
+ * variety, in both modes. */
+static struct psion_move line_game[64];
+static int line_game_n, line_count, line_bad;
+
+static void on_line_check(void *ctx, uint16_t score, const struct psion_move *moves, int n)
+{
+    (void)ctx;
+    (void)score;
+    struct psion_move all[64 + PSION_LINE_MAX];
+    for (int k = 0; k < line_game_n; k++)
+        all[k] = line_game[k];
+    for (int k = 0; k < n; k++)
+        all[line_game_n + k] = moves[k];
+    struct psion_engine *e = psion_engine_new();
+    psion_set_host(e, &host, 0);
+    line_count++;
+    if (n < 1 || psion_game_set_position(e, 0, all, line_game_n + n) != line_game_n + n)
+        line_bad++;
+    psion_engine_free(e);
+}
+
+static void test_legal_lines(void)
+{
+    static const struct psion_reports reports = {0, 0, on_line_check, 0, 0};
+    for (int strict = 0; strict < 2; strict++) {
+        line_count = line_bad = 0;
+        for (int game = 0; game < 3; game++) {
+            struct psion_engine *e = psion_engine_new();
+            psion_set_host(e, &host, 0);
+            psion_set_reports(e, &reports, 0);
+            psion_game_set_strict(e, strict);
+            line_game_n = 0;
+            while (line_game_n < 40 && psion_game_status(e) == PSION_GAME_ON) {
+                psion_game_clear_killers(e);
+                psion_game_set_random(e, (uint16_t)(game * 7919 + line_game_n * 104729));
+                psion_game_time_step(e, 7);
+                struct psion_move m;
+                if (psion_game_think(e, &m) != 1 || !psion_game_play(e, &m))
+                    break;
+                line_game[line_game_n++] = m;
+            }
+            psion_engine_free(e);
+        }
+        CHECK(line_count > 50);
+        CHECK(line_bad == 0);
+    }
+}
+
 static void test_material_draw(void)
 {
     static const struct {
@@ -1091,6 +1142,7 @@ int main(void)
     test_rules_draw();
     test_material_draw();
     test_rules_draw_cases();
+    test_legal_lines();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

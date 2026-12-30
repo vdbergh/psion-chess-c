@@ -410,10 +410,8 @@ turns the reports off.
 `line`
 : A new best line at the root: its score and its `n` moves, at most
   `PSION_LINE_MAX` (20); when strict, 8 at most. The engine decodes
-  them by following the line from the root. Psion's lines can go on
-  with moves left from earlier searches that no longer fit the
-  position, so check a line before using it: the UCI program cuts it
-  to Psion's 8 moves, or drops it, if it isn't legal.
+  them by following the line from the root. The line is legal from the
+  root position.
 
 `fail_low`, `fail_high`
 : No root move got above the window's lower end, or this move
