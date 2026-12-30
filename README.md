@@ -129,7 +129,9 @@ also been fixed (these fixes apply even when the engine is started with
   repeats a position, or at the deepest iteration), instead of
   repeating its last iteration until it is stopped.
 - _Bug fix:_ the engine now uses the correct rules for terminating
-  the game (see [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)).
+  the game (bugs 1, 6 and 7; see also
+  [docs/strict-mode.md](docs/strict-mode.md#in-more-detail)), and it no
+  longer refuses to search after a draw (bug 8).
 - _Bug fix:_ deep in a search, a king could move next to the
   other king ([docs/bugs.md](docs/bugs.md), bug 2).
 - _Bug fix, also with `--strict`:_ in positions with very many moves
