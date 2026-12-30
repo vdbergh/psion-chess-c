@@ -1638,7 +1638,10 @@ so `make validate` and `make equiv` hold at each step.
     stalemate. Strict as psion-uci. `make equiv` (default) gains the two
     searches of its drawn positions (31 searches; the other 29 the same,
     make by make), so `tests/equiv-default.expected` was written again;
-    strict the same. UCI tests updated.
+    strict the same. UCI tests updated. The message at such a draw is
+    `info string Draw by the rules (...)`, since the game goes on;
+    `Game over (...)` stays for a mate or a stalemate, and with
+    `--strict` for Psion's draw.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

@@ -100,9 +100,9 @@ Psion does.
   as it is.
 - Psion's evaluation does not know insufficient material: it scores a
   lone bishop or knight against a bare king as about three pawns up. The
-  engine does say that such games are drawn by the rules (`info string
-  Game over (insufficient material)`), and then plays on if the GUI
-  asks for a move.
+  engine does say that such games are drawn (`info string Draw by the
+  rules (insufficient material)`), and then plays on if the GUI asks for
+  a move.
 
 ### Opening book
 

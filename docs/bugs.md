@@ -293,7 +293,7 @@ Psion stops as it did.
 
 **The UCI program** (phase 64), off with `--strict`: at a draw by the
 rules (`psion_game_status()`, [api.md](api.md)) it says so, with `info
-string Game over (threefold repetition)`, `(fifty-move rule)` or
+string Draw by the rules (threefold repetition)`, `(fifty-move rule)` or
 `(insufficient material)`, and then searches and plays a move, so that
 a GUI that leaves the draw to a claim gets one. `bestmove 0000` only
 after a mate or a stalemate, where there is no move. With `--strict` it

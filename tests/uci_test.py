@@ -819,7 +819,7 @@ class UciTest(unittest.TestCase):
         e.send('go movetime 500')
         line, before = e.expect('bestmove', 30)
         self.assertNotEqual(line, 'bestmove 0000')
-        self.assertIn('info string Game over (threefold repetition)', before)
+        self.assertIn('info string Draw by the rules (threefold repetition)', before)
         e.send('position startpos moves e2e4')
         e.send('go movetime 300')
         line, _ = e.expect('bestmove', 30)
@@ -880,7 +880,9 @@ class UciTest(unittest.TestCase):
             line, before = e.expect('bestmove', 60)
             # By default the engine plays on (bug 8), with --strict not.
             self.assertEqual(line == 'bestmove 0000', strict)
-            self.assertIn('info string Game over (%s)' % why, before)
+            self.assertIn('info string %s (%s)'
+                          % ('Game over' if strict else 'Draw by the rules',
+                             why), before)
 
     def test_insufficient_material(self):
         # A lone bishop against a bare king: by the rules the game is
@@ -894,7 +896,7 @@ class UciTest(unittest.TestCase):
             line, before = e.expect('bestmove', 30)
             self.assertNotEqual(line, 'bestmove 0000')
             if not strict:
-                self.assertIn('info string Game over (insufficient '
+                self.assertIn('info string Draw by the rules (insufficient '
                               'material)', before)
 
     def test_searchmoves(self):
@@ -1035,9 +1037,9 @@ class UciTest(unittest.TestCase):
             # Drawn, by default the engine plays on (bug 8).
             self.assertEqual(line == 'bestmove 0000', drawn and strict)
             if drawn:
-                self.assertIn('info string Game over (%s)'
-                              % ('Psion shows DRAW' if strict
-                                 else 'threefold repetition'), before)
+                self.assertIn('info string Game over (Psion shows DRAW)'
+                              if strict else 'info string Draw by the rules '
+                              '(threefold repetition)', before)
 
     def fen_search(self, fen, timeout=30):
         """Set up the FEN position, search; return the move and the lines

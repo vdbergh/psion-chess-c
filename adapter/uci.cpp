@@ -1455,7 +1455,8 @@ namespace psion {
         bool draw = over != PSION_GAME_ON && over != PSION_GAME_CHECKMATE &&
                     over != PSION_GAME_STALEMATE;
         if (uci.go_pending && over != PSION_GAME_ON) {
-            uci_send("info string Game over (%s)\n",
+            uci_send("info string %s (%s)\n",
+                     draw && !strict ? "Draw by the rules" : "Game over",
                      strict && draw                  ? "Psion shows DRAW"
                      : over == PSION_GAME_CHECKMATE  ? "checkmate"
                      : over == PSION_GAME_STALEMATE  ? "stalemate"
