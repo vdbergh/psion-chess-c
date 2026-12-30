@@ -110,10 +110,6 @@ void psion_game_set_book(struct psion_engine *eng, int on);
  * moves to it. */
 #define PSION_BOOK_DEPTH_MAX 32
 int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx);
-/* Whether the last move played made a draw, by repetition or the 50
- * moves, as Psion counts them; only when strict (psion_game_set_strict()):
- * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
-int psion_game_drawn(struct psion_engine *eng);
 /* The game: on, the side to move mated or stalemated, or drawn and why.
  * Not strict by the rules: threefold repetition (the rights count), the
  * fifty moves (the halfmove clock from the set-up's), insufficient

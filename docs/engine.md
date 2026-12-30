@@ -100,9 +100,8 @@ the adapter uses them:
     the adapter);
   - `psion_game_book_reply()`: after a book move, the book's reply, a
     move to ponder on;
-  - `psion_game_drawn()`: whether the last move made a draw as Psion
-    counts it, only when strict (otherwise the adapter decides draws by
-    the rules, bug 1). Mates and stalemates the adapter sees itself.
+  - `psion_game_status()`: whether the game is over, and why: Psion's
+    own draw when strict, the rules otherwise (bugs 1, 6, 7).
 - **The settings** of the searches to come: the level and easy mode,
   strict or not (`psion_game_set_strict()`), the book on or off
   (`psion_game_set_book()`), the moves to choose among

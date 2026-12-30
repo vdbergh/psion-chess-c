@@ -283,8 +283,7 @@ when a player claims the draw, so a GUI may well ask for a move in a
 drawn position.
 
 **The fix** (with bug 1's, 2026-12-21), off with `--strict`: by default
-the engine does not end the game at its draw (`psion_game_drawn()` is
-0), and `psion_game_think()` searches a drawn position like any other.
+the engine does not end the game at its draw, and `psion_game_think()` searches a drawn position like any other.
 The search is sound there: its own repetition test scores the moves
 that repeat a position again as draws, and the others are searched as
 usual (a threefold repetition of the start position, searched to step 9,

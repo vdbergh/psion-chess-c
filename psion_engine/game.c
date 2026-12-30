@@ -570,7 +570,6 @@ int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *m
 
 void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on; }
 
-int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
 
 /* A dead position by the material, which Psion does not know: kings only,
  * or with one knight or bishop, or with bishops only, all on squares of one

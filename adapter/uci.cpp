@@ -226,7 +226,11 @@ namespace psion {
     // Whether Psion considers the game a draw, by repetition or the 50
     // moves (it ignores castling and en passant rights: docs/bugs.md, 1).
     // Psion's own draw, with --strict: it then refuses the next move.
-    static bool psion_draw() { return psion_game_drawn(host_engine) != 0; }
+    // Psion's draw (only when strict does it stop the game).
+    static bool psion_draw() {
+        enum psion_game_status s = psion_game_status(host_engine);
+        return s == PSION_GAME_REPETITION || s == PSION_GAME_FIFTY;
+    }
 
     // The board on Psion's search board (which holds the game position
     // outside its searches).
