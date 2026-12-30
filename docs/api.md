@@ -184,10 +184,13 @@ struct psion_setup {
 `enum psion_game_status psion_game_status(struct psion_engine *eng)`
 : Psion's idea of the game, as its game loop saw it: `PSION_GAME_ON`;
   `PSION_GAME_CHECKMATE` or `PSION_GAME_STALEMATE` when the side to
-  move has no legal move, told apart by whether it is in check; or
-  `PSION_GAME_DRAWN`, a draw by threefold repetition or the fifty-move
-  rule. It changes nothing: the moves are tried with Lang's make and
-  taken back, without calling the `make` callback.
+  move has no legal move, told apart by whether it is in check; or a
+  draw, by its reason: `PSION_GAME_REPETITION` (threefold repetition),
+  `PSION_GAME_FIFTY` (the fifty-move rule) or `PSION_GAME_MATERIAL`
+  (insufficient material, not strict). It changes nothing: the moves
+  are tried with Lang's make and taken back, without calling the `make`
+  callback or counting anything. The UCI program ends its games with
+  it.
 
   Not strict, the draw follows the rules. Psion's repetition test is
   used, but a position counts as the same only with the same castling

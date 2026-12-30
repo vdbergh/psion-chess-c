@@ -81,9 +81,9 @@ screen:
   move (`0C26`), not through the board, and after setting up a
   position checks Psion's search board against the game.
 - **The screen**, its messages and the cursor are gone. Mates and
-  stalemates the adapter sees itself (`GameOver()`); draws it decides by
-  the rules, or with `--strict` asks the engine (`psion_game_drawn()`; "The
-  end of the game", below). It sets the time mode, only given or
+  stalemates and draws the adapter asks the engine
+  (`psion_game_status()`: by the rules, or with `--strict` Psion's;
+  "The end of the game", below). It sets the time mode, only given or
   infinite (whether Psion's time rules apply;
   `psion_game_time_given()`, `psion_game_time_infinite()`).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
@@ -144,7 +144,8 @@ screen:
   a program driving Psion's keyboard and screen needs (reading moves off
   the board, set-up keys, takebacks, the speed for `UCI_Elo`, the time
   rules of psion-uci's `--alt-tm`); it now also has the rules' draws
-  (`GameEnd()`), the FEN's move number and `searchmoves`.
+  (the engine's `psion_game_status()`), the FEN's move number and
+  `searchmoves`.
 
 Differences from psion-uci that a GUI can see:
 
@@ -205,11 +206,11 @@ Differences from psion-uci that a GUI can see:
   clock. With `--strict` that is how the port ends a game
   (`info string Game over (Psion shows DRAW)`, `bestmove 0000`). By
   default Psion's verdict is ignored (`psion_game_drawn()` is 0 unless
-  strict) and the adapter decides by the rules (`GameEnd()`,
-  `chess.cpp`): a position the third time with the same side to move
-  and the same en passant and castling rights, or 100 plies from the
-  FEN's halfmove clock on, or a position in which neither side can
-  mate by the material (`Game over (threefold repetition)`, `Game over
+  strict) and the engine's `psion_game_status()` decides by the rules:
+  a position the third time with the same side to move and the same
+  en passant and castling rights (an en passant right only when a pawn
+  can take), or 100 plies from the FEN's halfmove clock on, or a
+  position in which neither side can mate by the material (`Game over (threefold repetition)`, `Game over
   (fifty-move rule)`, `Game over (insufficient material)`).
 - **A FEN's move number.** Psion's set-up mode puts the game's ply at
   20 or 21, as at move 11, whatever the position, and the evaluation's

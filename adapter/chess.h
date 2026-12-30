@@ -149,19 +149,6 @@ namespace psion {
     // double pawn move, which is then the first of moves.
     PositionRequest ParsePosition(const std::vector<std::string> &tokens);
 
-    // "CHECKMATE" or "STALEMATE" if the game is over by the rules after
-    // moves from start, else "" (also if a move is illegal).
-    std::string GameOver(const StartPosition &start,
-                         const std::vector<std::string> &moves);
-
-    // As GameOver, or "REPETITION" (the position the third time),
-    // "FIFTY" (50 moves by each side without a capture or a pawn move,
-    // counted from start) or "MATERIAL" (neither side can mate: kings
-    // only, or with one minor piece, or bishops on one colour): draws a
-    // GUI ends the game with.
-    std::string GameEnd(const StartPosition &start,
-                        const std::vector<std::string> &moves);
-
     // The position after moves from start (the board, the side to move and
     // the castling rights, not the en passant file) as a string to
     // compare; false if a move is not legal.

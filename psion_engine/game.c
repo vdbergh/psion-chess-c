@@ -304,7 +304,9 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
         STATE(eng)->own_search = 0;
     }
     if (eng->sr.strict) {
-        eng->psion_drawn = psion_draw;
+        eng->psion_drawn = !psion_draw ? 0
+                           : PSTATE(eng)->reversible >= 0x64 ? PSION_GAME_FIFTY
+                                                              : PSION_GAME_REPETITION;
         return 1;
     }
     /* Not strict, the rules' draw for psion_game_status(), on Psion's test:
@@ -321,7 +323,7 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
         eng->repeat_floor = (uint16_t)(now + 1);
     char mover = before.piece[played.from];
     eng->halfmoves = mover == 'P' || mover == 'p' || before.piece[played.to] ? 0 : eng->halfmoves + 1;
-    eng->psion_drawn = eng->halfmoves >= 100 || repeated_since(PSION_SEARCH(eng), eng->repeat_floor);
+    eng->psion_drawn = repeated_since(PSION_SEARCH(eng), eng->repeat_floor) ? PSION_GAME_REPETITION : 0;
     return 1;
 }
 
@@ -550,15 +552,18 @@ enum psion_game_status psion_game_status(struct psion_engine *eng)
 {
     /* Strict, Psion's order: the draw first; else the rules': a mate stands. */
     if (eng->sr.strict && eng->psion_drawn)
-        return PSION_GAME_DRAWN;
+        return (enum psion_game_status)eng->psion_drawn;
     for (uint16_t at = user_moves(eng);;) {
         at = (uint16_t)(at - 4);
         uint16_t m = entry_move(eng, at);
         if (!(m & 0xEEEE))
             break;
         if (legal_move(PSION_SEARCH(eng), at, m))
-            return eng->psion_drawn || (!eng->sr.strict && insufficient_material(eng))
-                       ? PSION_GAME_DRAWN : PSION_GAME_ON;
+            return eng->psion_drawn ? (enum psion_game_status)eng->psion_drawn
+                   : eng->sr.strict                  ? PSION_GAME_ON
+                   : eng->halfmoves >= 100           ? PSION_GAME_FIFTY  /* also a FEN's */
+                   : insufficient_material(eng)      ? PSION_GAME_MATERIAL
+                                                     : PSION_GAME_ON;
     }
     return STATE(eng)->last.flags & ENTRY_CHECK ? PSION_GAME_CHECKMATE
                                                 : PSION_GAME_STALEMATE;

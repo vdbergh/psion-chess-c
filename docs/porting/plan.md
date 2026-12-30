@@ -1612,6 +1612,20 @@ so `make validate` and `make equiv` hold at each step.
     squares of one colour (`insufficient_material()` in `game.c`, as the
     adapter's). The draw is then by the rules in full; `api.md`'s warning
     goes. No search changes. Test: `test_material_draw`.
+62. **The adapter ends games with `psion_game_status()`,** in both modes;
+    its own rules go (`GameOver()`, `GameEnd()` and their material test
+    in `chess.cpp`, with their tests in `test_chess.cpp`, about 90 lines).
+    The call's draw gives its reason (`PSION_GAME_REPETITION`, `_FIFTY`,
+    `_MATERIAL` instead of one `PSION_GAME_DRAWN`), for the adapter's
+    messages; with `--strict` they stay "Psion shows DRAW". Two fixes on
+    the way: the trial moves leave the count of the board's writes of 0
+    as it was (psion-uci's node count with `--strict`, which they had
+    changed by one), and a FEN whose halfmove clock is already 100 is a
+    draw before any move. The adapter's tests of the draws are now the
+    engine's (`test_rules_draw_cases`); one differs: after 1.e4 e5 the
+    en passant square does not count (no pawn can take), so the
+    adapter's rules missed a repetition there, which the engine's find.
+    `make equiv` and `make validate` the same.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

@@ -758,7 +758,7 @@ static void test_game_status(void)
         for (int i = 0; i < 8; i++)
             game[i] = move_of(knights[i]);
         CHECK(psion_game_set_position(e, 0, game, 8) == 8);
-        CHECK(psion_game_status(e) == PSION_GAME_DRAWN);
+        CHECK(psion_game_status(e) == PSION_GAME_REPETITION);
 
         psion_engine_free(e);
 
@@ -774,9 +774,11 @@ static void test_game_status(void)
             psion_game_time_step(a, 7);
             for (int k = 0; k < 2; k++) {
                 psion_game_set_position(a, 0, game, 3 + k);
+                unsigned long long zeros = psion_board_zero_writes(a);
                 if (ask)
                     for (int j = 0; j < 3; j++)
                         CHECK(psion_game_status(a) == PSION_GAME_ON);
+                CHECK(psion_board_zero_writes(a) == zeros);
                 unsigned long long before = psion_game_nodes(a);
                 CHECK(psion_game_think(a, &found[ask][k]) == 1);
                 nodes[ask][k] = psion_game_nodes(a) - before;
@@ -823,16 +825,16 @@ static void test_rules_draw(void)
         psion_set_host(e, &host, 0);
         psion_game_set_strict(e, strict);
         CHECK(play_line(e, 0, rooks, 10) == 10);
-        CHECK(psion_game_status(e) == (strict ? PSION_GAME_DRAWN : PSION_GAME_ON));
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_REPETITION : PSION_GAME_ON));
         if (!strict) {
             CHECK(play_line(e, 0, rooks, 12) == 12);
-            CHECK(psion_game_status(e) == PSION_GAME_DRAWN);
+            CHECK(psion_game_status(e) == PSION_GAME_REPETITION);
         }
         CHECK(play_line(e, 0, passant, 12) == 12);
-        CHECK(psion_game_status(e) == (strict ? PSION_GAME_DRAWN : PSION_GAME_ON));
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_REPETITION : PSION_GAME_ON));
         if (!strict) {
             CHECK(play_line(e, 0, passant, 14) == 14);
-            CHECK(psion_game_status(e) == PSION_GAME_DRAWN);
+            CHECK(psion_game_status(e) == PSION_GAME_REPETITION);
         }
 
         /* The fifty moves from the clock: Psion's count starts at 0. */
@@ -840,7 +842,7 @@ static void test_rules_draw(void)
         struct psion_setup s = setup_of(rook_ending, 4, 1, 0, ""), back;
         s.halfmoves = 98;
         CHECK(play_line(e, &s, two, 2) == 2);
-        CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_DRAWN));
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_FIFTY));
         psion_game_get_position(e, &back);
         CHECK(strict || back.halfmoves == 100);
         s.halfmoves = 97;
@@ -856,7 +858,7 @@ static void test_rules_draw(void)
         s = setup_of(castle, 3, 1, PSION_CASTLE_WK, "");
         s.halfmoves = 99;
         CHECK(play_line(e, &s, oo, 1) == 1);
-        CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_DRAWN));
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_FIFTY));
         /* A mate on the hundredth ply. */
         static const char *ra8[] = {"a1a8"};
         s = setup_of(mate, 5, 1, 0, "");
@@ -865,6 +867,66 @@ static void test_rules_draw(void)
         CHECK(psion_game_status(e) == PSION_GAME_CHECKMATE);
         psion_engine_free(e);
     }
+}
+
+/* The cases the adapter's own rules were tested with (test_chess.cpp,
+ * before phase 62), now the engine's, not strict. */
+static void test_rules_draw_cases(void)
+{
+    static const char *knights[] = {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"};
+    /* After e7e5 the en passant square does not count, since no pawn can
+     * take (the adapter's rules counted it, and missed this repetition):
+     * the third time after 1...e5 is a draw. */
+    static const char *e4e5[] = {"e2e4", "e7e5", "g1f3", "b8c6", "f3g1", "c6b8", "g1f3", "b8c6",
+                                 "f3g1", "c6b8", "g1f3", "b8c6", "f3g1", "c6b8"};
+    /* The castling rights go after the kings move. */
+    static const char *kings[] = {"e2e4", "e7e5", "e1e2", "e8e7", "e2e1", "e7e8", "e1e2", "e8e7",
+                                  "e2e1", "e7e8"};
+    static const char *wk[50] = {
+        "a1a2", "a2a3", "a3a4", "a4a5", "a5a6", "a6b6", "b6b5", "b5b4", "b4b3", "b3b2",
+        "b2c1", "c1c2", "c2c3", "c3c4", "c4c5", "c5c6", "c6d6", "d6d5", "d5d4", "d4d3",
+        "d3d2", "d2d1", "d1e1", "e1e2", "e2e3", "e3e4", "e4e5", "e5e6", "e6f6", "f6f5",
+        "f5f4", "f4f3", "f3f2", "f2f1", "f1g1", "g1g2", "g2g3", "g3g4", "g4g5", "g5g6",
+        "g6h6", "h6h5", "h5h4", "h4h3", "h3g4", "g4f5", "f5e6", "e6d5", "d5c4", "c4b3"};
+    static const char *ending[] = {"kh8", "Ph2", "Ka1", "Rb1"};
+    struct psion_engine *e = psion_engine_new();
+    CHECK(e != 0);
+    if (!e)
+        return;
+    psion_set_host(e, &host, 0);
+    psion_game_set_strict(e, 0);
+    CHECK(play_line(e, 0, knights, 8) == 8 && psion_game_status(e) == PSION_GAME_REPETITION);
+    CHECK(play_line(e, 0, knights, 7) == 7 && psion_game_status(e) == PSION_GAME_ON);
+    CHECK(play_line(e, 0, e4e5, 9) == 9 && psion_game_status(e) == PSION_GAME_ON);
+    CHECK(play_line(e, 0, e4e5, 10) == 10 && psion_game_status(e) == PSION_GAME_REPETITION);
+    CHECK(play_line(e, 0, kings, 10) == 10 && psion_game_status(e) == PSION_GAME_ON);
+
+    /* The fifty moves: White's king walks, Black's goes to and fro; a
+     * pawn move starts the count again. */
+    const char *walk[100];
+    for (int i = 0; i < 50; i++) {
+        walk[2 * i] = wk[i];
+        walk[2 * i + 1] = i % 2 ? "g8h8" : "h8g8";
+    }
+    struct psion_setup s = setup_of(ending, 4, 1, 0, "");
+    struct psion_move m[100];
+    for (int i = 0; i < 100; i++)
+        m[i] = move_of(walk[i]);
+    CHECK(psion_game_set_position(e, &s, m, 99) == 99 && psion_game_status(e) == PSION_GAME_ON);
+    CHECK(psion_game_set_position(e, &s, m, 100) == 100 && psion_game_status(e) == PSION_GAME_FIFTY);
+    m[98] = move_of("h2h3");
+    m[99] = move_of(walk[99]);
+    CHECK(psion_game_set_position(e, &s, m, 100) == 100 && psion_game_status(e) == PSION_GAME_ON);
+    /* From the FEN's clock, also with no move. */
+    static const char *a1a2[] = {"a1a2"}, *h2h3[] = {"h2h3"};
+    s.halfmoves = 98;
+    CHECK(play_line(e, &s, a1a2, 1) == 1 && psion_game_status(e) == PSION_GAME_ON);
+    s.halfmoves = 99;
+    CHECK(play_line(e, &s, a1a2, 1) == 1 && psion_game_status(e) == PSION_GAME_FIFTY);
+    CHECK(play_line(e, &s, h2h3, 1) == 1 && psion_game_status(e) == PSION_GAME_ON);
+    s.halfmoves = 100;
+    CHECK(play_line(e, &s, 0, 0) == 0 && psion_game_status(e) == PSION_GAME_FIFTY);
+    psion_engine_free(e);
 }
 
 /* Insufficient material (not strict): a dead position by the material, the
@@ -899,8 +961,8 @@ static void test_material_draw(void)
             struct psion_setup s = setup_of(cases[i].pieces, cases[i].n, 1, 0, "");
             CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
             enum psion_game_status st = psion_game_status(e);
-            CHECK(st == (cases[i].drawn && !strict ? PSION_GAME_DRAWN : PSION_GAME_ON));
-            if (st != (cases[i].drawn && !strict ? PSION_GAME_DRAWN : PSION_GAME_ON))
+            CHECK(st == (cases[i].drawn && !strict ? PSION_GAME_MATERIAL : PSION_GAME_ON));
+            if (st != (cases[i].drawn && !strict ? PSION_GAME_MATERIAL : PSION_GAME_ON))
                 printf("material case %d, strict %d: %d\n", (int)i, strict, st);
         }
         psion_engine_free(e);
@@ -1026,6 +1088,7 @@ int main(void)
     test_game_status();
     test_rules_draw();
     test_material_draw();
+    test_rules_draw_cases();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

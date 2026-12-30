@@ -48,9 +48,11 @@ clean: the game then goes on with Psion's own record saying it is over.
 **The fix** (2026-12-21), off with `--strict`: since the game is set
 from scratch for each search, the end of the game no longer needs
 Psion's record. The engine does not declare the draw unless strict
-(`play()` in `psion_engine/game.c`), and the adapter decides by the rules
-(`GameEnd()` in `adapter/chess.cpp`, which compares the en passant and
-castling rights, and counts the 50 moves from the FEN's halfmove clock).
+(`play()` in `psion_engine/game.c`), and the end of the game is decided
+by the rules: at first by the adapter (`GameEnd()` in `adapter/chess.cpp`),
+since phase 62 by the engine's `psion_game_status()`, which compares the
+en passant and castling rights, and counts the 50 moves from the FEN's
+halfmove clock.
 The search's own repetition test (the move back) is unchanged: there a
 repetition scored as a draw where the rights differ is a slip of the
 evaluation, not a lost game. Test: `test_repetition_with_en_passant` in
@@ -234,10 +236,10 @@ it starts at 0 at a set-up, so a FEN's halfmove clock is lost.
 the draw later than the rule allows, never earlier, and no search reads
 the count.
 
-**The fix:** in play, since bug 1's fix, the adapter decides the fifty
-moves by the rule, from the FEN's halfmove clock (`GameEnd()` in
-`adapter/chess.cpp`). Since phase 60 the engine's own
-`psion_game_status()` does too when not strict: a halfmove clock reset
+**The fix:** in play, since bug 1's fix, the fifty moves are decided by
+the rule, from the FEN's halfmove clock: at first by the adapter, since
+phase 62 by the engine's `psion_game_status()`, which has done it since
+phase 60 when not strict: a halfmove clock reset
 only by a capture or a pawn move, from `struct psion_setup`'s
 `halfmoves`, and a mate stands on the hundredth half-move. With
 `--strict` it is Psion's count. Test: `test_rules_draw` in
@@ -252,9 +254,9 @@ example king against king and knight.
 search runs as usual and its scores come out near a draw. Only the end
 of the game goes unseen.
 
-**The fix:** by default the UCI program declares it (`GameEnd()` in
-`adapter/chess.cpp`, phase 22), and since phase 61 so does the engine's
-`psion_game_status()`: kings only, or with a single knight or bishop, or
+**The fix:** by default the UCI program declares it (phase 22), with the
+engine's `psion_game_status()` since phase 62 (before, by its own rules
+in `adapter/chess.cpp`). Since phase 61 that call reports it: kings only, or with a single knight or bishop, or
 with bishops only, all on squares of one colour (of either side). Neither
 search changes. With `--strict` it is Psion's: no such draw. Test:
 `test_material_draw` in `tests/unit/test_engine.c`.

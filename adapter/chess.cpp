@@ -785,46 +785,19 @@ namespace psion {
                castling + (char)('a' + ep_file);
     }
 
-    // Whether neither side can mate, whatever is played (a dead position
-    // by the material): kings only, or with one knight or bishop, or with
-    // bishops only, all on squares of one colour.
-    static bool insufficient_material(const Board b) {
-        int knights = 0, bishops = 0, colours = 0;
-        for (int f = 0; f < 8; f++) {
-            for (int r = 0; r < 8; r++) {
-                char c = (char)toupper(b[f][r]);
-                if (c == 'P' || c == 'R' || c == 'Q') {
-                    return false;
-                } else if (c == 'N') {
-                    knights++;
-                } else if (c == 'B') {
-                    bishops++;
-                    colours |= (f + r) % 2 ? 1 : 2;
-                }
-            }
-        }
-        return knights + bishops <= 1 || (knights == 0 && colours != 3);
-    }
-
     // Whether moves are legal from start. If not, error says which move
-    // is not, and why when the game was already over. If they are, over
-    // says whether the game is over after them: "CHECKMATE", "STALEMATE"
-    // or "", and with draws also "REPETITION" (the position the third
-    // time) or "FIFTY" (50 moves by each side without a capture or a pawn
-    // move, counted from start's halfmove clock).
+    // is not, and why when the game was already over. If they are, key is
+    // the position after them (PositionKey()). The end of the game is the
+    // engine's (psion_game_status()).
     static bool check_game(const StartPosition &start,
                            const std::vector<std::string> &moves,
-                           std::string &error, std::string *over = NULL,
-                           bool draws = false, std::string *key = NULL) {
+                           std::string &error, std::string *key = NULL) {
         Board b;
         bool white = start.standard || start.white;
         std::string castling = start.standard ? "KQkq" : start.castling;
         int ep_file = -1;
         size_t i, j;
-        int halfmoves = start.halfmoves;
-        std::vector<std::string> positions;
         BoardAfter(start, moves, 0, b);
-        positions.push_back(position_key(b, white, castling, ep_file));
         for (i = 0; i < moves.size(); i++) {
             const std::string &m = moves[i];
             if (!legal_move(b, white, castling, ep_file, m)) {
@@ -835,12 +808,8 @@ namespace psion {
                 }
                 return false;
             }
-            int ff = m[0] - 'a', fr = m[1] - '1', tf = m[2] - 'a',
-                tr = m[3] - '1';
+            int ff = m[0] - 'a', fr = m[1] - '1', tr = m[3] - '1';
             ep_file = toupper(b[ff][fr]) == 'P' && abs(tr - fr) == 2 ? ff : -1;
-            halfmoves = toupper(b[ff][fr]) == 'P' || b[tf][tr] != '.'
-                            ? 0
-                            : halfmoves + 1;
             // A king or rook leaving its square, or a rook taken there,
             // ends the right.
             static const char *squares[4] = {"e1h1", "e1a1", "e8h8", "e8a8"};
@@ -857,46 +826,18 @@ namespace psion {
             }
             make_move(b, m);
             white = !white;
-            positions.push_back(position_key(b, white, castling, ep_file));
         }
         if (key) {
             *key = position_key(b, white, castling == "-" ? "" : castling,
                                 -1);
         }
-        if (over) {
-            *over = has_legal_move(b, white, castling, ep_file) ? ""
-                    : in_check(b, white)                       ? "CHECKMATE"
-                                                               : "STALEMATE";
-            if (draws && over->empty()) {
-                if (std::count(positions.begin(), positions.end(),
-                               positions.back()) >= 3) {
-                    *over = "REPETITION";
-                } else if (halfmoves >= 100) {
-                    *over = "FIFTY";
-                } else if (insufficient_material(b)) {
-                    *over = "MATERIAL";
-                }
-            }
-        }
         return true;
-    }
-
-    std::string GameOver(const StartPosition &start,
-                         const std::vector<std::string> &moves) {
-        std::string error, over;
-        return check_game(start, moves, error, &over) ? over : "";
-    }
-
-    std::string GameEnd(const StartPosition &start,
-                        const std::vector<std::string> &moves) {
-        std::string error, over;
-        return check_game(start, moves, error, &over, true) ? over : "";
     }
 
     bool PositionKey(const StartPosition &start,
                      const std::vector<std::string> &moves, std::string &key) {
         std::string error;
-        return check_game(start, moves, error, NULL, false, &key);
+        return check_game(start, moves, error, &key);
     }
 
     bool LegalAfter(const StartPosition &start,

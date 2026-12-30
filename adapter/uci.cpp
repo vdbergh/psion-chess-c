@@ -225,7 +225,7 @@ namespace psion {
 
     // Whether Psion considers the game a draw, by repetition or the 50
     // moves (it ignores castling and en passant rights: docs/bugs.md, 1).
-    // Mates and stalemates the controller sees itself (GameOver()).
+    // Psion's own draw, with --strict: it then refuses the next move.
     static bool psion_draw() { return psion_game_drawn(host_engine) != 0; }
 
     // The board on Psion's search board (which holds the game position
@@ -1443,31 +1443,29 @@ namespace psion {
             uci.go_pending = false;
             uci_send("bestmove 0000\n");
         }
-        // The end of the game: when strict as psion-uci (mates and
-        // stalemates by the rules, draws as Psion counts them); otherwise
-        // all by the rules, draws with the en passant and castling rights
-        // and the FEN's halfmove clock (docs/bugs.md, bug 1).
-        std::string over;
+        // The end of the game, the engine's (psion_game_status()): when
+        // strict as psion-uci (mates and stalemates, draws as Psion counts
+        // them); otherwise by the rules, draws with the en passant and
+        // castling rights, the FEN's halfmove clock and the material
+        // (docs/bugs.md, bugs 1, 6, 7).
+        enum psion_game_status over = PSION_GAME_ON;
         if (uci.go_pending && uci.has_target && !uci.unsupported) {
-            over = strict ? GameOver(uci.target_start, uci.target)
-                              : GameEnd(uci.target_start, uci.target);
+            over = psion_game_status(host_engine);
         }
-        if (uci.go_pending && (!over.empty() || psion_draw())) {
+        if (uci.go_pending && over != PSION_GAME_ON) {
             uci.go_pending = false;
             uci.info_move.clear();
             uci.info_ponder.clear();
             uci.info_pv.clear();
             uci.info_bound.clear();
-            if (over.empty()) {
-                uci_send("info string Game over (Psion shows DRAW)\n");
-            } else {
-                uci_send("info string Game over (%s)\n",
-                         over == "CHECKMATE"    ? "checkmate"
-                         : over == "STALEMATE"  ? "stalemate"
-                         : over == "REPETITION" ? "threefold repetition"
-                         : over == "MATERIAL"   ? "insufficient material"
-                                                : "fifty-move rule");
-            }
+            bool draw = over != PSION_GAME_CHECKMATE && over != PSION_GAME_STALEMATE;
+            uci_send("info string Game over (%s)\n",
+                     strict && draw                  ? "Psion shows DRAW"
+                     : over == PSION_GAME_CHECKMATE  ? "checkmate"
+                     : over == PSION_GAME_STALEMATE  ? "stalemate"
+                     : over == PSION_GAME_REPETITION ? "threefold repetition"
+                     : over == PSION_GAME_MATERIAL   ? "insufficient material"
+                                                     : "fifty-move rule");
             uci.thinking_start = GetTicks();
             report_move("0000");
         }

@@ -30,9 +30,11 @@ struct psion_engine {
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;
-    int psion_drawn;        /* the game drawn for psion_game_status():
-                               strict Psion's (repetition, 50 moves), else
-                               by the rules (rights, halfmove clock) */
+    int psion_drawn;        /* the draw by the last move for
+                               psion_game_status(): strict Psion's
+                               (PSION_GAME_REPETITION or _FIFTY), else the
+                               repetition by the rules (the fifty moves
+                               from halfmoves); 0 if none */
     int halfmoves;          /* the rules' halfmove clock */
     uint16_t repeat_floor;  /* the first history position with the
                                current castling and en passant rights */
