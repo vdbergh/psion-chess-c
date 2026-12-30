@@ -179,7 +179,8 @@ struct psion_setup {
 : Whether the last move played made a draw by repetition or the 50
   moves, as Psion counts them. Only when strict. Psion's repetition
   test ignores castling and en passant rights ([bugs.md](bugs.md),
-  bug 1), so not strict, the caller decides draws by the rules itself.
+  bug 1). Not strict it is always 0; `psion_game_status()` gives the
+  draw by the rules.
 
 `enum psion_game_status psion_game_status(struct psion_engine *eng)`
 : Psion's idea of the game, as its game loop saw it: `PSION_GAME_ON`;
@@ -210,10 +211,13 @@ struct psion_setup {
 
 `int psion_game_think(struct psion_engine *eng, struct psion_move *move)`
 : Searches the game's position for the side to move, and gives the
-  move found in `*move`, without playing it. Returns 1
-  with a move, 0 if the search found none, or -1 if the game is drawn
-  as Psion counts it (then Psion doesn't search). From the book, the
-  move comes at once. After the search the board holds the game's
+  move found in `*move`, without playing it. Returns 1 with a move, 0
+  if there is none (the side to move is mated or stalemated), or -1
+  when strict and Psion's draw has ended the game (then Psion doesn't
+  search). Not strict, a drawn position is searched like any other: a
+  caller that wants the game to end at a draw asks
+  `psion_game_status()` first, as the UCI program does. From the book,
+  the move comes at once. After the search the board holds the game's
   position again.
 
 `enum psion_search_end psion_game_search_end(struct psion_engine *eng)`
