@@ -121,7 +121,10 @@ struct psion_setup {
   - `castling`: the rights, `PSION_CASTLE_WK` and `PSION_CASTLE_WQ` for
     White's castling short and long, `PSION_CASTLE_BK` and
     `PSION_CASTLE_BQ` for Black's. A right whose king and rook aren't on
-    their squares is ignored.
+    their squares (e1 or e8, and h1, a1, h8 or a8) is dropped, and the
+    position is set up without it: wrong rights never make
+    `psion_game_set_position()` refuse a position.
+    `psion_game_get_position()` gives the rights kept.
   - `ep`: the square a pawn passed with a double step, as in a FEN. Psion
     takes en passant only from the last move played, so the engine sets
     up the position before the double step and plays it. That move
