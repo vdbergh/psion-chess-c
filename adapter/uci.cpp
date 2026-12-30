@@ -1123,6 +1123,7 @@ namespace psion {
         s.ep = -1;
         s.white = start.white;
         s.plies = start.plies;
+        s.halfmoves = start.halfmoves;
     }
 
     // Sets Psion's game to the position the GUI asked for, from scratch,

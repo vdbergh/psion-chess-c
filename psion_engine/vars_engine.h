@@ -30,8 +30,12 @@ struct psion_engine {
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;
-    int psion_drawn;        /* Psion's draw (repetition, 50 moves), in
-                               either mode: psion_game_status() */
+    int psion_drawn;        /* the game drawn for psion_game_status():
+                               strict Psion's (repetition, 50 moves), else
+                               by the rules (rights, halfmove clock) */
+    int halfmoves;          /* the rules' halfmove clock */
+    uint16_t repeat_floor;  /* the first history position with the
+                               current castling and en passant rights */
     /* Whether the move found is the book's (psion_game_book_reply()). */
     int from_book;
     /* Whether the search has polled the host since the iteration began

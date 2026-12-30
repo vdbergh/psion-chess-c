@@ -790,6 +790,83 @@ static void test_game_status(void)
     }
 }
 
+/* The game's moves from strings, played after a set-up (or the start). */
+static int play_line(struct psion_engine *e, const struct psion_setup *s, const char *const *line, int n)
+{
+    struct psion_move m[40];
+    for (int i = 0; i < n; i++)
+        m[i] = move_of(line[i]);
+    return psion_game_set_position(e, s, m, n);
+}
+
+/* The rules' draw (not strict) against Psion's (strict): a position whose
+ * castling or en passant rights were other the first time is not the same;
+ * the fifty moves count from a FEN's halfmove clock, not reset by
+ * castling; a mate on the hundredth ply stands. */
+static void test_rules_draw(void)
+{
+    /* Rooks out and back: the position after 1...Nf6 had castling rights. */
+    static const char *rooks[] = {"g1f3", "g8f6", "h1g1", "h8g8", "g1h1", "g8h8",
+                                  "h1g1", "h8g8", "g1h1", "g8h8", "h1g1", "h8g8"};
+    /* 2...d5 can be taken en passant; the knights' returns cannot. */
+    static const char *passant[] = {"e2e4", "g8f6", "e4e5", "d7d5", "g1f3", "b8c6",
+                                    "f3g1", "c6b8", "g1f3", "b8c6", "f3g1", "c6b8",
+                                    "g1f3", "b8c6"};
+    static const char *rook_ending[] = {"Ka1", "Rb2", "kh8", "rg7"};
+    static const char *castle[] = {"Ke1", "Rh1", "ka8"};
+    static const char *mate[] = {"Kg1", "Ra1", "kh8", "pg7", "ph7"};
+    for (int strict = 0; strict < 2; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &host, 0);
+        psion_game_set_strict(e, strict);
+        CHECK(play_line(e, 0, rooks, 10) == 10);
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_DRAWN : PSION_GAME_ON));
+        if (!strict) {
+            CHECK(play_line(e, 0, rooks, 12) == 12);
+            CHECK(psion_game_status(e) == PSION_GAME_DRAWN);
+        }
+        CHECK(play_line(e, 0, passant, 12) == 12);
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_DRAWN : PSION_GAME_ON));
+        if (!strict) {
+            CHECK(play_line(e, 0, passant, 14) == 14);
+            CHECK(psion_game_status(e) == PSION_GAME_DRAWN);
+        }
+
+        /* The fifty moves from the clock: Psion's count starts at 0. */
+        static const char *two[] = {"a1a2", "h8h7"};
+        struct psion_setup s = setup_of(rook_ending, 4, 1, 0, ""), back;
+        s.halfmoves = 98;
+        CHECK(play_line(e, &s, two, 2) == 2);
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_DRAWN));
+        psion_game_get_position(e, &back);
+        CHECK(strict || back.halfmoves == 100);
+        s.halfmoves = 97;
+        CHECK(play_line(e, &s, two, 2) == 2);
+        CHECK(psion_game_status(e) == PSION_GAME_ON);
+        /* A capture starts it again. */
+        static const char *take[] = {"b2g2", "h8h7"};
+        s.halfmoves = 98;
+        CHECK(play_line(e, &s, take, 1) == 1);
+        CHECK(psion_game_status(e) == PSION_GAME_ON);
+        /* Castling does not (Psion's count starts again). */
+        static const char *oo[] = {"e1g1"};
+        s = setup_of(castle, 3, 1, PSION_CASTLE_WK, "");
+        s.halfmoves = 99;
+        CHECK(play_line(e, &s, oo, 1) == 1);
+        CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_DRAWN));
+        /* A mate on the hundredth ply. */
+        static const char *ra8[] = {"a1a8"};
+        s = setup_of(mate, 5, 1, 0, "");
+        s.halfmoves = 99;
+        CHECK(play_line(e, &s, ra8, 1) == 1);
+        CHECK(psion_game_status(e) == PSION_GAME_CHECKMATE);
+        psion_engine_free(e);
+    }
+}
+
 /* Bad arguments: no fault, whatever the calls are given (a fault is an
  * engine bug). A set-up refused leaves a new game from the start
  * position, which a search can search: without a king, with three, a
@@ -907,6 +984,7 @@ int main(void)
     test_bad_arguments();
     test_illegal_moves();
     test_game_status();
+    test_rules_draw();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

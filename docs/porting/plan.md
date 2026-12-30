@@ -1596,6 +1596,17 @@ so `make validate` and `make equiv` hold at each step.
     (mates played and set up, a stalemate, a check with an answer, a
     repetition, and the same searches with and without asking, both
     modes).
+60. **The rules' draw for `psion_game_status()`,** not strict, on Psion's
+    own test: its walk back through the game's moves stops where the
+    castling or en passant rights were other (after a move that lost a
+    right; one move after a double step that can be taken en passant:
+    `repeat_floor`, `repeated_since()` in `repeat.c`), and the fifty moves
+    are a halfmove clock reset only by a capture or a pawn move, from the
+    new `struct psion_setup` field `halfmoves` (a FEN's clock). A mate
+    stands on the hundredth half-move. No search reads either: `make
+    equiv`, `make validate` the same. Strict stays Psion's. Insufficient
+    material stays the caller's. The adapter fills `halfmoves`, but still
+    decides the end of the game itself. Test: `test_rules_draw`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

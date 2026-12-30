@@ -59,6 +59,8 @@ static void new_game(struct psion_engine *eng)
         HIST(eng, HISTORY_FIRST) = 0;
     eng->drawn = 0;
     eng->psion_drawn = 0;
+    eng->halfmoves = 0;
+    eng->repeat_floor = 0;
     eng->found = 0;
     eng->from_book = 0;
     eng->sr.ply_offset = 0;
@@ -170,6 +172,8 @@ static int set_up(struct psion_engine *eng, const struct psion_setup *setup, con
         eng->sr.ply_offset = setup->plies - GAME(eng)->ply;
     eng->sr.plies_known = setup->plies >= 0;
     eng->sr.plies_base = setup->plies - GAME(eng)->ply;
+    eng->halfmoves = setup->halfmoves > 0 ? setup->halfmoves : 0;
+    eng->repeat_floor = 0;
     if (!setup_board(eng))
         return 0;
     no_last_move(PSION_SEARCH(eng));
@@ -274,6 +278,9 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
      * port's list of the user's moves is not cleaned of illegal ones, as
      * Psion's user's turn did, so such a move is refused here and the game
      * stays as it was (phase 58, docs/porting/plan.md). */
+    struct psion_setup before, after;
+    if (!eng->sr.strict)
+        psion_game_get_position(eng, &before);
     if (!make_move(PSION_SEARCH(eng), entry, move, &tried))
         return 0;
     /* The game changes: the move found is no longer one to play. */
@@ -287,15 +294,34 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
     HIST(eng, next_ply(PSION_SEARCH(eng), entry)) = 0;
     record_move(eng, &played);
     psion_stack_reset(eng);
-    /* By repetition, or the 50 moves; but not strict, the adapter decides
-     * by the rules (bug 1, docs/bugs.md: Psion's test ignores the en
-     * passant and castling rights). */
-    if (repeated_twice(PSION_SEARCH(eng))) {
-        eng->psion_drawn = 1;
+    /* Psion's draw: by repetition, or the 50 moves. It ends the game only
+     * when strict (bug 1, docs/bugs.md: its test ignores the en passant and
+     * castling rights). */
+    int psion_draw = repeated_twice(PSION_SEARCH(eng));
+    if (psion_draw) {
         if (eng->sr.strict)
             eng->drawn = 1;
         STATE(eng)->own_search = 0;
     }
+    if (eng->sr.strict) {
+        eng->psion_drawn = psion_draw;
+        return 1;
+    }
+    /* Not strict, the rules' draw for psion_game_status(), on Psion's test:
+     * its walk back stops where the castling or en passant rights were
+     * other (the position after a move that lost a right; the one after a
+     * double step that can be taken en passant), and the halfmove clock
+     * counts from a capture or a pawn move only (Psion's also from
+     * castling). Not Psion's; no search reads either. */
+    psion_game_get_position(eng, &after);
+    uint16_t now = GAME(eng)->history_end;
+    if (after.castling != before.castling)
+        eng->repeat_floor = now;
+    if (after.ep >= 0)
+        eng->repeat_floor = (uint16_t)(now + 1);
+    char mover = before.piece[played.from];
+    eng->halfmoves = mover == 'P' || mover == 'p' || before.piece[played.to] ? 0 : eng->halfmoves + 1;
+    eng->psion_drawn = eng->halfmoves >= 100 || repeated_since(PSION_SEARCH(eng), eng->repeat_floor);
     return 1;
 }
 
@@ -500,7 +526,8 @@ int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
  * are tried with Lang's make and taken back: nothing changes. */
 enum psion_game_status psion_game_status(struct psion_engine *eng)
 {
-    if (eng->psion_drawn)
+    /* Strict, Psion's order: the draw first; else the rules': a mate stands. */
+    if (eng->sr.strict && eng->psion_drawn)
         return PSION_GAME_DRAWN;
     for (uint16_t at = user_moves(eng);;) {
         at = (uint16_t)(at - 4);
@@ -508,7 +535,7 @@ enum psion_game_status psion_game_status(struct psion_engine *eng)
         if (!(m & 0xEEEE))
             break;
         if (legal_move(PSION_SEARCH(eng), at, m))
-            return PSION_GAME_ON;
+            return eng->psion_drawn ? PSION_GAME_DRAWN : PSION_GAME_ON;
     }
     return STATE(eng)->last.flags & ENTRY_CHECK ? PSION_GAME_CHECKMATE
                                                 : PSION_GAME_STALEMATE;
@@ -578,6 +605,7 @@ void psion_game_get_position(struct psion_engine *eng, struct psion_setup *posit
             p->ep = pawn == 'p' ? to - 8 : to + 8;
     }
     p->plies = eng->sr.plies_known ? GAME(eng)->ply + eng->sr.plies_base : -1;
+    p->halfmoves = eng->halfmoves;
 }
 
 void psion_game_add_random(struct psion_engine *eng, uint16_t n)

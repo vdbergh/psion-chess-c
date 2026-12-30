@@ -28,9 +28,8 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   searches exactly the same way.
 - **The caller keeps the game.** The engine plays the moves it is
   given and refuses illegal ones. It can say whether the game is over
-  as Psion sees it (`psion_game_status()`), but Psion's draws aren't
-  quite the rules', so deciding draws remains the responsibility of
-  the caller.
+  (`psion_game_status()`), by the rules apart from insufficient
+  material, which remains the responsibility of the caller.
 
 A typical search:
 
@@ -112,11 +111,11 @@ struct psion_setup {
     unsigned castling;   /* PSION_CASTLE_WK | _WQ | _BK | _BQ */
     int ep;              /* the en passant square (square number), -1 for none */
     int plies;           /* the game's plies before it, -1 if not known */
+    int halfmoves;       /* the halfmove clock, 0 if not known */
 };
 ```
 
-  The fields are those of a FEN, but for the halfmove clock, which the
-  engine doesn't use:
+  The fields are those of a FEN:
 
   - `castling`: the rights, `PSION_CASTLE_WK` and `PSION_CASTLE_WQ` for
     White's castling short and long, `PSION_CASTLE_BK` and
@@ -134,6 +133,9 @@ struct psion_setup {
     program gives -1 for move 1, since FENs not taken from a game mostly
     say "1". Not strict, the evaluation's opening term counts from it.
     Psion's set-up mode took every position as at move 11.
+  - `halfmoves`: a FEN's halfmove clock, the half-moves since the last
+    capture or pawn move. Only `psion_game_status()`'s fifty-move rule
+    uses it, when not strict; the search doesn't.
 
   The engine sets the position up as psion-uci typed it into Psion's
   set-up mode, so that strict searches are psion-uci's. With any
@@ -184,16 +186,24 @@ struct psion_setup {
 : Psion's idea of the game, as its game loop saw it: `PSION_GAME_ON`;
   `PSION_GAME_CHECKMATE` or `PSION_GAME_STALEMATE` when the side to
   move has no legal move, told apart by whether it is in check; or
-  `PSION_GAME_DRAWN`, a draw by Psion's repetition or fifty-move test,
-  in either mode. It changes nothing: the moves are tried with Lang's
-  make and taken back, without calling the `make` callback.
+  `PSION_GAME_DRAWN`, a draw by threefold repetition or the fifty-move
+  rule. It changes nothing: the moves are tried with Lang's make and
+  taken back, without calling the `make` callback.
 
-  **Warning:** the draw is not entirely accurate. Psion's repetition
-  test ignores castling and en passant rights ([bugs.md](bugs.md),
-  bug 1), and Psion knows no draw by insufficient material. As in its
-  game loop, a draw is reported before a mate on the same move. A
-  caller should preferably replace the draw case by its own check of
-  the rules; checkmate and stalemate are exact.
+  Not strict, the draw follows the rules. Psion's repetition test is
+  used, but a position counts as the same only with the same castling
+  and en passant rights, and the fifty moves are counted from the
+  FEN's halfmove clock (`halfmoves`), reset only by a capture or a pawn
+  move. A mate stands, even on the hundredth half-move.
+
+  Strict, it is Psion's draw, as its game loop had it: its repetition
+  test ignores the rights ([bugs.md](bugs.md), bug 1), its fifty moves
+  count from the set-up and also start again after castling, and a draw
+  is reported before a mate.
+
+  **Warning:** Psion knows no draw by insufficient material, so neither
+  does this call. A caller that wants all the rules must add that test
+  itself.
 
 ## Searching
 

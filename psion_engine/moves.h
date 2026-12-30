@@ -39,5 +39,8 @@ uint16_t next_ply(struct psion_searcher *sr, uint16_t entry);
 int psion_repeats(struct psion_engine *eng);
 void psion_random_next(struct psion_engine *eng);
 int repeated_twice(struct psion_searcher *sr);
+/* The position the third time, among the history's positions from `floor`
+ * on (0: all, Psion's test); no 50 moves. */
+int repeated_since(struct psion_searcher *sr, uint16_t floor);
 
 #endif

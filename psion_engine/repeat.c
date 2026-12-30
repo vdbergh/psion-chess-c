@@ -23,11 +23,13 @@
  * move's from-square; when it is back on its original square it is no
  * longer followed. When none is, the position repeats the one at *pos: 1.
  * 0 at an irreversible move (any of the bits 1111h), or a fifth piece. */
-static int pieces_back(struct psion_searcher *sr, uint16_t *pos)
+static int pieces_back(struct psion_searcher *sr, uint16_t *pos, uint16_t floor)
 {
     uint16_t piece[4] = { 1, 1, 1, 1 };
     for (;;) {
         *pos = (uint16_t)(*pos - 1);
+        if (*pos < floor)
+            return 0;                   /* other rights before (not Psion's) */
         uint16_t move = HIST(sr, *pos);
         if (move & 0x1111)
             return 0;                   /* irreversible */
@@ -56,10 +58,10 @@ static int pieces_back(struct psion_searcher *sr, uint16_t *pos)
 /* Whether the position at *pos in the history repeats one since the last
  * irreversible move, with the same side to move (the parity of the history
  * index). Returns 1 for a repetition (*pos at it). */
-static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity)
+static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity, uint16_t floor)
 {
     do {
-        if (!pieces_back(sr, pos))
+        if (!pieces_back(sr, pos, floor))
             return 0;
     } while ((*pos ^ parity) & 1);
     return 1;
@@ -70,7 +72,7 @@ static int repeats_from(struct psion_searcher *sr, uint16_t *pos, uint8_t parity
 int psion_repeats(struct psion_engine *eng)
 {
     uint16_t pos = (uint16_t)(GAME(eng)->history_end + PLY2(eng) / 2);
-    return repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos);
+    return repeats_from(PSION_SEARCH(eng), &pos, (uint8_t)pos, 0);
 }
 
 /* The next random number. */
@@ -90,9 +92,14 @@ int repeated_twice(struct psion_searcher *sr)
 {
     if (PSTATE(sr)->reversible >= 0x64)
         return 1;
+    return repeated_since(sr, 0);
+}
+
+int repeated_since(struct psion_searcher *sr, uint16_t floor)
+{
     uint16_t pos = GAME(sr)->history_end;
     uint8_t parity = (uint8_t)pos;
-    if (!repeats_from(sr, &pos, parity))
+    if (!repeats_from(sr, &pos, parity, floor))
         return 0;
-    return repeats_from(sr, &pos, parity);
+    return repeats_from(sr, &pos, parity, floor);
 }
