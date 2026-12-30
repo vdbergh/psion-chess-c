@@ -130,13 +130,6 @@ struct psion_setup {
   is charged to the user.
 
 
-`int psion_game_drawn(struct psion_engine *eng)`
-: Whether the last move played made a draw by repetition or the 50
-  moves, as Psion counts them. Only in strict mode does Psion's repetition
-  test ignore castling and en passant rights ([bugs.md](bugs.md),
-  bug 1). Not strict it is always 0; `psion_game_status()` gives the
-  draw by the rules.
-
 `enum psion_game_status psion_game_status(struct psion_engine *eng)`
 : Psion's idea of the game, as its game loop saw it: `PSION_GAME_ON`;
   `PSION_GAME_CHECKMATE` or `PSION_GAME_STALEMATE` when the side to
