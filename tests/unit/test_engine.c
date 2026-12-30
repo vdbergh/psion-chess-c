@@ -903,6 +903,30 @@ static void test_rules_draw_cases(void)
     CHECK(play_line(e, 0, e4e5, 10) == 10 && psion_game_status(e) == PSION_GAME_REPETITION);
     CHECK(play_line(e, 0, kings, 10) == 10 && psion_game_status(e) == PSION_GAME_ON);
 
+    /* After d7d5 the pawn e5 could take en passant, but is pinned (the
+     * rook h5 against the king a5): the right does not count, and the
+     * position after d7d5 is the first of three. With the pawn free (the
+     * king on a4), the right counts: only two. */
+    static const char *pinned_ep[] = {"Ka5", "Pe5", "Nb1", "ke8", "pd7", "rh5", "ng1"};
+    static const char *free_ep[] = {"Ka4", "Pe5", "Nb1", "ke8", "pd7", "rh5", "ng1"};
+    static const char *shuffle[] = {"d7d5", "b1c3", "g1f3", "c3b1", "f3g1", "b1c3", "g1f3",
+                                    "c3b1", "f3g1"};
+    struct psion_setup p = setup_of(pinned_ep, 7, 0, 0, "");
+    CHECK(play_line(e, &p, shuffle, 8) == 8 && psion_game_status(e) == PSION_GAME_ON);
+    CHECK(play_line(e, &p, shuffle, 9) == 9 && psion_game_status(e) == PSION_GAME_REPETITION);
+    p = setup_of(free_ep, 7, 0, 0, "");
+    CHECK(play_line(e, &p, shuffle, 9) == 9 && psion_game_status(e) == PSION_GAME_ON);
+    /* The same set up from a FEN with the square (d6), which a FEN gives
+     * after any double step. */
+    p = setup_of(pinned_ep, 7, 1, 0, "d6");
+    p.piece[index_of("d7")] = 0;
+    p.piece[index_of("d5")] = 'p';
+    CHECK(play_line(e, &p, shuffle + 1, 8) == 8 && psion_game_status(e) == PSION_GAME_REPETITION);
+    p = setup_of(free_ep, 7, 1, 0, "d6");
+    p.piece[index_of("d7")] = 0;
+    p.piece[index_of("d5")] = 'p';
+    CHECK(play_line(e, &p, shuffle + 1, 8) == 8 && psion_game_status(e) == PSION_GAME_ON);
+
     /* The fifty moves: White's king walks, Black's goes to and fro; a
      * pawn move starts the count again. */
     const char *walk[100];

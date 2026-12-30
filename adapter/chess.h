@@ -132,6 +132,8 @@ namespace psion {
         Board board;          // if not standard
         bool white;           // to move
         std::string castling; // if not standard: "KQkq", a part, or "-"
+        int ep;               // the en passant square (the engine's
+                              // number), -1 if none
         int halfmoves;        // the FEN's halfmove clock (0 if none)
         int plies;            // the game's plies before it, from the FEN's
                               // move number (-1 if none or 1; 0 if
@@ -146,8 +148,6 @@ namespace psion {
         std::vector<std::string> moves; // from start
         std::string error;              // why it is not supported
     };
-    // A FEN position with an en passant capture is set up before the
-    // double pawn move, which is then the first of moves.
     PositionRequest ParsePosition(const std::vector<std::string> &tokens);
 
     // The position after moves from start (the board, the side to move and
@@ -197,12 +197,12 @@ namespace psion {
     bool DepthReached(int depth, unsigned char completed);
 
     // A move in UCI notation for the engine, and a start position as the
-    // engine's set-up (without an en passant square: ParsePosition() has
-    // turned it into the double step).
+    // engine's set-up.
     struct psion_move EngineMove(const std::string &m);
     void EngineSetup(const StartPosition &start, struct psion_setup &s);
 
-    // The board after the first n of moves from start.
+    // The board after the first n of moves from start (all legal), from
+    // the rules engine.
     void BoardAfter(const StartPosition &start,
                     const std::vector<std::string> &moves, size_t n,
                     Board board);

@@ -35,26 +35,6 @@ namespace psion {
 
     // Plays move (UCI notation) on b: castling also moves the rook, en
     // passant removes the pawn taken.
-    static void make_move(Board b, const std::string &move) {
-        int ff = move[0] - 'a', fr = move[1] - '1', tf = move[2] - 'a',
-            tr = move[3] - '1';
-        char p = b[ff][fr];
-        bool white = isupper(p) != 0;
-        if (toupper(p) == 'K' && abs(tf - ff) == 2) {
-            int rf = tf > ff ? 7 : 0, rt = tf > ff ? 5 : 3;
-            b[rt][fr] = b[rf][fr];
-            b[rf][fr] = '.';
-        }
-        if (toupper(p) == 'P' && ff != tf && b[tf][tr] == '.') {
-            b[tf][fr] = '.';
-        }
-        if (move.size() == 5) {
-            p = white ? toupper(move[4]) : move[4];
-        }
-        b[ff][fr] = '.';
-        b[tf][tr] = p;
-    }
-
     bool IsMoveString(const std::string &m) {
         if (m.size() != 4 && m.size() != 5) {
             return false;
@@ -161,7 +141,7 @@ namespace psion {
                 s.castling |= rights[i];
             }
         }
-        s.ep = -1;
+        s.ep = start.ep;
         s.white = start.white;
         s.plies = start.plies;
         s.halfmoves = start.halfmoves;
@@ -423,6 +403,7 @@ namespace psion {
         memset(s.board, '.', sizeof(s.board));
         s.white = true;
         s.castling = "KQkq";
+        s.ep = -1;
         s.halfmoves = 0;
         s.plies = 0;
         return s;
@@ -436,30 +417,19 @@ namespace psion {
             return a.standard == b.standard;
         }
         return a.white == b.white && a.castling == b.castling &&
+               a.ep == b.ep &&
                memcmp(a.board, b.board, sizeof(a.board)) == 0;
     }
 
-    // Whether the engine can set up board with white to move (not if the
-    // side not to move is in check), without castling rights.
-    static bool can_set_up(const Board b, bool white) {
-        StartPosition p;
-        p.standard = false;
-        memcpy(p.board, b, sizeof(p.board));
-        p.white = white;
-        p.castling = "-";
-        p.halfmoves = 0;
-        p.plies = -1;
-        return play_out(p, std::vector<std::string>(), 0) >= 0;
-    }
-
     // Parses a FEN into req.start (of the move counters only the halfmove
-    // clock, 0 if it is missing or not a number), and
-    // req.moves for an en passant capture. False with req.error if Psion
-    // cannot play from it.
+    // clock, 0 if it is missing or not a number). Only its syntax: whether
+    // the engine can set up the position, the castling rights it allows and
+    // whether its en passant square counts are the engine's (check_game()).
+    // False with req.error if it is not a FEN Psion can play from.
     static bool parse_fen(const std::vector<std::string> &fields,
                           PositionRequest &req) {
         Board &b = req.start.board;
-        int f = 0, r = 7, white_kings = 0, black_kings = 0;
+        int f = 0, r = 7;
         size_t i;
         req.error = "Invalid FEN";
         if (fields.size() < 4 || (fields[1] != "w" && fields[1] != "b")) {
@@ -480,21 +450,15 @@ namespace psion {
                     return false;
                 }
             } else if (strchr("PNBRQKpnbrqk", c) && f < 8) {
-                if (toupper(c) == 'P' && (r == 0 || r == 7)) {
-                    return false;
-                }
-                white_kings += c == 'K';
-                black_kings += c == 'k';
                 b[f++][r] = c;
             } else {
                 return false;
             }
         }
-        req.start.white = fields[1] == "w";
-        if (f != 8 || r != 0 || white_kings != 1 || black_kings != 1 ||
-            !can_set_up(b, req.start.white)) {
+        if (f != 8 || r != 0) {
             return false;
         }
+        req.start.white = fields[1] == "w";
         const std::string &castling = fields[2], &ep = fields[3];
         if (castling.empty() ||
             (castling != "-" &&
@@ -505,20 +469,23 @@ namespace psion {
             }
             return false;
         }
-        // In the order "KQkq", without rights whose king or rook is not
-        // on its square (as python-chess does).
+        // In the order "KQkq".
         req.start.castling = "";
         for (i = 0; i < 4; i++) {
-            char c = "KQkq"[i];
-            int rr = i < 2 ? 0 : 7, rf = i % 2 == 0 ? 7 : 0;
-            if (castling.find(c) != std::string::npos &&
-                b[4][rr] == (i < 2 ? 'K' : 'k') &&
-                b[rf][rr] == (i < 2 ? 'R' : 'r')) {
-                req.start.castling += c;
+            if (castling.find("KQkq"[i]) != std::string::npos) {
+                req.start.castling += "KQkq"[i];
             }
         }
         if (req.start.castling.empty()) {
             req.start.castling = "-";
+        }
+        req.start.ep = -1;
+        if (ep != "-") {
+            if (ep.size() != 2 || ep[0] < 'a' || ep[0] > 'h' || ep[1] < '1' ||
+                ep[1] > '8') {
+                return false;
+            }
+            req.start.ep = engine_square(ep[0] - 'a', ep[1] - '1');
         }
         int halfmoves = 0;
         if (fields.size() > 4 && !fields[4].empty() && fields[4].size() < 6 &&
@@ -543,41 +510,6 @@ namespace psion {
         req.start.plies =
             fullmove > 1 ? 2 * (fullmove - 1) + (req.start.white ? 0 : 1) : -1;
         req.start.standard = false;
-        if (ep == "-") {
-            return true;
-        }
-        // The pawn that moved two squares, and the squares it passed.
-        bool white = req.start.white;
-        int ef = ep.size() == 2 ? ep[0] - 'a' : -1;
-        int er = ep.size() == 2 ? ep[1] - '1' : -1;
-        int dir = white ? -1 : 1; // the direction the pawn moved in
-        char pawn = white ? 'p' : 'P', own = white ? 'P' : 'p';
-        if (ef < 0 || ef > 7 || er != (white ? 5 : 2) ||
-            b[ef][er + dir] != pawn || b[ef][er] != '.' ||
-            b[ef][er - dir] != '.') {
-            return false;
-        }
-        if ((ef == 0 || b[ef - 1][er + dir] != own) &&
-            (ef == 7 || b[ef + 1][er + dir] != own)) {
-            return true; // no pawn can take it: as if not given
-        }
-        // Set up the position before that pawn move, and play it.
-        b[ef][er + dir] = '.';
-        b[ef][er - dir] = pawn;
-        req.start.white = !white;
-        if (req.start.plies > 0) {
-            req.start.plies--; // a ply before
-        }
-        if (!can_set_up(b, !white)) {
-            req.error = "This en passant position cannot be set up";
-            return false;
-        }
-        std::string m;
-        m += (char)('a' + ef);
-        m += (char)('1' + er - dir);
-        m += (char)('a' + ef);
-        m += (char)('1' + er + dir);
-        req.moves.push_back(m);
         return true;
     }
 
@@ -673,18 +605,14 @@ namespace psion {
     void BoardAfter(const StartPosition &start,
                     const std::vector<std::string> &moves, size_t n,
                     Board board) {
-        const char *initial = "RNBQKBNRPPPPPPPP................................"
-                              "pppppppprnbqkbnr"; // a1..h1, ..., a8..h8
-        int f, r;
-        size_t i;
-        for (f = 0; f < 8; f++) {
-            for (r = 0; r < 8; r++) {
-                board[f][r] =
-                    start.standard ? initial[r * 8 + f] : start.board[f][r];
+        play_out(start, moves, n);
+        struct psion_setup p;
+        psion_game_get_position(rules_engine(), &p);
+        for (int f = 0; f < 8; f++) {
+            for (int r = 0; r < 8; r++) {
+                char c = p.piece[engine_square(f, r)];
+                board[f][r] = c ? c : '.';
             }
-        }
-        for (i = 0; i < n && i < moves.size(); i++) {
-            make_move(board, moves[i]);
         }
     }
 

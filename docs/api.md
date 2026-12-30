@@ -200,7 +200,8 @@ struct psion_setup {
 
   Not strict, the draw follows the rules. Psion's repetition test is
   used, but a position counts as the same only with the same castling
-  and en passant rights, and the fifty moves are counted from the
+  and en passant rights (an en passant right only when the capture is
+  legal), and the fifty moves are counted from the
   FEN's halfmove clock (`halfmoves`), reset only by a capture or a pawn
   move. A mate stands, even on the hundredth half-move. A dead position
   by the material is a draw too: kings only, or with a single knight or

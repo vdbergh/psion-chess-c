@@ -174,10 +174,10 @@ static void test_fen_plies(){
     CHECK_EQ(req.start.plies,78);
     req=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/4K3 w - -"));
     CHECK_EQ(req.start.plies,-1);
-    // set up a ply before the pawn move of the en passant square
+    // with an en passant square too (the engine sets up a ply before)
     req=ParsePosition(split("position fen rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3"));
-    CHECK_EQ(req.start.plies,4);
-    CHECK_EQ((int)req.moves.size(),1);
+    CHECK_EQ(req.start.plies,5);
+    CHECK(req.moves.empty());
     CHECK_EQ(StandardStart().plies,0);
 }
 
@@ -617,42 +617,34 @@ static void test_parse_fen(){
     req=ParsePosition(split("position fen r3k2r/8/8/8/8/8/8/R3K2R b k - 0 1"));
     CHECK(req.supported);
     CHECK_EQ(req.start.castling,std::string("k"));
-    // ... without those whose king or rook is not on its square
-    req=ParsePosition(split("position fen r3k3/8/8/8/8/8/8/R4K1R w KQkq - 0 1"));
+    // ... the engine's: none whose king or rook is not on its square
+    req=ParsePosition(split("position fen r3k3/8/8/8/8/8/8/R4K1R w KQkq - 0 1 moves a1a2 e8c8"));
     CHECK(req.supported);
-    CHECK_EQ(req.start.castling,std::string("q"));
+    req=ParsePosition(split("position fen r3k3/8/8/8/8/8/8/R4K1R w KQkq - 0 1 moves a1a2 e8g8"));
+    CHECK(!req.supported);
+    CHECK_EQ(req.error,std::string("Illegal move e8g8"));
     req=ParsePosition(split("position fen 4k3/8/8/8/8/8/8/4K3 w KQkq - 0 1"));
     CHECK(req.supported);
-    CHECK_EQ(req.start.castling,std::string("-"));
     // Chess960 (Shredder-FEN) castling rights
     req=ParsePosition(split("position fen r3k2r/8/8/8/8/8/8/R3K2R w HAha - 0 1"));
     CHECK(!req.supported);
     CHECK_EQ(req.error,std::string("Chess960 castling rights are not supported"));
-    // En passant: set up before the pawn moved two squares.
+    // En passant: the square goes to the engine, which can then take
     req=ParsePosition(split("position fen 4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1 moves e5d6"));
     CHECK(req.supported);
-    CHECK(!req.start.white);
-    CHECK_EQ(req.start.board[3][6],'p');
-    CHECK_EQ(req.start.board[3][4],'.');
-    CHECK_EQ(req.moves.size(),(size_t)2);
-    if(req.moves.size()==2){
-	CHECK_EQ(req.moves[0],std::string("d7d5"));
-	CHECK_EQ(req.moves[1],std::string("e5d6"));
-    }
-    req=ParsePosition(split("position fen 4k3/8/8/8/2pP4/8/8/4K3 b - d3 0 1"));
-    CHECK(req.supported);
     CHECK(req.start.white);
-    CHECK_EQ(req.start.board[3][1],'P');
+    CHECK_EQ(req.start.ep,19);          // d6
     CHECK_EQ(req.moves.size(),(size_t)1);
-    if(req.moves.size()==1){
-	CHECK_EQ(req.moves[0],std::string("d2d4"));
-    }
+    req=ParsePosition(split("position fen 4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1 moves e5d6"));
+    CHECK(!req.supported);
+    CHECK_EQ(req.error,std::string("Illegal move e5d6"));
+    req=ParsePosition(split("position fen 4k3/8/8/8/2pP4/8/8/4K3 b - d3 0 1 moves c4d3"));
+    CHECK(req.supported);
+    CHECK_EQ(req.start.ep,43);          // d3
     // ... unless no pawn can take: as if not given
     req=ParsePosition(split("position fen 4k3/8/8/3p4/8/8/8/4K3 w - d6 0 1"));
     CHECK(req.supported);
     CHECK(req.start.white);
-    CHECK_EQ(req.start.board[3][4],'p');
-    CHECK(req.moves.empty());
     // Invalid FENs
     const char *invalid[]={
 	"4k3/8/8/8/8/8/8/4K3 w - e3 0 1",   // no pawn moved two squares
@@ -805,6 +797,7 @@ static StartPosition start_of(const char *diagram, bool white){
     if(st.board[4][0]=='K'&&st.board[0][0]=='R') st.castling+="Q";
     if(st.board[4][7]=='k'&&st.board[7][7]=='r') st.castling+="k";
     if(st.board[4][7]=='k'&&st.board[0][7]=='r') st.castling+="q";
+    st.ep=-1;
     st.halfmoves=0;
     st.plies=-1;
     return st;

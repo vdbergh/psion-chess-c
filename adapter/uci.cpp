@@ -761,40 +761,33 @@ namespace psion {
         return 0;
     }
 
-    // Not strict: a FEN position that is in the book (or comes after one
-    // of the first moves; the first if the FEN gave an en passant square)
-    // is set up as the start position and the book's moves to it, so that
-    // Psion uses its book there as after those moves. The halfmove clock
-    // is then the moves'.
+    // Not strict: a FEN position that is in the book (with an en passant
+    // square too: the engine plays the double step) is set up as the start
+    // position and the book's moves to it, so that Psion uses its book
+    // there as after those moves. The halfmove clock is then the moves'.
     static void book_start(PositionRequest &req) {
         static BookSearch cached; // the last position looked for
         if (req.start.standard || !req.supported) {
             return;
         }
-        for (size_t k = 0; k <= std::min<size_t>(req.moves.size(), 1); k++) {
-            BookSearch s;
-            std::vector<std::string> first(req.moves.begin(),
-                                           req.moves.begin() + k);
-            if (!PositionKey(req.start, first, s.key)) {
-                return;
-            }
-            if (s.key == cached.key) {
-                s = cached;
-            } else {
-                s.any = false;
-                psion_book_walk(book_visit, &s);
-                cached = s;
-            }
-            if (s.any) {
-                say("A book position: the start position and %d moves\n",
-                    (int)s.found.size());
-                std::vector<std::string> moves = s.found;
-                moves.insert(moves.end(), req.moves.begin() + k,
-                             req.moves.end());
-                req.start = StandardStart();
-                req.moves = moves;
-                return;
-            }
+        BookSearch s;
+        if (!PositionKey(req.start, std::vector<std::string>(), s.key)) {
+            return;
+        }
+        if (s.key == cached.key) {
+            s = cached;
+        } else {
+            s.any = false;
+            psion_book_walk(book_visit, &s);
+            cached = s;
+        }
+        if (s.any) {
+            say("A book position: the start position and %d moves\n",
+                (int)s.found.size());
+            std::vector<std::string> moves = s.found;
+            moves.insert(moves.end(), req.moves.begin(), req.moves.end());
+            req.start = StandardStart();
+            req.moves = moves;
         }
     }
 

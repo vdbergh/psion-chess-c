@@ -214,7 +214,7 @@ Differences from psion-uci that a GUI can see:
   strict) and the engine's `psion_game_status()` decides by the rules:
   a position the third time with the same side to move and the same
   en passant and castling rights (an en passant right only when a pawn
-  can take), or 100 plies from the FEN's halfmove clock on, or a
+  can take legally), or 100 plies from the FEN's halfmove clock on, or a
   position in which neither side can mate by the material (`info
   string Draw by the rules (threefold repetition)`, `(fifty-move
   rule)`, `(insufficient material)`). It then searches and plays a

@@ -270,6 +270,27 @@ static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *mo
     return move->promotion ? 0 : first;
 }
 
+/* Whether a pawn of the side to move can take en passant on the square ep
+ * legally (not pinned, its king not left in check): only then is the
+ * position after the double step another for the repetition (FIDE, 9.2.3).
+ * Lang's make tests it; the position is unchanged. */
+static int en_passant_legal(struct psion_engine *eng, int ep)
+{
+    char board[64];
+    board_letters(eng, board);
+    for (uint16_t at = user_moves(eng);;) {
+        at = (uint16_t)(at - 4);
+        uint16_t m = entry_move(eng, at);
+        if (!(m & 0xEEEE))
+            return 0;
+        struct psion_move pm;
+        psion_word_move(board, m, &pm);
+        if (pm.to == ep && (board[pm.from] == 'P' || board[pm.from] == 'p') &&
+            legal_move(PSION_SEARCH(eng), at, m))
+            return 1;
+    }
+}
+
 /* The move at `entry` made and recorded in the game, the user's or Psion's;
  * then the draw test. */
 static int play(struct psion_engine *eng, uint16_t entry, int users)
@@ -329,7 +350,7 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
     uint16_t now = GAME(eng)->history_end;
     if (after.castling != before.castling)
         eng->repeat_floor = now;
-    if (after.ep >= 0)
+    if (after.ep >= 0 && en_passant_legal(eng, after.ep))
         eng->repeat_floor = (uint16_t)(now + 1);
     eng->psion_drawn = repeated_since(PSION_SEARCH(eng), eng->repeat_floor) ? PSION_GAME_REPETITION : 0;
     return 1;

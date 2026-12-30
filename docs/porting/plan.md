@@ -1679,6 +1679,29 @@ so `make validate` and `make equiv` hold at each step.
     guess was not the only piece that works (`same_but_guess()`, asking
     the program which are legal); in its session one such line,
     `g2g1q` guessed, `g2g1n` Psion's. `make validate` the same.
+68. **The adapter's last chess knowledge.** It parses only a FEN's
+    syntax: whether the engine can set it up ("Invalid FEN"), the
+    castling rights its kings and rooks allow, and whether its en passant
+    square counts are the engine's. The square goes to the engine
+    (`StartPosition::ep`), which since phase 49 sets up the position
+    before the double step and plays it, as psion-uci did, in both modes;
+    the adapter's own conversion is gone, and the book after a FEN looks
+    up the FEN's position alone. The board (the check after a set-up, the
+    random number's) comes from the rules engine (`BoardAfter()`), so the
+    adapter's `make_move()` is gone. The message "This en passant position
+    cannot be set up" is now "Invalid FEN".
+
+    And, found on the way (a remark of the user's): an en passant right
+    counted for the rules' repetition whenever a pawn stood beside the
+    double-stepped one, even when the capture is not legal (the pawn
+    pinned). Now only when it is (`en_passant_legal()` in `game.c`, with
+    `legal_move()`), as FIDE 9.2.3 has it; not strict only. Test: in
+    `test_rules_draw_cases` (the pawn pinned or free, after moves and
+    from a FEN), which fails without the fix.
+
+    Checked: `make check` (also under Wine), both equivalence checks the
+    same (the session has three FENs with an en passant square),
+    `make integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
