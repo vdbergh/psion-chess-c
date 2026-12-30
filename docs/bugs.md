@@ -219,3 +219,43 @@ The UCI program also checks every 1,024 makes, as before. Tests: `test_no_poll` 
 `tests/unit/test_engine.c` (a host that stops only from `poll`), and
 `test_locked_pawn_ending` and `test_repetition_after_reply` in
 `tests/uci_test.py`.
+
+## 6. The fifty-move count is not the rule's (harmless; fixed by default in `psion_game_status()`)
+
+**Seen:** in reading the code, with phase 60 (`docs/porting/plan.md`).
+
+**The cause:** Psion counts the plies since its last irreversible move
+(`next_ply()` in `psion_engine/helpers.c`, read only by the game's draw
+test, `repeated_twice()` in `repeat.c`). Two things differ from the rule:
+the count starts again after castling, which the rule does not do, and
+it starts at 0 at a set-up, so a FEN's halfmove clock is lost.
+
+**Effect:** none on a game's result. Both can only make Psion declare
+the draw later than the rule allows, never earlier, and no search reads
+the count.
+
+**The fix:** in play, since bug 1's fix, the adapter decides the fifty
+moves by the rule, from the FEN's halfmove clock (`GameEnd()` in
+`adapter/chess.cpp`). Since phase 60 the engine's own
+`psion_game_status()` does too when not strict: a halfmove clock reset
+only by a capture or a pawn move, from `struct psion_setup`'s
+`halfmoves`, and a mate stands on the hundredth half-move. With
+`--strict` it is Psion's count. Test: `test_rules_draw` in
+`tests/unit/test_engine.c`.
+
+## 7. No draw by insufficient material (left to the caller)
+
+**Seen:** Psion never declares a draw when neither side can mate, for
+example king against king and knight.
+
+**Effect:** none on Psion's play: such a position has legal moves, the
+search runs as usual and its scores come out near a draw. Only the end
+of the game goes unseen.
+
+**Not fixed in the engine:** insufficient material is no idea of
+Psion's, and the end of a game is the caller's business. The UCI
+program declares it by default (`GameEnd()` in `adapter/chess.cpp`,
+phase 22; not with `--strict`). `psion_game_status()` does not report
+it, in either mode, and [api.md](api.md) tells a caller to add the
+test.
+
