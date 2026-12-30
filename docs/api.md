@@ -91,8 +91,8 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 `int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
 : Sets the game from scratch: a new game, the position `setup` (or the
   start position if `setup` is `NULL`), then the `n` moves played. Returns
-  the number of moves played. That's fewer than `n` if a move isn't legal or
-  the game is drawn as Psion counts it, and -1 if Psion doesn't take the
+  the number of moves played. That's fewer than `n` if a move isn't legal or,
+  when strict, the game is drawn as Psion counts it, and -1 if Psion doesn't take the
   position (for example one without a king, or with a pawn on the
   first or last rank), or if the input is wrong: `n` below 0, `plies`
   below -1, `halfmoves` below 0, or `castling` with bits other than the
