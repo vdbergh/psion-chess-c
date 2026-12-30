@@ -291,9 +291,14 @@ usual (a threefold repetition of the start position, searched to step 9,
 gives the same move and score as the start position). With `--strict`
 Psion stops as it did.
 
-**Not changed:** the UCI program itself still answers `bestmove 0000`,
-with `info string Game over (...)`, when the game is over by the rules
-(`psion_game_status()`, [api.md](api.md)), as for a mate or a stalemate.
-Its draws are now exact, so it does that only where the rules allow a
-draw, which a GUI following them ends itself.
+**The UCI program** (phase 64), off with `--strict`: at a draw by the
+rules (`psion_game_status()`, [api.md](api.md)) it says so, with `info
+string Game over (threefold repetition)`, `(fifty-move rule)` or
+`(insufficient material)`, and then searches and plays a move, so that
+a GUI that leaves the draw to a claim gets one. `bestmove 0000` only
+after a mate or a stalemate, where there is no move. With `--strict` it
+answers `bestmove 0000` at Psion's draw, as psion-uci. Tests:
+`test_draw_during_entry`, `test_fifty_move_rule_after_fen`,
+`test_insufficient_material` and `test_repetition_with_en_passant` in
+`tests/uci_test.py`.
 

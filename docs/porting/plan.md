@@ -1631,6 +1631,14 @@ so `make validate` and `make equiv` hold at each step.
     set-up's. Now the rules' clock is kept in both modes (strict, Psion's
     own count still decides its draw). No search reads it. Test: in
     `test_rules_draw`.
+64. **Playing on at a draw** (bug 8, `docs/bugs.md`), not strict: the UCI
+    program says a draw by the rules (`info string Game over (...)`) and
+    then searches and plays a move, instead of `bestmove 0000`, for GUIs
+    that leave a draw to a claim; `bestmove 0000` only after a mate or a
+    stalemate. Strict as psion-uci. `make equiv` (default) gains the two
+    searches of its drawn positions (31 searches; the other 29 the same,
+    make by make), so `tests/equiv-default.expected` was written again;
+    strict the same. UCI tests updated.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

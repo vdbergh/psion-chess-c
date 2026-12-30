@@ -210,8 +210,11 @@ Differences from psion-uci that a GUI can see:
   a position the third time with the same side to move and the same
   en passant and castling rights (an en passant right only when a pawn
   can take), or 100 plies from the FEN's halfmove clock on, or a
-  position in which neither side can mate by the material (`Game over (threefold repetition)`, `Game over
-  (fifty-move rule)`, `Game over (insufficient material)`).
+  position in which neither side can mate by the material (`Game over
+  (threefold repetition)`, `Game over (fifty-move rule)`, `Game over
+  (insufficient material)`). It then searches and plays a move all the
+  same, since a GUI may leave the draw to a claim (bug 8):
+  `bestmove 0000` only after a mate or a stalemate.
 - **A FEN's move number.** Psion's set-up mode puts the game's ply at
   20 or 21, as at move 11, whatever the position, and the evaluation's
   opening term (`setup_opening_tables()`, the knights and bishops out,

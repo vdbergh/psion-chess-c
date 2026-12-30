@@ -1452,13 +1452,9 @@ namespace psion {
         if (uci.go_pending && uci.has_target && !uci.unsupported) {
             over = psion_game_status(host_engine);
         }
+        bool draw = over != PSION_GAME_ON && over != PSION_GAME_CHECKMATE &&
+                    over != PSION_GAME_STALEMATE;
         if (uci.go_pending && over != PSION_GAME_ON) {
-            uci.go_pending = false;
-            uci.info_move.clear();
-            uci.info_ponder.clear();
-            uci.info_pv.clear();
-            uci.info_bound.clear();
-            bool draw = over != PSION_GAME_CHECKMATE && over != PSION_GAME_STALEMATE;
             uci_send("info string Game over (%s)\n",
                      strict && draw                  ? "Psion shows DRAW"
                      : over == PSION_GAME_CHECKMATE  ? "checkmate"
@@ -1466,6 +1462,17 @@ namespace psion {
                      : over == PSION_GAME_REPETITION ? "threefold repetition"
                      : over == PSION_GAME_MATERIAL   ? "insufficient material"
                                                      : "fifty-move rule");
+        }
+        // A draw by the rules ends a game only when the GUI ends it (a
+        // repetition or the fifty moves only when claimed): by default the
+        // engine plays on (docs/bugs.md, bug 8). With --strict as psion-uci,
+        // and after a mate or a stalemate there is no move.
+        if (uci.go_pending && over != PSION_GAME_ON && (strict || !draw)) {
+            uci.go_pending = false;
+            uci.info_move.clear();
+            uci.info_ponder.clear();
+            uci.info_pv.clear();
+            uci.info_bound.clear();
             uci.thinking_start = GetTicks();
             report_move("0000");
         }

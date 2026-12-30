@@ -803,7 +803,8 @@ class UciTest(unittest.TestCase):
         # With --strict Psion ends the game at the threefold repetition
         # (ply 8) and takes no more moves: reported as soon as it shows
         # DRAW, not after the retries (20 s). By default the engine takes
-        # them, and the rules end the game.
+        # them, says the game is drawn by the rules, and plays on (a draw
+        # by repetition ends a game only when claimed: docs/bugs.md, 8).
         e = self.engine_for(True)
         start = time.time()
         e.send('position startpos moves ' + 'g1f3 b8c6 f3g1 c6b8 ' * 4)
@@ -817,7 +818,7 @@ class UciTest(unittest.TestCase):
         e.send('position startpos moves ' + 'g1f3 b8c6 f3g1 c6b8 ' * 4)
         e.send('go movetime 500')
         line, before = e.expect('bestmove', 30)
-        self.assertEqual(line, 'bestmove 0000')
+        self.assertNotEqual(line, 'bestmove 0000')
         self.assertIn('info string Game over (threefold repetition)', before)
         e.send('position startpos moves e2e4')
         e.send('go movetime 300')
@@ -877,22 +878,22 @@ class UciTest(unittest.TestCase):
                    % (fen, ' '.join(moves[:plies])))
             e.send('go movetime 300')
             line, before = e.expect('bestmove', 60)
-            self.assertEqual(line, 'bestmove 0000')
+            # By default the engine plays on (bug 8), with --strict not.
+            self.assertEqual(line == 'bestmove 0000', strict)
             self.assertIn('info string Game over (%s)' % why, before)
 
     def test_insufficient_material(self):
         # A lone bishop against a bare king: by the rules the game is
-        # drawn. With --strict Psion plays on, as in psion-uci.
+        # drawn, which the engine says, and plays on (bug 8). With --strict
+        # Psion plays on too, as in psion-uci, without a word.
         fen = '8/8/4k3/8/8/3KB3/8/8 w - - 0 1'
         for strict in (False, True):
             e = self.engine_for(strict)
             e.send('position fen ' + fen)
             e.send('go movetime 300')
             line, before = e.expect('bestmove', 30)
-            if strict:
-                self.assertNotEqual(line, 'bestmove 0000')
-            else:
-                self.assertEqual(line, 'bestmove 0000')
+            self.assertNotEqual(line, 'bestmove 0000')
+            if not strict:
                 self.assertIn('info string Game over (insufficient '
                               'material)', before)
 
@@ -1031,13 +1032,12 @@ class UciTest(unittest.TestCase):
                    % (fen, ' '.join(rounds[:n])))
             e.send('go depth 3')
             line, before = e.expect('bestmove', 60)
+            # Drawn, by default the engine plays on (bug 8).
+            self.assertEqual(line == 'bestmove 0000', drawn and strict)
             if drawn:
-                self.assertEqual(line, 'bestmove 0000')
                 self.assertIn('info string Game over (%s)'
                               % ('Psion shows DRAW' if strict
                                  else 'threefold repetition'), before)
-            else:
-                self.assertNotEqual(line, 'bestmove 0000')
 
     def fen_search(self, fen, timeout=30):
         """Set up the FEN position, search; return the move and the lines

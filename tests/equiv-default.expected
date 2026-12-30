@@ -114,10 +114,18 @@ info depth 6 seldepth 7 nodes 2585 score cp 450 pv h1h7 e8d8 h7g7 d8e8 e1d2 e8d8
 bestmove h1h7 ponder e8d8
 position fen 8/8/8/8/8/8/8/K6k w - - 0 1
 info string Game over (insufficient material)
-bestmove 0000
+info depth 2 seldepth 3 nodes 22 score cp 8 pv a1b2 h1g2 b2c3
+info depth 4 seldepth 5 nodes 53 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4
+info depth 6 seldepth 7 nodes 203 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4 f3f4 d4d5
+info depth 6 seldepth 7 nodes 298 score cp 4 pv a1b2 h1g2 b2c3 g2f3 c3d4 f3f4 d4d5
+bestmove a1b2 ponder h1g2
 position startpos moves g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8
 info string Game over (threefold repetition)
-bestmove 0000
+info depth 2 seldepth 3 nodes 169 score cp 42 pv e2e4 e7e5 g1f3
+info depth 4 seldepth 5 nodes 777 score cp 33 pv e2e4 e7e5 g1f3 b8c6 b1c3
+info depth 6 seldepth 7 nodes 7645 score cp 21 pv e2e4 e7e5 g1f3 g8f6 b1c3 d7d5 f3e5
+info depth 6 seldepth 7 nodes 12859 score cp 21 pv e2e4 e7e5 g1f3 g8f6 b1c3 d7d5 f3e5
+bestmove e2e4 ponder e7e5
 position fen 4k3/4R3/8/8/8/8/8/4K3 w - - 0 1
 info string Invalid FEN
 bestmove 0000
@@ -210,17 +218,19 @@ search 12: 12734 makes 15ad552f9d248164
 search 13: 41 makes 9a3fc871b6c3d066
 search 14: 223 makes 551f3251a4b528a7
 search 15: 2659 makes 244f60369eac1ae2
-search 16: 29 makes 08361fbc2a084e9b
-search 17: 29 makes e367c7a0b9477010
-search 18: 20 makes b357cda918cd8da7
-search 19: 28 makes d2014bc8aace5135
-search 20: 29089 makes 986a925ee36c29f6
-search 21: 20 makes b357cda918cd8da7
-search 22: 28 makes 7ce6e75965fa1391
-search 23: 22873 makes fcb08e72cb63c45b
-search 24: 116055 makes d342cd39e20a5e50
-search 25: 1398 makes 483290235189f43e
-search 26: 36067 makes d748f4c4529ba3fa
-search 27: 51205 makes 899ae008b2de54ef
-search 28: 1562 makes 3fa3fb67f06c2a3b
-search 29: 2317 makes 5bc549aa4b55bec3
+search 16: 299 makes 8628259f3ce44cc6
+search 17: 13377 makes 0e646fd3c0029c97
+search 18: 29 makes 08361fbc2a084e9b
+search 19: 29 makes e367c7a0b9477010
+search 20: 20 makes b357cda918cd8da7
+search 21: 28 makes d2014bc8aace5135
+search 22: 29089 makes 986a925ee36c29f6
+search 23: 20 makes b357cda918cd8da7
+search 24: 28 makes 7ce6e75965fa1391
+search 25: 22873 makes fcb08e72cb63c45b
+search 26: 116055 makes d342cd39e20a5e50
+search 27: 1398 makes 483290235189f43e
+search 28: 36067 makes d748f4c4529ba3fa
+search 29: 51205 makes 899ae008b2de54ef
+search 30: 1562 makes 3fa3fb67f06c2a3b
+search 31: 2317 makes 5bc549aa4b55bec3

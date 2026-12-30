@@ -29,11 +29,11 @@ Until 2026-12-22 (v4.4) strict mode was the UCI option `Keep State`.
 | A threefold repetition | by the rules: the same position, side to move, and castling and en passant rights | the same position and side to move, whatever the rights |
 | The fifty-move rule | counted from the halfmove clock of a FEN | counted from 0 after a FEN |
 | Insufficient material (kings only, or with one minor piece, or bishops on one colour) | a draw | Psion plays on |
-| At the end of the game | the engine says why (`info string Game over (threefold repetition)`, `(fifty-move rule)` or `(insufficient material)`) | Psion declares the draw itself and refuses to play on: `info string Game over (Psion shows DRAW)` |
+| At a draw | the engine says why (`info string Game over (threefold repetition)`, `(fifty-move rule)` or `(insufficient material)`) and plays a move all the same, for a GUI that leaves the draw to a claim (bug 8) | Psion declares the draw itself and refuses to play on: `info string Game over (Psion shows DRAW)` and `bestmove 0000` |
 | The bugs of [bugs.md](bugs.md) that change a search | fixed | as in Psion |
 
-In both modes a GUI that asks for a move after the game has ended gets
-`bestmove 0000`.
+In both modes a GUI that asks for a move after a mate or a stalemate
+gets `bestmove 0000`.
 
 ## In more detail
 
