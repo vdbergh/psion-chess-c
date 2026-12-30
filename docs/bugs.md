@@ -260,3 +260,40 @@ in `adapter/chess.cpp`). Since phase 61 that call reports it: kings only, or wit
 with bishops only, all on squares of one colour (of either side). Neither
 search changes. With `--strict` it is Psion's: no such draw. Test:
 `test_material_draw` in `tests/unit/test_engine.c`.
+
+## 8. After its own draw Psion refuses to search (fixed by default)
+
+**Seen:** in the game of bug 1. Psion's test found a third repetition
+that the rules did not, and Psion then played no move at all: the UCI
+program answered `bestmove 0000`, which the GUI scored as an illegal
+move, a loss. The false draw is bug 1; that Psion would not play on is
+a separate one.
+
+**The cause:** Psion's game loop ends the game at its draw (`240B` the
+test, `2498` the game over): it shows DRAW and waits for a key, and does
+not search again. The port kept that: `psion_game_think()` returned -1
+when Psion's draw had ended the game, and `psion_game_set_position()`
+stops at it.
+
+**Effect:** whenever Psion's draw and the GUI's view of the game
+differ, Psion has no move to give. With bug 1 that cost a game. Even
+with an exact draw test it is a hazard: under UCI the game goes on until
+the GUI ends it, and a repetition or the fifty moves end a game only
+when a player claims the draw, so a GUI may well ask for a move in a
+drawn position.
+
+**The fix** (with bug 1's, 2026-12-21), off with `--strict`: by default
+the engine does not end the game at its draw (`psion_game_drawn()` is
+0), and `psion_game_think()` searches a drawn position like any other.
+The search is sound there: its own repetition test scores the moves
+that repeat a position again as draws, and the others are searched as
+usual (a threefold repetition of the start position, searched to step 9,
+gives the same move and score as the start position). With `--strict`
+Psion stops as it did.
+
+**Not changed:** the UCI program itself still answers `bestmove 0000`,
+with `info string Game over (...)`, when the game is over by the rules
+(`psion_game_status()`, [api.md](api.md)), as for a mate or a stalemate.
+Its draws are now exact, so it does that only where the rules allow a
+draw, which a GUI following them ends itself.
+
