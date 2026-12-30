@@ -123,12 +123,12 @@ struct psion_setup {
   `psion_game_set_position(eng, NULL, NULL, 0)`, in both modes.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
-: Plays a move in the game. Returns 0 if it isn't legal. A move played
-  right after `psion_game_think()` counts as Psion's own, whichever
-  move it is: the time spent is Psion's, not the user's. Any other move
-  is the user's. This matters only for Psion's own time management
-  over a game (the levels); the UCI program sets the position before
-  each search instead.
+: Plays a move in the game. Returns 0 if it isn't legal.
+ If Psion's own time management is used (the "levels", implemented in the api as `psion_game_time_per_move()`)
+ then the time spent on a move played
+  right after `psion_game_think()` is charged to Psion. Any other move
+  is charged to the user.
+
 
 `int psion_game_drawn(struct psion_engine *eng)`
 : Whether the last move played made a draw by repetition or the 50
