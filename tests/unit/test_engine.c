@@ -13,6 +13,7 @@
  * too).
  *
  * And Psion's time rules, with a clock driven by the makes. */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1009,6 +1010,59 @@ static void test_legal_lines(void)
     }
 }
 
+/* Manifestly wrong input is refused, not corrected (castling rights
+ * without their king and rook, and an en passant square no pawn can take,
+ * aside); huge counts saturate instead of overflowing. */
+static void test_wrong_input(void)
+{
+    static const char *pieces[] = {"Ke1", "Ra1", "ke8"};
+    struct psion_engine *e = psion_engine_new();
+    CHECK(e != 0);
+    if (!e)
+        return;
+    psion_set_host(e, &host, 0);
+    psion_game_set_strict(e, 0);
+    struct psion_setup s = setup_of(pieces, 3, 1, PSION_CASTLE_WQ, "");
+    struct psion_setup p;
+    CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
+    s.plies = -2;
+    CHECK(psion_game_set_position(e, &s, 0, 0) == -1);
+    psion_game_get_position(e, &p);
+    CHECK(p.piece[index_of("d1")] == 'Q');      /* a new game */
+    s.plies = -1;
+    s.halfmoves = -1;
+    CHECK(psion_game_set_position(e, &s, 0, 0) == -1);
+    s.halfmoves = 0;
+    s.castling = 0x10;
+    CHECK(psion_game_set_position(e, &s, 0, 0) == -1);
+    s.castling = PSION_CASTLE_WQ | PSION_CASTLE_WK; /* no rook on h1: dropped */
+    CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
+    psion_game_get_position(e, &p);
+    CHECK(p.castling == PSION_CASTLE_WQ);
+    CHECK(psion_game_set_position(e, &s, 0, -1) == -1);
+    /* Huge counts: accepted, and they saturate. */
+    struct psion_move m = move_of("e1e2");
+    s.plies = INT_MAX;
+    s.halfmoves = INT_MAX;
+    CHECK(psion_game_set_position(e, &s, &m, 1) == 1);
+    psion_game_get_position(e, &p);
+    CHECK(p.plies == INT_MAX);
+    CHECK(p.halfmoves == INT_MAX);
+    /* Too many search moves, or a negative number: refused, unchanged. */
+    struct psion_move moves[PSION_SEARCH_MOVES_MAX + 1];
+    for (int i = 0; i <= PSION_SEARCH_MOVES_MAX; i++)
+        moves[i] = move_of("e8d8");
+    CHECK(psion_game_search_moves(e, moves, 1) == 1);
+    CHECK(psion_game_search_moves(e, moves, PSION_SEARCH_MOVES_MAX + 1) == 0);
+    CHECK(psion_game_search_moves(e, moves, -1) == 0);
+    struct psion_move found;
+    psion_game_time_step(e, 5);
+    CHECK(psion_game_think(e, &found) == 1);
+    CHECK(found.from == index_of("e8") && found.to == index_of("d8"));
+    CHECK(psion_game_search_moves(e, moves, 0) == 1);
+    psion_engine_free(e);
+}
+
 static void test_material_draw(void)
 {
     static const struct {
@@ -1167,6 +1221,7 @@ int main(void)
     test_material_draw();
     test_rules_draw_cases();
     test_legal_lines();
+    test_wrong_input();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

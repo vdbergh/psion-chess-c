@@ -40,8 +40,10 @@ void psion_engine_free(struct psion_engine *eng);
  * the user's turn, so that the killers and the random number are those of
  * psion-uci (the adapter's --strict). Returns the moves played (fewer if
  * one is not legal or the game is drawn), or -1 if Psion does not take
- * the position (or the en passant square does not fit it): then the
- * engine holds a new game from the start position. */
+ * the position (or the en passant square does not fit it), or the input
+ * is wrong (n, plies below -1, halfmoves below 0, castling bits beyond
+ * the four rights): then the engine holds a new game from the start
+ * position. */
 #define PSION_CASTLE_WK 1u              /* White's O-O */
 #define PSION_CASTLE_WQ 2u              /* White's O-O-O */
 #define PSION_CASTLE_BK 4u
@@ -93,9 +95,10 @@ void psion_game_play_found(struct psion_engine *eng);
 int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move);
 /* The moves the next searches choose among (UCI's go searchmoves): n of
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
- * With moves given the book is not asked. Not Psion's. */
+ * With moves given the book is not asked. Returns 0 (the search moves
+ * unchanged) if n is below 0 or above PSION_SEARCH_MOVES_MAX. Not Psion's. */
 #define PSION_SEARCH_MOVES_MAX 256
-void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
+int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
 /* Whether the search plays the book's moves (UCI's OwnBook; on for a new
  * engine). Not Psion's. */
 void psion_game_set_book(struct psion_engine *eng, int on);

@@ -97,8 +97,13 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
   the number of moves played. That's fewer than `n` if a move isn't legal or
   the game is drawn as Psion counts it, and -1 if Psion doesn't take the
   position (for example one without a king, or with a pawn on the
-  first or last rank); the engine then holds a new game from the start
-  position.
+  first or last rank), or if the input is wrong: `n` below 0, `plies`
+  below -1, `halfmoves` below 0, or `castling` with bits other than the
+  four rights. The engine then holds a new game from the start
+  position. Wrong input is refused, not corrected; the exceptions are a
+  castling right whose king and rook aren't on their squares, and an en
+  passant square that no pawn can take, which are dropped (see the
+  fields).
 
   When strict, after each step the engine also does what Psion did at
   the start of the user's turn: it scores the legal moves and asks the
@@ -139,7 +144,9 @@ struct psion_setup {
     Psion's set-up mode took every position as at move 11.
   - `halfmoves`: a FEN's halfmove clock, the half-moves since the last
     capture or pawn move. Only `psion_game_status()`'s fifty-move rule
-    uses it, when not strict; the search doesn't.
+    uses it, when not strict; the search doesn't. Counted on after each
+    move, it stops at `INT_MAX`, as `plies` does in
+    `psion_game_get_position()`.
 
   The engine sets the position up as psion-uci typed it into Psion's
   set-up mode, so that strict searches are psion-uci's. With any
@@ -258,10 +265,12 @@ struct psion_setup {
   on, and the random number drawn on: set the position again before
   the next search.
 
-`void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
+`int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
 : The moves the next searches choose among (UCI's `go searchmoves`):
   `n` legal moves, at most `PSION_SEARCH_MOVES_MAX` (256). `n = 0` for
   all moves, the default. With moves given, the book isn't asked.
+  Returns 1, or 0 if `n` is below 0 or above `PSION_SEARCH_MOVES_MAX`;
+  then the search moves stay as they were.
 
 `void psion_game_set_book(struct psion_engine *eng, int on)`
 : Whether a search may play the book's move. On for a new engine.

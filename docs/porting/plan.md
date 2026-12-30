@@ -1702,6 +1702,19 @@ so `make validate` and `make equiv` hold at each step.
     Checked: `make check` (also under Wine), both equivalence checks the
     same (the session has three FENs with an en passant square),
     `make integration`, `make validate`.
+69. **Wrong input refused, not corrected.** `psion_game_set_position()`
+    returns -1 (a new game) for `n` below 0, `plies` below -1,
+    `halfmoves` below 0, or `castling` bits beyond the four rights;
+    `psion_game_search_moves()` returns 0 and keeps the search moves for
+    `n` below 0 or above `PSION_SEARCH_MOVES_MAX` (it used to take that as
+    no search moves: an unrestricted search). The exceptions, as most
+    engines have them: a castling right without its king and rook, and an
+    en passant square no pawn can take, are dropped. Huge counts are
+    accepted and saturate at `INT_MAX` (the halfmove clock after a move,
+    `psion_game_get_position()`'s plies) instead of overflowing. The UCI
+    program sends none of these, so neither mode's play changes. Test:
+    `test_wrong_input`. Checked: `make check` (also under Wine), both
+    equivalence checks the same, `make integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

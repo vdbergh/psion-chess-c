@@ -9,6 +9,7 @@
  *
  * Psion's keys, its messages, two-player mode and its takeback are gone.
  */
+#include <limits.h>
 #include <string.h>
 #include "psion_engine.h"
 #include "board.h"
@@ -327,7 +328,8 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
      * strict, Psion's draw has its own count. Not Psion's; no search reads
      * it. */
     char mover = board[played.from];
-    eng->halfmoves = mover == 'P' || mover == 'p' || board[played.to] ? 0 : eng->halfmoves + 1;
+    eng->halfmoves = mover == 'P' || mover == 'p' || board[played.to] ? 0
+                     : eng->halfmoves < INT_MAX ? eng->halfmoves + 1 : INT_MAX;
     int psion_draw = repeated_twice(PSION_SEARCH(eng));
     if (psion_draw) {
         if (eng->sr.strict)
@@ -461,7 +463,12 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n)
 {
-    int played = set_position(eng, setup, moves, n);
+    /* Input that is manifestly wrong is refused, not corrected (but for
+     * castling rights without their king and rook, and an en passant square
+     * no pawn can take: kept_squares(), en_passant()). */
+    int wrong = n < 0 || (setup && (setup->plies < -1 || setup->halfmoves < 0 ||
+                                    (setup->castling & ~0x0Fu)));
+    int played = wrong ? -1 : set_position(eng, setup, moves, n);
     /* A set-up refused may have been written in part: a new game instead,
      * so that the engine is never left with a position it cannot search.
      * Not Psion's. */
@@ -532,10 +539,10 @@ int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)
     return 1;
 }
 
-void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)
+int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)
 {
     if (n < 0 || n > PSION_SEARCH_MOVES_MAX)
-        n = 0;
+        return 0;                       /* refused: the search moves unchanged */
     for (int i = 0; i < n; i++) {
         uint8_t bits = moves[i].promotion == 'R' ? 0x01 : moves[i].promotion == 'B' ? 0x10
                      : moves[i].promotion == 'N' ? 0x11 : 0x00;
@@ -546,6 +553,7 @@ void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *
             eng->search_moves[i] |= 0x0001;
     }
     eng->search_n = n;
+    return 1;
 }
 
 void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on; }
@@ -661,7 +669,8 @@ void psion_game_get_position(struct psion_engine *eng, struct psion_setup *posit
             ((file > 0 && p->piece[to - 1] == own) || (file < 7 && p->piece[to + 1] == own)))
             p->ep = pawn == 'p' ? to - 8 : to + 8;
     }
-    p->plies = eng->sr.plies_known ? GAME(eng)->ply + eng->sr.plies_base : -1;
+    long long plies = (long long)GAME(eng)->ply + eng->sr.plies_base;
+    p->plies = !eng->sr.plies_known ? -1 : plies > INT_MAX ? INT_MAX : (int)plies;
     p->halfmoves = eng->halfmoves;
 }
 
