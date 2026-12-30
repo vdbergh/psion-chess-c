@@ -79,13 +79,13 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 : Frees the engine.
 
 `void psion_game_set_strict(struct psion_engine *eng, int strict)`
-: Strict (the default for a new engine): Psion 2.13 as it was, with
-  lines of 8 moves at most and none of the fixes of
-  [bugs.md](bugs.md) that change a search. This mode exists to compare
-  with psion-uci. Not strict (`strict = 0`): lines to the deepest ply,
-  the fixes, and a FEN's move number used ([strict-mode.md](strict-mode.md)).
-  Most programs should set it to 0, once, after `psion_engine_new()`.
-
+: In strict mode (`strict != 0`) the engine behaves almost
+  exactly like Psion 2.13. Only three very rare issues with Psion's search
+  that could lead to an engine crash or freeze have been fixed. In non-strict mode
+  (`strict = 0`) some further small bugs and quirks in the interaction
+  of Psion's search with its environment have also been fixed. See
+  [Changes](../README.md#Changes).
+  
 ## Setting up the game
 
 `int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
@@ -102,10 +102,10 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
   passant square that no pawn can take, which are dropped (see the
   fields).
 
-  When strict, after each step the engine also does what Psion did at
+  In strict mode, after each step the engine also does what Psion did at
   the start of the user's turn: it scores the legal moves and asks the
   book for a hint. This changes the killer moves and the random number,
-  as in psion-uci. Not strict, it doesn't.
+  as in psion-uci. In non-strict mode, it doesn't.
 
 ```c
 struct psion_setup {
@@ -137,11 +137,11 @@ struct psion_setup {
   - `plies`: the number of half-moves before the position, from a FEN's
     move number: `(move - 1) * 2`, plus 1 if Black is to move. The UCI
     program gives -1 for move 1, since FENs not taken from a game mostly
-    say "1". Not strict, the evaluation's opening term counts from it.
+    say "1". In non-strict mode, the evaluation's opening term counts from it.
     Psion's set-up mode took every position as at move 11.
   - `halfmoves`: a FEN's halfmove clock, the half-moves since the last
     capture or pawn move. Only `psion_game_status()`'s fifty-move rule
-    uses it, when not strict; the search doesn't. Counted on after each
+    uses it, when not in strict mode; the search doesn't. Counted on after each
     move, it stops at `INT_MAX`, as `plies` does in
     `psion_game_get_position()`.
 
@@ -175,7 +175,7 @@ struct psion_setup {
 
 `void psion_game_new(struct psion_engine *eng)`
 : A new game from the start position, as Psion starts one, without the
-  user's turn that `psion_game_set_position()` has when strict.
+  user's turn that `psion_game_set_position()` has when in strict mode.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
 : Plays a move in the game. Returns 0 if it isn't legal.
@@ -189,8 +189,8 @@ struct psion_setup {
 
 `int psion_game_drawn(struct psion_engine *eng)`
 : Whether the last move played made a draw by repetition or the 50
-  moves, as Psion counts them. Only when strict. Psion's repetition
-  test ignores castling and en passant rights ([bugs.md](bugs.md),
+  moves, as Psion counts them. Only in strict mode does Psion's repetition
+  test ignore castling and en passant rights ([bugs.md](bugs.md),
   bug 1). Not strict it is always 0; `psion_game_status()` gives the
   draw by the rules.
 
@@ -200,12 +200,12 @@ struct psion_setup {
   move has no legal move, told apart by whether it is in check; or a
   draw, by its reason: `PSION_GAME_REPETITION` (threefold repetition),
   `PSION_GAME_FIFTY` (the fifty-move rule) or `PSION_GAME_MATERIAL`
-  (insufficient material, not strict). It changes nothing: the moves
+  (insufficient material when not in strict mode). It changes nothing: the moves
   are tried with Lang's make and taken back, without calling the `make`
   callback or counting anything. The UCI program ends its games with
   it.
 
-  Not strict, the draw follows the rules. Psion's repetition test is
+  When not in strict mode, the draw follows the rules. Psion's repetition test is
   used, but a position counts as the same only with the same castling
   and en passant rights (an en passant right only when the capture is
   legal), and the fifty moves are counted from the
@@ -214,7 +214,7 @@ struct psion_setup {
   by the material is a draw too: kings only, or with a single knight or
   bishop, or with bishops only, all on squares of one colour.
 
-  Strict, it is Psion's draw, as its game loop had it: its repetition
+  When in strict mode, it is Psion's draw, as its game loop had it: its repetition
   test ignores the rights ([bugs.md](bugs.md), bug 1), its fifty moves
   count from the set-up and also start again after castling (bug 6), it
   knows no draw by insufficient material (bug 7), and a draw is reported
@@ -226,8 +226,8 @@ struct psion_setup {
 : Searches the game's position for the side to move, and gives the
   move found in `*move`, without playing it. Returns 1 with a move, 0
   if there is none (the side to move is mated or stalemated), or -1
-  when strict and Psion's draw has ended the game (then Psion doesn't
-  search). Not strict, a drawn position is searched like any other: a
+  in strict mode and Psion's draw has ended the game (then Psion doesn't
+  search). When not in strict mode, a drawn position is searched like any other: a
   caller that wants the game to end at a draw asks
   `psion_game_status()` first, as the UCI program does. From the book,
   the move comes at once. After the search the board holds the game's
@@ -240,7 +240,7 @@ struct psion_setup {
   - `PSION_END_TIME`: Psion's own time management ended it.
   - `PSION_END_COMPLETE`: it searched all it can. Either an iteration
     searched nothing below the root (every root move repeats a
-    position), or the deepest step, 1Bh, is done. Not in strict mode,
+    position), or the deepest step, 1Bh, is done. When not in strict mode,
     where at level Infinite Psion iterates on until it is stopped, as
     it always did.
   - `PSION_END_NONE`: no search (no legal move, or the game drawn).
@@ -289,7 +289,7 @@ depend only on its position, call these before each
 
 `void psion_game_add_random(struct psion_engine *eng, uint16_t n)`
 : Adds to the random number, as Psion counted it up while it waited for
-  a key. For strict mode.
+  a key in strict mode.
 
 ## Time
 
@@ -421,7 +421,7 @@ turns the reports off.
 
 `line`
 : A new best line at the root: its score and its `n` moves, at most
-  `PSION_LINE_MAX` (20); when strict, 8 at most. The engine decodes
+  `PSION_LINE_MAX` (20); when in strict mode, 8 at most. The engine decodes
   them by following the line from the root. The line is legal from the
   root position.
 
