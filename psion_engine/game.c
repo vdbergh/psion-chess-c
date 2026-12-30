@@ -269,9 +269,10 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
     struct psion_move played;
     board_letters(eng, board);
     psion_word_move(board, move, &played);
-    /* Lang's make tests legality and takes an illegal move back (0): the
-     * user's list is not cleaned of them, as Psion's user's turn did
-     * (bug 6, docs/bugs.md); the game then stays as it was. */
+    /* Lang's make tests legality and takes an illegal move back (0). The
+     * port's list of the user's moves is not cleaned of illegal ones, as
+     * Psion's user's turn did, so such a move is refused here and the game
+     * stays as it was (phase 58, docs/porting/plan.md). */
     if (!make_move(PSION_SEARCH(eng), entry, move, &tried))
         return 0;
     /* The game changes: the move found is no longer one to play. */
