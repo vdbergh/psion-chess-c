@@ -490,8 +490,7 @@ namespace psion {
         int below_depth;
         std::string held_move;
         bool last_info_sent;
-        Board search_board;
-        bool search_white;
+        struct psion_setup search_root; // for CheckPv()
         std::string info_move;
         std::string info_ponder;
         // Not strict: for each first move of the search's lines, the
@@ -589,8 +588,7 @@ namespace psion {
             std::vector<std::string> pv = uci.info_pv;
             if (move.size() == 5 && uci.info_move.size() == 5 &&
                 move.compare(0, 4, uci.info_move, 0, 4) == 0 &&
-                CorrectPromotion(uci.search_board, uci.search_white, pv,
-                                 move)) {
+                CorrectPromotion(uci.search_root, pv, move)) {
                 // Psion shows a promotion without the piece, and the one
                 // guessed was not the one played: the same line and score,
                 // with the right piece, if all of the line still works.
@@ -1038,22 +1036,15 @@ namespace psion {
             }
             a.depth = IterationDepth(p.iteration);
             a.seldepth = std::max(a.depth, (int)p.max_ply);
-            // A long line (beyond Psion's 8 moves) that does not check
-            // is shown as far as Psion would show it.
-            // The pieces of promotions from the engine's moves, but for
-            // --strict, which guesses them as psion-uci did.
-            const std::string *promotions = strict ? 0 : &a.promotions;
-            std::vector<std::string> whole = a.pv;
-            bool ok = CheckPv(uci.search_board, uci.search_white, a.pv,
-                              promotions);
-            if (!ok && whole.size() > 8) {
-                a.pv.assign(whole.begin(), whole.begin() + 8);
-                ok = CheckPv(uci.search_board, uci.search_white, a.pv,
-                             promotions);
-                say("Long line cut to 8 moves: %s ...\n", whole[0].c_str());
-            }
-            if (!ok) {
-                say("Line not used: %s ...\n", whole[0].c_str());
+            // The engine's lines are legal (docs/api.md), with the pieces
+            // of their promotions. With --strict the pieces are guessed, as
+            // psion-uci did, which did not know them (CheckPv()).
+            if (!strict) {
+                for (int i = 0; i < p.n; i++) {
+                    a.pv[i] = MoveName(p.moves[i]);
+                }
+            } else if (!CheckPv(uci.search_root, a.pv)) {
+                say("Line not used: %s ...\n", a.pv[0].c_str());
                 continue;
             }
             if (p.kind == PV_FAIL_HIGH) {
@@ -1071,11 +1062,6 @@ namespace psion {
 
     /* Setting up a position. */
 
-    // The engine's square: 0 = a8, 7 = h8, 8 = a7, ..., 63 = h1.
-    static int square_number(int file, int rank) {
-        return (7 - rank) * 8 + file;
-    }
-
     static void cannot_set_up(const char *why) {
         say("%s\n", why);
         uci_send("info string Cannot set up the position\n");
@@ -1088,42 +1074,6 @@ namespace psion {
         psion_game_new(host_engine);
         game_state.start = StandardStart();
         game_state.moves.clear();
-    }
-
-    // A move in UCI notation, for the engine.
-    static struct psion_move engine_move(const std::string &m) {
-        struct psion_move pm;
-        pm.from = (uint8_t)square_number(m[0] - 'a', m[1] - '1');
-        pm.to = (uint8_t)square_number(m[2] - 'a', m[3] - '1');
-        pm.promotion = m.size() == 5 ? (uint8_t)toupper((unsigned char)m[4])
-                                     : 0;
-        return pm;
-    }
-
-    // The set-up of a FEN for the engine: the pieces, the side to move,
-    // the castling rights and the plies before it. ParsePosition() has
-    // already turned an en passant square into the pawn's double step,
-    // the first of the moves, so there is none here.
-    static void setup_squares(const StartPosition &start,
-                              struct psion_setup &s) {
-        for (int f = 0; f < 8; f++) {
-            for (int r = 0; r < 8; r++) {
-                char c = start.board[f][r];
-                s.piece[square_number(f, r)] = c == '.' ? 0 : c;
-            }
-        }
-        static const unsigned rights[4] = {PSION_CASTLE_WK, PSION_CASTLE_WQ,
-                                           PSION_CASTLE_BK, PSION_CASTLE_BQ};
-        s.castling = 0;
-        for (int i = 0; i < 4; i++) {
-            if (start.castling.find("KQkq"[i]) != std::string::npos) {
-                s.castling |= rights[i];
-            }
-        }
-        s.ep = -1;
-        s.white = start.white;
-        s.plies = start.plies;
-        s.halfmoves = start.halfmoves;
     }
 
     // Sets Psion's game to the position the GUI asked for, from scratch,
@@ -1140,11 +1090,11 @@ namespace psion {
         struct psion_setup setup;
         bool fen = !uci.target_start.standard;
         if (fen) {
-            setup_squares(uci.target_start, setup);
+            EngineSetup(uci.target_start, setup);
         }
         std::vector<struct psion_move> moves;
         for (size_t i = 0; i < uci.target.size(); i++) {
-            moves.push_back(engine_move(uci.target[i]));
+            moves.push_back(EngineMove(uci.target[i]));
         }
         if (fen) {
             // The moves are recorded as they are played (ev_move).
@@ -1356,10 +1306,7 @@ namespace psion {
         } else {
             psion_game_time_infinite(host_engine);
         }
-        BoardAfter(game_state.start, game_state.moves, game_state.moves.size(),
-                   uci.search_board);
-        uci.search_white = game_state.start.white ==
-                           (game_state.moves.size() % 2 == 0);
+        psion_game_get_position(host_engine, &uci.search_root);
         search_start_writes = Nodes_Writes();
         search_start_nodes = psion_game_nodes(host_engine);
         Nodes_ClearPv();
@@ -1391,7 +1338,7 @@ namespace psion {
         std::vector<struct psion_move> given;
         for (size_t i = 0; i < uci.searchmoves.size() &&
                            given.size() < PSION_SEARCH_MOVES_MAX; i++) {
-            given.push_back(engine_move(uci.searchmoves[i]));
+            given.push_back(EngineMove(uci.searchmoves[i]));
         }
         psion_game_search_moves(host_engine, given.data(),
                                 (int)given.size());

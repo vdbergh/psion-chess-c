@@ -235,9 +235,12 @@ static void users_turn(struct psion_engine *eng)
 }
 
 /* The entry of a move in the user's list, as Enter on its squares finds
- * it and the promotion prompt: 0 if there is none. */
+ * it and the promotion prompt: 0 if there is none, and for a promotion
+ * without its piece (Q, R, B or N) or a piece on another move. */
 static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *move)
 {
+    if (move->promotion && !strchr("QRBN", move->promotion))
+        return 0;
     uint16_t squares = (uint16_t)((index_square(move->from) << 8 | index_square(move->to)) & 0xEEEE);
     /* A promotion has an entry for each piece, told apart by the bits 11h of
      * the from-square. */
@@ -256,13 +259,15 @@ static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *mo
             continue;
         }
         /* A second entry: a promotion. */
+        if (!move->promotion)
+            return 0;
         uint16_t wanted = (uint16_t)((entry_move(eng, first) & 0xEEFF) | bits << 8);
         for (at = first; (m = entry_move(eng, at)) != 0; at = (uint16_t)(at - 4))
             if (m == wanted)
                 return at;
         return 0;
     }
-    return first;
+    return move->promotion ? 0 : first;
 }
 
 /* The move at `entry` made and recorded in the game, the user's or Psion's;

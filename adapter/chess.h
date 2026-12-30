@@ -5,8 +5,9 @@
 #include <vector>
 #include "../psion_engine/psion_engine.h"
 
-// Chess and UCI logic that does not depend on the engine, so that it can
-// be unit tested (see tests/).
+// Chess and UCI logic, unit tested (see tests/). The rules of chess are
+// the engine's: games are played out on an engine of this code's own (not
+// the one that plays) to see whether they are legal.
 
 namespace psion {
 
@@ -197,21 +198,25 @@ namespace psion {
     // of at least that depth.
     bool DepthReached(int depth, unsigned char completed);
 
-    // Plays pv on board (white to move) to check it. False if a move is
-    // not by a piece of the side to move, captures one of its own pieces,
-    // is not the way the piece moves, or leaves the own king in check.
-    // A promotion without its piece gets the one in promotions (the
-    // Analysis's), or with none given, as psion-uci had to (Psion does not
-    // show the piece), the first of q, n, r, b with which the rest of the
-    // line is possible.
-    bool CheckPv(const Board board, bool white, std::vector<std::string> &pv,
+    // A move in UCI notation for the engine, and a start position as the
+    // engine's set-up (without an en passant square: ParsePosition() has
+    // turned it into the double step).
+    struct psion_move EngineMove(const std::string &m);
+    void EngineSetup(const StartPosition &start, struct psion_setup &s);
+
+    // Plays pv from root (psion_game_get_position()) to check it: false if
+    // a move is not legal. A promotion without its piece gets the one in
+    // promotions (the Analysis's), or with none given, as psion-uci had to
+    // (Psion does not show the piece), the first of q, n, r, b with which
+    // the rest of the line is possible.
+    bool CheckPv(const struct psion_setup &root, std::vector<std::string> &pv,
                  const std::string *promotions = 0);
 
     // Replaces the first move of pv (checked with CheckPv), a promotion, by
     // move: the same promotion to the piece Psion played. The later
     // promotions are guessed again. False (and pv unchanged) if the whole
     // line is no longer possible then.
-    bool CorrectPromotion(const Board board, bool white,
+    bool CorrectPromotion(const struct psion_setup &root,
                           std::vector<std::string> &pv,
                           const std::string &move);
 

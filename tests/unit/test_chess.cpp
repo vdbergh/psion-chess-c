@@ -794,12 +794,30 @@ static void test_line_analysis(){
     CHECK_EQ(line_analysis(0x8000,{}),"");
 }
 
+// A diagram as the engine's set-up, white or black to move, with the
+// castling rights its kings and rooks allow.
+static struct psion_setup root_of(const char *diagram, bool white){
+    StartPosition st;
+    st.standard=false;
+    make_board(st.board,diagram);
+    st.white=white;
+    st.castling="";
+    if(st.board[4][0]=='K'&&st.board[7][0]=='R') st.castling+="K";
+    if(st.board[4][0]=='K'&&st.board[0][0]=='R') st.castling+="Q";
+    if(st.board[4][7]=='k'&&st.board[7][7]=='r') st.castling+="k";
+    if(st.board[4][7]=='k'&&st.board[0][7]=='r') st.castling+="q";
+    st.halfmoves=0;
+    st.plies=-1;
+    struct psion_setup s;
+    EngineSetup(st,s);
+    return s;
+}
+
 // Checks a line from a diagram; the line as completed, "" if rejected.
 static std::string check_pv(const char *diagram, bool white, const char *line){
-    Board b;
-    make_board(b,diagram);
+    struct psion_setup b=root_of(diagram,white);
     std::vector<std::string> pv=split(line);
-    if(!CheckPv(b,white,pv)){
+    if(!CheckPv(b,pv)){
 	return "";
     }
     std::string r;
@@ -812,10 +830,9 @@ static std::string check_pv(const char *diagram, bool white, const char *line){
 // The same with the promotions' pieces given (Analysis::promotions).
 static std::string check_pv_pieces(const char *diagram, bool white,
 				   const char *line, const std::string &pieces){
-    Board b;
-    make_board(b,diagram);
+    struct psion_setup b=root_of(diagram,white);
     std::vector<std::string> pv=split(line);
-    if(!CheckPv(b,white,pv,&pieces)){
+    if(!CheckPv(b,pv,&pieces)){
 	return "";
     }
     std::string r;
@@ -829,13 +846,12 @@ static std::string check_pv_pieces(const char *diagram, bool white,
 // "" if the line does not work then.
 static std::string correct_promotion(const char *diagram, bool white,
 				     const char *line, const char *move){
-    Board b;
-    make_board(b,diagram);
+    struct psion_setup b=root_of(diagram,white);
     std::vector<std::string> pv=split(line);
-    if(!CheckPv(b,white,pv)){
+    if(!CheckPv(b,pv)){
 	return "not checked";
     }
-    if(!CorrectPromotion(b,white,pv,move)){
+    if(!CorrectPromotion(b,pv,move)){
 	return "";
     }
     std::string r;

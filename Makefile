@@ -122,10 +122,10 @@ $(BUILD)/version.h: FORCE
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(BUILD)/test_chess$(EXE): tests/unit/test_chess.cpp adapter/chess.cpp \
-		adapter/chess.h
+		adapter/chess.h $(BUILD)/libpsionengine.a
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -Iadapter -o $@ tests/unit/test_chess.cpp \
-		adapter/chess.cpp
+		adapter/chess.cpp -L$(BUILD) -lpsionengine
 
 # The engine's own tests, of cases set up by hand (docs/bugs.md).
 $(BUILD)/test_engine$(EXE): tests/unit/test_engine.c \

@@ -138,198 +138,123 @@ namespace psion {
         return true;
     }
 
-    static bool attacked(const Board b, int f, int r, bool by_white);
+    // The engine's square: 0 = a8, 7 = h8, 8 = a7, ..., 63 = h1.
+    static int engine_square(int file, int rank) {
+        return (7 - rank) * 8 + file;
+    }
 
-    // Whether the piece on (ff,fr) can move to (tf,tr) by the way it
-    // moves: the path of a sliding piece is clear, a pawn moves forward
-    // to an empty square or captures diagonally (also en passant), the
-    // king does not castle out of or through check. Whether the move
-    // leaves the own king in check is not considered here, nor castling
-    // rights.
-    static bool piece_can_move(const Board b, int ff, int fr, int tf, int tr) {
-        char p = b[ff][fr];
-        bool white = isupper(p) != 0;
-        int df = tf - ff, dr = tr - fr, adf = abs(df), adr = abs(dr);
-        switch (toupper(p)) {
-        case 'N':
-            return (adf == 1 && adr == 2) || (adf == 2 && adr == 1);
-        case 'K':
-            if (adf == 2 && dr == 0) {
-                // Castling: from the home square, towards a rook, through
-                // empty squares.
-                int rf = df > 0 ? 7 : 0, f;
-                if (ff != 4 || fr != (white ? 0 : 7) ||
-                    b[rf][fr] != (white ? 'R' : 'r')) {
-                    return false;
-                }
-                for (f = std::min(ff, rf) + 1; f < std::max(ff, rf); f++) {
-                    if (b[f][fr] != '.') {
-                        return false;
-                    }
-                }
-                return !attacked(b, ff, fr, !white) &&
-                       !attacked(b, ff + df / 2, fr, !white);
+    struct psion_move EngineMove(const std::string &m) {
+        struct psion_move pm;
+        pm.from = (uint8_t)engine_square(m[0] - 'a', m[1] - '1');
+        pm.to = (uint8_t)engine_square(m[2] - 'a', m[3] - '1');
+        pm.promotion = m.size() == 5 ? (uint8_t)toupper((unsigned char)m[4])
+                                     : 0;
+        return pm;
+    }
+
+    void EngineSetup(const StartPosition &start, struct psion_setup &s) {
+        for (int f = 0; f < 8; f++) {
+            for (int r = 0; r < 8; r++) {
+                char c = start.board[f][r];
+                s.piece[engine_square(f, r)] = c == '.' ? 0 : c;
             }
-            return adf <= 1 && adr <= 1 && (adf || adr);
-        case 'P': {
-            int dir = white ? 1 : -1;
-            char t = b[tf][tr];
-            if (df == 0) {
-                if (t != '.') {
-                    return false;
-                }
-                if (dr == dir) {
-                    return true;
-                }
-                return dr == 2 * dir && fr == (white ? 1 : 6) &&
-                       b[ff][fr + dir] == '.';
+        }
+        static const unsigned rights[4] = {PSION_CASTLE_WK, PSION_CASTLE_WQ,
+                                           PSION_CASTLE_BK, PSION_CASTLE_BQ};
+        s.castling = 0;
+        for (int i = 0; i < 4; i++) {
+            if (start.castling.find("KQkq"[i]) != std::string::npos) {
+                s.castling |= rights[i];
             }
-            if (adf != 1 || dr != dir) {
-                return false;
-            }
-            if (t != '.') {
+        }
+        s.ep = -1;
+        s.white = start.white;
+        s.plies = start.plies;
+        s.halfmoves = start.halfmoves;
+    }
+
+    // The rules are the engine's: an engine of the adapter's own (not the
+    // one that plays), on which games are played out to see whether they
+    // are legal. Not strict (a new engine is): Psion's own draw does not
+    // end its games.
+    static struct psion_engine *new_rules_engine() {
+        struct psion_engine *e = psion_engine_new();
+        psion_game_set_strict(e, 0);
+        return e;
+    }
+
+    static struct psion_engine *rules_engine() {
+        static struct psion_engine *e = new_rules_engine();
+        return e;
+    }
+
+    // The first n of moves played from the set-up s (0: the start
+    // position) on the rules engine: the number played (n if all are
+    // legal), or -1 if s cannot be set up.
+    static int play_setup(const struct psion_setup *s,
+                          const std::vector<std::string> &moves, size_t n) {
+        std::vector<struct psion_move> m;
+        for (size_t i = 0; i < n && i < moves.size(); i++) {
+            m.push_back(EngineMove(moves[i]));
+        }
+        return psion_game_set_position(rules_engine(), s, m.data(),
+                                       (int)m.size());
+    }
+
+    // The same from start.
+    static int play_out(const StartPosition &start,
+                        const std::vector<std::string> &moves, size_t n) {
+        struct psion_setup s;
+        if (!start.standard) {
+            EngineSetup(start, s);
+        }
+        return play_setup(start.standard ? 0 : &s, moves, n);
+    }
+
+    // Whether line, from i on, can be played from root (all of it before i
+    // is legal); a promotion without its piece gets one (see CheckPv()).
+    static bool line_from(const struct psion_setup &root,
+                          std::vector<std::string> &line, size_t i,
+                          const std::string *promotions) {
+        if (i == line.size()) {
+            return true;
+        }
+        std::string m = line[i];
+        if (m.size() == 5) { // given with its piece
+            return play_setup(&root, line, i + 1) == (int)i + 1 &&
+                   line_from(root, line, i + 1, promotions);
+        }
+        line[i] = m + 'q';
+        if (play_setup(&root, line, i + 1) != (int)i + 1) {
+            line[i] = m; // not a promotion
+            return play_setup(&root, line, i + 1) == (int)i + 1 &&
+                   line_from(root, line, i + 1, promotions);
+        }
+        std::string pieces = "qnrb"; // the first with which the rest works
+        if (promotions && i < promotions->size()) {
+            pieces = std::string(1, (*promotions)[i]);
+        }
+        for (size_t k = 0; k < pieces.size(); k++) {
+            line[i] = m + pieces[k];
+            if (line_from(root, line, i + 1, promotions)) {
                 return true;
             }
-            // En passant: next to an enemy pawn on its fifth rank.
-            return fr == (white ? 4 : 3) && b[tf][fr] == (white ? 'p' : 'P');
         }
-        case 'B':
-            if (adf != adr)
-                return false;
-            break;
-        case 'R':
-            if (df && dr)
-                return false;
-            break;
-        case 'Q':
-            if (adf != adr && df && dr)
-                return false;
-            break;
-        default:
-            return false;
-        }
-        if (!adf && !adr) {
-            return false;
-        }
-        int sf = (df > 0) - (df < 0), sr = (dr > 0) - (dr < 0), f = ff + sf,
-            r = fr + sr;
-        for (; f != tf || r != tr; f += sf, r += sr) {
-            if (b[f][r] != '.') {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    // Whether a piece of by_white attacks (f,r).
-    static bool attacked(const Board b, int f, int r, bool by_white) {
-        int af, ar;
-        for (af = 0; af < 8; af++) {
-            for (ar = 0; ar < 8; ar++) {
-                char p = b[af][ar];
-                if (p == '.' || p == '?' || (isupper(p) != 0) != by_white ||
-                    (af == f && ar == r)) {
-                    continue;
-                }
-                int adf = abs(f - af), dr = r - ar;
-                switch (toupper(p)) {
-                case 'P':
-                    if (adf == 1 && dr == (by_white ? 1 : -1)) {
-                        return true;
-                    }
-                    break;
-                case 'K':
-                    if (adf <= 1 && abs(dr) <= 1) {
-                        return true;
-                    }
-                    break;
-                default:
-                    if (piece_can_move(b, af, ar, f, r)) {
-                        return true;
-                    }
-                }
-            }
-        }
+        line[i] = m;
         return false;
     }
 
-    static bool in_check(const Board b, bool white) {
-        int f, r;
-        for (f = 0; f < 8; f++) {
-            for (r = 0; r < 8; r++) {
-                if (b[f][r] == (white ? 'K' : 'k')) {
-                    return attacked(b, f, r, !white);
-                }
-            }
-        }
-        return false;
-    }
-
-    // Checks pv from move i on, with board b (white to move).
-    static bool check_pv_from(const Board board, bool white,
-                              std::vector<std::string> &pv, size_t i,
-                              const std::string *promotions) {
-        Board b;
-        memcpy(b, board, sizeof(b));
-        for (; i < pv.size(); i++) {
-            std::string &m = pv[i];
-            int ff = m[0] - 'a', fr = m[1] - '1', tf = m[2] - 'a',
-                tr = m[3] - '1';
-            char p = b[ff][fr], t = b[tf][tr];
-            if (p == '.' || p == '?' || (isupper(p) != 0) != white) {
-                return false;
-            }
-            if (t != '.' && (isupper(t) != 0) == white) {
-                return false;
-            }
-            if (!piece_can_move(b, ff, fr, tf, tr)) {
-                return false;
-            }
-            char kind = toupper(p);
-            if (kind == 'K' && abs(tf - ff) == 2) {
-                // Castling: the rook moves too.
-                int rf = tf > ff ? 7 : 0, rt = tf > ff ? 5 : 3;
-                b[rt][fr] = b[rf][fr];
-                b[rf][fr] = '.';
-            }
-            if (kind == 'P' && ff != tf && t == '.') {
-                b[tf][fr] = '.'; // en passant
-            }
-            b[ff][fr] = '.';
-            if (kind == 'P' && (tr == 7 || tr == 0)) {
-                if (m.size() == 4 && promotions && i < promotions->size()) {
-                    m += (*promotions)[i];
-                }
-                if (m.size() == 4) {
-                    // The first piece with which the rest of the line works.
-                    const char *pieces = "qnrb";
-                    for (const char *c = pieces; *c; c++) {
-                        b[tf][tr] = white ? toupper(*c) : *c;
-                        if (!in_check(b, white) &&
-                            check_pv_from(b, !white, pv, i + 1, 0)) {
-                            m += *c;
-                            return true;
-                        }
-                    }
-                    return false;
-                }
-                p = white ? toupper(m[4]) : m[4];
-            }
-            b[tf][tr] = p;
-            if (in_check(b, white)) {
-                return false;
-            }
-            white = !white;
-        }
-        return true;
-    }
-
-    bool CheckPv(const Board board, bool white, std::vector<std::string> &pv,
+    bool CheckPv(const struct psion_setup &root, std::vector<std::string> &pv,
                  const std::string *promotions) {
-        return check_pv_from(board, white, pv, 0, promotions);
+        std::vector<std::string> line(pv);
+        if (!line_from(root, line, 0, promotions)) {
+            return false;
+        }
+        pv = line;
+        return true;
     }
 
-    bool CorrectPromotion(const Board board, bool white,
+    bool CorrectPromotion(const struct psion_setup &root,
                           std::vector<std::string> &pv,
                           const std::string &move) {
         std::vector<std::string> line(pv);
@@ -337,7 +262,7 @@ namespace psion {
         for (size_t i = 1; i < line.size(); i++) {
             line[i] = line[i].substr(0, 4); // the pieces were guessed
         }
-        if (!CheckPv(board, white, line)) {
+        if (!CheckPv(root, line)) {
             return false;
         }
         pv = line;
@@ -584,6 +509,19 @@ namespace psion {
                memcmp(a.board, b.board, sizeof(a.board)) == 0;
     }
 
+    // Whether the engine can set up board with white to move (not if the
+    // side not to move is in check), without castling rights.
+    static bool can_set_up(const Board b, bool white) {
+        StartPosition p;
+        p.standard = false;
+        memcpy(p.board, b, sizeof(p.board));
+        p.white = white;
+        p.castling = "-";
+        p.halfmoves = 0;
+        p.plies = -1;
+        return play_out(p, std::vector<std::string>(), 0) >= 0;
+    }
+
     // Parses a FEN into req.start (of the move counters only the halfmove
     // clock, 0 if it is missing or not a number), and
     // req.moves for an en passant capture. False with req.error if Psion
@@ -624,7 +562,7 @@ namespace psion {
         }
         req.start.white = fields[1] == "w";
         if (f != 8 || r != 0 || white_kings != 1 || black_kings != 1 ||
-            in_check(b, !req.start.white)) {
+            !can_set_up(b, req.start.white)) {
             return false;
         }
         const std::string &castling = fields[2], &ep = fields[3];
@@ -700,7 +638,7 @@ namespace psion {
         if (req.start.plies > 0) {
             req.start.plies--; // a ply before
         }
-        if (in_check(b, white)) {
+        if (!can_set_up(b, !white)) {
             req.error = "This en passant position cannot be set up";
             return false;
         }
@@ -713,123 +651,38 @@ namespace psion {
         return true;
     }
 
-    // Whether m is legal on board b (white to move), with the castling
-    // rights left (a part of "KQkq") and en passant possible to the file
-    // ep_file (-1: none).
-    static bool legal_move(const Board b, bool white,
-                           const std::string &castling, int ep_file,
-                           const std::string &m) {
-        int ff = m[0] - 'a', fr = m[1] - '1', tf = m[2] - 'a',
-            tr = m[3] - '1';
-        char p = b[ff][fr], t = b[tf][tr], kind = (char)toupper(p);
-        Board after;
-        if (p == '.' || (isupper(p) != 0) != white ||
-            (t != '.' && (isupper(t) != 0) == white) ||
-            !piece_can_move(b, ff, fr, tf, tr)) {
-            return false;
-        }
-        if (kind == 'K' && abs(tf - ff) == 2) {
-            char right = tf > ff ? 'K' : 'Q';
-            if (castling.find(white ? right : (char)tolower(right)) ==
-                std::string::npos) {
-                return false;
-            }
-        }
-        if (kind == 'P' && ff != tf && t == '.' && tf != ep_file) {
-            return false;
-        }
-        if ((kind == 'P' && (tr == 0 || tr == 7)) != (m.size() == 5)) {
-            return false; // a promotion needs its piece, others have none
-        }
-        memcpy(after, b, sizeof(after));
-        make_move(after, m);
-        return !in_check(after, white);
-    }
-
-    static bool has_legal_move(const Board b, bool white,
-                               const std::string &castling, int ep_file) {
-        int ff, fr, tf, tr;
-        for (ff = 0; ff < 8; ff++) {
-            for (fr = 0; fr < 8; fr++) {
-                char p = b[ff][fr];
-                if (p == '.' || (isupper(p) != 0) != white) {
-                    continue;
-                }
-                for (tf = 0; tf < 8; tf++) {
-                    for (tr = 0; tr < 8; tr++) {
-                        std::string m;
-                        m += (char)('a' + ff);
-                        m += (char)('1' + fr);
-                        m += (char)('a' + tf);
-                        m += (char)('1' + tr);
-                        if (toupper(p) == 'P' && (tr == 0 || tr == 7)) {
-                            m += 'q';
-                        }
-                        if (legal_move(b, white, castling, ep_file, m)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    // A position, for repetitions: the board, the side to move, the
-    // castling rights and the en passant file (also when no pawn can take
-    // there, which can only miss a repetition).
-    static std::string position_key(const Board b, bool white,
-                                    const std::string &castling,
-                                    int ep_file) {
-        return std::string(&b[0][0], sizeof(Board)) + (white ? 'w' : 'b') +
-               castling + (char)('a' + ep_file);
-    }
-
-    // Whether moves are legal from start. If not, error says which move
-    // is not, and why when the game was already over. If they are, key is
-    // the position after them (PositionKey()). The end of the game is the
-    // engine's (psion_game_status()).
+    // Whether moves are legal from start (played out on the rules
+    // engine). If not, error says which move is not, and why when the
+    // game was already over. If they are, key is the position after them
+    // (PositionKey()). The end of the game is the engine's
+    // (psion_game_status()).
     static bool check_game(const StartPosition &start,
                            const std::vector<std::string> &moves,
                            std::string &error, std::string *key = NULL) {
-        Board b;
-        bool white = start.standard || start.white;
-        std::string castling = start.standard ? "KQkq" : start.castling;
-        int ep_file = -1;
-        size_t i, j;
-        BoardAfter(start, moves, 0, b);
-        for (i = 0; i < moves.size(); i++) {
-            const std::string &m = moves[i];
-            if (!legal_move(b, white, castling, ep_file, m)) {
-                error = "Illegal move " + m;
-                if (!has_legal_move(b, white, castling, ep_file)) {
-                    error += in_check(b, white) ? " (checkmate)"
-                                                : " (stalemate)";
-                }
-                return false;
+        int played = play_out(start, moves, moves.size());
+        if (played < 0) {
+            error = "Invalid FEN";
+            return false;
+        }
+        if (played < (int)moves.size()) {
+            error = "Illegal move " + moves[played];
+            play_out(start, moves, played);
+            enum psion_game_status over = psion_game_status(rules_engine());
+            if (over == PSION_GAME_CHECKMATE) {
+                error += " (checkmate)";
+            } else if (over == PSION_GAME_STALEMATE) {
+                error += " (stalemate)";
             }
-            int ff = m[0] - 'a', fr = m[1] - '1', tr = m[3] - '1';
-            ep_file = toupper(b[ff][fr]) == 'P' && abs(tr - fr) == 2 ? ff : -1;
-            // A king or rook leaving its square, or a rook taken there,
-            // ends the right.
-            static const char *squares[4] = {"e1h1", "e1a1", "e8h8", "e8a8"};
-            for (j = 0; j < 4; j++) {
-                const char *sq = squares[j];
-                if (m.compare(0, 2, sq, 2) == 0 ||
-                    m.compare(0, 2, sq + 2, 2) == 0 ||
-                    m.compare(2, 2, sq + 2, 2) == 0) {
-                    size_t k = castling.find("KQkq"[j]);
-                    if (k != std::string::npos) {
-                        castling.erase(k, 1);
-                    }
-                }
-            }
-            make_move(b, m);
-            white = !white;
+            return false;
         }
         if (key) {
-            *key = position_key(b, white, castling == "-" ? "" : castling,
-                                -1);
+            // The board, the side to move and the castling rights; not the
+            // en passant square, which a FEN has turned into the double
+            // step (ParsePosition()).
+            struct psion_setup p;
+            psion_game_get_position(rules_engine(), &p);
+            *key = std::string(p.piece, sizeof(p.piece)) +
+                   (p.white ? 'w' : 'b') + (char)('0' + p.castling);
         }
         return true;
     }

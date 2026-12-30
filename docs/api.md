@@ -61,7 +61,9 @@ struct psion_move {
     uint8_t promotion;     /* 'Q', 'R', 'B', 'N', or 0 */
 };
 ```
-where castling is represented by the king's move (like e1g1).
+where castling is represented by the king's move (like e1g1). A
+promotion needs its piece, and any other move 0: otherwise the move is
+not legal.
 The only exception is the move callback argument for `make` which uses
 Psion's internal 16-bit encoding. Decoding
 millions of moves a second would slow the search too much.

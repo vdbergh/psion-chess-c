@@ -1652,6 +1652,23 @@ so `make validate` and `make equiv` hold at each step.
     illegal. `api.md` and the header now say the line is legal; the unit
     test `test_legal_lines` plays out every line of 3 games of 40 plies
     at step 7 in both modes (and fails when a line is corrupted).
+66. **The adapter without rules of its own.** Its move generator and
+    legality test (`piece_can_move()`, `attacked()`, `in_check()`,
+    `legal_move()`, `has_legal_move()`, the rules in the line check) are
+    gone: the GUI's moves, `searchmoves`, a FEN's checks (the side not to
+    move in check, the position before an en passant double step) and the
+    book's position keys are played out on an engine of the adapter's own
+    (`rules_engine()` in `chess.cpp`, not strict; a new engine is). The
+    messages are the same ("Illegal move ... (checkmate)", "Invalid
+    FEN"). By default the `info` lines are the engine's as they are
+    (phase 65), so the long-line cut and the line check go; with
+    `--strict` the line is still played out, on that engine from the
+    search's root (`psion_game_get_position()`), to guess the promotions'
+    pieces as psion-uci. The engine now refuses a promotion without its
+    piece (Q, R, B or N) and a piece on another move (`user_entry()`),
+    which the adapter's rules refused before. `test_chess` links the
+    engine. Checked: `make check` (also under Wine), both equivalence
+    checks the same, `make integration`, `make validate`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
