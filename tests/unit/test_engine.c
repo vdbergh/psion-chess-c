@@ -843,8 +843,10 @@ static void test_rules_draw(void)
         s.halfmoves = 98;
         CHECK(play_line(e, &s, two, 2) == 2);
         CHECK(psion_game_status(e) == (strict ? PSION_GAME_ON : PSION_GAME_FIFTY));
+        /* The clock, in both modes: the rules' (strict, Psion's own count
+         * decides its draw). */
         psion_game_get_position(e, &back);
-        CHECK(strict || back.halfmoves == 100);
+        CHECK(back.halfmoves == 100);
         s.halfmoves = 97;
         CHECK(play_line(e, &s, two, 2) == 2);
         CHECK(psion_game_status(e) == PSION_GAME_ON);

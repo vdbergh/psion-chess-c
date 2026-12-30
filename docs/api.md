@@ -157,6 +157,9 @@ struct psion_setup {
   - `plies`: the half-moves since the start of the game, or since a set-up
     position's `plies` plus the moves played since. -1 if the set-up's
     `plies` were -1.
+  - `halfmoves`: the halfmove clock, the half-moves since the last
+    capture or pawn move: the set-up's `halfmoves` counted on, or 0 at
+    a new game.
 
   Call it between searches. During a search it gives the search's
   position.

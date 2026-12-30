@@ -297,6 +297,11 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
     /* Psion's draw: by repetition, or the 50 moves. It ends the game only
      * when strict (bug 1, docs/bugs.md: its test ignores the en passant and
      * castling rights). */
+    /* The rules' halfmove clock, in both modes (psion_game_get_position());
+     * strict, Psion's draw has its own count. Not Psion's; no search reads
+     * it. */
+    char mover = board[played.from];
+    eng->halfmoves = mover == 'P' || mover == 'p' || board[played.to] ? 0 : eng->halfmoves + 1;
     int psion_draw = repeated_twice(PSION_SEARCH(eng));
     if (psion_draw) {
         if (eng->sr.strict)
@@ -312,17 +317,15 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
     /* Not strict, the rules' draw for psion_game_status(), on Psion's test:
      * its walk back stops where the castling or en passant rights were
      * other (the position after a move that lost a right; the one after a
-     * double step that can be taken en passant), and the halfmove clock
-     * counts from a capture or a pawn move only (Psion's also from
-     * castling). Not Psion's; no search reads either. */
+     * double step that can be taken en passant); the fifty moves from the
+     * halfmove clock (psion_game_status()). Not Psion's; no search reads
+     * either. */
     psion_game_get_position(eng, &after);
     uint16_t now = GAME(eng)->history_end;
     if (after.castling != before.castling)
         eng->repeat_floor = now;
     if (after.ep >= 0)
         eng->repeat_floor = (uint16_t)(now + 1);
-    char mover = before.piece[played.from];
-    eng->halfmoves = mover == 'P' || mover == 'p' || before.piece[played.to] ? 0 : eng->halfmoves + 1;
     eng->psion_drawn = repeated_since(PSION_SEARCH(eng), eng->repeat_floor) ? PSION_GAME_REPETITION : 0;
     return 1;
 }

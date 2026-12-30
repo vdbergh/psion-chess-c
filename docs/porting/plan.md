@@ -1626,6 +1626,11 @@ so `make validate` and `make equiv` hold at each step.
     en passant square does not count (no pawn can take), so the
     adapter's rules missed a repetition there, which the engine's find.
     `make equiv` and `make validate` the same.
+63. **The halfmove clock in both modes.** `psion_game_get_position()`'s
+    `halfmoves` was counted on only when not strict; strict it stayed the
+    set-up's. Now the rules' clock is kept in both modes (strict, Psion's
+    own count still decides its draw). No search reads it. Test: in
+    `test_rules_draw`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
