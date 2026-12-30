@@ -62,7 +62,7 @@ static void new_game(struct psion_engine *eng)
     eng->sr.plies_base = 0;
     eng->sr.plies_known = 1;
     if (!new_board(eng))
-        psion_fault("the start position not set up");
+        engine_fault(eng, "the start position not set up");
     time_used(PSION_SEARCH(eng));
     LIST_BASE(eng, 0) = 2;              /* the ply counter: the root */
     LIST_BASE(eng, 2) = SEARCH_LIST_TOP;
@@ -211,7 +211,7 @@ static void users_turn(struct psion_engine *eng)
     PLY_ROUTINE(eng, 2) = ROUTINE_DEEPER;
     uint16_t best;
     if (!root_scores(PSION_SEARCH(eng), list, &best))
-        psion_fault("the root list returned elsewhere");
+        engine_fault(eng, "the root list returned elsewhere");
     STATE(eng)->search_time = 0;
     HIST(eng, end) = kept;
     if (best == 0)
@@ -295,7 +295,7 @@ void game_start(struct psion_engine *eng)
     GAME(eng)->level = 3;
     square_tables(PSION_POS(eng));
     if (!new_board(eng))
-        psion_fault("the start position not set up");
+        engine_fault(eng, "the start position not set up");
     new_game(eng);
     /* As psion-uci has it (when strict): the user's turn, and the
      * random number counted on as by psion-uci's key '2' (two-player

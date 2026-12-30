@@ -47,14 +47,14 @@ struct left {
 static void upush(struct psion_searcher *sr, uint16_t v)
 {
     if (sr->nundo >= UNDO_WORDS)
-        psion_fault("undo stack full");
+        searcher_fault(sr, "undo stack full");
     sr->undo[sr->nundo++] = v;
 }
 
 static uint16_t upop(struct psion_searcher *sr)
 {
     if (sr->nundo <= 0)
-        psion_fault("undo stack empty");
+        searcher_fault(sr, "undo stack empty");
     return sr->undo[--sr->nundo];
 }
 
@@ -67,14 +67,14 @@ void psion_stack_reset(struct psion_engine *eng)
 static void begin_block(struct psion_searcher *sr)
 {
     if (sr->nblocks >= UNDO_BLOCKS)
-        psion_fault("too many undo blocks");
+        searcher_fault(sr, "too many undo blocks");
     sr->blocks[sr->nblocks++] = sr->nundo;
 }
 
 static void end_block(struct psion_searcher *sr)
 {
     if (sr->nblocks <= 0)
-        psion_fault("no undo block");
+        searcher_fault(sr, "no undo block");
     sr->nundo = sr->blocks[--sr->nblocks];
 }
 

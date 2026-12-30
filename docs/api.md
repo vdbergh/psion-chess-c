@@ -29,8 +29,6 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 - **The caller keeps the game.** The engine plays the moves it is
   given, but it doesn't decide when a game is over by the rules
   of chess. This is the responsibility of the caller.
-- **One function must be defined** by the program: `psion_fault()`.
-  It is called when the engine encounters a situation it does not know how to handle.
 
 A typical search:
 
@@ -294,6 +292,7 @@ struct psion_host {
     void (*make)(void *ctx, uint16_t move);
     void (*move)(void *ctx, const struct psion_move *move);
     void (*notice)(void *ctx, const char *what);
+    void (*fault)(void *ctx, const char *what);
 };
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
 ```
@@ -328,6 +327,14 @@ goes for `psion_set_reports()`.
 : Called when the engine met a case Lang's code doesn't handle and went
   on in a way of its own (such as a king captured deep in a search),
   for the caller to report.
+
+`fault`
+: Called when the engine can't go on: Lang's code would go astray, at
+  a list or an address outside its data, or a case it doesn't handle.
+  It must not return. The caller either ends the program (the UCI
+  program prints the message and exits) or leaves with `longjmp()` to
+  code that then only frees that engine; other engines go on. Without
+  a `fault` callback, or if it returns, the engine calls `abort()`.
 
 None of the callbacks may call into the engine other than
 `psion_game_move_now()`, `psion_game_clock()` and the functions that
@@ -398,14 +405,3 @@ These may be called at any time, also from the callbacks.
   stops when `visit()` returns non-zero, and returns that. The UCI
   program uses it to find whether a FEN is a book position, so that
   it can set it up as the book's moves to it.
-
-## Faults
-
-```c
-__attribute__((noreturn)) void psion_fault(const char *what);
-```
-
-The program must define this function. The engine calls it when Lang's
-code would go astray: a list or an address outside its data, or a case
-it doesn't handle. It's the one call out without a context. It must not
-return; the UCI program prints the message and exits.

@@ -9,6 +9,33 @@
 #include "search.h"
 #include "vars_engine.h"
 #include "words.h"
+#include <stddef.h>
+#include <stdlib.h>
+
+void engine_fault(struct psion_engine *eng, const char *what)
+{
+    const struct psion_host *host = eng->sr.host;
+    if (host && host->fault)
+        host->fault(eng->sr.host_ctx, what);
+    abort();
+}
+
+/* Every searcher is an engine's, and every position a searcher's. */
+void searcher_fault(struct psion_searcher *sr, const char *what)
+{
+    engine_fault((struct psion_engine *)((char *)sr - offsetof(struct psion_engine, sr)), what);
+}
+
+void position_fault(struct psion_position *pos, const char *what)
+{
+    searcher_fault((struct psion_searcher *)((char *)pos - offsetof(struct psion_searcher, pos)), what);
+}
+
+void plain_fault(const char *what)
+{
+    (void)what;
+    abort();
+}
 
 void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a, void *ctx)
 {

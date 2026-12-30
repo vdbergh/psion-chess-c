@@ -86,7 +86,7 @@ void evaluation(struct psion_searcher *sr, uint16_t entry, struct eval *e)
             eval_finish(sr, e);
             return;
         default:
-            psion_fault("evaluation: unknown handler");
+            searcher_fault(sr, "evaluation: unknown handler");
             return;
         }
     }

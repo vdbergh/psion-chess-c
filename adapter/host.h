@@ -14,6 +14,9 @@ extern struct psion_engine *host_engine;
  * there). Returns 0 on failure. */
 int host_start(void);
 
+/* The engine's fault callback: reports it and ends the program. */
+void host_fault(void *ctx, const char *what);
+
 #ifdef __cplusplus
 }
 #endif

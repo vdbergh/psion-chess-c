@@ -334,7 +334,7 @@ namespace psion {
         }
         // The engine's calls out (one engine: no context needed).
         static const struct psion_host calls = {ev_poll, ev_make, ev_move,
-                                                 notice_hook};
+                                                 notice_hook, host_fault};
         psion_set_host(host_engine, &calls, nullptr);
         Nodes_Start();
         game_state.start = StandardStart();

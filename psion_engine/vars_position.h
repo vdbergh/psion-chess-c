@@ -15,6 +15,17 @@
 #include "data.h"
 #include <string.h>
 
+/* A case the engine can't go on from: the host's fault callback (struct
+ * psion_host), with the engine found from what the caller has; without
+ * one, or if it returns, abort() (psion_engine/report.c). */
+struct psion_position;
+struct psion_searcher;
+__attribute__((noreturn)) void engine_fault(struct psion_engine *eng, const char *what);
+__attribute__((noreturn)) void searcher_fault(struct psion_searcher *sr, const char *what);
+__attribute__((noreturn)) void position_fault(struct psion_position *pos, const char *what);
+/* The same with no engine (the book's walk): abort(). */
+__attribute__((noreturn)) void plain_fault(const char *what);
+
 /* The engine's data, in three nested parts: the engine (vars_engine.h) holds
  * the search (vars_searcher.h), which holds the position (here). A function
  * is given the smallest part that holds what it uses. The macros (POSV(x),
@@ -234,7 +245,7 @@ static inline uint8_t past_list(struct psion_position *pos, uint16_t a)
     if ((uint16_t)(a - PIECES_AT) < PIECES_SIZE)
         return ((const uint8_t *)psion_pieces(pos))[a - PIECES_AT];
     if ((uint16_t)(a - KNIGHTS) >= sizeof pos->o_tables)
-        psion_fault("attack test: beyond the piece lists");
+        position_fault(pos, "attack test: beyond the piece lists");
     return *eval_at_(pos, a);
 }
 static inline uint16_t at_word(struct psion_position *pos, uint16_t a)
@@ -267,7 +278,7 @@ static inline uint16_t att_word(struct psion_position *pos, int black, int s)
 static inline uint8_t board_byte(struct psion_position *pos, int s)
 {
     if (s < -GUARD || s > 0x5FF)
-        psion_fault("a square off the position");
+        position_fault(pos, "a square off the position");
     return *AT_SQUARE(pos, s);
 }
 

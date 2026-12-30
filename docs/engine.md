@@ -126,9 +126,11 @@ the adapter uses them:
   context (`psion_set_host()`): the poll, each move made (`make`: there
   the adapter also stops a search that does not poll), each move played
   (`move`), and a notice of a case Lang's code does not handle
-  (`notice`). A member left 0 is not called. Only a fault
-  (`psion_fault()`, which does not return) is a function the program
-  linking the engine defines.
+  (`notice`), and a fault, a case the engine can't go on from (`fault`,
+  which does not return; without it the engine calls `abort()`). A
+  member left 0 is not called. The engine's code reports a fault with
+  what it has at hand (`engine_fault()`, `searcher_fault()`,
+  `position_fault()`, `report.c`), which finds the engine from it.
 
 ## The data
 

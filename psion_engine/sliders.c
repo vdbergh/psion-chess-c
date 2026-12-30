@@ -100,10 +100,10 @@ static void bonus(struct psion_position *pos, struct scan *s)
 
 /* An item for the end of the evaluation: the pinned piece's square and
  * the step. */
-static void add_pin(struct scan *s, uint8_t pinned)
+static void add_pin(struct psion_position *pos, struct scan *s, uint8_t pinned)
 {
     if (s->e->nitems >= EVAL_ITEMS)
-        psion_fault("evaluation: too many pins");
+        position_fault(pos, "evaluation: too many pins");
     s->e->items[s->e->nitems++] = (uint16_t)(pinned << 8 | (uint8_t)s->step);
 }
 
@@ -136,7 +136,7 @@ static void half_line(struct psion_position *pos, struct scan *s, int d)
         if (own(s, piece) || (piece & s->kinds)) {
             xray(pos, s, d, piece);
         } else if (piece & 1) {
-            add_pin(s, enemy);
+            add_pin(pos, s, enemy);
             bonus(pos, s);
         }
         return;
@@ -150,7 +150,7 @@ static void half_line(struct psion_position *pos, struct scan *s, int d)
         bonus(pos, s);
     } else if (piece & 1) {
         if (!((piece & 2) && s->weight == 0x04))
-            add_pin(s, enemy);
+            add_pin(pos, s, enemy);
         bonus(pos, s);
     }
 }

@@ -73,7 +73,7 @@ void setup_piece_table(struct psion_searcher *sr, uint16_t rows, uint16_t ranks,
                        uint8_t mirrored)
 {
     if ((uint8_t)table != 0)
-        psion_fault("set-up: a table not at a page");
+        searcher_fault(sr, "set-up: a table not at a page");
     uint8_t style = COUNTS(sr)->style;
     uint8_t add = (uint8_t)(base + style);
     mirrored = (uint8_t)(mirrored - 2 * style);

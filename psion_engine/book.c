@@ -190,7 +190,7 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
             if (!was_played(eng, m & 0xEEEE))
                 break;
             if (w.depth >= (int)(sizeof w.up / sizeof w.up[0]))
-                psion_fault("book too deep");
+                engine_fault(eng, "book too deep");
             w.up[w.depth++] = w.at;
             w.at = (uint16_t)(w.at + 2);
             m = data_word(data_book, w.at);
@@ -214,7 +214,7 @@ static int walk_list(uint16_t *at, struct psion_move *path, const char *board, i
     for (;;) {
         uint16_t m = data_word(data_book, *at);
         if (depth >= PSION_BOOK_DEPTH_MAX)
-            psion_fault("book too deep");
+            plain_fault("book too deep");
         psion_word_move(board, m & 0xEEEE, &path[depth]);
         *at = (uint16_t)(*at + 2);
         int subtree = !(m & 0x0100);

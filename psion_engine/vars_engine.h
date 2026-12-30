@@ -68,7 +68,7 @@ PSION_ACCESS struct psion_searcher *psion_search_of_(struct psion_engine *eng) {
 static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
 {
     if (j >= BOOK_PATH_WORDS)
-        psion_fault("past the book's path");
+        engine_fault(eng, "past the book's path");
     return &psion_book_path(eng)[j];
 }
 #define BOOK_PATH(eng, j) (*path_word(eng, j))

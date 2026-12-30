@@ -357,11 +357,11 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
         case GEN_BLACK_KING:
         case GEN_WHITE_KING:
             if ((handler == GEN_BLACK_KING) != black)
-                psion_fault("move generator: the other side's king");
+                searcher_fault(sr, "move generator: the other side's king");
             king(sr, &g, black, n);
             break;
         default:
-            psion_fault("move generator: unknown handler");
+            searcher_fault(sr, "move generator: unknown handler");
             continue;
         }
         break;

@@ -238,7 +238,7 @@ static inline __attribute__((always_inline)) struct entry *entry_place(struct ps
         return (struct entry *)(void *)(sr->user_lists + (a - USER_LISTS_START));
     if (a == LAST_MOVE)
         return &sr->state.last;
-    psion_fault("not a move's entry");
+    searcher_fault(sr, "not a move's entry");
 }
 #define ENTRY(eng, a) entry_place(PSION_SEARCH(eng), (uint16_t)(a))
 #define entry_move(eng, a) emove(ENTRY(eng, a))
@@ -252,7 +252,7 @@ static inline __attribute__((always_inline)) struct entry *entry_place(struct ps
 static inline uint16_t *hist_word(struct psion_searcher *sr, unsigned i)
 {
     if (i >= HISTORY_WORDS)
-        psion_fault("past the history");
+        searcher_fault(sr, "past the history");
     return &psion_history(sr)[i];
 }
 #define HIST(eng, i) (*hist_word(PSION_SEARCH(eng), i))
@@ -273,7 +273,7 @@ static inline uint8_t *ml_at(struct psion_searcher *sr, uint16_t a)
         return psion_o_lists(sr) + (a - LISTS_START);
     if ((uint16_t)(a - USER_LISTS_START) < sizeof sr->user_lists)
         return psion_user_lists(sr) + (a - USER_LISTS_START);
-    psion_fault("not an address of the move lists");
+    searcher_fault(sr, "not an address of the move lists");
 }
 static inline uint8_t ml8(struct psion_searcher *sr, uint16_t a) { return *ml_at(sr, a); }
 static inline uint16_t ml16(struct psion_searcher *sr, uint16_t a)
@@ -299,7 +299,7 @@ static inline void set_ply2(struct psion_searcher *sr, uint8_t p2)
 static inline uint16_t *root_word(struct psion_searcher *sr, int k)
 {
     if (k < 0 || k >= 0xFE)
-        psion_fault("past the root moves' table");
+        searcher_fault(sr, "past the root moves' table");
     return &psion_roots(sr)[k];
 }
 #define ROOTS(eng, k) (*root_word(PSION_SEARCH(eng), k))

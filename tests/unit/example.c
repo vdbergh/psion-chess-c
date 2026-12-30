@@ -8,9 +8,8 @@
 #include <stdlib.h>
 #include "psion_engine.h"
 
-/* The one function a program must define: the engine met a case it cannot
- * go on from. */
-void psion_fault(const char *what)
+/* The engine met a case it cannot go on from: report it and end. */
+static void on_fault(__attribute__((unused)) void *ctx, const char *what)
 {
     fprintf(stderr, "engine fault: %s\n", what);
     exit(2);
@@ -75,7 +74,7 @@ int main(void)
     psion_game_set_book(eng, 0);        /* search, even in the book */
 
     struct search s = {eng, 0, 200000, 0};
-    static const struct psion_host host = {0, on_make, 0, 0};
+    static const struct psion_host host = {0, on_make, 0, 0, on_fault};
     static const struct psion_reports reports = {0, 0, on_line, 0, 0};
     psion_set_host(eng, &host, &s);
     psion_set_reports(eng, &reports, &s);

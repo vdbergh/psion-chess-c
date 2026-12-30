@@ -37,7 +37,7 @@
 static uint16_t *sorted_word(struct psion_searcher *sr, int k)
 {
     if (k < 0 || k >= 2 + 2 * SUB_MOVES)
-        psion_fault("past the sub-search's list");
+        searcher_fault(sr, "past the sub-search's list");
     return &psion_sorted(sr)[k];
 }
 #define SORTED_SCORE(eng, s) (*sorted_word(PSION_SEARCH(eng), 2 + 2 * (s)))
@@ -70,7 +70,7 @@ static int subsearch(struct psion_searcher *sr, uint16_t list, uint16_t *best, u
         struct ply_eval p;
         enum ply_decision d = ply_step(sr, PLY_ROUTINE(sr, PLY2(sr)), at, &p);
         if (d == PLY_MATE_ROOT || d == PLY_MATE)
-            psion_fault("sub-search: a mate exit of the ply's routine");
+            searcher_fault(sr, "sub-search: a mate exit of the ply's routine");
         unmake_move(sr);
         if (d == PLY_DONE) {
             set_entry_move(sr, at, 1);        /* done with it */
@@ -249,7 +249,7 @@ static enum ply_decision ply_judge(struct psion_searcher *sr, uint16_t routine, 
     if (!ply_decide(sr, routine, p, &d))
         /* The routines of the iterations of the even steps, which the UCI
          * program's levels never use: they have a move loop of their own. */
-        psion_fault("search: the even steps' per-ply routines are not supported");
+        searcher_fault(sr, "search: the even steps' per-ply routines are not supported");
     return d;
 }
 
@@ -440,7 +440,7 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
         return MOVE_CUTOFF;
     }
     if (next > MAX_PLY2)
-        psion_fault("search: too many plies");
+        engine_fault(eng, "search: too many plies");
     PSTATE(sr)->side = (uint8_t)(PSTATE(sr)->side ^ 0x80);
     STATE(sr)->move_back = 0;
     /* What the way back needs: the depth budget, the move
@@ -949,14 +949,14 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     struct psion_searcher *sr = PSION_SEARCH(eng);
     setup_evaluation(sr);
     if ((STATE(sr)->own_search & 0x80) && !setup_board(eng))
-        psion_fault("the position cannot be set up");
+        engine_fault(eng, "the position cannot be set up");
     uint16_t list = gen_moves_except(sr, 0, 0);
     if (eng->search_n)
         keep_given_moves(eng, list);
     PLY_ROUTINE(sr, 2) = ROUTINE_DEEPER;        /* every move goes deeper */
     uint16_t best;
     if (!root_scores(sr, list, &best))
-        psion_fault("a cutoff at the root");
+        engine_fault(eng, "a cutoff at the root");
     if (best == 0)
         return 0;                       /* no legal move */
     /* The root's score as the iteration's start; the clock and

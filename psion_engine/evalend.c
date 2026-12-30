@@ -148,7 +148,7 @@ static void work_list(struct psion_position *pos, struct eval *e)
             uint16_t handler = data_word(data_pieces, row + 4u);
             uint16_t weight = data_word(data_pieces, row + 6u);
             if (table != PIN_WHITE_RAYS && table != PIN_BLACK_RAYS)
-                psion_fault("evaluation: not a sliders' table");
+                position_fault(pos, "evaluation: not a sliders' table");
             int black = table == PIN_BLACK_RAYS;
             switch (handler) {
             case PIN_SLIDER:
@@ -161,7 +161,7 @@ static void work_list(struct psion_position *pos, struct eval *e)
                 unpin_pawn(pos, at, black, steps, weight, pin);
                 break;
             default:
-                psion_fault("evaluation: unknown item handler");
+                position_fault(pos, "evaluation: unknown item handler");
             }
         }
     }
@@ -254,7 +254,7 @@ static uint16_t seventh_rank(struct psion_position *pos, uint16_t score, uint8_t
             uint8_t v;
             for (;; n++) {
                 if (n > 15)
-                    psion_fault("evaluation: past the piece list");
+                    position_fault(pos, "evaluation: past the piece list");
                 if (list->at[n] & 0x11)
                     continue;
                 v = (uint8_t)list->flags[n];
@@ -480,7 +480,7 @@ static uint16_t exchanges(struct psion_searcher *sr, uint16_t score, int black)
     const struct pieces *list = PIECES(sr, black);
     for (int n = POSV(sr)->first[black];; n++) {
         if (n > 15)
-            psion_fault("evaluation: past the piece list");
+            searcher_fault(sr, "evaluation: past the piece list");
         int sq = SQUARE_OF(sr, black, n);
         uint16_t att = take_rays(PSION_POS(sr), !black, sq);
         att = (uint16_t)(att + att_word(PSION_POS(sr), !black, sq));

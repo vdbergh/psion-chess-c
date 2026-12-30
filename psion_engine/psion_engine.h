@@ -202,13 +202,14 @@ struct psion_host {
      * in a way of its own (e.g. a king captured in the search: see
      * psion_engine/evaluate.c). For the host to report. */
     void (*notice)(void *ctx, const char *what);
+    /* A case the engine can't go on from: Lang's code would go astray here
+     * (a list or an address outside its data, a case it does not handle).
+     * Must not return: the host ends the program, or leaves with longjmp()
+     * and then only frees the engine. Without it, or if it returns, the
+     * engine calls abort(). */
+    void (*fault)(void *ctx, const char *what);
 };
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
-
-/* Implemented by the program that links the engine, the one call out
- * without a context: Lang's code would go astray here (a list or an
- * address outside its data, a case it does not handle). Does not return. */
-__attribute__((noreturn)) void psion_fault(const char *what);
 
 #ifdef __cplusplus
 }

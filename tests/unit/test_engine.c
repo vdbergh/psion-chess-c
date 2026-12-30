@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 #include "psion_engine.h"
 #include "moves.h"
 #include "words.h"
@@ -37,11 +38,13 @@ static int failures, checks;
  * makes, as if the engine made 100,000 a second (timed_search()). */
 static struct psion_engine *clocked;
 static unsigned long makes;
-void psion_fault(const char *what)
+/* A failure of the test itself, or the engine's fault callback. */
+static void test_fault(const char *what)
 {
     printf("engine fault: %s\n", what);
     exit(1);
 }
+static void on_fault(void *ctx, const char *what) { (void)ctx; test_fault(what); }
 static int notices;
 static void on_notice(void *ctx, const char *what) { (void)ctx; (void)what; notices++; }
 static void on_make(void *ctx, uint16_t move)
@@ -53,7 +56,7 @@ static void on_make(void *ctx, uint16_t move)
 }
 static int moves_recorded;
 static void on_recorded(void *ctx, const struct psion_move *move) { (void)ctx; (void)move; moves_recorded++; }
-static const struct psion_host host = { 0, on_make, on_recorded, on_notice };
+static const struct psion_host host = { 0, on_make, on_recorded, on_notice, on_fault };
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
@@ -80,7 +83,7 @@ static void set_up(struct psion_engine *eng, const char *const *pieces, int n)
     s.white = 1;
     s.ep = -1;
     if (psion_game_set_position(eng, &s, 0, 0) != 0)
-        psion_fault("the position is not taken");
+        test_fault("the position is not taken");
 }
 
 /* Makes the king move from `from` to `to` with the entry of the legal king
@@ -102,7 +105,7 @@ static int makes_king_move(struct psion_engine *eng, const char *from, const cha
             entry = at;
     }
     if (!entry)
-        psion_fault("no entry of the legal king move");
+        test_fault("no entry of the legal king move");
     uint16_t move = (uint16_t)(code_of(from) << 8 | code_of(to)), tried_left;
     set_entry_move(eng, entry, move);
     if (!make_move(sr, entry, move, &tried_left))
@@ -251,7 +254,7 @@ static void test_two_engines(struct psion_engine *eng)
     if (!a || !b)
         return;
     int moves_a = 0, moves_b = 0;
-    static const struct psion_host counting = { 0, 0, on_move, 0 };
+    static const struct psion_host counting = { 0, 0, on_move, 0, on_fault };
     psion_set_host(a, &counting, &moves_a);
     psion_set_host(b, &counting, &moves_b);
     psion_game_new(a);
@@ -461,7 +464,7 @@ static void on_stop_make(void *ctx, uint16_t move)
     (void)ctx;
     (void)move;
     if (++makes > 50000000ul)
-        psion_fault("bug 5: the search never polled");
+        test_fault("bug 5: the search never polled");
 }
 static void test_no_poll(struct psion_engine *eng)
 {
@@ -480,7 +483,7 @@ static void test_no_poll(struct psion_engine *eng)
     int n = 0;
     for (const char *p = game; *p; p += 5)
         m[n++] = move_of(p);
-    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0};
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0, on_fault};
     psion_set_host(eng, &stop, 0);
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
@@ -519,8 +522,8 @@ static void test_search_end(struct psion_engine *eng)
     static const char *kings[] = {"Ka1", "kh8"};
     /* Not strict, a host that never stops it; strict, one that stops it
      * from poll(). */
-    static const struct psion_host never = {0, on_stop_make, 0, 0};
-    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0};
+    static const struct psion_host never = {0, on_stop_make, 0, 0, on_fault};
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0, on_fault};
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
         psion_set_host(eng, strict ? &stop : &never, 0);
@@ -603,7 +606,7 @@ static void test_moves_out(struct psion_engine *eng)
 
     /* The game's moves through the move callback: a double step, en
      * passant, castling and an underpromotion. */
-    static const struct psion_host record = {0, 0, on_record, 0};
+    static const struct psion_host record = {0, 0, on_record, 0, on_fault};
     psion_set_host(eng, &record, 0);
     psion_game_set_strict(eng, 0);
     static const char *pieces[] = {"Ke1", "Rh1", "Pb7", "Pe2", "ka5", "pd4"};
@@ -636,6 +639,44 @@ static void test_moves_out(struct psion_engine *eng)
     psion_game_set_strict(eng, 1);
 }
 
+/* The fault callback: called with the engine's ctx, from what Lang's code
+ * has at hand (the engine, its searcher, its position); a host can leave
+ * with longjmp() and free the engine. */
+static jmp_buf fault_jump;
+static const char *fault_what;
+static void *fault_ctx;
+static void on_fault_jump(void *ctx, const char *what)
+{
+    fault_ctx = ctx;
+    fault_what = what;
+    longjmp(fault_jump, 1);
+}
+static void test_fault_callback(void)
+{
+    static const struct psion_host jumping = {0, 0, 0, 0, on_fault_jump};
+    int ctx;
+    for (int k = 0; k < 3; k++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &jumping, &ctx);
+        fault_what = 0;
+        fault_ctx = 0;
+        if (!setjmp(fault_jump)) {
+            if (k == 0)
+                engine_fault(e, "engine");
+            else if (k == 1)
+                searcher_fault(PSION_SEARCH(e), "searcher");
+            else
+                position_fault(PSION_POS(e), "position");
+        }
+        CHECK(fault_ctx == &ctx);
+        CHECK(fault_what && !strcmp(fault_what, k == 0 ? "engine" : k == 1 ? "searcher" : "position"));
+        psion_engine_free(e);
+    }
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
@@ -652,6 +693,7 @@ int main(void)
     test_no_poll(eng);
     test_search_end(eng);
     test_moves_out(eng);
+    test_fault_callback();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

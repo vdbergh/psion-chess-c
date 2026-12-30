@@ -1,5 +1,4 @@
-/* The adapter's engine, and psion_fault(), the engine's one call out that
- * is not set per engine (psion_engine.h). Written for this project. */
+/* The adapter's engine, and its fault callback (struct psion_host). Written for this project. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -15,8 +14,9 @@ int host_start(void)
     return host_engine != 0;
 }
 
-void psion_fault(const char *what)
+void host_fault(void *ctx, const char *what)
 {
+    (void)ctx;
     fprintf(stderr, "engine fault: %s\n", what);
     /* Not exit(): the UCI program's input thread may hold the lock on
      * stdin, which exit() waits for (as in quit_now() in uci.cpp). */

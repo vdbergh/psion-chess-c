@@ -1558,6 +1558,14 @@ so `make validate` and `make equiv` hold at each step.
     the interface loses a call that had to come first, and once. No
     callback is set yet then, as before in the UCI program. No search
     changes (`make equiv`, `make validate`).
+56. **The fault, a callback.** `psion_fault()`, the one function a program
+    had to define, is now the `fault` member of `struct psion_host`, called
+    with the engine's context; without it, or if it returns, the engine
+    calls `abort()`. Lang's code reports a fault with what it has at hand
+    (the engine, its searcher or its position), from which the engine is
+    found. A host can leave with `longjmp()` and free that engine. The book
+    walk, which has no engine, aborts. No search changes. Test:
+    `test_fault_callback`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it
