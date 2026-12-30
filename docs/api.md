@@ -329,8 +329,14 @@ goes for `psion_set_reports()`.
   for the caller to report.
 
 `fault`
-: Called when the engine can't go on: Lang's code would go astray, at
-  a list or an address outside its data, or a case it doesn't handle.
+: Called when an internal check fails: the engine has met a case it
+  can't go on from, where Lang's code would go astray (a list or an
+  address outside its data, or a case it doesn't handle). Like a failed
+  `assert()`, a fault means a bug in the engine, never a mistake of the
+  caller's. Wrong input is returned as a result instead: an illegal
+  move or set-up, for example. No fault has been seen in play since
+  v4.1; if one occurs, please report it with its message.
+
   It must not return. The caller either ends the program (the UCI
   program prints the message and exits) or leaves with `longjmp()` to
   code that then only frees that engine; other engines go on. Without
