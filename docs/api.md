@@ -116,28 +116,11 @@ struct psion_setup {
   as in psion-uci.
 
 `void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)`
-: The game's position, as a setup that `psion_game_set_position()`
-  would set up again:
-
-  - `piece`: the pieces, as FEN letters, 0 for an empty square.
-  - `white`: the side to move.
-  - `castling`: a right for each king and rook on their squares that
-    haven't moved.
-  - `ep`: after a pawn's double step, the square it passed, if a pawn
-    of the other side stands beside it; -1 otherwise.
-  - `plies`: the half-moves since the start of the game, or since a set-up
-    position's `plies` plus the moves played since. -1 if the set-up's
-    `plies` were -1.
-  - `halfmoves`: the halfmove clock, the half-moves since the last
-    capture or pawn move: the set-up's `halfmoves` counted on, or 0 at
-    a new game.
-
-  Call it between searches. During a search it gives the search's
-  position.
+: Returns the current position. Do not call it from a callback.
 
 `void psion_game_new(struct psion_engine *eng)`
-: A new game from the start position, as Psion starts one, without the
-  user's turn that `psion_game_set_position()` has when in strict mode.
+: A new game from the start position: a shorthand for
+  `psion_game_set_position(eng, NULL, NULL, 0)`, in both modes.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
 : Plays a move in the game. Returns 0 if it isn't legal.

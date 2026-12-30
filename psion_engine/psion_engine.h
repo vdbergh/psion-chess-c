@@ -68,8 +68,8 @@ struct psion_move {
 };
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n);
-/* A new game, from the start position, as a new game in Psion: without
- * the user's turn that psion_game_set_position() has when strict. */
+/* A new game, from the start position: a shorthand for
+ * psion_game_set_position(eng, NULL, NULL, 0), in both modes. */
 void psion_game_new(struct psion_engine *eng);
 /* The user's move played: 0 if it is not legal. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);

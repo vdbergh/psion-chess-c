@@ -1034,10 +1034,10 @@ namespace psion {
         uci.unsupported = true;
     }
 
-    // A set-up the engine refused: a new game instead.
+    // A set-up the engine refused: it then holds a new game, as the
+    // adapter's game does.
     static void setup_failed() {
         cannot_set_up("Set-up failed");
-        psion_game_new(host_engine);
         game_state.start = StandardStart();
         game_state.moves.clear();
     }

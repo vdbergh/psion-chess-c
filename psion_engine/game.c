@@ -376,7 +376,8 @@ void game_start(struct psion_engine *eng)
     VARS(eng)->random = (uint16_t)(VARS(eng)->random + 1);
 }
 
-void psion_game_new(struct psion_engine *eng)
+/* A new game, bare: no user's turn, whatever the mode. */
+static void bare_new_game(struct psion_engine *eng)
 {
     new_game(eng);
     psion_stack_reset(eng);
@@ -473,8 +474,13 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
      * so that the engine is never left with a position it cannot search.
      * Not Psion's. */
     if (played < 0)
-        psion_game_new(eng);
+        bare_new_game(eng);
     return played;
+}
+
+void psion_game_new(struct psion_engine *eng)
+{
+    set_position(eng, NULL, NULL, 0);
 }
 
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
