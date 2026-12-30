@@ -485,10 +485,15 @@ void psion_game_new(struct psion_engine *eng)
 
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
 {
+    /* The first move after psion_game_think() is Psion's own (244D): its
+     * side is the side searched for. Any other is the user's. */
+    int psions = eng->found != 0;
     user_moves(eng);
     uint16_t entry = user_entry(eng, move);
     if (!entry)
         return 0;
+    if (psions)
+        return play(eng, entry, 0);
     STATE(eng)->search_time = 0;
     return play(eng, entry, 1);
 }
@@ -521,7 +526,8 @@ enum psion_search_end psion_game_search_end(struct psion_engine *eng)
     return (enum psion_search_end)eng->search_end;
 }
 
-void psion_game_play_found(struct psion_engine *eng)
+/* The move psion_game_think() found played, as Psion's own. */
+static void play_found(struct psion_engine *eng)
 {
     if (eng->found)
         play(eng, eng->found, 0);
@@ -532,7 +538,7 @@ int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)
 {
     if (!eng->found || !eng->from_book)
         return 0;
-    psion_game_play_found(eng);
+    play_found(eng);
     eng->from_book = 0;
     if (eng->drawn)
         return 0;

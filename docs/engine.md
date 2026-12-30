@@ -95,8 +95,8 @@ the adapter uses them:
   - `psion_game_set_position()`: a new game, a FEN set up, the moves
     played; `psion_game_new()`, a new game alone;
   - `psion_game_think()`: Psion's move, not played;
-  - `psion_game_play()`, the user's move, and `psion_game_play_found()`,
-    Psion's: for a game that goes on from move to move (not used by
+  - `psion_game_play()`, the user's move, or Psion's when right after
+    `psion_game_think()`: for a game that goes on from move to move (not used by
     the adapter);
   - `psion_game_book_reply()`: after a book move, the book's reply, a
     move to ponder on;

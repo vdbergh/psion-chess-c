@@ -123,14 +123,12 @@ struct psion_setup {
   `psion_game_set_position(eng, NULL, NULL, 0)`, in both modes.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
-: Plays a move in the game. Returns 0 if it isn't legal.
-
-`void psion_game_play_found(struct psion_engine *eng)`
-: Plays the move the last `psion_game_think()` found, if the game
-  hasn't changed since; otherwise it does nothing. With
-  `psion_game_play()`, for a program that plays a game on from move to
-  move instead of setting the position before each search. The UCI
-  program does the latter.
+: Plays a move in the game. Returns 0 if it isn't legal. A move played
+  right after `psion_game_think()` counts as Psion's own, whichever
+  move it is: the time spent is Psion's, not the user's. Any other move
+  is the user's. This matters only for Psion's own time management
+  over a game (the levels); the UCI program sets the position before
+  each search instead.
 
 `int psion_game_drawn(struct psion_engine *eng)`
 : Whether the last move played made a draw by repetition or the 50

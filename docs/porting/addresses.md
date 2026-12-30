@@ -502,9 +502,9 @@ Lang's code: 23B5..2660, and what is noted below.
 | `user_entry` | 0599, 075C |  |
 | `play` | 2606, 244D, 241D |  |
 | `psion_game_start` | 23B5 | 23B5 the board, all off |
-| `psion_game_play` | 2606 | 24D7 |
+| `psion_game_play` | 2606; 244D right after a think | 24D7 |
 | `psion_game_think` | 244A | 244A |
-| `psion_game_play_found` | 244D |  |
+| `play_found` | 244D |  |
 | `psion_game_move_now` | 0662 |  |
 | `psion_game_clock` | 0B7B | the search's time in ms, not once per second |
 | `poll_adapter` | 0632 | where Psion read its keyboard |

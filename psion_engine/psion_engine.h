@@ -71,7 +71,9 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
 /* A new game, from the start position: a shorthand for
  * psion_game_set_position(eng, NULL, NULL, 0), in both modes. */
 void psion_game_new(struct psion_engine *eng);
-/* The user's move played: 0 if it is not legal. */
+/* A move played: 0 if it is not legal. The first move after
+ * psion_game_think() is Psion's own (its time is not the user's), any
+ * other the user's. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Psion's move for the side to move, found but not played: 1 with
  * the move, 0 if the search found none, -1 if the game is drawn. */
@@ -86,8 +88,6 @@ enum psion_search_end {
                                the deepest step; not strict, at any level */
 };
 enum psion_search_end psion_game_search_end(struct psion_engine *eng);
-/* The move psion_game_think() found played. */
-void psion_game_play_found(struct psion_engine *eng);
 /* When the move psion_game_think() found is the book's: plays it, and gives
  * the book's reply to it (as psion_game_think() gives a move), for the move
  * to ponder on. 0 if the move was not the book's or the book has no reply.

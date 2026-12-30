@@ -1063,6 +1063,36 @@ static void test_wrong_input(void)
     psion_engine_free(e);
 }
 
+/* The first move after a think is Psion's own, whichever move it is;
+ * legality is checked as for the user's. */
+static void test_psions_move(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &host, 0);
+        psion_game_set_strict(e, strict);
+        psion_game_set_book(e, 0);
+        psion_game_time_step(e, 5);
+        struct psion_move found, m = move_of("e2e5");
+        CHECK(psion_game_think(e, &found) == 1);
+        CHECK(psion_game_play(e, &m) == 0);     /* still refused */
+        CHECK(psion_game_play(e, &found) == 1);
+        m = move_of("e7e5");
+        CHECK(psion_game_play(e, &m) == 1);     /* the user's */
+        psion_game_time_step(e, 5);
+        CHECK(psion_game_think(e, &found) == 1);
+        m = move_of("a2a3");                    /* not the move found */
+        CHECK(psion_game_play(e, &m) == 1);
+        struct psion_setup p;
+        psion_game_get_position(e, &p);
+        CHECK(p.plies == 3 && p.white == 0);
+        psion_engine_free(e);
+    }
+}
+
 static void test_material_draw(void)
 {
     static const struct {
@@ -1191,7 +1221,6 @@ static void test_bad_arguments(void)
         psion_game_think(e, &found);
         psion_game_book_reply(e, &reply);
         psion_game_play(e, &m[0]);
-        psion_game_play_found(e);
         psion_engine_free(e);
     }
     CHECK(faults == 0);
@@ -1222,6 +1251,7 @@ int main(void)
     test_rules_draw_cases();
     test_legal_lines();
     test_wrong_input();
+    test_psions_move();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
