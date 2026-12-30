@@ -136,7 +136,10 @@ struct psion_setup {
   move has no legal move, told apart by whether it is in check; or a
   draw, by its reason: `PSION_GAME_REPETITION` (threefold repetition),
   `PSION_GAME_FIFTY` (the fifty-move rule) or `PSION_GAME_MATERIAL`
-  (insufficient material when not in strict mode). It changes nothing: the moves
+  (insufficient material when not in strict mode). Exactly one value is
+  returned; the values are powers of two (`PSION_GAME_ON` is 0), so
+  that groups can be tested with a mask: `status & PSION_GAME_DRAW` for
+  any draw, stalemate included. It changes nothing: the moves
   are tried with Lang's make and taken back, without calling the `make`
   callback or counting anything. The UCI program ends its games with
   it.

@@ -749,6 +749,8 @@ static void test_game_status(void)
         struct psion_setup s = setup_of(stale, 3, 0, 0, "");
         CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
         CHECK(psion_game_status(e) == PSION_GAME_STALEMATE);
+        CHECK((psion_game_status(e) & PSION_GAME_DRAW) != 0);
+        CHECK((PSION_GAME_CHECKMATE & PSION_GAME_DRAW) == 0);
         s = setup_of(mate, 5, 0, 0, "");
         CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
         CHECK(psion_game_status(e) == PSION_GAME_CHECKMATE);

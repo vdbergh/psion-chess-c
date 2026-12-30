@@ -115,14 +115,17 @@ int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtr
  * fifty moves (the halfmove clock from the set-up's), insufficient
  * material. Strict Psion's: its repetition and fifty-move tests only
  * (docs/bugs.md, bugs 1, 6, 7). Changes nothing. */
-enum psion_game_status {
-    PSION_GAME_ON,
-    PSION_GAME_CHECKMATE,
-    PSION_GAME_STALEMATE,
-    PSION_GAME_REPETITION,  /* drawn: the position the third time */
-    PSION_GAME_FIFTY,       /* drawn: fifty moves without a capture or a pawn move */
-    PSION_GAME_MATERIAL     /* drawn: insufficient material (not strict) */
+enum psion_game_status {     /* exactly one is returned; powers of two, for masks */
+    PSION_GAME_ON = 0,
+    PSION_GAME_CHECKMATE = 1,
+    PSION_GAME_STALEMATE = 2,
+    PSION_GAME_REPETITION = 4,  /* drawn: the position the third time */
+    PSION_GAME_FIFTY = 8,       /* drawn: fifty moves without a capture or a pawn move */
+    PSION_GAME_MATERIAL = 16    /* drawn: insufficient material (not strict) */
 };
+/* The draws, stalemate included: status & PSION_GAME_DRAW. */
+#define PSION_GAME_DRAW (PSION_GAME_STALEMATE | PSION_GAME_REPETITION | \
+                         PSION_GAME_FIFTY | PSION_GAME_MATERIAL)
 enum psion_game_status psion_game_status(struct psion_engine *eng);
 /* Psion's clock, during a search: ms more of the search's time (Psion's
  * timer interrupt counted its seconds). */
