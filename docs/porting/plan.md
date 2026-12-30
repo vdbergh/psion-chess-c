@@ -1578,6 +1578,10 @@ so `make validate` and `make equiv` hold at each step.
     steps 1..1Bh). No search changes (`make equiv`, `make validate`).
     Test: `test_bad_arguments` in the engine's unit test, 400 rounds, no
     fault.
+58. **Illegal moves refused** (bug 6, `docs/bugs.md`): `psion_game_play()`
+    returned 1 for a move Lang's `make_move()` refused, leaving the game
+    broken; now it returns 0 and the game stays as it was. No search
+    changes. Test: `test_illegal_moves`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

@@ -5,7 +5,7 @@ search is on by default and off with the command line option
 `--strict`, with which the engine is Psion 2.13 as it was (psion-uci's behaviour,
 `psion_game_set_strict()`). The crash handling of v4.1 (below) and the
 longer lists of bugs 3 and 4 change no search that did not crash, and
-the poll of bug 5 none at all; they are always on.
+the poll of bug 5 and the fix of bug 6 none at all; they are always on.
 
 The rules for a fix, when one is made:
 - it fixes a clear bug, not Psion's strength or style (no deeper search,
@@ -219,3 +219,26 @@ The UCI program also checks every 1,024 makes, as before. Tests: `test_no_poll` 
 `tests/unit/test_engine.c` (a host that stops only from `poll`), and
 `test_locked_pawn_ending` and `test_repetition_after_reply` in
 `tests/uci_test.py`.
+
+## 6. A user's move that leaves the king in check was played (a bug of the port, fixed)
+
+**Seen:** in a test of bad arguments to the engine's interface. Given
+the king's move e1d1 next to a rook on d8, `psion_game_play()` returned
+1: the move was recorded and the turn passed, though the king stayed on
+e1. A move after mate, or of a pinned piece, was taken the same way, in
+both modes; the next search could then crash.
+
+**The cause:** Lang's `make_move()` tests a move's legality as it makes
+it, and takes an illegal one back at once (result 0). Psion's own user's
+turn never met one: it scored the user's moves with the sub-search,
+which makes each, and a typed move was looked up among the legal ones
+that remained. The port looks the user's move up in a list freshly
+generated, which has the illegal moves too, and `play()` in
+`psion_engine/game.c` ignored `make_move()`'s result.
+
+**The fix:** `play()` returns `make_move()`'s result; for an illegal move
+`psion_game_play()` returns 0 and the game stays as it was, so
+`psion_game_set_position()` stops at it. Always on: Psion's own moves are
+legal, and the UCI program sends only legal moves, so no search changes
+(`make equiv`, `make validate`). Test: `test_illegal_moves` in
+`tests/unit/test_engine.c`.

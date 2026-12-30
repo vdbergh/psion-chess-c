@@ -262,17 +262,21 @@ static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *mo
 
 /* The move at `entry` made and recorded in the game, the user's or Psion's;
  * then the draw test. */
-static void play(struct psion_engine *eng, uint16_t entry, int users)
+static int play(struct psion_engine *eng, uint16_t entry, int users)
 {
-    /* The game changes: the move found is no longer one to play. */
-    eng->found = 0;
-    eng->from_book = 0;
     uint16_t move = entry_move(eng, entry), tried;
     char board[64];
     struct psion_move played;
     board_letters(eng, board);
     psion_word_move(board, move, &played);
-    make_move(PSION_SEARCH(eng), entry, move, &tried);
+    /* Lang's make tests legality and takes an illegal move back (0): the
+     * user's list is not cleaned of them, as Psion's user's turn did
+     * (bug 6, docs/bugs.md); the game then stays as it was. */
+    if (!make_move(PSION_SEARCH(eng), entry, move, &tried))
+        return 0;
+    /* The game changes: the move found is no longer one to play. */
+    eng->found = 0;
+    eng->from_book = 0;
     if (users) {
         user_time(PSION_SEARCH(eng));
         struct eval ev;
@@ -289,6 +293,7 @@ static void play(struct psion_engine *eng, uint16_t entry, int users)
             eng->drawn = 1;
         STATE(eng)->own_search = 0;
     }
+    return 1;
 }
 
 void game_start(struct psion_engine *eng)
@@ -412,8 +417,7 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
     if (!entry)
         return 0;
     STATE(eng)->search_time = 0;
-    play(eng, entry, 1);
-    return 1;
+    return play(eng, entry, 1);
 }
 
 int psion_game_think(struct psion_engine *eng, struct psion_move *move)

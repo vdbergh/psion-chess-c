@@ -679,6 +679,49 @@ static void test_fault_callback(void)
     }
 }
 
+/* A move that leaves the mover's king in check is refused, and the game
+ * stays as it was (bug 6): into a rook's file, a pinned bishop, a move
+ * after mate; in both modes. A legal one is played. */
+static void test_illegal_moves(void)
+{
+    static const char *rook[] = {"Ke1", "rd8", "kh8"};
+    static const char *pin[] = {"Ke1", "Be2", "re8", "kh8"};
+    for (int strict = 0; strict < 2; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &host, 0);
+        psion_game_set_strict(e, strict);
+        struct psion_setup s = setup_of(rook, 3, 1, 0, ""), back;
+        struct psion_move m = move_of("e1d1");
+        CHECK(psion_game_set_position(e, &s, &m, 1) == 0);
+        CHECK(psion_game_play(e, &m) == 0);
+        psion_game_get_position(e, &back);
+        CHECK(back.white && back.piece[index_of("e1")] == 'K' && !back.piece[index_of("d1")]);
+        m = move_of("e1f1");
+        CHECK(psion_game_play(e, &m) == 1);
+        psion_game_get_position(e, &back);
+        CHECK(!back.white && back.piece[index_of("f1")] == 'K');
+
+        s = setup_of(pin, 4, 1, 0, "");
+        m = move_of("e2d3");
+        CHECK(psion_game_set_position(e, &s, &m, 1) == 0);
+        psion_game_get_position(e, &back);
+        CHECK(back.white && back.piece[index_of("e2")] == 'B');
+
+        /* Fool's mate, then a king's move. */
+        static const char *fools[] = {"f2f3", "e7e5", "g2g4", "d8h4", "e1f2"};
+        struct psion_move game[5];
+        for (int i = 0; i < 5; i++)
+            game[i] = move_of(fools[i]);
+        CHECK(psion_game_set_position(e, 0, game, 5) == 4);
+        struct psion_move found;
+        CHECK(psion_game_think(e, &found) == 0);
+        psion_engine_free(e);
+    }
+}
+
 /* Bad arguments: no fault, whatever the calls are given (a fault is an
  * engine bug). A set-up refused leaves a new game from the start
  * position, which a search can search: without a king, with three, a
@@ -793,6 +836,7 @@ int main(void)
     test_moves_out(eng);
     test_fault_callback();
     test_bad_arguments();
+    test_illegal_moves();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
