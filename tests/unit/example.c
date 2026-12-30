@@ -74,8 +74,8 @@ int main(void)
     psion_game_set_book(eng, 0);        /* search, even in the book */
 
     struct search s = {eng, 0, 200000, 0};
-    static const struct psion_host host = {0, on_make, 0, 0, on_fault};
-    static const struct psion_reports reports = {0, 0, on_line, 0, 0};
+    static const struct psion_host host = {NULL, on_make, NULL, NULL, on_fault};
+    static const struct psion_reports reports = {NULL, NULL, on_line, NULL, NULL};
     psion_set_host(eng, &host, &s);
     psion_set_reports(eng, &reports, &s);
 
@@ -86,7 +86,7 @@ int main(void)
         moves[i].to = square(uci[i] + 2);
         moves[i].promotion = 0;
     }
-    if (psion_game_set_position(eng, 0, moves, 6) != 6)
+    if (psion_game_set_position(eng, NULL, moves, 6) != 6)
         return 1;
 
     /* Level Infinite, with no times of its own: the search runs until the

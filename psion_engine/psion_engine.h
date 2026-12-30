@@ -18,8 +18,8 @@ extern "C" {
 #endif
 
 /* An engine: all its data (psion_engine/vars_engine.h), passed to every call.
- * psion_engine_new() makes one, at the start of a new game (0 if there is
- * no memory). */
+ * psion_engine_new() makes one, at the start of a new game (NULL if there
+ * is no memory). */
 struct psion_engine;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);
@@ -27,9 +27,10 @@ void psion_engine_free(struct psion_engine *eng);
 /* The game (psion_engine/game.c): the operations between which the adapter
  * decides what comes next. None waits or loops. */
 
-/* A game set from scratch: from the start position, or with `setup` the
- * position set up from a new game (as Psion's set-up mode sets it up, the
- * way psion-uci typed it in: docs/api.md), then the moves played. Squares
+/* A game set from scratch: from the start position (`setup` NULL), or with
+ * `setup` the position set up from a new game (as Psion's set-up mode sets
+ * it up, the way psion-uci typed it in: docs/api.md), then the moves
+ * played. Squares
  * are numbered 0 = a8, 7 = h8, ..., 63 = h1. A castling right whose king
  * and rook are not on their squares is ignored, and so is an en passant
  * square where no pawn can take: Psion takes en passant from the last move
@@ -199,14 +200,14 @@ struct psion_reports {
     void (*fail_low)(void *ctx, uint16_t low);
     void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
-/* The reports' handlers (0: none; a member 0 is not called), each called
- * with ctx. */
+/* The reports' handlers (NULL: none; a member NULL is not called), each
+ * called with ctx. */
 void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a, void *ctx);
 /* The writes of 0 to the search board since the start: two per node. */
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
 /* The engine's calls out to its host (the adapter), each with the ctx given
- * to psion_set_host(); a member 0 is not called. Several engines in one
+ * to psion_set_host(); a member NULL is not called. Several engines in one
  * process are told apart by their ctx. */
 struct psion_host {
     /* A poll of the search (where Psion read its keyboard): the host reads

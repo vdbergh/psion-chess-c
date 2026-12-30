@@ -12,9 +12,9 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 ## Overview
 
 - **An engine** is an opaque struct named `psion_engine`. It is created
-  via `psion_engine_new()`. Every api call takes the engine as its first argument.
-  An engine has no mutable global data, so a program can use any
-  number of them at the same time.
+  and initialized via `psion_engine_new()`. Every api call takes an engine as its first argument.
+  The api has no mutable global data so a program can use any
+  number of engines at the same time.
 - **Api calls are synchronous.** No api call waits for input or starts a
   thread. While searching, the engine communicates
   with the caller through callbacks, executed in the same thread.
@@ -26,9 +26,9 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   the random number  used for selecting book moves via `psion_game_set_random()`.
   Thus, given the same sequence of calls, an engine
   searches exactly the same way.
-- **The caller keeps the game.** The engine plays the moves it is
-  given and refuses illegal ones. It can say whether the game is over
-  by the rules (`psion_game_status()`).
+- **Error handling.** Illegal arguments are handled gracefully by the api. If the engine
+ crashes or invokes the `fault` callback then that's a bug. Interesting or unusual events
+ are reported via the notice callback.
 
 A typical search:
 
@@ -61,9 +61,7 @@ struct psion_move {
     uint8_t promotion;     /* 'Q', 'R', 'B', 'N', or 0 */
 };
 ```
-where castling is represented by the king's move (like e1g1). A
-promotion needs its piece, and any other move 0: otherwise the move is
-not legal.
+where castling is represented by the king's move (like e1g1).
 The only exception is the move callback argument for `make` which uses
 Psion's internal 16-bit encoding. Decoding
 millions of moves a second would slow the search too much.
@@ -74,12 +72,11 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 ## Making an engine
 
 `struct psion_engine *psion_engine_new(void)`
-: Creates the engine, set up for a new game. Returns 0 if the memory
+: Creates the engine and sets it up for a new game. Returns `NULL` if the memory
   allocation fails.
 
 `void psion_engine_free(struct psion_engine *eng)`
-: Frees the engine. Don't call it from a
-  callback!
+: Frees the engine.
 
 `void psion_game_set_strict(struct psion_engine *eng, int strict)`
 : Strict (the default for a new engine): Psion 2.13 as it was, with
@@ -93,7 +90,7 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 
 `int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
 : Sets the game from scratch: a new game, the position `setup` (or the
-  start position if `setup` is 0), then the `n` moves played. Returns
+  start position if `setup` is `NULL`), then the `n` moves played. Returns
   the number of moves played. That's fewer than `n` if a move isn't legal or
   the game is drawn as Psion counts it, and -1 if Psion doesn't take the
   position (for example one without a king, or with a pawn on the
@@ -350,7 +347,7 @@ void psion_set_host(struct psion_engine *eng, const struct psion_host *host, voi
 ```
 
 Each callback gets the `ctx` given to `psion_set_host()`, so several
-engines in one program can be told apart. A member left 0 isn't
+engines in one program can be told apart. A member left `NULL` isn't
 called, and a new engine has none. The engine keeps the pointer, not a
 copy, so the struct must stay valid while the engine uses it. The same
 goes for `psion_set_reports()`.
@@ -412,7 +409,7 @@ void psion_set_reports(struct psion_engine *eng, const struct psion_reports *rep
 ```
 
 What the search reports as it goes, each with the `ctx` given to
-`psion_set_reports()`. A member left 0 isn't called, and `reports = 0`
+`psion_set_reports()`. A member left `NULL` isn't called, and `reports = NULL`
 turns the reports off.
 
 `iteration`

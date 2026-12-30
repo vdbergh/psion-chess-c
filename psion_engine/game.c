@@ -427,7 +427,7 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
             setup = &before;
     }
     if (setup && kept_squares(setup, keep) && !stepped)
-        setup = 0;                      /* the start position: a new game */
+        setup = NULL;                      /* the start position: a new game */
     new_game(eng);
     if (strict) {
         users_turn(eng);
@@ -443,7 +443,7 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
     if (stepped) {
         /* The double step: part of the set-up, not a move of the host's. */
         const struct psion_host *host = eng->sr.host;
-        eng->sr.host = 0;
+        eng->sr.host = NULL;
         int played = psion_game_play(eng, &step);
         eng->sr.host = host;
         if (!played)

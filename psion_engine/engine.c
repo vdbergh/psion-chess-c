@@ -15,7 +15,7 @@ struct psion_engine *psion_engine_new(void)
 {
     struct psion_engine *eng = calloc(1, sizeof(struct psion_engine));
     if (!eng)
-        return 0;
+        return NULL;
     psion_sorted(eng)[0] = 0xFFFF;      /* stops the sub-search's sort */
     eng->sr.time_cap = PSION_NO_CAP;
     eng->sr.mode_level = 0x0D;          /* infinite (psion_game_time_infinite()) */
