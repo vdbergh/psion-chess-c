@@ -1566,6 +1566,18 @@ so `make validate` and `make equiv` hold at each step.
     found. A host can leave with `longjmp()` and free that engine. The book
     walk, which has no engine, aborts. No search changes. Test:
     `test_fault_callback`.
+57. **Bad arguments.** Random bad arguments to every call, under the
+    address and undefined-behaviour sanitizers (16,000 rounds), found
+    three gaps, now closed: a set-up refused was left half written, so
+    the next search faulted or, with a white pawn on the 8th rank, read
+    outside the board (now a new game from the start position);
+    `psion_game_play_found()` after the game changed played a stale entry
+    (the move found is now forgotten when the game changes); and
+    `psion_game_time_step()` took steps beyond Psion's 1Bh, where its
+    table of depth budgets wraps and the search went too deep (now odd
+    steps 1..1Bh). No search changes (`make equiv`, `make validate`).
+    Test: `test_bad_arguments` in the engine's unit test, 400 rounds, no
+    fault.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

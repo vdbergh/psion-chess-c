@@ -237,9 +237,11 @@ static void test_time_rules(struct psion_engine *eng)
     CHECK(t_100 >= 37 && t_100 <= 226);
     CHECK(t_1000 >= 375 && t_1000 <= 2251);
     CHECK(it_1000 > it_100);
-    /* The step of a search of one iteration: odd, at most 7Fh. */
+    /* The step of a search of one iteration: odd, at most 1Bh. */
     CHECK(!psion_game_time_step(eng, 2));
+    CHECK(!psion_game_time_step(eng, 0x1D));
     CHECK(!psion_game_time_step(eng, 0x81));
+    CHECK(psion_game_time_step(eng, 0x1B));
     psion_game_time_infinite(eng);
 }
 
@@ -677,6 +679,102 @@ static void test_fault_callback(void)
     }
 }
 
+/* Bad arguments: no fault, whatever the calls are given (a fault is an
+ * engine bug). A set-up refused leaves a new game from the start
+ * position, which a search can search: without a king, with three, a
+ * pawn on the last rank (a crash before), and random ones. */
+static unsigned long long bad_rng = 88172645463325252ull;
+static unsigned bad_r(unsigned n)
+{
+    bad_rng ^= bad_rng << 13;
+    bad_rng ^= bad_rng >> 7;
+    bad_rng ^= bad_rng << 17;
+    return (unsigned)(bad_rng % n);
+}
+static struct psion_engine *bad_engine;
+static unsigned long bad_makes;
+static void on_bad_make(void *ctx, uint16_t move)
+{
+    (void)ctx;
+    (void)move;
+    if (++bad_makes == 3000)
+        psion_game_move_now(bad_engine);
+}
+static void test_bad_arguments(void)
+{
+    static const struct psion_host counting = {0, on_bad_make, 0, 0, on_fault_jump};
+    static const char letters[] = "PNBRQKpnbrqkxZ0 \x80\xff";
+    static const char *fixed[3][4] = {{"Ke1"}, {"Ke1", "Ke2", "kh8"}, {"Ke1", "kh8", "Pa8"}};
+    static const int fixed_n[3] = {1, 3, 3};
+    int faults = 0;
+    for (int i = 0; i < 400; i++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        bad_engine = e;
+        psion_set_host(e, &counting, 0);
+        psion_game_set_strict(e, bad_r(4) == 0);
+        if (setjmp(fault_jump)) {
+            faults++;
+            printf("fault after bad arguments (round %d): %s\n", i, fault_what);
+            psion_engine_free(e);
+            continue;
+        }
+        struct psion_setup s;
+        if (i < 3) {
+            s = setup_of(fixed[i], fixed_n[i], 1, 0, "");
+        } else {
+            memset(&s, 0, sizeof s);
+            int density = 1 + (int)bad_r(40);
+            for (int k = 0; k < 64; k++)
+                if ((int)bad_r(64) < density)
+                    s.piece[k] = letters[bad_r(sizeof letters - 1)];
+            if (bad_r(2)) {
+                s.piece[bad_r(64)] = 'K';
+                s.piece[bad_r(64)] = 'k';
+            }
+            s.white = (int)bad_r(3) - 1;
+            s.castling = bad_r(4) ? bad_r(16) : bad_r(0xFFFFFFFFu);
+            s.ep = bad_r(3) ? -1 : (int)bad_r(80) - 8;
+            s.plies = bad_r(3) ? -1 : (int)bad_r(200000) - 100;
+        }
+        struct psion_move m[24];
+        int n = i < 3 ? 0 : (int)bad_r(24);
+        for (int j = 0; j < 24; j++) {
+            m[j].from = (uint8_t)bad_r(256);
+            m[j].to = (uint8_t)bad_r(256);
+            m[j].promotion = (uint8_t)(bad_r(3) ? 0 : bad_r(256));
+        }
+        int played = psion_game_set_position(e, bad_r(5) || i < 3 ? &s : 0, m, n);
+        CHECK(i >= 3 || played == -1);
+        if (played < 0) {
+            /* A new game from the start position. */
+            struct psion_setup back;
+            psion_game_get_position(e, &back);
+            CHECK(back.piece[index_of("e1")] == 'K' && back.piece[index_of("d8")] == 'q' && back.white);
+        }
+        psion_game_search_moves(e, m, bad_r(8) == 0 ? -(int)bad_r(20) : (int)bad_r(25));
+        switch (bad_r(4)) {
+        case 0: psion_game_time_given(e, bad_r(100000), bad_r(100000), bad_r(2) ? PSION_NO_CAP : bad_r(1000)); break;
+        case 1: psion_game_time_per_move(e, bad_r(100000)); break;
+        case 2: psion_game_time_step(e, (uint8_t)bad_r(256)); break;
+        default: psion_game_time_infinite(e);
+        }
+        psion_game_set_book(e, (int)bad_r(3) - 1);
+        psion_game_clock(e, bad_r(1000000));
+        psion_game_move_now(e);
+        bad_makes = 0;
+        struct psion_move found, reply;
+        psion_game_think(e, &found);
+        psion_game_book_reply(e, &reply);
+        psion_game_play(e, &m[0]);
+        psion_game_play_found(e);
+        psion_engine_free(e);
+    }
+    CHECK(faults == 0);
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new();
@@ -694,6 +792,7 @@ int main(void)
     test_search_end(eng);
     test_moves_out(eng);
     test_fault_callback();
+    test_bad_arguments();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

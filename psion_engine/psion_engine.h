@@ -40,7 +40,8 @@ void psion_engine_free(struct psion_engine *eng);
  * the user's turn, so that the killers and the random number are those of
  * psion-uci (the adapter's --strict). Returns the moves played (fewer if
  * one is not legal or the game is drawn), or -1 if Psion does not take
- * the position (or the en passant square does not fit it). */
+ * the position (or the en passant square does not fit it): then the
+ * engine holds a new game from the start position. */
 #define PSION_CASTLE_WK 1u              /* White's O-O */
 #define PSION_CASTLE_WQ 2u              /* White's O-O-O */
 #define PSION_CASTLE_BK 4u
@@ -152,9 +153,9 @@ void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t l
  * move: 20 moves in 20 times it, then 10 in 10 times it. Not Psion's
  * arithmetic (its seconds and 16 bits): ms and 32 bits. */
 void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms);
-/* One iteration, at the step given (odd, 1..7Fh; Psion's level of its
- * own), with no time; for tests and experiments. Returns 0, and changes
- * nothing, for an even step or one out of range. */
+/* One iteration, at the step given (odd, 1..1Bh, as Psion's steps go;
+ * Psion's level of its own), with no time; for tests and experiments.
+ * Returns 0, and changes nothing, for an even step or one out of range. */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
 /* For a ponderhit with the caller's times: the time targets (ms), the time
  * already spent; the search's clock starts again, without a cap. */

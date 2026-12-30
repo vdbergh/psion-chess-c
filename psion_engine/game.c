@@ -58,6 +58,8 @@ static void new_game(struct psion_engine *eng)
     if (GAME(eng)->start_ply != 0)
         HIST(eng, HISTORY_FIRST) = 0;
     eng->drawn = 0;
+    eng->found = 0;
+    eng->from_book = 0;
     eng->sr.ply_offset = 0;
     eng->sr.plies_base = 0;
     eng->sr.plies_known = 1;
@@ -262,6 +264,9 @@ static uint16_t user_entry(struct psion_engine *eng, const struct psion_move *mo
  * then the draw test. */
 static void play(struct psion_engine *eng, uint16_t entry, int users)
 {
+    /* The game changes: the move found is no longer one to play. */
+    eng->found = 0;
+    eng->from_book = 0;
     uint16_t move = entry_move(eng, entry), tried;
     char board[64];
     struct psion_move played;
@@ -339,8 +344,8 @@ static int en_passant(const struct psion_setup *setup, struct psion_setup *befor
     return 1;
 }
 
-int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n)
+static int set_position(struct psion_engine *eng, const struct psion_setup *setup,
+                        const struct psion_move *moves, int n)
 {
     int strict = eng->sr.strict;
     struct psion_setup before;
@@ -386,6 +391,18 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
             users_turn(eng);
     }
     return n;
+}
+
+int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
+                            const struct psion_move *moves, int n)
+{
+    int played = set_position(eng, setup, moves, n);
+    /* A set-up refused may have been written in part: a new game instead,
+     * so that the engine is never left with a position it cannot search.
+     * Not Psion's. */
+    if (played < 0)
+        psion_game_new(eng);
+    return played;
 }
 
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
@@ -591,8 +608,8 @@ void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)
 
 int psion_game_time_step(struct psion_engine *eng, uint8_t step)
 {
-    if (!(step & 1) || step > 0x7F)
-        return 0;
+    if (!(step & 1) || step > 0x1B)
+        return 0;                       /* Psion's steps: odd, 1..1Bh */
     set_mode(eng, (uint8_t)(0x80 | step), 0, 0, PSION_NO_CAP, 0);
     return 1;
 }

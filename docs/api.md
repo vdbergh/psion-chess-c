@@ -94,6 +94,8 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
   start position if `setup` is 0), then the `n` moves played. Returns
   the number of moves played. That's fewer than `n` if a move isn't legal or
   the game is drawn as Psion counts it, and -1 if Psion doesn't take the
+  position (for example one without a king, or with a pawn on the
+  first or last rank); the engine then holds a new game from the start
   position.
 
   When strict, after each step the engine also does what Psion did at
@@ -164,7 +166,8 @@ struct psion_setup {
 : Plays a move in the game. Returns 0 if it isn't legal.
 
 `void psion_game_play_found(struct psion_engine *eng)`
-: Plays the move the last `psion_game_think()` found. With
+: Plays the move the last `psion_game_think()` found, if the game
+  hasn't changed since; otherwise it does nothing. With
   `psion_game_play()`, for a program that plays a game on from move to
   move instead of setting the position before each search. The UCI
   program does the latter.
