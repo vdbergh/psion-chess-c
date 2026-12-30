@@ -88,7 +88,7 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
   
 ## Setting up a position
 
-**Positions** A position is represented by the following struct:
+A position is represented by the following struct:
 
 ```c
 struct psion_setup {
@@ -102,7 +102,7 @@ struct psion_setup {
 ```
 
 `int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
-: Sets up the position `setup` (or the start position if `setup == NULL`) and plays the given list of moves.
+: Sets up a position (or the start position if `setup == NULL`) and plays `n` moves from the given list.
   Returns -1 when Psion rejects the position and
   otherwise returns the number of moves played.  This may be fewer than `n` if an illegal move
   is encountered or if a draw position
