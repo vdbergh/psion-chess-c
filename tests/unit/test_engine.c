@@ -680,7 +680,7 @@ static void test_fault_callback(void)
 }
 
 /* A move that leaves the mover's king in check is refused, and the game
- * stays as it was (bug 6): into a rook's file, a pinned bishop, a move
+ * stays as it was (phase 58, a bug of the port): into a rook's file, a pinned bishop, a move
  * after mate; in both modes. A legal one is played. */
 static void test_illegal_moves(void)
 {
