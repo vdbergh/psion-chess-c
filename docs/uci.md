@@ -90,9 +90,8 @@ screen:
   moves, the moves of `go searchmoves` and a FEN by playing them out on
   an engine of its own (not strict, and not the one that plays), and
   takes the position keys for the book after a FEN from it (`chess.cpp`).
-  By default the `info` lines are the engine's lines as they are (legal
-  from the root, docs/api.md); with `--strict` they are played out on
-  that engine to guess the promotions' pieces, as psion-uci did.
+  The `info` lines are the engine's lines as they are, legal from the
+  root and with the pieces of their promotions (docs/api.md).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
   reports what happens (`struct psion_reports`, `psion_engine/report.c`): an
@@ -199,11 +198,10 @@ Differences from psion-uci that a GUI can see:
   his 8 moves, as psion-uci does.
 - **Promotions in principal variations:** psion-uci could not see the
   piece of a promotion in Psion's line, so it shows the first of q, n,
-  r, b with which the rest of the line is possible. By default the
-  engine's moves give the piece (the bits 11h of the from-square), and
-  the `info` lines and the move to ponder on show it: an underpromotion
-  in a line is no longer shown as a queen. With `--strict` the piece is
-  guessed as in psion-uci.
+  r, b with which the rest of the line is possible. The engine's moves
+  give the piece (the bits 11h of the from-square), and the `info` lines
+  and the move to ponder on show it, also with `--strict`: an
+  underpromotion in a line is no longer shown as a queen.
 - **The end of the game.** Psion declares a draw after a move that
   repeats a position the third time, or after 100 plies without a
   capture or pawn move (`repeated_twice()`); its search does not know

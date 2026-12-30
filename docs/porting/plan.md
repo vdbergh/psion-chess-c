@@ -1669,6 +1669,16 @@ so `make validate` and `make equiv` hold at each step.
     which the adapter's rules refused before. `test_chess` links the
     engine. Checked: `make check` (also under Wine), both equivalence
     checks the same, `make integration`, `make validate`.
+67. **The promotions' pieces with `--strict` too.** psion-uci guessed a
+    promotion's piece in Psion's lines (the first of q, n, r, b with which
+    the rest of the line works), since the display does not show it; the
+    adapter did the same with `--strict`. Now the `info` lines show the
+    engine's piece in both modes, and `CheckPv()`, `CorrectPromotion()`
+    and the playing out of lines are gone. `make equiv` (strict) compares
+    with psion-uci's output and allows a different piece only where the
+    guess was not the only piece that works (`same_but_guess()`, asking
+    the program which are legal); in its session one such line,
+    `g2g1q` guessed, `g2g1n` Psion's. `make validate` the same.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

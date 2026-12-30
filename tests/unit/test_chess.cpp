@@ -740,8 +740,7 @@ static std::string line_analysis(unsigned short score,
     return r;
 }
 
-// The pieces of promotions in the engine's moves, apart from the squares
-// (c7c8 here); q for a move that is no promotion.
+// The pieces of promotions in the engine's moves, in the line.
 static void test_line_analysis_promotions(){
     struct psion_move m[5];
     const char pieces[]="QRBN";
@@ -752,10 +751,10 @@ static void test_line_analysis_promotions(){
     }
     Analysis a;
     CHECK(LineAnalysis(0x8000,m,5,a));
-    CHECK_EQ(a.promotions,"qrbnq");
-    for(int i=0;i<5;i++){
-	CHECK_EQ(a.pv[i],"c7c8");
-    }
+    CHECK_EQ(a.pv[0],"c7c8q");
+    CHECK_EQ(a.pv[1],"c7c8r");
+    CHECK_EQ(a.pv[3],"c7c8n");
+    CHECK_EQ(a.pv[4],"c7c8");
     CHECK_EQ(MoveName(m[2]),"c7c8b");
     CHECK_EQ(MoveName(m[4]),"c7c8");
 }
@@ -794,9 +793,9 @@ static void test_line_analysis(){
     CHECK_EQ(line_analysis(0x8000,{}),"");
 }
 
-// A diagram as the engine's set-up, white or black to move, with the
+// A diagram as a start position, white or black to move, with the
 // castling rights its kings and rooks allow.
-static struct psion_setup root_of(const char *diagram, bool white){
+static StartPosition start_of(const char *diagram, bool white){
     StartPosition st;
     st.standard=false;
     make_board(st.board,diagram);
@@ -808,166 +807,95 @@ static struct psion_setup root_of(const char *diagram, bool white){
     if(st.board[4][7]=='k'&&st.board[0][7]=='r') st.castling+="q";
     st.halfmoves=0;
     st.plies=-1;
-    struct psion_setup s;
-    EngineSetup(st,s);
-    return s;
+    return st;
 }
 
-// Checks a line from a diagram; the line as completed, "" if rejected.
-static std::string check_pv(const char *diagram, bool white, const char *line){
-    struct psion_setup b=root_of(diagram,white);
-    std::vector<std::string> pv=split(line);
-    if(!CheckPv(b,pv)){
-	return "";
-    }
-    std::string r;
-    for(size_t i=0;i<pv.size();i++){
-	r+=(i?" ":"")+pv[i];
-    }
-    return r;
+// Whether a line from a diagram is legal (played out on the rules engine).
+static bool legal_line(const char *diagram, bool white, const char *line){
+    StartPosition st=start_of(diagram,white);
+    std::string key;
+    return PositionKey(st,split(line),key);
 }
 
-// The same with the promotions' pieces given (Analysis::promotions).
-static std::string check_pv_pieces(const char *diagram, bool white,
-				   const char *line, const std::string &pieces){
-    struct psion_setup b=root_of(diagram,white);
-    std::vector<std::string> pv=split(line);
-    if(!CheckPv(b,pv,&pieces)){
-	return "";
-    }
-    std::string r;
-    for(size_t i=0;i<pv.size();i++){
-	r+=(i?" ":"")+pv[i];
-    }
-    return r;
-}
-
-// The checked line from a diagram with its first move replaced by move;
-// "" if the line does not work then.
-static std::string correct_promotion(const char *diagram, bool white,
-				     const char *line, const char *move){
-    struct psion_setup b=root_of(diagram,white);
-    std::vector<std::string> pv=split(line);
-    if(!CheckPv(b,pv)){
-	return "not checked";
-    }
-    if(!CorrectPromotion(b,pv,move)){
-	return "";
-    }
-    std::string r;
-    for(size_t i=0;i<pv.size();i++){
-	r+=(i?" ":"")+pv[i];
-    }
-    return r;
-}
-
-static void test_correct_promotion(){
-    const char *promo=
-	"........" "..P....." "........" ".......k"
-	"........" "........" "......p." "K.......";
-    // the line with the piece played, if all of it works with that piece
-    CHECK_EQ(correct_promotion(promo,true,"c7c8 h5g5 c8b7 g5f4","c7c8b"),
-	     "c7c8b h5g5 c8b7 g5f4");
-    CHECK_EQ(correct_promotion(promo,true,"c7c8","c7c8r"),"c7c8r");
-    CHECK_EQ(correct_promotion(promo,true,"c7c8 h5g5 a1b2","c7c8n"),
-	     "c7c8n h5g5 a1b2");
-    CHECK_EQ(correct_promotion(promo,true,"c7c8 h5g5 c8h8","c7c8n"),"");
-    // later promotions are guessed again
-    CHECK_EQ(correct_promotion(promo,true,"c7c8 g2g1 c8c1 g1e3","c7c8r"),
-	     "c7c8r g2g1q c8c1 g1e3");
-    const char *knight=
-	"........" ".......P" "........" "........"
-	"........" ".KQ....." "....p..." "...k....";
-    CHECK_EQ(correct_promotion(knight,false,"e2e1 h7h8 e1f3 h8h1 d1e2","e2e1b"),
-	     "");
-}
-
-static void test_check_pv(){
+static void test_legal_lines(){
     const char *start=
 	"rnbqkbnr" "pppppppp" "........" "........"
 	"........" "........" "PPPPPPPP" "RNBQKBNR";
-    CHECK_EQ(check_pv(start,true,"e2e4 e7e5 g1f3"),"e2e4 e7e5 g1f3");
+    CHECK(legal_line(start,true,"e2e4 e7e5 g1f3"));
     // the wrong side, an empty square, a capture of an own piece
-    CHECK_EQ(check_pv(start,false,"e2e4"),"");
-    CHECK_EQ(check_pv(start,true,"e2e4 e2e3"),"");
-    CHECK_EQ(check_pv(start,true,"e3e4"),"");
-    CHECK_EQ(check_pv(start,true,"d1d2"),"");
+    CHECK(!legal_line(start,false,"e2e4"));
+    CHECK(!legal_line(start,true,"e2e4 e2e3"));
+    CHECK(!legal_line(start,true,"e3e4"));
+    CHECK(!legal_line(start,true,"d1d2"));
     // a move missing from the line: the sides no longer alternate
-    CHECK_EQ(check_pv(start,true,"e2e4 g1f3"),"");
+    CHECK(!legal_line(start,true,"e2e4 g1f3"));
     // castling moves the rook, which can then move
     const char *castle=
 	"r...k..r" "pppppppp" "........" "........"
 	"........" "........" "PPPPPPPP" "R...K..R";
-    CHECK_EQ(check_pv(castle,true,"e1g1 e8c8 f1f2"),"");
-    CHECK_EQ(check_pv(castle,true,"e1g1 e8c8 f1e1 d8e8"),
-	     "e1g1 e8c8 f1e1 d8e8");
+    CHECK(!legal_line(castle,true,"e1g1 e8c8 f1f2"));
+    CHECK(legal_line(castle,true,"e1g1 e8c8 f1e1 d8e8"));
     // en passant removes the pawn taken
     const char *ep=
 	"....k..." "...p...." "........" "....P..."
 	"........" "........" "........" "....K...";
-    CHECK_EQ(check_pv(ep,false,"d7d5 e5d6 e8d8 d5d4"),"");
-    CHECK_EQ(check_pv(ep,false,"d7d5 e5d6 e8d8 d6d7"),"d7d5 e5d6 e8d8 d6d7");
-    // promotions without a piece become queens; the queen can move on
+    CHECK(!legal_line(ep,false,"d7d5 e5d6 e8d8 d5d4"));
+    CHECK(legal_line(ep,false,"d7d5 e5d6 e8d8 d6d7"));
+    // promotions with their pieces; the piece moves on as itself
     const char *promo=
 	"........" "..P....." "........" ".......k"
 	"........" "........" "......p." "K.......";
-    CHECK_EQ(check_pv(promo,true,"c7c8 g2g1 c8c1 g1e3"),
-	     "c7c8q g2g1q c8c1 g1e3");
-    CHECK_EQ(check_pv(promo,true,"c7c8n h5g5 c8b6"),"c7c8n h5g5 c8b6");
-    // ... or the piece with which the line works
-    CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8b6"),"c7c8n h5g5 c8b6");
-    CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8h8"),"c7c8q h5g5 c8h8");
-    CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8a5"),"");
-    CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8b7 g5f4"),"c7c8q h5g5 c8b7 g5f4");
-    CHECK_EQ(check_pv(promo,true,"c7c8 h5g5 c8a6"),"c7c8q h5g5 c8a6");
-    // with the pieces given, those and no guess
-    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 h5g5 c8b6","nqq"),
-	     "c7c8n h5g5 c8b6");
-    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 h5g5 c8b6","qqq"),"");
-    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 g2g1 c8c1 g1e3","qbqq"),
-	     "c7c8q g2g1b c8c1 g1e3");
-    CHECK_EQ(check_pv_pieces(promo,true,"c7c8 g2g1 c8c1 g1e3","qrqq"),"");
+    CHECK(legal_line(promo,true,"c7c8q g2g1q c8c1 g1e3"));
+    CHECK(legal_line(promo,true,"c7c8n h5g5 c8b6"));
+    CHECK(!legal_line(promo,true,"c7c8q h5g5 c8b6"));
+    CHECK(legal_line(promo,true,"c7c8q h5g5 c8h8"));
+    CHECK(!legal_line(promo,true,"c7c8n h5g5 c8h8"));
+    // a promotion needs its piece, and no other move has one
+    CHECK(!legal_line(promo,true,"c7c8"));
+    CHECK(!legal_line(promo,true,"c7c8k"));
+    CHECK(!legal_line(promo,true,"a1b1q"));
+    CHECK(!legal_line(promo,true,"c7c8q h5g5 c8a5"));
+    CHECK(legal_line(promo,true,"c7c8q h5g5 c8b7 g5f4"));
+    CHECK(legal_line(promo,true,"c7c8q h5g5 c8a6"));
     // from a game: Psion promoted to a knight
     const char *knight=
 	"........" ".......P" "........" "........"
 	"........" ".KQ....." "....p..." "...k....";
-    CHECK_EQ(check_pv(knight,false,"e2e1 h7h8 e1f3 h8h1 d1e2"),
-	     "e2e1n h7h8q e1f3 h8h1 d1e2");
+    CHECK(legal_line(knight,false,"e2e1n h7h8q e1f3 h8h1 d1e2"));
     // pieces move their own way, sliding pieces not through others
-    CHECK_EQ(check_pv(start,true,"g1g3"),"");
-    CHECK_EQ(check_pv(start,true,"f1c4"),"");
-    CHECK_EQ(check_pv(start,true,"e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7"),
-	     "e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7");
-    CHECK_EQ(check_pv(start,true,"e2e4 e7e5 e4e5"),"");
-    CHECK_EQ(check_pv(start,true,"e2e4 e7e5 e4d5"),"");
-    CHECK_EQ(check_pv(start,true,"a1a3"),"");
-    CHECK_EQ(check_pv(start,true,"e2e4 e7e5 e1e3"),"");
-    CHECK_EQ(check_pv(start,true,"b1d2"),"");
-    CHECK_EQ(check_pv(start,true,"b1c3 b8c6 c3e4"),"b1c3 b8c6 c3e4");
+    CHECK(!legal_line(start,true,"g1g3"));
+    CHECK(!legal_line(start,true,"f1c4"));
+    CHECK(legal_line(start,true,"e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7"));
+    CHECK(!legal_line(start,true,"e2e4 e7e5 e4e5"));
+    CHECK(!legal_line(start,true,"e2e4 e7e5 e4d5"));
+    CHECK(!legal_line(start,true,"a1a3"));
+    CHECK(!legal_line(start,true,"e2e4 e7e5 e1e3"));
+    CHECK(!legal_line(start,true,"b1d2"));
+    CHECK(legal_line(start,true,"b1c3 b8c6 c3e4"));
     // castling through a piece
-    CHECK_EQ(check_pv(start,true,"e1g1"),"");
+    CHECK(!legal_line(start,true,"e1g1"));
     // no move may leave the own king in check
-    CHECK_EQ(check_pv(start,true,"e2e4 f7f6 d1h5 e8f7"),"");
-    CHECK_EQ(check_pv(start,true,"e2e4 f7f6 d1h5 g7g6"),
-	     "e2e4 f7f6 d1h5 g7g6");
-    CHECK_EQ(check_pv(start,true,"e2e4 f7f6 d1h5 a7a6"),"");
+    CHECK(!legal_line(start,true,"e2e4 f7f6 d1h5 e8f7"));
+    CHECK(legal_line(start,true,"e2e4 f7f6 d1h5 g7g6"));
+    CHECK(!legal_line(start,true,"e2e4 f7f6 d1h5 a7a6"));
     // no castling out of or through check
     const char *castle_through_check=
 	"....k..." "........" "........" "........"
 	"........" ".......b" "........" "R...K..R";
-    CHECK_EQ(check_pv(castle_through_check,true,"e1c1"),"e1c1");
-    CHECK_EQ(check_pv(castle_through_check,true,"e1g1"),"");
+    CHECK(legal_line(castle_through_check,true,"e1c1"));
+    CHECK(!legal_line(castle_through_check,true,"e1g1"));
     const char *castle_in_check=
 	"....k..." "........" "........" "........"
 	".b......" "........" "........" "R...K..R";
-    CHECK_EQ(check_pv(castle_in_check,true,"e1c1"),"");
-    CHECK_EQ(check_pv(castle_in_check,true,"e1g1"),"");
-    CHECK_EQ(check_pv(castle_in_check,true,"e1f1"),"e1f1");
+    CHECK(!legal_line(castle_in_check,true,"e1c1"));
+    CHECK(!legal_line(castle_in_check,true,"e1g1"));
+    CHECK(legal_line(castle_in_check,true,"e1f1"));
     // from a game: f8=Q would leave Kh6 in check, so it is f8=N+
     const char *mate=
 	"........" ".b..QP.p" "p...p.k." ".p...p.."
 	".....P.." ".Pp.P..." "P..r..PP" "....K...";
-    CHECK_EQ(check_pv(mate,true,"f7f8 g6h6 e7g5"),"f7f8n g6h6 e7g5");
+    CHECK(legal_line(mate,true,"f7f8n g6h6 e7g5"));
+    CHECK(!legal_line(mate,true,"f7f8q g6h6 e7g5"));
 }
 
 int main(){
@@ -994,9 +922,8 @@ int main(){
     test_same_start();
     test_board_after();
     test_line_analysis();
-    test_check_pv();
+    test_legal_lines();
     test_line_analysis_promotions();
-    test_correct_promotion();
     printf("%d checks, %d failures\n",checks,failures);
     return failures?1:0;
 }

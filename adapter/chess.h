@@ -166,10 +166,8 @@ namespace psion {
     struct Analysis {
         bool mate;
         int score; // centipawns, or moves to mate (< 0: being mated)
-        std::vector<std::string> pv; // UCI notation
-        // For each move of pv, the piece a promotion would be to, from
-        // the bits 11h of the engine's from-square: q, r, b or n.
-        std::string promotions;
+        std::vector<std::string> pv; // UCI notation, with the promotions'
+                                     // pieces
         int depth;    // nominal depth of the iteration, in plies
         int seldepth; // deepest ply searched so far
     };
@@ -203,22 +201,6 @@ namespace psion {
     // turned it into the double step).
     struct psion_move EngineMove(const std::string &m);
     void EngineSetup(const StartPosition &start, struct psion_setup &s);
-
-    // Plays pv from root (psion_game_get_position()) to check it: false if
-    // a move is not legal. A promotion without its piece gets the one in
-    // promotions (the Analysis's), or with none given, as psion-uci had to
-    // (Psion does not show the piece), the first of q, n, r, b with which
-    // the rest of the line is possible.
-    bool CheckPv(const struct psion_setup &root, std::vector<std::string> &pv,
-                 const std::string *promotions = 0);
-
-    // Replaces the first move of pv (checked with CheckPv), a promotion, by
-    // move: the same promotion to the piece Psion played. The later
-    // promotions are guessed again. False (and pv unchanged) if the whole
-    // line is no longer possible then.
-    bool CorrectPromotion(const struct psion_setup &root,
-                          std::vector<std::string> &pv,
-                          const std::string &move);
 
     // The board after the first n of moves from start.
     void BoardAfter(const StartPosition &start,

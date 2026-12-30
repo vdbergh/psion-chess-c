@@ -94,16 +94,10 @@ namespace psion {
         a.mate = false;
         a.score = 0;
         a.pv.clear();
-        a.promotions.clear();
         a.depth = 0;
         a.seldepth = 0;
         for (int i = 0; i < n; i++) {
-            // The squares only; a promotion's piece apart, for CheckPv().
-            a.pv.push_back(square_name(moves[i].from) +
-                           square_name(moves[i].to));
-            a.promotions += moves[i].promotion
-                                ? (char)tolower((unsigned char)moves[i].promotion)
-                                : 'q';
+            a.pv.push_back(MoveName(moves[i])); // legal (docs/api.md)
         }
         if (a.pv.empty()) {
             return false;
@@ -188,85 +182,21 @@ namespace psion {
         return e;
     }
 
-    // The first n of moves played from the set-up s (0: the start
-    // position) on the rules engine: the number played (n if all are
-    // legal), or -1 if s cannot be set up.
-    static int play_setup(const struct psion_setup *s,
-                          const std::vector<std::string> &moves, size_t n) {
-        std::vector<struct psion_move> m;
-        for (size_t i = 0; i < n && i < moves.size(); i++) {
-            m.push_back(EngineMove(moves[i]));
-        }
-        return psion_game_set_position(rules_engine(), s, m.data(),
-                                       (int)m.size());
-    }
-
-    // The same from start.
+    // The first n of moves played from start on the rules engine: the
+    // number played (n if all are legal), or -1 if start cannot be set up.
     static int play_out(const StartPosition &start,
                         const std::vector<std::string> &moves, size_t n) {
         struct psion_setup s;
         if (!start.standard) {
             EngineSetup(start, s);
         }
-        return play_setup(start.standard ? 0 : &s, moves, n);
-    }
-
-    // Whether line, from i on, can be played from root (all of it before i
-    // is legal); a promotion without its piece gets one (see CheckPv()).
-    static bool line_from(const struct psion_setup &root,
-                          std::vector<std::string> &line, size_t i,
-                          const std::string *promotions) {
-        if (i == line.size()) {
-            return true;
+        std::vector<struct psion_move> m;
+        for (size_t i = 0; i < n && i < moves.size(); i++) {
+            m.push_back(EngineMove(moves[i]));
         }
-        std::string m = line[i];
-        if (m.size() == 5) { // given with its piece
-            return play_setup(&root, line, i + 1) == (int)i + 1 &&
-                   line_from(root, line, i + 1, promotions);
-        }
-        line[i] = m + 'q';
-        if (play_setup(&root, line, i + 1) != (int)i + 1) {
-            line[i] = m; // not a promotion
-            return play_setup(&root, line, i + 1) == (int)i + 1 &&
-                   line_from(root, line, i + 1, promotions);
-        }
-        std::string pieces = "qnrb"; // the first with which the rest works
-        if (promotions && i < promotions->size()) {
-            pieces = std::string(1, (*promotions)[i]);
-        }
-        for (size_t k = 0; k < pieces.size(); k++) {
-            line[i] = m + pieces[k];
-            if (line_from(root, line, i + 1, promotions)) {
-                return true;
-            }
-        }
-        line[i] = m;
-        return false;
-    }
-
-    bool CheckPv(const struct psion_setup &root, std::vector<std::string> &pv,
-                 const std::string *promotions) {
-        std::vector<std::string> line(pv);
-        if (!line_from(root, line, 0, promotions)) {
-            return false;
-        }
-        pv = line;
-        return true;
-    }
-
-    bool CorrectPromotion(const struct psion_setup &root,
-                          std::vector<std::string> &pv,
-                          const std::string &move) {
-        std::vector<std::string> line(pv);
-        line[0] = move;
-        for (size_t i = 1; i < line.size(); i++) {
-            line[i] = line[i].substr(0, 4); // the pieces were guessed
-        }
-        if (!CheckPv(root, line)) {
-            return false;
-        }
-        pv = line;
-        return true;
+        return psion_game_set_position(rules_engine(),
+                                       start.standard ? 0 : &s, m.data(),
+                                       (int)m.size());
     }
 
     std::vector<std::string> Tokenize(const char *line) {

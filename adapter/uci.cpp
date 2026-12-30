@@ -490,7 +490,6 @@ namespace psion {
         int below_depth;
         std::string held_move;
         bool last_info_sent;
-        struct psion_setup search_root; // for CheckPv()
         std::string info_move;
         std::string info_ponder;
         // Not strict: for each first move of the search's lines, the
@@ -585,24 +584,9 @@ namespace psion {
         int alpha_cp;
         if (!uci.info_move.empty() && move != uci.info_move && move != "0000") {
             std::string info = info_head(uci.info_mate, uci.info_score);
-            std::vector<std::string> pv = uci.info_pv;
-            if (move.size() == 5 && uci.info_move.size() == 5 &&
-                move.compare(0, 4, uci.info_move, 0, 4) == 0 &&
-                CorrectPromotion(uci.search_root, pv, move)) {
-                // Psion shows a promotion without the piece, and the one
-                // guessed was not the one played: the same line and score,
-                // with the right piece, if all of the line still works.
-                info += uci.info_bound + " pv";
-                for (size_t i = 0; i < pv.size(); i++) {
-                    info += " " + pv[i];
-                }
-                uci.info_move = move;
-                uci.info_ponder = pv.size() > 1 ? pv[1] : "";
-            } else {
-                // Stopped by MOVE-NOW, Psion plays the best move found so
-                // far, which it may not have displayed yet: a lower bound.
-                info += " lowerbound pv " + move;
-            }
+            // Stopped by MOVE-NOW, Psion plays the best move found so
+            // far, which it may not have displayed yet: a lower bound.
+            info += " lowerbound pv " + move;
             uci_send("%s\n", info.c_str());
         } else if (!uci.info_move.empty() && move == uci.info_move &&
                    search_nodes() > 0 && uci.below_window &&
@@ -1036,17 +1020,6 @@ namespace psion {
             }
             a.depth = IterationDepth(p.iteration);
             a.seldepth = std::max(a.depth, (int)p.max_ply);
-            // The engine's lines are legal (docs/api.md), with the pieces
-            // of their promotions. With --strict the pieces are guessed, as
-            // psion-uci did, which did not know them (CheckPv()).
-            if (!strict) {
-                for (int i = 0; i < p.n; i++) {
-                    a.pv[i] = MoveName(p.moves[i]);
-                }
-            } else if (!CheckPv(uci.search_root, a.pv)) {
-                say("Line not used: %s ...\n", a.pv[0].c_str());
-                continue;
-            }
             if (p.kind == PV_FAIL_HIGH) {
                 send_analysis(a, " lowerbound");
                 continue;
@@ -1306,7 +1279,6 @@ namespace psion {
         } else {
             psion_game_time_infinite(host_engine);
         }
-        psion_game_get_position(host_engine, &uci.search_root);
         search_start_writes = Nodes_Writes();
         search_start_nodes = psion_game_nodes(host_engine);
         Nodes_ClearPv();

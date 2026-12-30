@@ -149,20 +149,98 @@ def summary(out, searches):
     return lines
 
 
-def compare(a, b, name_a, name_b):
-    """The first differences of two lists of lines; True if equal."""
+class Rules:
+    """Whether moves are legal, asked of the program (it reports an illegal
+    move of a "position" command)."""
+
+    def __init__(self, engine):
+        self.proc = subprocess.Popen(engine, stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, text=True)
+        self.send("uci")
+        self.until("uciok")
+
+    def send(self, line):
+        self.proc.stdin.write(line + "\n")
+        self.proc.stdin.flush()
+
+    def until(self, prefix):
+        lines = []
+        for line in self.proc.stdout:
+            if line.startswith(prefix):
+                return lines
+            lines.append(line)
+        raise RuntimeError("the program ended")
+
+    def legal(self, position, moves):
+        if " moves " not in position:
+            position += " moves"
+        self.send(position + " " + " ".join(moves))
+        self.send("isready")
+        return not any(l.startswith("info string Illegal")
+                       for l in self.until("readyok"))
+
+    def close(self):
+        self.send("quit")
+        self.proc.wait()
+
+
+def line_of(text):
+    """The moves of an info line's pv, or of a bestmove and its ponder."""
+    words = text.split()
+    if words[:1] == ["info"] and "pv" in words:
+        return words[:words.index("pv") + 1], words[words.index("pv") + 1:]
+    if words[:1] == ["bestmove"]:
+        return words[:1], [w for w in words[1:] if w != "ponder"]
+    return None, None
+
+
+def same_but_guess(x, y, position, rules):
+    """Whether y is x but for promotions' pieces that x (psion-uci's, which
+    could not see them) guessed: the first of q, n, r, b with which the
+    rest of the line works. A piece may differ only where the guess was
+    not the only piece that works (y's line, from that promotion on)."""
+    hx, mx = line_of(x)
+    hy, my = line_of(y)
+    if hx is None or hx != hy or len(mx) != len(my) or not rules:
+        return False
+    if x.split()[0] == "bestmove" and (x.count("ponder") != y.count("ponder")):
+        return False
+    for i, (a, b) in enumerate(zip(mx, my)):
+        if a == b:
+            continue
+        if len(a) != 5 or len(b) != 5 or a[:4] != b[:4]:
+            return False
+        works = [p for p in "qnrb"
+                 if rules.legal(position, my[:i] + [a[:4] + p] + my[i + 1:])]
+        if len(works) < 2:
+            return False
+    return True
+
+
+def compare(a, b, name_a, name_b, rules=None):
+    """The first differences of two lists of lines; True if equal (or, with
+    rules, but for promotions' pieces psion-uci guessed, same_but_guess())."""
     if a == b:
         return True
     shown = 0
+    ok = True
+    position = "position startpos"
     for i in range(max(len(a), len(b))):
         x = a[i] if i < len(a) else "(none)"
         y = b[i] if i < len(b) else "(none)"
+        if x.startswith("position "):
+            position = x
+        if x != y and same_but_guess(x, y, position, rules):
+            print("  guessed by psion-uci: %s\n  the engine's piece:   %s"
+                  % (x, y))
+            continue
         if x != y:
+            ok = False
             print("  %s: %s\n  %s: %s" % (name_a, x, name_b, y))
             shown += 1
             if shown == 10:
                 break
-    return False
+    return ok
 
 
 def main():
@@ -204,7 +282,11 @@ def main():
     else:
         with open(expected_file) as f:
             expected = f.read().splitlines()
-        ok = compare(expected, lines, "expected", "this")
+        # The expected file is psion-uci's output; the program now shows
+        # the promotions' pieces Psion chose.
+        rules = Rules(args)
+        ok = compare(expected, lines, "expected", "this", rules)
+        rules.close()
     print("equiv%s: %d searches, %d makes: %s"
           % (" (default mode)" if STATELESS else "", len(searches), n,
              "the same" if ok else "DIFFERENT"))
