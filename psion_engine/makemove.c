@@ -479,6 +479,15 @@ uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uin
     return result;
 }
 
+int legal_move(struct psion_searcher *sr, uint16_t entry, uint16_t move)
+{
+    struct left l = { 0 };
+    if (!make_any(sr, entry, move, &l))
+        return 0;
+    unmake_records(sr, &l);
+    return 1;
+}
+
 uint16_t unmake_move(struct psion_searcher *sr)
 {
     struct left l = { 0 };

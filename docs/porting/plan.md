@@ -1585,6 +1585,17 @@ so `make validate` and `make equiv` hold at each step.
     found legal; the port's list of the user's moves has the illegal ones
     too. Now it returns 0 and the game stays as it was. No search changes.
     Test: `test_illegal_moves`.
+59. **`psion_game_status()`:** Psion's idea of the game, as its game loop
+    had it until phase 12: on, the side to move mated or stalemated (no
+    legal move, `247A`/`248E`; told apart by the last move's check,
+    `2490`), or drawn by its repetition and fifty-move tests (`240B`), in
+    either mode. The moves are tried with Lang's make and unmake
+    (`legal_move()` in `makemove.c`), without the `make` callback or the
+    node count, so asking changes nothing. `api.md` warns that the draw
+    isn't the rules'. No search changes. Test: `test_game_status`
+    (mates played and set up, a stalemate, a check with an answer, a
+    repetition, and the same searches with and without asking, both
+    modes).
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

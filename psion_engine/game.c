@@ -58,6 +58,7 @@ static void new_game(struct psion_engine *eng)
     if (GAME(eng)->start_ply != 0)
         HIST(eng, HISTORY_FIRST) = 0;
     eng->drawn = 0;
+    eng->psion_drawn = 0;
     eng->found = 0;
     eng->from_book = 0;
     eng->sr.ply_offset = 0;
@@ -290,6 +291,7 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
      * by the rules (bug 1, docs/bugs.md: Psion's test ignores the en
      * passant and castling rights). */
     if (repeated_twice(PSION_SEARCH(eng))) {
+        eng->psion_drawn = 1;
         if (eng->sr.strict)
             eng->drawn = 1;
         STATE(eng)->own_search = 0;
@@ -492,6 +494,25 @@ void psion_game_search_moves(struct psion_engine *eng, const struct psion_move *
 void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on; }
 
 int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
+
+/* Psion's idea of the game (its game loop: 240B the draw, 247A/248E no
+ * legal move, 2490 mate or stalemate by the last move's check). The moves
+ * are tried with Lang's make and taken back: nothing changes. */
+enum psion_game_status psion_game_status(struct psion_engine *eng)
+{
+    if (eng->psion_drawn)
+        return PSION_GAME_DRAWN;
+    for (uint16_t at = user_moves(eng);;) {
+        at = (uint16_t)(at - 4);
+        uint16_t m = entry_move(eng, at);
+        if (!(m & 0xEEEE))
+            break;
+        if (legal_move(PSION_SEARCH(eng), at, m))
+            return PSION_GAME_ON;
+    }
+    return STATE(eng)->last.flags & ENTRY_CHECK ? PSION_GAME_CHECKMATE
+                                                : PSION_GAME_STALEMATE;
+}
 uint8_t psion_game_iteration(struct psion_engine *eng) { return STATE(eng)->step; }
 void psion_game_set_strict(struct psion_engine *eng, int strict) { eng->sr.strict = strict; }
 unsigned psion_game_deepest(struct psion_engine *eng) { return eng->sr.deepest / 2u; }

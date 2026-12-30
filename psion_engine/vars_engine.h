@@ -30,6 +30,8 @@ struct psion_engine {
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;
+    int psion_drawn;        /* Psion's draw (repetition, 50 moves), in
+                               either mode: psion_game_status() */
     /* Whether the move found is the book's (psion_game_book_reply()). */
     int from_book;
     /* Whether the search has polled the host since the iteration began

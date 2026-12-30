@@ -27,8 +27,10 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   Thus, given the same sequence of calls, an engine
   searches exactly the same way.
 - **The caller keeps the game.** The engine plays the moves it is
-  given, but it doesn't decide when a game is over by the rules
-  of chess. This is the responsibility of the caller.
+  given and refuses illegal ones. It can say whether the game is over
+  as Psion sees it (`psion_game_status()`), but Psion's draws aren't
+  quite the rules', so deciding draws remains the responsibility of
+  the caller.
 
 A typical search:
 
@@ -177,7 +179,21 @@ struct psion_setup {
   moves, as Psion counts them. Only when strict. Psion's repetition
   test ignores castling and en passant rights ([bugs.md](bugs.md),
   bug 1), so not strict, the caller decides draws by the rules itself.
-  Mates and stalemates are always the caller's to see.
+
+`enum psion_game_status psion_game_status(struct psion_engine *eng)`
+: Psion's idea of the game, as its game loop saw it: `PSION_GAME_ON`;
+  `PSION_GAME_CHECKMATE` or `PSION_GAME_STALEMATE` when the side to
+  move has no legal move, told apart by whether it is in check; or
+  `PSION_GAME_DRAWN`, a draw by Psion's repetition or fifty-move test,
+  in either mode. It changes nothing: the moves are tried with Lang's
+  make and taken back, without calling the `make` callback.
+
+  **Warning:** the draw is not entirely accurate. Psion's repetition
+  test ignores castling and en passant rights ([bugs.md](bugs.md),
+  bug 1), and Psion knows no draw by insufficient material. As in its
+  game loop, a draw is reported before a mate on the same move. A
+  caller should preferably replace the draw case by its own check of
+  the rules; checkmate and stalemate are exact.
 
 ## Searching
 

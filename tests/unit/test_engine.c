@@ -722,6 +722,74 @@ static void test_illegal_moves(void)
     }
 }
 
+/* Psion's idea of the game: mate (played, and set up), stalemate, a check
+ * with an answer, Psion's draw by repetition, in both modes; and asking
+ * changes nothing: the same search after it. */
+static void test_game_status(void)
+{
+    static const char *stale[] = {"Kf7", "Qg6", "kh8"};
+    static const char *mate[] = {"Kg1", "Re8", "kh8", "pg7", "ph7"};
+    static const char *check[] = {"Kg1", "Re1", "kh8", "pg7"};
+    static const char *fools[] = {"f2f3", "e7e5", "g2g4", "d8h4"};
+    static const char *knights[] = {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"};
+    for (int strict = 0; strict < 2; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &host, 0);
+        psion_game_set_strict(e, strict);
+        CHECK(psion_game_status(e) == PSION_GAME_ON);
+        struct psion_move game[8];
+        for (int i = 0; i < 4; i++)
+            game[i] = move_of(fools[i]);
+        CHECK(psion_game_set_position(e, 0, game, 4) == 4);
+        CHECK(psion_game_status(e) == PSION_GAME_CHECKMATE);
+        struct psion_setup s = setup_of(stale, 3, 0, 0, "");
+        CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
+        CHECK(psion_game_status(e) == PSION_GAME_STALEMATE);
+        s = setup_of(mate, 5, 0, 0, "");
+        CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
+        CHECK(psion_game_status(e) == PSION_GAME_CHECKMATE);
+        s = setup_of(check, 4, 1, 0, "");
+        struct psion_move m = move_of("e1e8");
+        CHECK(psion_game_set_position(e, &s, &m, 1) == 1);
+        CHECK(psion_game_status(e) == PSION_GAME_ON);
+        for (int i = 0; i < 8; i++)
+            game[i] = move_of(knights[i]);
+        CHECK(psion_game_set_position(e, 0, game, 8) == 8);
+        CHECK(psion_game_status(e) == PSION_GAME_DRAWN);
+
+        psion_engine_free(e);
+
+        /* The same searches with and without asking, on two engines alike,
+         * killers and all: two searches each, asking before both. */
+        unsigned long long nodes[2][2];
+        struct psion_move found[2][2];
+        for (int ask = 0; ask < 2; ask++) {
+            struct psion_engine *a = psion_engine_new();
+            psion_set_host(a, &host, 0);
+            psion_game_set_strict(a, strict);
+            psion_game_set_book(a, 0);
+            psion_game_time_step(a, 7);
+            for (int k = 0; k < 2; k++) {
+                psion_game_set_position(a, 0, game, 3 + k);
+                if (ask)
+                    for (int j = 0; j < 3; j++)
+                        CHECK(psion_game_status(a) == PSION_GAME_ON);
+                unsigned long long before = psion_game_nodes(a);
+                CHECK(psion_game_think(a, &found[ask][k]) == 1);
+                nodes[ask][k] = psion_game_nodes(a) - before;
+            }
+            psion_engine_free(a);
+        }
+        for (int k = 0; k < 2; k++) {
+            CHECK(nodes[0][k] == nodes[1][k]);
+            CHECK(found[0][k].from == found[1][k].from && found[0][k].to == found[1][k].to);
+        }
+    }
+}
+
 /* Bad arguments: no fault, whatever the calls are given (a fault is an
  * engine bug). A set-up refused leaves a new game from the start
  * position, which a search can search: without a king, with three, a
@@ -797,6 +865,7 @@ static void test_bad_arguments(void)
             psion_game_get_position(e, &back);
             CHECK(back.piece[index_of("e1")] == 'K' && back.piece[index_of("d8")] == 'q' && back.white);
         }
+        psion_game_status(e);
         psion_game_search_moves(e, m, bad_r(8) == 0 ? -(int)bad_r(20) : (int)bad_r(25));
         switch (bad_r(4)) {
         case 0: psion_game_time_given(e, bad_r(100000), bad_r(100000), bad_r(2) ? PSION_NO_CAP : bad_r(1000)); break;
@@ -837,6 +906,7 @@ int main(void)
     test_fault_callback();
     test_bad_arguments();
     test_illegal_moves();
+    test_game_status();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

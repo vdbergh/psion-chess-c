@@ -107,6 +107,17 @@ int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtr
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):
  * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
 int psion_game_drawn(struct psion_engine *eng);
+/* Psion's idea of the game: on, the side to move mated or stalemated, or
+ * drawn by Psion's repetition and 50-move tests, in either mode. That draw
+ * is not the rules' (docs/bugs.md, bug 1; no insufficient material): a
+ * caller should decide draws itself (docs/api.md). Changes nothing. */
+enum psion_game_status {
+    PSION_GAME_ON,
+    PSION_GAME_CHECKMATE,
+    PSION_GAME_STALEMATE,
+    PSION_GAME_DRAWN
+};
+enum psion_game_status psion_game_status(struct psion_engine *eng);
 /* Psion's clock, during a search: ms more of the search's time (Psion's
  * timer interrupt counted its seconds). */
 void psion_game_clock(struct psion_engine *eng, uint32_t ms);
