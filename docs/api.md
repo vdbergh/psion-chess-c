@@ -131,33 +131,16 @@ struct psion_setup {
 
 
 `enum psion_game_status psion_game_status(struct psion_engine *eng)`
-: Psion's idea of the game, as its game loop saw it: `PSION_GAME_ON`;
-  `PSION_GAME_CHECKMATE` or `PSION_GAME_STALEMATE` when the side to
-  move has no legal move, told apart by whether it is in check; or a
-  draw, by its reason: `PSION_GAME_REPETITION` (threefold repetition),
-  `PSION_GAME_FIFTY` (the fifty-move rule) or `PSION_GAME_MATERIAL`
-  (insufficient material when not in strict mode). Exactly one value is
-  returned; the values are powers of two (`PSION_GAME_ON` is 0), so
-  that groups can be tested with a mask: `status & PSION_GAME_DRAW` for
-  any draw, stalemate included. It changes nothing: the moves
-  are tried with Lang's make and taken back, without calling the `make`
-  callback or counting anything. The UCI program ends its games with
-  it.
-
-  When not in strict mode, the draw follows the rules. Psion's repetition test is
-  used, but a position counts as the same only with the same castling
-  and en passant rights (an en passant right only when the capture is
-  legal), and the fifty moves are counted from the
-  FEN's halfmove clock (`halfmoves`), reset only by a capture or a pawn
-  move. A mate stands, even on the hundredth half-move. A dead position
-  by the material is a draw too: kings only, or with a single knight or
-  bishop, or with bishops only, all on squares of one colour.
-
-  When in strict mode, it is Psion's draw, as its game loop had it: its repetition
-  test ignores the rights ([bugs.md](bugs.md), bug 1), its fifty moves
-  count from the set-up and also start again after castling (bug 6), it
-  knows no draw by insufficient material (bug 7), and a draw is reported
-  before a mate.
+: Returns the current game state. Possible values are
+   `PSION_GAME_ON`, `PSION_GAME_CHECKMATE`, `PSION_GAME_STALEMATE`,
+   `PSION_GAME_REPETITION`, `PSION_GAME_FIFTY`, `PSION_GAME_MATERIAL`.
+   Here `PSION_GAME_ON = 0` and the other states are powers of two
+   so they can be or'ed. To check if a game is draw use `status & PSION_GAME_DRAW`.
+  Note that in strict mode draw detection is buggy: 3-fold repetition
+  detection does not take castling or en passant rights into account;
+  the halfmove counter is incorrectly reset after castling and a draw by insufficient
+  material is not recognized. So in strict mode it is recommended that the caller
+  handles draw detection itself.
 
 ## Searching
 
