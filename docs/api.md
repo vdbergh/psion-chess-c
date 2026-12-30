@@ -82,30 +82,13 @@ the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 : In strict mode (`strict != 0`) the engine behaves almost
   exactly like Psion 2.13. Only three very rare issues with Psion's search
   that could lead to an engine crash or freeze have been fixed. In non-strict mode
-  (`strict = 0`) some further small bugs and quirks in the interaction
+  (`strict == 0`) some further small bugs and quirks in the interaction
   of Psion's search with its environment have also been fixed. See
   [Changes](../README.md#Changes).
   
-## Setting up the game
+## Setting up a position
 
-`int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
-: Sets the game from scratch: a new game, the position `setup` (or the
-  start position if `setup` is `NULL`), then the `n` moves played. Returns
-  the number of moves played. That's fewer than `n` if a move isn't legal or,
-  when strict, the game is drawn as Psion counts it, and -1 if Psion doesn't take the
-  position (for example one without a king, or with a pawn on the
-  first or last rank), or if the input is wrong: `n` below 0, `plies`
-  below -1, `halfmoves` below 0, or `castling` with bits other than the
-  four rights. The engine then holds a new game from the start
-  position. Wrong input is refused, not corrected; the exceptions are a
-  castling right whose king and rook aren't on their squares, and an en
-  passant square that no pawn can take, which are dropped (see the
-  fields).
-
-  In strict mode, after each step the engine also does what Psion did at
-  the start of the user's turn: it scores the legal moves and asks the
-  book for a hint. This changes the killer moves and the random number,
-  as in psion-uci. In non-strict mode, it doesn't.
+**Positions** A position is represented by the following struct:
 
 ```c
 struct psion_setup {
@@ -113,45 +96,24 @@ struct psion_setup {
     int white;           /* 1: White to move */
     unsigned castling;   /* PSION_CASTLE_WK | _WQ | _BK | _BQ */
     int ep;              /* the en passant square (square number), -1 for none */
-    int plies;           /* the game's plies before it, -1 if not known */
+    int plies;           /* the number of plies played so far, -1 if not known */
     int halfmoves;       /* the halfmove clock, 0 if not known */
 };
 ```
 
-  The fields are those of a FEN:
-
-  - `castling`: the rights, `PSION_CASTLE_WK` and `PSION_CASTLE_WQ` for
-    White's castling short and long, `PSION_CASTLE_BK` and
-    `PSION_CASTLE_BQ` for Black's. A right whose king and rook aren't on
-    their squares (e1 or e8, and h1, a1, h8 or a8) is dropped, and the
-    position is set up without it: wrong rights never make
-    `psion_game_set_position()` refuse a position.
-    `psion_game_get_position()` gives the rights kept.
-  - `ep`: the square a pawn passed with a double step, as in a FEN. Psion
-    takes en passant only from the last move played, so the engine sets
-    up the position before the double step and plays it. That move
-    isn't reported to the host's `move` callback, nor counted in the
-    return value. If no pawn can take, the square is ignored. If it
-    doesn't fit the position (not on the 3rd or 6th rank, no pawn beyond
-    it, or squares not empty), `psion_game_set_position()` returns -1.
-  - `plies`: the number of half-moves before the position, from a FEN's
-    move number: `(move - 1) * 2`, plus 1 if Black is to move. The UCI
-    program gives -1 for move 1, since FENs not taken from a game mostly
-    say "1". In non-strict mode, the evaluation's opening term counts from it.
-    Psion's set-up mode took every position as at move 11.
-  - `halfmoves`: a FEN's halfmove clock, the half-moves since the last
-    capture or pawn move. Only `psion_game_status()`'s fifty-move rule
-    uses it, when not in strict mode; the search doesn't. Counted on after each
-    move, it stops at `INT_MAX`, as `plies` does in
-    `psion_game_get_position()`.
-
-  The engine sets the position up as psion-uci typed it into Psion's
-  set-up mode, so that strict searches are psion-uci's. With any
-  castling right, every square that is as in the start position keeps
-  the start position's piece, and with it a king's or a rook's castling
-  rights; a rook without its right doesn't. Every other square gets the
-  piece in `piece`. The start position with White to move and all four
-  rights is set up as a new game.
+`int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
+: Sets up the position `setup` (or the start position if `setup == NULL`) and plays the given list of moves.
+  Returns -1 when Psion rejects the position and
+  otherwise returns the number of moves played.  This may be fewer than `n` if an illegal move
+  is encountered or if a draw position
+  is encountered in strict mode. 
+  Invalid castling or en passant rights are silently corrected
+  but otherwise invalid input is rejected.
+  
+  When in strict mode, the engine also does  after each move  what Psion does at
+  the start of the user's turn: it scores the legal moves and asks the
+  book for a hint. This changes the killer moves and the random number,
+  as in psion-uci.
 
 `void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)`
 : The game's position, as a setup that `psion_game_set_position()`
