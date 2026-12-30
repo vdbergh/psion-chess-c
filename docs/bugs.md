@@ -243,7 +243,7 @@ only by a capture or a pawn move, from `struct psion_setup`'s
 `--strict` it is Psion's count. Test: `test_rules_draw` in
 `tests/unit/test_engine.c`.
 
-## 7. No draw by insufficient material (left to the caller)
+## 7. No draw by insufficient material (fixed by default)
 
 **Seen:** Psion never declares a draw when neither side can mate, for
 example king against king and knight.
@@ -252,10 +252,9 @@ example king against king and knight.
 search runs as usual and its scores come out near a draw. Only the end
 of the game goes unseen.
 
-**Not fixed in the engine:** insufficient material is no idea of
-Psion's, and the end of a game is the caller's business. The UCI
-program declares it by default (`GameEnd()` in `adapter/chess.cpp`,
-phase 22; not with `--strict`). `psion_game_status()` does not report
-it, in either mode, and [api.md](api.md) tells a caller to add the
-test.
-
+**The fix:** by default the UCI program declares it (`GameEnd()` in
+`adapter/chess.cpp`, phase 22), and since phase 61 so does the engine's
+`psion_game_status()`: kings only, or with a single knight or bishop, or
+with bishops only, all on squares of one colour (of either side). Neither
+search changes. With `--strict` it is Psion's: no such draw. Test:
+`test_material_draw` in `tests/unit/test_engine.c`.

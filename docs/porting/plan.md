@@ -1607,6 +1607,11 @@ so `make validate` and `make equiv` hold at each step.
     equiv`, `make validate` the same. Strict stays Psion's. Insufficient
     material stays the caller's. The adapter fills `halfmoves`, but still
     decides the end of the game itself. Test: `test_rules_draw`.
+61. **Insufficient material in `psion_game_status()`,** not strict: kings
+    only, or with a single knight or bishop, or with bishops only, all on
+    squares of one colour (`insufficient_material()` in `game.c`, as the
+    adapter's). The draw is then by the rules in full; `api.md`'s warning
+    goes. No search changes. Test: `test_material_draw`.
 
 Not fixed: Chess960; the even depths; the score's resolution; the depth
 reported for the iterations with two extra plies; the maximum depth (it

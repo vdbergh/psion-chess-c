@@ -28,8 +28,7 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   searches exactly the same way.
 - **The caller keeps the game.** The engine plays the moves it is
   given and refuses illegal ones. It can say whether the game is over
-  (`psion_game_status()`), by the rules apart from insufficient
-  material, which remains the responsibility of the caller.
+  by the rules (`psion_game_status()`).
 
 A typical search:
 
@@ -194,16 +193,15 @@ struct psion_setup {
   used, but a position counts as the same only with the same castling
   and en passant rights, and the fifty moves are counted from the
   FEN's halfmove clock (`halfmoves`), reset only by a capture or a pawn
-  move. A mate stands, even on the hundredth half-move.
+  move. A mate stands, even on the hundredth half-move. A dead position
+  by the material is a draw too: kings only, or with a single knight or
+  bishop, or with bishops only, all on squares of one colour.
 
   Strict, it is Psion's draw, as its game loop had it: its repetition
   test ignores the rights ([bugs.md](bugs.md), bug 1), its fifty moves
-  count from the set-up and also start again after castling, and a draw
-  is reported before a mate.
-
-  **Warning:** Psion knows no draw by insufficient material, so neither
-  does this call. A caller that wants all the rules must add that test
-  itself.
+  count from the set-up and also start again after castling (bug 6), it
+  knows no draw by insufficient material (bug 7), and a draw is reported
+  before a mate.
 
 ## Searching
 

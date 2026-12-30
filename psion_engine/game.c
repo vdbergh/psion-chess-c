@@ -521,6 +521,28 @@ void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on;
 
 int psion_game_drawn(struct psion_engine *eng) { return eng->drawn; }
 
+/* A dead position by the material, which Psion does not know: kings only,
+ * or with one knight or bishop, or with bishops only, all on squares of one
+ * colour (of either side). Not Psion's. */
+static int insufficient_material(struct psion_engine *eng)
+{
+    char board[64];
+    board_letters(eng, board);
+    int minors = 0, knights = 0, squares = 0;
+    for (int k = 0; k < 64; k++) {
+        char c = (char)(board[k] & ~0x20);
+        if (c == 'P' || c == 'R' || c == 'Q')
+            return 0;
+        if (c == 'N' || c == 'B')
+            minors++;
+        if (c == 'N')
+            knights++;
+        if (c == 'B')
+            squares |= ((k >> 3) + (k & 7)) % 2 ? 1 : 2;
+    }
+    return minors <= 1 || (knights == 0 && squares != 3);
+}
+
 /* Psion's idea of the game (its game loop: 240B the draw, 247A/248E no
  * legal move, 2490 mate or stalemate by the last move's check). The moves
  * are tried with Lang's make and taken back: nothing changes. */
@@ -535,7 +557,8 @@ enum psion_game_status psion_game_status(struct psion_engine *eng)
         if (!(m & 0xEEEE))
             break;
         if (legal_move(PSION_SEARCH(eng), at, m))
-            return eng->psion_drawn ? PSION_GAME_DRAWN : PSION_GAME_ON;
+            return eng->psion_drawn || (!eng->sr.strict && insufficient_material(eng))
+                       ? PSION_GAME_DRAWN : PSION_GAME_ON;
     }
     return STATE(eng)->last.flags & ENTRY_CHECK ? PSION_GAME_CHECKMATE
                                                 : PSION_GAME_STALEMATE;

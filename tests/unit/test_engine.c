@@ -867,6 +867,46 @@ static void test_rules_draw(void)
     }
 }
 
+/* Insufficient material (not strict): a dead position by the material, the
+ * bishops' squares counting, not their side; with --strict Psion's, which
+ * knows none. */
+static void test_material_draw(void)
+{
+    static const struct {
+        const char *pieces[6];
+        int n, drawn;
+    } cases[] = {
+        {{"Ke1", "ke8"}, 2, 1},
+        {{"Ke1", "Nb1", "ke8"}, 3, 1},
+        {{"Ke1", "Bc1", "ke8"}, 3, 1},
+        {{"Ke1", "Bf1", "kh8", "bc8"}, 4, 1},          /* both light squares */
+        {{"Ke1", "Bc1", "Be3", "kh8", "bh6"}, 5, 1},    /* all dark */
+        {{"Ke1", "Bc1", "kh8", "bc8"}, 4, 0},          /* dark and light */
+        {{"Ke1", "Nb1", "kh8", "nb8"}, 4, 0},
+        {{"Ke1", "Nb1", "kh8", "bc8"}, 4, 0},
+        {{"Ke1", "Pa2", "ke8"}, 3, 0},
+        {{"Ke1", "Ra1", "ke8"}, 3, 0},
+        {{"Ke1", "ke8", "qd8"}, 3, 0},
+    };
+    for (int strict = 0; strict < 2; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &host, 0);
+        psion_game_set_strict(e, strict);
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            struct psion_setup s = setup_of(cases[i].pieces, cases[i].n, 1, 0, "");
+            CHECK(psion_game_set_position(e, &s, 0, 0) == 0);
+            enum psion_game_status st = psion_game_status(e);
+            CHECK(st == (cases[i].drawn && !strict ? PSION_GAME_DRAWN : PSION_GAME_ON));
+            if (st != (cases[i].drawn && !strict ? PSION_GAME_DRAWN : PSION_GAME_ON))
+                printf("material case %d, strict %d: %d\n", (int)i, strict, st);
+        }
+        psion_engine_free(e);
+    }
+}
+
 /* Bad arguments: no fault, whatever the calls are given (a fault is an
  * engine bug). A set-up refused leaves a new game from the start
  * position, which a search can search: without a king, with three, a
@@ -985,6 +1025,7 @@ int main(void)
     test_illegal_moves();
     test_game_status();
     test_rules_draw();
+    test_material_draw();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

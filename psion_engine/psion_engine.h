@@ -110,11 +110,11 @@ int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtr
  * moves, as Psion counts them; only when strict (psion_game_set_strict()):
  * otherwise the adapter decides by the rules (docs/bugs.md, bug 1). */
 int psion_game_drawn(struct psion_engine *eng);
-/* The game: on, the side to move mated or stalemated, or drawn by
- * threefold repetition or the fifty moves. Not strict by the rules (the
- * rights count; the halfmove clock from the set-up's); strict Psion's
- * (docs/bugs.md, bug 1). No insufficient material, in either mode: a
- * caller adds it (docs/api.md). Changes nothing. */
+/* The game: on, the side to move mated or stalemated, or drawn. Not
+ * strict by the rules: threefold repetition (the rights count), the fifty
+ * moves (the halfmove clock from the set-up's), insufficient material.
+ * Strict Psion's: its repetition and fifty-move tests only (docs/bugs.md,
+ * bugs 1, 6, 7). Changes nothing. */
 enum psion_game_status {
     PSION_GAME_ON,
     PSION_GAME_CHECKMATE,
