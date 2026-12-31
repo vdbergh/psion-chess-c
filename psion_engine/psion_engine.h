@@ -133,10 +133,13 @@ enum psion_game_status {     /* exactly one is returned; powers of two, for mask
 #define PSION_GAME_DRAW (PSION_GAME_STALEMATE | PSION_GAME_REPETITION | \
                          PSION_GAME_FIFTY | PSION_GAME_MATERIAL)
 enum psion_game_status psion_game_status(struct psion_engine *eng);
-/* Psion's clock (its timer interrupt): ms more have passed. During a search
- * they are the search's time, otherwise the user's (and when strict Psion's
- * input loop counts the random number up while it waits). */
-void psion_game_clock(struct psion_engine *eng, uint32_t ms);
+/* Psion's clock (its timer interrupt): the caller's time now, in ms (a
+ * monotonic clock; 32 bits, so it may wrap). The time since the last call
+ * passes on Psion's clock: none at the first call, nor if the time went
+ * back. During a search it is the search's time, otherwise the user's (and
+ * when strict Psion's input loop counts the random number up while it
+ * waits). */
+void psion_game_clock(struct psion_engine *eng, uint32_t now);
 
 /* The game's state, for the adapter (psion_engine/game.c). */
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */

@@ -32,6 +32,8 @@ struct psion_engine {
     int drawn;
     uint32_t waited;        /* ms on Psion's clock since the last move, out
                                of a search: the user's time */
+    uint32_t clock_last;    /* psion_game_clock(): the caller's last time */
+    int clock_known;        /*   (once called) */
     int psion_drawn;        /* the draw by the last move for
                                psion_game_status(): strict Psion's
                                (PSION_GAME_REPETITION or _FIFTY), else the

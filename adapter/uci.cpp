@@ -347,11 +347,6 @@ namespace psion {
         return true;
     }
 
-    // The time since the last search, fed to Psion's clock out of a search:
-    // the user's time, and with --strict the random number for Psion's
-    // book, which Psion counts up while it waits for a key.
-    static unsigned int idle_since = 0;
-
     // For the equivalence check (tests/equiv.py): with
     // $PSION_DETERMINISTIC set, Psion's clock does not run, neither in a
     // search nor out of it, so that a session gives the same searches every
@@ -411,7 +406,9 @@ namespace psion {
     // Before Psion is asked to move (and so before its book).
     static void start_search_state() {
         if (!deterministic()) {
-            psion_game_clock(host_engine, GetTicks() - idle_since);
+            // Psion's clock, out of a search: the time waited, the user's
+            // (with --strict it counts Psion's random number up).
+            psion_game_clock(host_engine, GetTicks());
         }
         if (strict) {
             return;
@@ -498,8 +495,6 @@ namespace psion {
         std::string info_bound;
         int info_depth;
         int info_seldepth;
-        // Psion's clock: the ms of this search given to it.
-        unsigned int clock_ms;
     } uci;
 
     // A search's nodes: the moves it made (not those refused), each a
@@ -1171,10 +1166,8 @@ namespace psion {
             quit_now(0);
         }
         // Psion's clock: the time since the last poll.
-        unsigned int elapsed = now - uci.thinking_start;
-        if (!deterministic() && elapsed > uci.clock_ms) {
-            psion_game_clock(host_engine, elapsed - uci.clock_ms);
-            uci.clock_ms = elapsed;
+        if (!deterministic()) {
+            psion_game_clock(host_engine, now);
         }
         UciAnalysis();
         if (!uci.movenow_sent && (time_up(now) || search_limit_reached())) {
@@ -1266,7 +1259,6 @@ namespace psion {
         uci.stop_pending = false;
         uci.below_window = false;
         uci.last_info_sent = false;
-        uci.clock_ms = 0;
         start_search_state();
         uci.thinking_start = GetTicks();
         uci.search = SEARCH_RUNNING;
@@ -1382,7 +1374,9 @@ namespace psion {
         // Psion 2.13 as it was with --strict, else long lines and the
         // fixes of docs/bugs.md.
         psion_game_set_strict(host_engine, strict);
-        idle_since = GetTicks();
+        if (!deterministic()) {
+            psion_game_clock(host_engine, GetTicks());   // the clock's start
+        }
         for (;;) {
             std::string line;
             bool eof = false;
@@ -1407,7 +1401,6 @@ namespace psion {
                     !must_wait(Tokenize(deferred_commands.front().c_str()))) {
                     continue;
                 }
-                idle_since = GetTicks();
                 wait_for_input();
                 continue;
             }

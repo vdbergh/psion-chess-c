@@ -53,7 +53,7 @@ static void on_make(void *ctx, uint16_t move)
     (void)ctx;
     (void)move;
     if (clocked && ++makes % 100 == 0)
-        psion_game_clock(clocked, 1);
+        psion_game_clock(clocked, (uint32_t)(makes / 100));
 }
 static int moves_recorded;
 static void on_recorded(void *ctx, const struct psion_move *move) { (void)ctx; (void)move; moves_recorded++; }
@@ -219,6 +219,7 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
     else
         psion_game_time_per_move(eng, target);
     makes = 0;
+    psion_game_clock(eng, 0);           /* the clock's start (or back to 0: no time) */
     clocked = eng;
     CHECK(think(eng, &move) == 1);
     clocked = 0;

@@ -120,8 +120,10 @@ screen:
     `psion_game_move_now()` (what the key `M` did there, `0662`: time
     up); for a search that does not poll, within 1,024 makes. psion-uci
     sets level 11 for that too, which the port does not need.
-- **Psion's clock**: at each poll the adapter gives the engine the ms
-  elapsed (`psion_game_clock()`, Lang's clock routine `0B7B`). Psion
+- **Psion's clock**: at each poll, and before each search for the time
+  waited, the adapter gives the engine its time in ms
+  (`psion_game_clock()`, Lang's clock routine `0B7B`), and the engine
+  counts the time passed since the last call. Psion
   counted its own seconds (1.044 s), in 16 bits, once per tick of its
   timer interrupt; psion-uci ran that clock 300 times as fast as the
   wall clock (less for long searches, to stay within 16 bits). Since

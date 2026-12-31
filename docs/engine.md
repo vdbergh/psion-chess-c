@@ -117,7 +117,7 @@ the adapter uses them:
   reports what it does (`struct psion_reports`, with a context of its
   own, `psion_set_reports()`: an iteration or a
   root move begun, a new best line, a fail low or high).
-  The adapter runs Psion's clock (`psion_game_clock()`, the ms elapsed),
+  The adapter runs Psion's clock (`psion_game_clock()`, its own time in ms),
   and reads the search's state: the step, the deepest ply, the board,
   the nodes (`psion_game_nodes()`: the moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
