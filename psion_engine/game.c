@@ -498,9 +498,12 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
     return play(eng, entry, 1);
 }
 
-int psion_game_think(struct psion_engine *eng, struct psion_move *move)
+int psion_game_think(struct psion_engine *eng, struct psion_think *result)
 {
-    *move = PSION_MOVE_NONE;
+    result->move = result->ponder = PSION_MOVE_NONE;
+    result->scored = 0;
+    result->score = 0;
+    result->end = PSION_END_NONE;
     if (eng->drawn)
         return -1;
     eng->search_end = PSION_END_NONE;
@@ -509,6 +512,8 @@ int psion_game_think(struct psion_engine *eng, struct psion_move *move)
     board_letters(eng, eng->sr.root);
     eng->from_book = 0;
     eng->moved_now = 0;
+    eng->sr.n_lines = 0;
+    eng->sr.last_line = -1;
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
     int found = search_driver(eng, &eng->found);
@@ -518,13 +523,22 @@ int psion_game_think(struct psion_engine *eng, struct psion_move *move)
         eng->search_end = PSION_END_NONE;
         return 0;
     }
-    psion_word_move(eng->sr.root, entry_move(eng, eng->found), move);
+    struct psion_move *m = &result->move;
+    psion_word_move(eng->sr.root, entry_move(eng, eng->found), m);
+    result->end = (enum psion_search_end)eng->search_end;
+    for (int i = 0; i < eng->sr.n_lines; i++) {
+        const struct psion_move *f = &eng->sr.lines[i].first;
+        if (f->from != m->from || f->to != m->to || f->promotion != m->promotion)
+            continue;
+        result->scored = 1;
+        result->score = eng->sr.lines[i].score;
+        if (!eng->sr.strict)
+            result->ponder = eng->sr.lines[i].second;
+        else if (i == eng->sr.last_line && eng->sr.last_has_second)
+            result->ponder = eng->sr.lines[i].second;
+        break;
+    }
     return 1;
-}
-
-enum psion_search_end psion_game_search_end(struct psion_engine *eng)
-{
-    return (enum psion_search_end)eng->search_end;
 }
 
 /* The move psion_game_think() found played, as Psion's own. */

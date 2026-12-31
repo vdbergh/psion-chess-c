@@ -41,8 +41,8 @@ psion_game_set_position(eng, setup, moves, n);
 psion_game_time_infinite(eng);             /* the caller stops it */
 psion_game_clear_killers(eng);             /* a search on its own */
 psion_game_set_random(eng, r);
-struct psion_move move;
-int result = psion_game_think(eng, &move);  /* the callbacks run in here */
+struct psion_think result;
+int found = psion_game_think(eng, &result); /* the callbacks run in here */
 ```
 
 ## Squares and moves
@@ -146,14 +146,29 @@ struct psion_setup {
 
 ## Searching
 
-`int psion_game_think(struct psion_engine *eng, struct psion_move *move)`
-: Searches the game's position for the side to move and returns the best move or the book move in `*move`, without playing it.
+`int psion_game_think(struct psion_engine *eng, struct psion_think *result)`
+: Searches the game's position for the side to move and returns the best move or the book move in `result->move`, without playing it.
   Returns 1 with the move, or 0 with `PSION_MOVE_NONE`
   if the side to move is mated or stalemated. When not in strict mode, a drawn position is searched like any other
   position but in strict mode -1 is returned (also with `PSION_MOVE_NONE`) when Psion thinks the position is a draw.
 
-`enum psion_search_end psion_game_search_end(struct psion_engine *eng)`
-: Why the last `psion_game_think()` ended:
+  ```c
+  struct psion_think {
+      struct psion_move move;    /* PSION_MOVE_NONE if none */
+      struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
+      int scored;                /* whether score is the move's */
+      uint16_t score;            /* its last line's, for the side to move */
+      enum psion_search_end end; /* why the search ended */
+  };
+  ```
+
+  `ponder` is the second move of the last line that started with the
+  move found and had one; in strict mode, only of the search's last
+  line, as in psion-uci. `score` is the score of the move's last line;
+  `scored` is 0 when no line started with it (a book move). After a
+  book move, `psion_game_book_reply()` gives a move to ponder on.
+
+  `end` says why the search ended:
   - `PSION_END_BOOK`: the move is the book's.
   - `PSION_END_STOPPED`: the caller stopped it (`psion_game_move_now()`).
   - `PSION_END_TIME`: Psion's own time management ended it.
@@ -221,7 +236,7 @@ infinite.
 `void psion_game_time_infinite(struct psion_engine *eng)`
 : The caller decides: the search runs until the caller calls
   `psion_game_move_now()`, for a fixed time, depth or number of nodes,
-  or until it is complete (`psion_game_search_end()`). This is how the
+  or until it is complete (`end` is `PSION_END_COMPLETE`). This is how the
   UCI program runs `go movetime`, `depth`, `nodes` and `infinite`.
 
 `void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)`

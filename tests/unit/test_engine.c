@@ -61,6 +61,15 @@ static const struct psion_host host = { 0, on_make, on_recorded, on_notice, on_f
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
+/* psion_game_think(), its move in *move, the whole result in last_think. */
+static struct psion_think last_think;
+static int think(struct psion_engine *eng, struct psion_move *move)
+{
+    int r = psion_game_think(eng, &last_think);
+    *move = last_think.move;
+    return r;
+}
+
 static int index_of(const char *sq) { return (7 - (sq[1] - '1')) * 8 + (sq[0] - 'a'); }
 static uint16_t code_of(const char *sq) { return (uint16_t)((7 - (sq[1] - '1')) * 0x20 + (sq[0] - 'a') * 2); }
 
@@ -206,10 +215,10 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
         psion_game_time_per_move(eng, target);
     makes = 0;
     clocked = eng;
-    CHECK(psion_game_think(eng, &move) == 1);
+    CHECK(think(eng, &move) == 1);
     clocked = 0;
     *iteration = psion_game_iteration(eng);
-    CHECK(psion_game_search_end(eng) == PSION_END_TIME);
+    CHECK(last_think.end == PSION_END_TIME);
     return (unsigned)(makes / 100);
 }
 
@@ -496,20 +505,20 @@ static void test_no_poll(struct psion_engine *eng)
         stop_polls = 0;
         makes = 0;
         struct psion_move found;
-        CHECK(psion_game_think(eng, &found) == 1);
+        CHECK(think(eng, &found) == 1);
         if (strict) {
             CHECK(stop_polls >= 50);
-            CHECK(psion_game_search_end(eng) == PSION_END_STOPPED);
+            CHECK(last_think.end == PSION_END_STOPPED);
         } else {
             CHECK(stop_polls < 50 && makes < 1000);
-            CHECK(psion_game_search_end(eng) == PSION_END_COMPLETE);
+            CHECK(last_think.end == PSION_END_COMPLETE);
         }
     }
     psion_game_set_strict(eng, 1);
     psion_set_host(eng, &host, 0);
 }
 
-/* psion_game_search_end(): the book's move; king against king at the
+/* The search's end (psion_think.end): the book's move; king against king at the
  * level Infinite, complete at the deepest step (not strict) or stopped
  * from poll() (strict, where Psion iterates on); no legal move. */
 static void test_search_end(struct psion_engine *eng)
@@ -519,8 +528,8 @@ static void test_search_end(struct psion_engine *eng)
     psion_game_set_book(eng, 1);
     psion_game_time_infinite(eng);
     CHECK(psion_game_set_position(eng, 0, 0, 0) == 0);
-    CHECK(psion_game_think(eng, &found) == 1);
-    CHECK(psion_game_search_end(eng) == PSION_END_BOOK);
+    CHECK(think(eng, &found) == 1);
+    CHECK(last_think.end == PSION_END_BOOK);
 
     static const char *kings[] = {"Ka1", "kh8"};
     /* Not strict, a host that never stops it; strict, one that stops it
@@ -536,8 +545,8 @@ static void test_search_end(struct psion_engine *eng)
         psion_game_time_infinite(eng);
         stop_polls = 0;
         makes = 0;
-        CHECK(psion_game_think(eng, &found) == 1);
-        CHECK(psion_game_search_end(eng) == (strict ? PSION_END_STOPPED : PSION_END_COMPLETE));
+        CHECK(think(eng, &found) == 1);
+        CHECK(last_think.end == (strict ? PSION_END_STOPPED : PSION_END_COMPLETE));
         CHECK(strict || psion_game_iteration(eng) == 0x1B);
     }
     psion_set_host(eng, &host, 0);
@@ -547,8 +556,8 @@ static void test_search_end(struct psion_engine *eng)
     psion_game_set_strict(eng, 0);
     struct psion_setup s = setup_of(stalemate, 3, 0, 0, "");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
-    CHECK(psion_game_think(eng, &found) == 0);
-    CHECK(psion_game_search_end(eng) == PSION_END_NONE);
+    CHECK(think(eng, &found) == 0);
+    CHECK(last_think.end == PSION_END_NONE);
     psion_game_set_strict(eng, 1);
 }
 
@@ -632,7 +641,7 @@ static void test_moves_out(struct psion_engine *eng)
     CHECK(psion_game_time_step(eng, 3));    /* one iteration, step 3 */
     lines = 0;
     struct psion_move found;
-    CHECK(psion_game_think(eng, &found) == 1);
+    CHECK(think(eng, &found) == 1);
     struct psion_move b8q = move_of("b7b8");
     b8q.promotion = 'Q';
     CHECK(same_move(found, b8q));
@@ -718,7 +727,7 @@ static void test_illegal_moves(void)
             game[i] = move_of(fools[i]);
         CHECK(psion_game_set_position(e, 0, game, 5) == 4);
         struct psion_move found;
-        CHECK(psion_game_think(e, &found) == 0);
+        CHECK(think(e, &found) == 0);
         psion_engine_free(e);
     }
 }
@@ -783,7 +792,7 @@ static void test_game_status(void)
                         CHECK(psion_game_status(a) == PSION_GAME_ON);
                 CHECK(psion_board_zero_writes(a) == zeros);
                 unsigned long long before = psion_game_nodes(a);
-                CHECK(psion_game_think(a, &found[ask][k]) == 1);
+                CHECK(think(a, &found[ask][k]) == 1);
                 nodes[ask][k] = psion_game_nodes(a) - before;
             }
             psion_engine_free(a);
@@ -1001,7 +1010,7 @@ static void test_legal_lines(void)
                 psion_game_set_random(e, (uint16_t)(game * 7919 + line_game_n * 104729));
                 psion_game_time_step(e, 7);
                 struct psion_move m;
-                if (psion_game_think(e, &m) != 1 || !psion_game_play(e, &m))
+                if (think(e, &m) != 1 || !psion_game_play(e, &m))
                     break;
                 line_game[line_game_n++] = m;
             }
@@ -1009,6 +1018,82 @@ static void test_legal_lines(void)
         }
         CHECK(line_count > 50);
         CHECK(line_bad == 0);
+    }
+}
+
+/* psion_game_think()'s result against the lines reported: the score of the
+ * move's last line; the ponder move the second of its last line that had
+ * one, strict only of the search's last line. A book move has neither. */
+static struct { struct psion_move first, second; int has_second; uint16_t score; } tr_lines[256];
+static int tr_n, tr_last, tr_last_second;
+
+static void on_line_result(void *ctx, uint16_t score, const struct psion_move *moves, int n)
+{
+    (void)ctx;
+    if (n < 1)
+        return;
+    int i = 0;
+    while (i < tr_n && !same_move(tr_lines[i].first, moves[0]))
+        i++;
+    if (i == tr_n) {
+        tr_n++;
+        tr_lines[i].first = moves[0];
+        tr_lines[i].has_second = 0;
+    }
+    if (n > 1) {
+        tr_lines[i].second = moves[1];
+        tr_lines[i].has_second = 1;
+    }
+    tr_lines[i].score = score;
+    tr_last = i;
+    tr_last_second = n > 1;
+}
+
+static void test_think_result(void)
+{
+    static const struct psion_reports reports = {0, 0, on_line_result, 0, 0};
+    for (int strict = 0; strict < 2; strict++) {
+        int books = 0, ponders = 0, thinks = 0;
+        for (int game = 0; game < 3; game++) {
+            struct psion_engine *e = psion_engine_new();
+            psion_set_host(e, &host, 0);
+            psion_set_reports(e, &reports, 0);
+            psion_game_set_strict(e, strict);
+            for (int ply = 0; ply < 30 && psion_game_status(e) == PSION_GAME_ON; ply++) {
+                psion_game_clear_killers(e);
+                psion_game_set_random(e, (uint16_t)(game * 7919 + ply * 104729));
+                psion_game_time_step(e, 7);
+                struct psion_think r;
+                tr_n = 0;
+                tr_last = -1;
+                if (psion_game_think(e, &r) != 1)
+                    break;
+                thinks++;
+                struct psion_move ponder = PSION_MOVE_NONE;
+                int scored = 0;
+                uint16_t score = 0;
+                for (int i = 0; i < tr_n; i++)
+                    if (same_move(tr_lines[i].first, r.move)) {
+                        scored = 1;
+                        score = tr_lines[i].score;
+                        if (tr_lines[i].has_second &&
+                            (!strict || (i == tr_last && tr_last_second)))
+                            ponder = tr_lines[i].second;
+                    }
+                if (r.end == PSION_END_BOOK) {
+                    books++;
+                    CHECK(tr_n == 0 && !r.scored);
+                }
+                CHECK(r.scored == scored);
+                CHECK(!scored || r.score == score);
+                CHECK(same_move(r.ponder, ponder));
+                ponders += r.ponder.from != r.ponder.to;
+                if (!psion_game_play(e, &r.move))
+                    break;
+            }
+            psion_engine_free(e);
+        }
+        CHECK(books > 0 && ponders > 20 && thinks > 50);
     }
 }
 
@@ -1059,7 +1144,7 @@ static void test_wrong_input(void)
     CHECK(psion_game_search_moves(e, moves, -1) == 0);
     struct psion_move found;
     psion_game_time_step(e, 5);
-    CHECK(psion_game_think(e, &found) == 1);
+    CHECK(think(e, &found) == 1);
     CHECK(found.from == index_of("e8") && found.to == index_of("d8"));
     CHECK(psion_game_search_moves(e, moves, 0) == 1);
     psion_engine_free(e);
@@ -1079,13 +1164,13 @@ static void test_psions_move(void)
         psion_game_set_book(e, 0);
         psion_game_time_step(e, 5);
         struct psion_move found, m = move_of("e2e5");
-        CHECK(psion_game_think(e, &found) == 1);
+        CHECK(think(e, &found) == 1);
         CHECK(psion_game_play(e, &m) == 0);     /* still refused */
         CHECK(psion_game_play(e, &found) == 1);
         m = move_of("e7e5");
         CHECK(psion_game_play(e, &m) == 1);     /* the user's */
         psion_game_time_step(e, 5);
-        CHECK(psion_game_think(e, &found) == 1);
+        CHECK(think(e, &found) == 1);
         m = move_of("a2a3");                    /* not the move found */
         CHECK(psion_game_play(e, &m) == 1);
         struct psion_setup p;
@@ -1096,7 +1181,7 @@ static void test_psions_move(void)
                                       move_of("g2g4"), move_of("d8h4")};
         CHECK(psion_game_set_position(e, NULL, fools, 4) == 4);
         found = move_of("a2a4");
-        CHECK(psion_game_think(e, &found) == 0);
+        CHECK(think(e, &found) == 0);
         CHECK(found.from == found.to && found.promotion == 0);
         found = move_of("a2a4");
         CHECK(psion_game_book_reply(e, &found) == 0);
@@ -1108,7 +1193,7 @@ static void test_psions_move(void)
                                             move_of("f3g1"), move_of("f6g8")};
             CHECK(psion_game_set_position(e, NULL, knights, 8) == 8);
             found = move_of("a2a4");
-            CHECK(psion_game_think(e, &found) == -1);
+            CHECK(think(e, &found) == -1);
             CHECK(found.from == found.to && found.promotion == 0);
         }
         psion_engine_free(e);
@@ -1240,7 +1325,7 @@ static void test_bad_arguments(void)
         psion_game_move_now(e);
         bad_makes = 0;
         struct psion_move found, reply;
-        psion_game_think(e, &found);
+        think(e, &found);
         psion_game_book_reply(e, &reply);
         psion_game_play(e, &m[0]);
         psion_engine_free(e);
@@ -1274,6 +1359,7 @@ int main(void)
     test_legal_lines();
     test_wrong_input();
     test_psions_move();
+    test_think_result();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

@@ -77,11 +77,7 @@ void psion_game_new(struct psion_engine *eng);
  * psion_game_think() is Psion's own (its time is not the user's), any
  * other the user's. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
-/* Psion's move for the side to move, found but not played: 1 with
- * the move, 0 if the search found none, -1 if the game is drawn (strict);
- * then *move is PSION_MOVE_NONE. */
-int psion_game_think(struct psion_engine *eng, struct psion_move *move);
-/* Why the last psion_game_think() ended. */
+/* Why a psion_game_think() ended. */
 enum psion_search_end {
     PSION_END_NONE,         /* no search: no legal move, or the game drawn */
     PSION_END_BOOK,         /* the book's move */
@@ -90,7 +86,19 @@ enum psion_search_end {
     PSION_END_COMPLETE      /* searched all it can: nothing below the root, or
                                the deepest step; not strict, at any level */
 };
-enum psion_search_end psion_game_search_end(struct psion_engine *eng);
+/* What a psion_game_think() found. */
+struct psion_think {
+    struct psion_move move;         /* PSION_MOVE_NONE if none */
+    struct psion_move ponder;       /* the reply expected, or PSION_MOVE_NONE */
+    int scored;                     /* whether score is the move's */
+    uint16_t score;                 /* its last line's, for the side to move */
+    enum psion_search_end end;
+};
+/* Psion's move for the side to move, found but not played: 1 with
+ * the move, 0 if the search found none, -1 if the game is drawn (strict).
+ * The ponder move is the second of the move's last line that had one;
+ * strict, only of the search's last line (psion-uci's). */
+int psion_game_think(struct psion_engine *eng, struct psion_think *result);
 /* When the move psion_game_think() found is the book's: plays it, and gives
  * the book's reply to it (as psion_game_think() gives a move), for the move
  * to ponder on. 0, with PSION_MOVE_NONE, if the move was not the book's or

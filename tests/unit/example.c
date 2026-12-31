@@ -97,11 +97,11 @@ int main(void)
     psion_game_set_random(eng, 1);
     s.start = psion_game_nodes(eng);
 
-    struct psion_move found;
+    struct psion_think found;
     int result = psion_game_think(eng, &found);
     if (result > 0) {
         char name[6];
-        move_name(&found, name);
+        move_name(&found.move, name);
         printf("bestmove %s (%llu nodes)\n", name,
                psion_game_nodes(eng) - s.start);
     } else {

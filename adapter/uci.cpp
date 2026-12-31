@@ -495,13 +495,9 @@ namespace psion {
         std::string held_move;
         bool last_info_sent;
         std::string info_move;
-        std::string info_ponder;
-        // Not strict: for each first move of the search's lines, the
-        // second of the last line that had one (the move to ponder on
-        // after a fail high, or a move played that was not the last
-        // line's), and the book's reply after a book move.
-        std::map<std::string, std::string> replies;
-        std::string book_reply;
+        // The move to ponder on: the engine's (psion_game_think()), or
+        // not strict the book's reply after a book move.
+        std::string ponder_move;
         // go searchmoves (not strict): the legal ones of them.
         std::vector<std::string> searchmoves;
         std::vector<std::string> info_pv;
@@ -631,14 +627,7 @@ namespace psion {
             send_last_info(move);
         }
         uci.last_info_sent = false;
-        std::string ponder;
-        if (move == uci.info_move && !uci.info_ponder.empty()) {
-            ponder = uci.info_ponder;
-        } else if (!strict && uci.info_move.empty()) {
-            ponder = uci.book_reply;
-        } else if (!strict && uci.replies.count(move)) {
-            ponder = uci.replies[move];
-        }
+        const std::string &ponder = uci.ponder_move;
         if (!ponder.empty() && move != "0000") {
             uci_send("bestmove %s ponder %s\n", move.c_str(),
                      ponder.c_str());
@@ -982,10 +971,6 @@ namespace psion {
         }
         uci_send("%s\n", info.c_str());
         uci.info_move = a.pv[0];
-        uci.info_ponder = a.pv.size() > 1 ? a.pv[1] : "";
-        if (a.pv.size() > 1) {
-            uci.replies[a.pv[0]] = a.pv[1];
-        }
         uci.info_pv = a.pv;
         uci.info_mate = a.mate;
         uci.info_score = a.score;
@@ -1280,9 +1265,7 @@ namespace psion {
         search_start_nodes = psion_game_nodes(host_engine);
         Nodes_ClearPv();
         uci.info_move.clear();
-        uci.info_ponder.clear();
-        uci.replies.clear();
-        uci.book_reply.clear();
+        uci.ponder_move.clear();
         uci.info_pv.clear();
         uci.info_bound.clear();
         uci.info_depth = 0;
@@ -1303,7 +1286,7 @@ namespace psion {
         makes_begun = false;
         // The search: Psion's move, not played; the next search sets the
         // game from scratch again.
-        struct psion_move found;
+        struct psion_think found;
         std::vector<struct psion_move> given;
         for (size_t i = 0; i < uci.searchmoves.size() &&
                            given.size() < PSION_SEARCH_MOVES_MAX; i++) {
@@ -1332,12 +1315,16 @@ namespace psion {
             finish_search("0000");
             return;
         }
-        std::string move = MoveName(found);
+        std::string move = MoveName(found.move);
+        if (found.ponder.from != found.ponder.to) {
+            uci.ponder_move = MoveName(found.ponder);
+        }
         struct psion_move reply;
-        if (!strict && psion_game_book_reply(host_engine, &reply)) {
+        if (!strict && found.end == PSION_END_BOOK &&
+            psion_game_book_reply(host_engine, &reply)) {
             // The book's reply, for the move to ponder on (the engine's
             // game is now a move on; the next search sets it again).
-            uci.book_reply = MoveName(reply);
+            uci.ponder_move = MoveName(reply);
         }
         UciEngineMoved(move);
     }
@@ -1387,7 +1374,7 @@ namespace psion {
         if (uci.go_pending && over != PSION_GAME_ON && (strict || !draw)) {
             uci.go_pending = false;
             uci.info_move.clear();
-            uci.info_ponder.clear();
+            uci.ponder_move.clear();
             uci.info_pv.clear();
             uci.info_bound.clear();
             uci.thinking_start = GetTicks();

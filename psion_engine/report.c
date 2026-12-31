@@ -91,11 +91,32 @@ void failed_high(struct psion_searcher *sr, uint16_t entry)
     }
 }
 
+/* A line kept for psion_game_think()'s result: per first move, the score
+ * of its last line, and the second move of the last that had one. */
+static void result_line(struct psion_searcher *sr, const struct psion_move *moves, int n)
+{
+    int i = 0;
+    while (i < sr->n_lines && !(sr->lines[i].first.from == moves[0].from &&
+                                sr->lines[i].first.to == moves[0].to &&
+                                sr->lines[i].first.promotion == moves[0].promotion))
+        i++;
+    if (i == sr->n_lines) {
+        if (i == (int)(sizeof sr->lines / sizeof sr->lines[0]))
+            return;
+        sr->n_lines++;
+        sr->lines[i].first = moves[0];
+        sr->lines[i].second = PSION_MOVE_NONE;
+    }
+    if (n > 1)
+        sr->lines[i].second = moves[1];
+    sr->lines[i].score = SCORE(sr);
+    sr->last_line = i;
+    sr->last_has_second = n > 1;
+}
+
 /* A new best line at the root: the root's line and its score. */
 void line_found(struct psion_searcher *sr)
 {
-    if (!sr->reports || !sr->reports->line)
-        return;
     /* The line's words, ending in 0, followed from the root. */
     const uint16_t *words = sr->strict ? LINE(sr, 2) : LONG_LINE(sr, 2);
     struct psion_move moves[PSION_LINE_MAX];
@@ -108,5 +129,8 @@ void line_found(struct psion_searcher *sr)
         psion_apply_move(board, &moves[n]);
         n++;
     }
-    sr->reports->line(sr->reports_ctx, SCORE(sr), moves, n);
+    if (n > 0)
+        result_line(sr, moves, n);
+    if (sr->reports && sr->reports->line)
+        sr->reports->line(sr->reports_ctx, SCORE(sr), moves, n);
 }

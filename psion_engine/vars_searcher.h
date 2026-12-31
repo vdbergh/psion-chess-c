@@ -188,6 +188,13 @@ struct psion_searcher {
     /* The position the search began from, as FEN letters by square (for
      * the moves reported: psion_engine/words.h). */
     char root[64];
+    /* The search's lines, for psion_game_think()'s result (report.c):
+     * per first move, its last line's score and its last second move. */
+    struct {
+        struct psion_move first, second;
+        uint16_t score;
+    } lines[256];
+    int n_lines, last_line, last_has_second;   /* the last line's, or -1 */
     const struct psion_host *host;
     void *host_ctx;
 };
