@@ -145,15 +145,10 @@ struct psion_setup {
 ## Searching
 
 `int psion_game_think(struct psion_engine *eng, struct psion_move *move)`
-: Searches the game's position for the side to move, and gives the
-  move found in `*move`, without playing it. Returns 1 with a move, 0
-  if there is none (the side to move is mated or stalemated), or -1
-  in strict mode and Psion's draw has ended the game (then Psion doesn't
-  search). When not in strict mode, a drawn position is searched like any other: a
-  caller that wants the game to end at a draw asks
-  `psion_game_status()` first, as the UCI program does. From the book,
-  the move comes at once. After the search the board holds the game's
-  position again.
+: Searches the game's position for the side to move and returns the best move or the book move in `*move`, without playing it.
+  Returns 1 with move 0
+  if the side to move is mated or stalemated. When not in strict mode, a drawn position is searched like any other
+  position but in strict mode -1 is returned (also with move 0) when Psion thinks the position is a draw.
 
 `enum psion_search_end psion_game_search_end(struct psion_engine *eng)`
 : Why the last `psion_game_think()` ended:
