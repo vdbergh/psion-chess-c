@@ -189,17 +189,15 @@ The result of a search is represented by the following struct:
 ### A search on its own
 
 Psion carries its killer moves and its random number from one search to
-the next, so a search depends on all those before it. To make a search
-depend only on its position, call these before each
-`psion_game_think()`. The UCI program does, except with `--strict`.
+the next, so a search depends on all those before it. The following
+functions make it possible to manipulate Psion's state.
 
 `void psion_game_clear_killers(struct psion_engine *eng)`
-: Clears the killer moves, as a new engine has them.
+: Clears the killer moves. This is only useful in strict mode.
+In non-strict mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
-: Sets Psion's random number. It decides only the book's choice among
-  its moves (and the move at level 0). A fresh random value gives a
-  varied choice; a fixed one a repeatable search.
+: Seeds Psion's random number which is used to select the book moves.
 
 `void psion_game_add_random(struct psion_engine *eng, uint16_t n)`
 : Adds to the random number, as Psion counted it up while it waited for
