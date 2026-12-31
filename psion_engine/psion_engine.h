@@ -68,6 +68,7 @@ struct psion_move {
 };
 /* No move: from == to, which no real move has. */
 static const struct psion_move PSION_MOVE_NONE = {0, 0, 0};
+#define PSION_MOVE_IS_NONE(m) ((m).from == (m).to)
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n);
 /* A new game, from the start position: a shorthand for

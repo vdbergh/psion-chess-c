@@ -63,7 +63,8 @@ struct psion_move {
 ```
 where castling is represented by the king's move (like e1g1).
 `PSION_MOVE_NONE` (`{0, 0, 0}`) is no move: its `from` and `to` are the
-same, which no real move has.
+same, which no real move has. `PSION_MOVE_IS_NONE(m)` tests for it,
+for example for a ponder move.
 The only exception is the move callback argument for `make` which uses
 Psion's internal 16-bit encoding. Decoding
 millions of moves a second would slow the search too much.

@@ -1085,7 +1085,7 @@ static void test_think_result(void)
                 if (r.end == PSION_END_BOOK) {
                     books++;
                     CHECK(tr_n == 0 && !r.scored);
-                    if (!strict && r.ponder.from != r.ponder.to) {
+                    if (!strict && !PSION_MOVE_IS_NONE(r.ponder)) {
                         /* The book's reply: legal after the move, and the
                          * game untouched by finding it. */
                         before = after;
@@ -1101,7 +1101,7 @@ static void test_think_result(void)
                 CHECK(r.scored == scored);
                 CHECK(!scored || r.score == score);
                 CHECK(same_move(r.ponder, ponder));
-                ponders += r.ponder.from != r.ponder.to;
+                ponders += !PSION_MOVE_IS_NONE(r.ponder);
                 if (!psion_game_play(e, &r.move))
                     break;
                 psion_game_get_position(e, &before);
@@ -1199,8 +1199,8 @@ static void test_psions_move(void)
         CHECK(psion_game_set_position(e, NULL, fools, 4) == 4);
         found = move_of("a2a4");
         CHECK(think(e, &found) == 0);
-        CHECK(found.from == found.to && found.promotion == 0);
-        CHECK(last_think.ponder.from == last_think.ponder.to);
+        CHECK(PSION_MOVE_IS_NONE(found) && found.promotion == 0);
+        CHECK(PSION_MOVE_IS_NONE(last_think.ponder));
         if (strict) {                           /* Psion's draw: -1 */
             struct psion_move knights[8] = {move_of("g1f3"), move_of("g8f6"),
                                             move_of("f3g1"), move_of("f6g8"),
@@ -1209,7 +1209,7 @@ static void test_psions_move(void)
             CHECK(psion_game_set_position(e, NULL, knights, 8) == 8);
             found = move_of("a2a4");
             CHECK(think(e, &found) == -1);
-            CHECK(found.from == found.to && found.promotion == 0);
+            CHECK(PSION_MOVE_IS_NONE(found) && found.promotion == 0);
         }
         psion_engine_free(e);
     }

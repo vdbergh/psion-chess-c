@@ -1315,7 +1315,7 @@ namespace psion {
             return;
         }
         std::string move = MoveName(found.move);
-        if (found.ponder.from != found.ponder.to) {
+        if (!PSION_MOVE_IS_NONE(found.ponder)) {
             uci.ponder_move = MoveName(found.ponder);
         }
         UciEngineMoved(move);
