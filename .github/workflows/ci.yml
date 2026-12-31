@@ -56,6 +56,7 @@ jobs:
         with:
           name: psion-chess-c-linux-x86_64
           path: psion-chess-c-linux-x86_64.tar.gz
+          retention-days: 1
 
   # The Linux package: the UCI integration tests, on the oldest and the
   # newest Ubuntu that GitHub offers.
@@ -88,6 +89,7 @@ jobs:
         with:
           name: uci-test-log-${{ matrix.os }}
           path: tests/uci_test.log
+          retention-days: 7
 
   # The port against psion-uci (make validate): psion-uci is cloned from
   # GitHub at the commit validation/reference.patch was made for, patched
@@ -134,6 +136,7 @@ jobs:
         with:
           name: validation-recordings
           path: validate-tmp
+          retention-days: 7
 
   # Cross-compiled with MinGW-w64: a 64-bit (x86-64) executable.
   build-windows:
@@ -172,11 +175,13 @@ jobs:
         with:
           name: psion-chess-c-windows-x64
           path: psion-chess-c-windows-x64.zip
+          retention-days: 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-tests
           path: windows-tests
+          retention-days: 1
 
   # The Windows build on Windows: the unit tests, a game start, and the UCI
   # integration tests; on the oldest and the newest Windows that GitHub
@@ -227,6 +232,7 @@ jobs:
         with:
           name: uci-test-log-${{ matrix.os }}
           path: source/tests/uci_test.log
+          retention-days: 7
 
   # macOS on Apple Silicon (arm64): built, packaged and tested on the same
   # runner.
@@ -268,6 +274,7 @@ jobs:
         with:
           name: psion-chess-c-macos-arm64
           path: psion-chess-c-macos-arm64.tar.gz
+          retention-days: 1
 
       # How fast it is: the diagnostics show the nodes of a search.
       - name: Speed
@@ -290,6 +297,7 @@ jobs:
         with:
           name: uci-test-log-macos
           path: tests/uci_test.log
+          retention-days: 7
 
   # For version tags (v4.0, ...), once every other job has passed: publish
   # the packages as a GitHub Release. They need none of Psion's files. The
