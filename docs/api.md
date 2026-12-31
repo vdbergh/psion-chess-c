@@ -186,8 +186,8 @@ The moves the next searches choose among (UCI's `go searchmoves`):
   all moves, the default. With moves given, the book isn't asked.
   The list is cleared by `psion_game_set_position()` and
   `psion_game_play()`, since it was the old position's.
-  Returns 1, or 0 if `n` is below 0 or above `PSION_SEARCH_MOVES_MAX`;
-  then the search moves stay as they were.
+  Returns 1, or 0 if `n` is below 0 or above `PSION_SEARCH_MOVES_MAX`
+  or a move isn't legal; then the search moves stay as they were.
 
 `void psion_game_set_book(struct psion_engine *eng, int on)`
 : Whether a search may play the book's move. On for a new engine.

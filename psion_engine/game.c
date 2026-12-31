@@ -601,6 +601,14 @@ int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *m
 {
     if (n < 0 || n > PSION_SEARCH_MOVES_MAX)
         return 0;                       /* refused: the search moves unchanged */
+    /* Every move must be legal: else refused, unchanged. */
+    if (n > 0)
+        user_moves(eng);
+    for (int i = 0; i < n; i++) {
+        uint16_t at = user_entry(eng, &moves[i]);
+        if (!at || !legal_move(PSION_SEARCH(eng), at, entry_move(eng, at)))
+            return 0;
+    }
     for (int i = 0; i < n; i++) {
         uint8_t bits = moves[i].promotion == 'R' ? 0x01 : moves[i].promotion == 'B' ? 0x10
                      : moves[i].promotion == 'N' ? 0x11 : 0x00;

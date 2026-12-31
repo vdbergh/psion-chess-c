@@ -1229,21 +1229,30 @@ static void test_wrong_input(void)
     CHECK(found.from == index_of("e8") && found.to == index_of("d8"));
     CHECK(psion_game_search_moves(e, moves, 0) == 1);
     psion_engine_free(e);
-    /* The search moves are cleared by a new position and by a move: a1a2
-     * isn't legal at the start, so a kept list would leave no move. */
+    /* A list with an illegal move is refused, the list unchanged. The
+     * search moves are cleared by a new position and by a move: White's
+     * moves, kept for Black, would leave no move. */
     for (int strict = 0; strict <= 1; strict++) {
         e = psion_engine_new();
         CHECK(e != 0);
         if (!e)
             return;
         psion_game_set_strict(e, strict);
-        struct psion_move a1a2 = move_of("a1a2"), e2e4 = move_of("e2e4");
+        struct psion_move d2d4 = move_of("d2d4"), e2e4 = move_of("e2e4");
+        struct psion_move bad[2] = {move_of("e2e4"), move_of("a1a2")};
         psion_game_time_step(e, 5);
-        CHECK(psion_game_search_moves(e, &a1a2, 1) == 1);
         CHECK(psion_game_set_position(e, NULL, NULL, 0) == 0);
+        CHECK(psion_game_search_moves(e, &d2d4, 1) == 1);
+        CHECK(psion_game_search_moves(e, bad, 2) == 0);
+        CHECK(psion_game_search_moves(e, &bad[1], 1) == 0);
+        CHECK(think(e, &found) == 1);
+        CHECK(found.from == index_of("d2") && found.to == index_of("d4"));
+        CHECK(psion_game_set_position(e, NULL, NULL, 0) == 0);
+        CHECK(psion_game_search_moves(e, &d2d4, 1) == 1);
+        CHECK(psion_game_set_position(e, NULL, &e2e4, 1) == 1);
         CHECK(think(e, &found) == 1);
         CHECK(psion_game_set_position(e, NULL, NULL, 0) == 0);
-        CHECK(psion_game_search_moves(e, &a1a2, 1) == 1);
+        CHECK(psion_game_search_moves(e, &d2d4, 1) == 1);
         CHECK(psion_game_play(e, &e2e4) == 1);
         CHECK(think(e, &found) == 1);
         psion_engine_free(e);
