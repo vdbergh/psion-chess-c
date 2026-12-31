@@ -151,35 +151,27 @@ The result of a search is represented by the following struct:
   struct psion_think {
       struct psion_move move;    /* PSION_MOVE_NONE if none */
       struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
-      enum psion_search_end end; /* why the search ended */
+      enum psion_search_end end; /* how did the search end? */
   };
   ```
+
+  The possible values for `end` are:
+  
+  - `PSION_END_BOOK`: the move comes from the book.
+  - `PSION_END_STOPPED`: the caller stopped the search using `psion_game_move_now()`.
+  - `PSION_END_TIME`: Psion's own time management ended the search.
+  - `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth limit) was searched.
+    In strict mode at level Infinite (`psion_game_time_infinite()`), the engine never returns `PSION_END_COMPLETE` but
+    repeats the last iteration over and over again. It is the resposibility of the caller to stop it.
+  - `PSION_END_NONE`: no search (no legal move, or the game drawn).
+
 
 
 `int psion_game_think(struct psion_engine *eng, struct psion_think *result)`
 : Searches the game's position for the side to move and returns the best move or the book move in `result->move`, without playing it.
   Returns 1 with the move, or 0 with `PSION_MOVE_NONE`
-  if the side to move is mated or stalemated. When not in strict mode, a drawn position is searched like any other
+  if the side to move is mated or stalemated. When not in strict mode, a drawn position, which is not stalemate, is searched like any other
   position but in strict mode -1 is returned (also with `PSION_MOVE_NONE`) when Psion thinks the position is a draw.
-
-
-  `ponder` is the second move of the last line that started with the
-  move found and had one; in strict mode, only of the search's last
-  line, as in psion-uci. The score and the line come with the `line`
-  report (`psion_set_reports()`). After a book move, when not in strict mode, `ponder` is the book's reply to
-  it, found on a copy of the engine: the game and the random number
-  are untouched.
-
-  `end` says why the search ended:
-  - `PSION_END_BOOK`: the move is the book's.
-  - `PSION_END_STOPPED`: the caller stopped it (`psion_game_move_now()`).
-  - `PSION_END_TIME`: Psion's own time management ended it.
-  - `PSION_END_COMPLETE`: it searched all it can. Either an iteration
-    searched nothing below the root (every root move repeats a
-    position), or the deepest step, 1Bh, is done. When not in strict mode,
-    where at level Infinite Psion iterates on until it is stopped, as
-    it always did.
-  - `PSION_END_NONE`: no search (no legal move, or the game drawn).
 
   A search that ends before the caller wants a move (UCI's `go
   infinite`, or pondering) has its move kept until it's wanted; the
