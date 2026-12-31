@@ -184,6 +184,8 @@ The result of a search is represented by the following struct:
 The moves the next searches choose among (UCI's `go searchmoves`):
   `n` legal moves, at most `PSION_SEARCH_MOVES_MAX` (256). `n = 0` for
   all moves, the default. With moves given, the book isn't asked.
+  The list is cleared by `psion_game_set_position()` and
+  `psion_game_play()`, since it was the old position's.
   Returns 1, or 0 if `n` is below 0 or above `PSION_SEARCH_MOVES_MAX`;
   then the search moves stay as they were.
 

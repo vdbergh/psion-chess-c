@@ -308,6 +308,7 @@ static int play(struct psion_engine *eng, uint16_t entry, enum mover by)
     uint16_t move = entry_move(eng, entry), tried;
     char board[64];
     struct psion_move played;
+    eng->search_n = 0;                  /* the search moves were the old position's */
     board_letters(eng, board);
     psion_word_move(board, move, &played);
     /* Lang's make tests legality and takes an illegal move back (0). The
@@ -432,6 +433,7 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
     struct psion_move step;
     int stepped = 0;
     uint8_t keep[64];
+    eng->search_n = 0;                  /* the search moves were the old position's */
     if (setup && setup->ep >= 0) {
         stepped = en_passant(setup, &before, &step);
         if (stepped < 0)
