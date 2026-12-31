@@ -1293,14 +1293,14 @@ namespace psion {
         }
         psion_game_search_moves(host_engine, given.data(),
                                 (int)given.size());
-        int result = psion_game_think(host_engine, &found);
-        if (makes_file && result >= 0) {
+        psion_game_think(host_engine, &found);
+        if (makes_file && found.end != PSION_END_DRAWN) {
             makes_begin();
             fprintf(makes_file, "e\n");
             fflush(makes_file);
         }
         searching = false;
-        if (result < 0) {
+        if (found.end == PSION_END_DRAWN) {
             // Psion does not search: it considers the game a draw.
             uci_send("info string Game over (Psion shows DRAW)\n");
             report_move("0000");
@@ -1309,7 +1309,7 @@ namespace psion {
         UciAnalysis();
         say("Searched %u ms, %lu nodes\n", GetTicks() - uci.thinking_start,
             search_nodes());
-        if (result == 0) {
+        if (PSION_MOVE_IS_NONE(found.move)) {
             say("Psion did not move\n");
             finish_search("0000");
             return;

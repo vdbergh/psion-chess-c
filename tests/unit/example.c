@@ -98,14 +98,14 @@ int main(void)
     s.start = psion_game_nodes(eng);
 
     struct psion_think found;
-    int result = psion_game_think(eng, &found);
-    if (result > 0) {
+    psion_game_think(eng, &found);
+    if (!PSION_MOVE_IS_NONE(found.move)) {
         char name[6];
         move_name(&found.move, name);
         printf("bestmove %s (%llu nodes)\n", name,
                psion_game_nodes(eng) - s.start);
     } else {
-        printf("no move (%s)\n", result < 0 ? "drawn" : "none found");
+        printf("no move (%s)\n", found.end == PSION_END_DRAWN ? "drawn" : "none found");
     }
     psion_engine_free(eng);
     return 0;

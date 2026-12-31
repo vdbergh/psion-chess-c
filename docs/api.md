@@ -42,7 +42,7 @@ psion_game_time_infinite(eng);             /* the caller stops it */
 psion_game_clear_killers(eng);             /* a search on its own */
 psion_game_set_random(eng, r);
 struct psion_think result;
-int found = psion_game_think(eng, &result); /* the callbacks run in here */
+psion_game_think(eng, &result);            /* the callbacks run in here */
 ```
 
 ## Encodings
@@ -163,15 +163,18 @@ The result of a search is represented by the following struct:
   - `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth limit) was searched.
     In strict mode at level Infinite (`psion_game_time_infinite()`), the engine never returns `PSION_END_COMPLETE` but
     repeats the last iteration over and over again. It is the resposibility of the caller to stop it.
-  - `PSION_END_NONE`: no search (no legal move, or the game drawn).
+  - `PSION_END_NO_MOVE`: no search: the side to move has no legal move
+    (mate or stalemate; `psion_game_status()` says which).
+  - `PSION_END_DRAWN`: no search: in strict mode, Psion thinks the
+    position is a draw (see below).
 
 
 
-`int psion_game_think(struct psion_engine *eng, struct psion_think *result)`
+`void psion_game_think(struct psion_engine *eng, struct psion_think *result)`
 : Searches the game's position for the side to move and returns the best move or the book move in `result->move`, without playing it.
-  Returns 1 with the move, or 0 with `PSION_MOVE_NONE`
+  `result->move` is `PSION_MOVE_NONE`, with `end` `PSION_END_NO_MOVE`,
   if the side to move is mated or stalemated. When not in strict mode, a drawn position, which is not stalemate, is searched like any other
-  position but in strict mode -1 is returned (also with `PSION_MOVE_NONE`) when Psion thinks the position is a draw.
+  position but in strict mode there is no search (`PSION_MOVE_NONE`, with `end` `PSION_END_DRAWN`) when Psion thinks the position is a draw.
 
   A search that ends before the caller wants a move (UCI's `go
   infinite`, or pondering) has its move kept until it's wanted; the

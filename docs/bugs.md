@@ -271,8 +271,8 @@ a separate one.
 
 **The cause:** Psion's game loop ends the game at its draw (`240B` the
 test, `2498` the game over): it shows DRAW and waits for a key, and does
-not search again. The port kept that: `psion_game_think()` returned -1
-when Psion's draw had ended the game, and `psion_game_set_position()`
+not search again. The port kept that: `psion_game_think()` gives no
+move (`PSION_END_DRAWN`) when Psion's draw has ended the game, and `psion_game_set_position()`
 stops at it.
 
 **Effect:** whenever Psion's draw and the GUI's view of the game

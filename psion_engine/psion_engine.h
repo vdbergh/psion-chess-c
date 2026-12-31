@@ -80,7 +80,8 @@ void psion_game_new(struct psion_engine *eng);
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Why a psion_game_think() ended. */
 enum psion_search_end {
-    PSION_END_NONE,         /* no search: no legal move, or the game drawn */
+    PSION_END_NO_MOVE,      /* no search: no legal move (mate or stalemate) */
+    PSION_END_DRAWN,        /* no search: strict, Psion's draw ended the game */
     PSION_END_BOOK,         /* the book's move */
     PSION_END_STOPPED,      /* stopped by the host (psion_game_move_now()) */
     PSION_END_TIME,         /* Psion's time management ended it */
@@ -93,12 +94,12 @@ struct psion_think {
     struct psion_move ponder;       /* the reply expected, or PSION_MOVE_NONE */
     enum psion_search_end end;
 };
-/* Psion's move for the side to move, found but not played: 1 with
- * the move, 0 if the search found none, -1 if the game is drawn (strict).
+/* Psion's move for the side to move, found but not played, in
+ * result->move (PSION_MOVE_NONE if none: then result->end says why).
  * The ponder move is the second of the move's last line that had one;
  * strict, only of the search's last line (psion-uci's); not strict, after
  * a book move, the book's reply. */
-int psion_game_think(struct psion_engine *eng, struct psion_think *result);
+void psion_game_think(struct psion_engine *eng, struct psion_think *result);
 /* The moves the next searches choose among (UCI's go searchmoves): n of
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
  * With moves given the book is not asked. Returns 0 (the search moves

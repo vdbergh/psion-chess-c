@@ -521,13 +521,14 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
 
 static void book_reply(const struct psion_engine *eng, struct psion_move *move);
 
-int psion_game_think(struct psion_engine *eng, struct psion_think *result)
+void psion_game_think(struct psion_engine *eng, struct psion_think *result)
 {
     result->move = result->ponder = PSION_MOVE_NONE;
-    result->end = PSION_END_NONE;
+    result->end = PSION_END_DRAWN;
     if (eng->drawn)
-        return -1;
-    eng->search_end = PSION_END_NONE;
+        return;
+    result->end = PSION_END_NO_MOVE;
+    eng->search_end = PSION_END_NO_MOVE;
     GAME(eng)->level = eng->sr.mode_level;
     turn_begins(eng);
     board_letters(eng, eng->sr.root);
@@ -541,8 +542,8 @@ int psion_game_think(struct psion_engine *eng, struct psion_think *result)
     VARS(eng)->clock_on = 0;
     if (!found) {
         eng->found = 0;
-        eng->search_end = PSION_END_NONE;
-        return 0;
+        eng->search_end = PSION_END_NO_MOVE;
+        return;
     }
     struct psion_move *m = &result->move;
     psion_word_move(eng->sr.root, entry_move(eng, eng->found), m);
@@ -559,7 +560,6 @@ int psion_game_think(struct psion_engine *eng, struct psion_think *result)
     }
     if (!eng->sr.strict && result->end == PSION_END_BOOK)
         book_reply(eng, &result->ponder);
-    return 1;
 }
 
 /* The move psion_game_think() found played, as Psion's own. */

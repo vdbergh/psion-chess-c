@@ -61,13 +61,18 @@ static const struct psion_host host = { 0, on_make, on_recorded, on_notice, on_f
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
-/* psion_game_think(), its move in *move, the whole result in last_think. */
+/* psion_game_think(), its move in *move, the whole result in last_think:
+ * 1 with a move, 0 without (no legal move), -1 for Psion's draw (strict). */
 static struct psion_think last_think;
 static int think(struct psion_engine *eng, struct psion_move *move)
 {
-    int r = psion_game_think(eng, &last_think);
+    psion_game_think(eng, &last_think);
     *move = last_think.move;
-    return r;
+    if (last_think.end == PSION_END_DRAWN)
+        return PSION_MOVE_IS_NONE(last_think.move) ? -1 : -2;
+    if (last_think.end == PSION_END_NO_MOVE)
+        return PSION_MOVE_IS_NONE(last_think.move) ? 0 : -2;
+    return PSION_MOVE_IS_NONE(last_think.move) ? -2 : 1;   /* -2: inconsistent */
 }
 
 static int index_of(const char *sq) { return (7 - (sq[1] - '1')) * 8 + (sq[0] - 'a'); }
@@ -557,7 +562,7 @@ static void test_search_end(struct psion_engine *eng)
     struct psion_setup s = setup_of(stalemate, 3, 0, 0, "");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
     CHECK(think(eng, &found) == 0);
-    CHECK(last_think.end == PSION_END_NONE);
+    CHECK(last_think.end == PSION_END_NO_MOVE);
     psion_game_set_strict(eng, 1);
 }
 
@@ -1065,7 +1070,8 @@ static void test_think_result(void)
                 struct psion_think r;
                 tr_n = 0;
                 tr_last = -1;
-                if (psion_game_think(e, &r) != 1)
+                psion_game_think(e, &r);
+                if (PSION_MOVE_IS_NONE(r.move))
                     break;
                 thinks++;
                 struct psion_move ponder = PSION_MOVE_NONE;
@@ -1145,7 +1151,8 @@ static void test_play_on(void)
                 stop_makes = 0;
                 stop_at = stops[ply];
                 struct psion_think r;
-                if (psion_game_think(e, &r) != 1)
+                psion_game_think(e, &r);
+                if (PSION_MOVE_IS_NONE(r.move))
                     break;
                 struct psion_move m = r.move;
                 /* Every other search, another legal move for that side. */
@@ -1266,6 +1273,7 @@ static void test_psions_move(void)
             CHECK(psion_game_set_position(e, NULL, knights, 8) == 8);
             found = move_of("a2a4");
             CHECK(think(e, &found) == -1);
+            CHECK(last_think.end == PSION_END_DRAWN);
             CHECK(PSION_MOVE_IS_NONE(found) && found.promotion == 0);
         }
         psion_engine_free(e);
