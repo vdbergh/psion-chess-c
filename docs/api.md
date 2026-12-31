@@ -165,29 +165,23 @@ The result of a search is represented by the following struct:
     repeats the last iteration over and over again. It is the resposibility of the caller to stop it.
   - `PSION_END_NO_MOVE`: no search: the side to move has no legal move
     (mate or stalemate; `psion_game_status()` says which).
-  - `PSION_END_DRAWN`: no search: in strict mode, Psion thinks the
-    position is a draw (see below).
+  - `PSION_END_DRAWN`: only relevant for strict mode: Psion thinks the
+    position is a draw and does not search if.
 
 
 
 `void psion_game_think(struct psion_engine *eng, struct psion_think *result)`
-: Searches the game's position for the side to move and returns the best move or the book move in `result->move`, without playing it.
-  `result->move` is `PSION_MOVE_NONE`, with `end` `PSION_END_NO_MOVE`,
-  if the side to move is mated or stalemated. When not in strict mode, a drawn position, which is not stalemate, is searched like any other
-  position but in strict mode there is no search (`PSION_MOVE_NONE`, with `end` `PSION_END_DRAWN`) when Psion thinks the position is a draw.
-
-  A search that ends before the caller wants a move (UCI's `go
-  infinite`, or pondering) has its move kept until it's wanted; the
-  UCI program sends `bestmove` only after `stop` or `ponderhit`, as it
-  does for a book move.
+: Searches the position and returns the result, without playing the move found, if any.
+  When not in strict mode, a drawn position, which is not stalemate, is searched like any other
+  position but in strict mode the engine returns `PSION_MOVE_NONE`, with `PSION_END_DRAWN` when Psion thinks the position is a draw.
 
 `void psion_game_move_now(struct psion_engine *eng)`
-: Stops the search ("time up"): it ends at its next check and
-  `psion_game_think()` returns the best move so far. Call it from a
-  callback, `poll` or `make`.
+: Stops the search: should be called from the callbacks, `poll` or `make`.
 
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
-: The moves the next searches choose among (UCI's `go searchmoves`):
+: Search the first `n` moves from the given list, up to `PSION_SEARCH_MOVES_MAX` (256). Ignores the book.
+
+The moves the next searches choose among (UCI's `go searchmoves`):
   `n` legal moves, at most `PSION_SEARCH_MOVES_MAX` (256). `n = 0` for
   all moves, the default. With moves given, the book isn't asked.
   Returns 1, or 0 if `n` is below 0 or above `PSION_SEARCH_MOVES_MAX`;
