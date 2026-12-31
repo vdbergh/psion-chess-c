@@ -97,15 +97,9 @@ struct psion_think {
 /* Psion's move for the side to move, found but not played: 1 with
  * the move, 0 if the search found none, -1 if the game is drawn (strict).
  * The ponder move is the second of the move's last line that had one;
- * strict, only of the search's last line (psion-uci's). */
+ * strict, only of the search's last line (psion-uci's); not strict, after
+ * a book move, the book's reply. */
 int psion_game_think(struct psion_engine *eng, struct psion_think *result);
-/* When the move psion_game_think() found is the book's: plays it, and gives
- * the book's reply to it (as psion_game_think() gives a move), for the move
- * to ponder on. 0, with PSION_MOVE_NONE, if the move was not the book's or
- * the book has no reply.
- * The game is then a move on, and the random number drawn on: the next
- * search sets the position again. */
-int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move);
 /* The moves the next searches choose among (UCI's go searchmoves): n of
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
  * With moves given the book is not asked. Returns 0 (the search moves

@@ -166,7 +166,9 @@ struct psion_setup {
   move found and had one; in strict mode, only of the search's last
   line, as in psion-uci. `score` is the score of the move's last line;
   `scored` is 0 when no line started with it (a book move). After a
-  book move, `psion_game_book_reply()` gives a move to ponder on.
+  book move, when not in strict mode, `ponder` is the book's reply to
+  it, found on a copy of the engine: the game and the random number
+  are untouched.
 
   `end` says why the search ended:
   - `PSION_END_BOOK`: the move is the book's.
@@ -188,14 +190,6 @@ struct psion_setup {
 : Stops the search ("time up"): it ends at its next check and
   `psion_game_think()` returns the best move so far. Call it from a
   callback, `poll` or `make`.
-
-`int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)`
-: When the move found was the book's: plays it, and gives the book's
-  reply to it in `*move`, a move to ponder on. Returns 0, with
-  `PSION_MOVE_NONE`, if the move wasn't the book's or the book has no
-  reply. The game is then a move
-  on, and the random number drawn on: set the position again before
-  the next search.
 
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
 : The moves the next searches choose among (UCI's `go searchmoves`):

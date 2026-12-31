@@ -10,6 +10,7 @@
  * Psion's keys, its messages, two-player mode and its takeback are gone.
  */
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 #include "psion_engine.h"
 #include "board.h"
@@ -498,6 +499,8 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
     return play(eng, entry, 1);
 }
 
+static void book_reply(const struct psion_engine *eng, struct psion_move *move);
+
 int psion_game_think(struct psion_engine *eng, struct psion_think *result)
 {
     result->move = result->ponder = PSION_MOVE_NONE;
@@ -538,6 +541,8 @@ int psion_game_think(struct psion_engine *eng, struct psion_think *result)
             result->ponder = eng->sr.lines[i].second;
         break;
     }
+    if (!eng->sr.strict && result->end == PSION_END_BOOK)
+        book_reply(eng, &result->ponder);
     return 1;
 }
 
@@ -549,22 +554,29 @@ static void play_found(struct psion_engine *eng)
     eng->found = 0;
 }
 
-int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)
+/* The book's reply to its own move just found, for the move to ponder on:
+ * on a copy of the engine, so that the game, the random number and the
+ * host are untouched (the engine has no pointers into itself). Not
+ * Psion's. */
+static void book_reply(const struct psion_engine *eng, struct psion_move *move)
 {
     *move = PSION_MOVE_NONE;
-    if (!eng->found || !eng->from_book)
-        return 0;
-    play_found(eng);
-    eng->from_book = 0;
-    if (eng->drawn)
-        return 0;
-    uint16_t list = user_moves(eng);
-    if (!book_move(eng, list))
-        return 0;
-    char board[64];
-    board_letters(eng, board);
-    psion_word_move(board, entry_move(eng, (uint16_t)(list - 4)), move);
-    return 1;
+    struct psion_engine *copy = malloc(sizeof *copy);
+    if (!copy)
+        return;
+    memcpy(copy, eng, sizeof *copy);
+    copy->sr.host = NULL;
+    copy->sr.reports = NULL;
+    play_found(copy);
+    if (!copy->drawn) {
+        uint16_t list = user_moves(copy);
+        if (book_move(copy, list)) {
+            char board[64];
+            board_letters(copy, board);
+            psion_word_move(board, entry_move(copy, (uint16_t)(list - 4)), move);
+        }
+    }
+    free(copy);
 }
 
 int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)

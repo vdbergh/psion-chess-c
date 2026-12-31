@@ -38,7 +38,7 @@ struct psion_engine {
     int halfmoves;          /* the rules' halfmove clock */
     uint16_t repeat_floor;  /* the first history position with the
                                current castling and en passant rights */
-    /* Whether the move found is the book's (psion_game_book_reply()). */
+    /* Whether the move found is the book's. */
     int from_book;
     /* Whether the search has polled the host since the iteration began
      * (docs/bugs.md, bug 5). */

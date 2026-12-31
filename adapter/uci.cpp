@@ -495,8 +495,7 @@ namespace psion {
         std::string held_move;
         bool last_info_sent;
         std::string info_move;
-        // The move to ponder on: the engine's (psion_game_think()), or
-        // not strict the book's reply after a book move.
+        // The move to ponder on: the engine's (psion_game_think()).
         std::string ponder_move;
         // go searchmoves (not strict): the legal ones of them.
         std::vector<std::string> searchmoves;
@@ -1318,13 +1317,6 @@ namespace psion {
         std::string move = MoveName(found.move);
         if (found.ponder.from != found.ponder.to) {
             uci.ponder_move = MoveName(found.ponder);
-        }
-        struct psion_move reply;
-        if (!strict && found.end == PSION_END_BOOK &&
-            psion_game_book_reply(host_engine, &reply)) {
-            // The book's reply, for the move to ponder on (the engine's
-            // game is now a move on; the next search sets it again).
-            uci.ponder_move = MoveName(reply);
         }
         UciEngineMoved(move);
     }

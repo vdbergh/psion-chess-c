@@ -1053,7 +1053,7 @@ static void test_think_result(void)
 {
     static const struct psion_reports reports = {0, 0, on_line_result, 0, 0};
     for (int strict = 0; strict < 2; strict++) {
-        int books = 0, ponders = 0, thinks = 0;
+        int books = 0, ponders = 0, thinks = 0, book_replies = 0;
         for (int game = 0; game < 3; game++) {
             struct psion_engine *e = psion_engine_new();
             psion_set_host(e, &host, 0);
@@ -1080,9 +1080,23 @@ static void test_think_result(void)
                             (!strict || (i == tr_last && tr_last_second)))
                             ponder = tr_lines[i].second;
                     }
+                struct psion_setup before, after;
+                psion_game_get_position(e, &after);
                 if (r.end == PSION_END_BOOK) {
                     books++;
                     CHECK(tr_n == 0 && !r.scored);
+                    if (!strict && r.ponder.from != r.ponder.to) {
+                        /* The book's reply: legal after the move, and the
+                         * game untouched by finding it. */
+                        before = after;
+                        struct psion_engine *c = psion_engine_new();
+                        psion_game_set_strict(c, 0);
+                        CHECK(psion_game_set_position(c, &before, &r.move, 1) == 1);
+                        CHECK(psion_game_play(c, &r.ponder) == 1);
+                        psion_engine_free(c);
+                        book_replies++;
+                        ponder = r.ponder;
+                    }
                 }
                 CHECK(r.scored == scored);
                 CHECK(!scored || r.score == score);
@@ -1090,10 +1104,13 @@ static void test_think_result(void)
                 ponders += r.ponder.from != r.ponder.to;
                 if (!psion_game_play(e, &r.move))
                     break;
+                psion_game_get_position(e, &before);
+                CHECK(before.plies == after.plies + 1);
             }
             psion_engine_free(e);
         }
         CHECK(books > 0 && ponders > 20 && thinks > 50);
+        CHECK(strict ? book_replies == 0 : book_replies > 0);
     }
 }
 
@@ -1183,9 +1200,7 @@ static void test_psions_move(void)
         found = move_of("a2a4");
         CHECK(think(e, &found) == 0);
         CHECK(found.from == found.to && found.promotion == 0);
-        found = move_of("a2a4");
-        CHECK(psion_game_book_reply(e, &found) == 0);
-        CHECK(found.from == found.to && found.promotion == 0);
+        CHECK(last_think.ponder.from == last_think.ponder.to);
         if (strict) {                           /* Psion's draw: -1 */
             struct psion_move knights[8] = {move_of("g1f3"), move_of("g8f6"),
                                             move_of("f3g1"), move_of("f6g8"),
@@ -1324,9 +1339,8 @@ static void test_bad_arguments(void)
         psion_game_clock(e, bad_r(1000000));
         psion_game_move_now(e);
         bad_makes = 0;
-        struct psion_move found, reply;
+        struct psion_move found;
         think(e, &found);
-        psion_game_book_reply(e, &reply);
         psion_game_play(e, &m[0]);
         psion_engine_free(e);
     }

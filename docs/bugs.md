@@ -212,8 +212,8 @@ At the other levels the search stops at step 1Bh.
 
 **The fix:** by default the search ends after such an iteration, since
 the next would only repeat it: the search is complete
-(`psion_game_search_end()`, [api.md](api.md)). With `--strict`, where
-Psion iterates on, the engine polls the host once at the end of an
+(`PSION_END_COMPLETE` in `psion_game_think()`'s result,
+[api.md](api.md)). With `--strict`, where Psion iterates on, the engine polls the host once at the end of an
 iteration that has not polled (`choose_move()`), so a host can stop
 every search from its `poll` callback. Other iterations poll many times,
 so in neither mode does a search change (`make equiv`, `make validate`).
