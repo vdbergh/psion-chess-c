@@ -347,26 +347,13 @@ namespace psion {
         return true;
     }
 
-    // The random choice of Psion's book uses its random number, which Psion
-    // counts up while it waits for a key, so it depends on how long
-    // the user takes. Here the engine waits for no time at all: the time
-    // waited is added instead.
-    static unsigned int idle_since = 0;
-
     // For the equivalence check (tests/equiv.py): with
-    // $PSION_DETERMINISTIC set, no time waited is added and Psion's clock
-    // does not run, so that a session gives the same searches every time.
+    // $PSION_DETERMINISTIC set, the random number is not seeded and Psion's
+    // clock does not run, so that a session gives the same searches every
+    // time.
     static bool deterministic() {
         static const bool d = getenv("PSION_DETERMINISTIC") != NULL;
         return d;
-    }
-
-    static void add_waiting_time() {
-        if (deterministic()) {
-            return;
-        }
-        unsigned int now = GetTicks();
-        psion_game_add_random(host_engine, (uint16_t)((now - idle_since) * 97u));
     }
 
     // Strict (--strict, off by default): Psion 2.13 as it was, that is
@@ -419,7 +406,6 @@ namespace psion {
     // Before Psion is asked to move (and so before its book).
     static void start_search_state() {
         if (strict) {
-            add_waiting_time();
             return;
         }
         Board board;
@@ -1388,7 +1374,12 @@ namespace psion {
         // Psion 2.13 as it was with --strict, else long lines and the
         // fixes of docs/bugs.md.
         psion_game_set_strict(host_engine, strict);
-        idle_since = GetTicks();
+        // Strict, the random number is seeded once: Psion counted it up
+        // while it waited for a key, so its book choices varied from
+        // session to session.
+        if (strict && !deterministic()) {
+            psion_game_set_random(host_engine, search_random(0));
+        }
         for (;;) {
             std::string line;
             bool eof = false;
@@ -1413,7 +1404,6 @@ namespace psion {
                     !must_wait(Tokenize(deferred_commands.front().c_str()))) {
                     continue;
                 }
-                idle_since = GetTicks();
                 wait_for_input();
                 continue;
             }

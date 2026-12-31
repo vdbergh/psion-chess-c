@@ -156,8 +156,6 @@ unsigned long long psion_game_nodes(struct psion_engine *eng);
  * moved), the en passant square (after a double step, if a pawn can take
  * there), the plies (-1 if not known). During a search: the search's. */
 void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position);
-/* Adds to the random number Psion counts up while it waits. */
-void psion_game_add_random(struct psion_engine *eng, uint16_t n);
 /* Sets the random number: for searches that do not depend on
  * the ones before them (docs/engine.md, "What a search inherits"). */
 void psion_game_set_random(struct psion_engine *eng, uint16_t n);

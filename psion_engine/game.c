@@ -743,11 +743,6 @@ void psion_game_get_position(struct psion_engine *eng, struct psion_setup *posit
     p->halfmoves = eng->halfmoves;
 }
 
-void psion_game_add_random(struct psion_engine *eng, uint16_t n)
-{
-    VARS(eng)->random = (uint16_t)(VARS(eng)->random + n);
-}
-
 void psion_game_set_random(struct psion_engine *eng, uint16_t n)
 {
     VARS(eng)->random = n;

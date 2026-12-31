@@ -412,9 +412,10 @@ same process, through new games too.
   sessions ([uci.md](uci.md)), and why bug 1's crash could not be
   replayed ([bugs.md](bugs.md)).
 - **The random number** (`VARS(eng)->random`): counted up at each of the
-  user's turns (with `--strict`), by the book (`psion_random_next()`) and by the
-  time waited that the adapter adds (`psion_game_add_random()`; not
-  under `$PSION_DETERMINISTIC`). It chooses among the book's moves and,
+  user's turns (with `--strict`) and by the book (`psion_random_next()`);
+  the adapter sets it (`psion_game_set_random()`): before each search by
+  default, once at start-up with `--strict` (not under
+  `$PSION_DETERMINISTIC`). It chooses among the book's moves and,
   at level 0, among the best moves.
 - **The time used** (`GAME(eng)->time_used`): the level's schedule counts
   it from move to move. This one is the game's by design.
