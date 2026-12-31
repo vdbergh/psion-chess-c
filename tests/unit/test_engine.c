@@ -1114,6 +1114,70 @@ static void test_think_result(void)
     }
 }
 
+/* A game played on after stopped searches: the move found, played from the
+ * search's root list, and other moves for the side searched for, from the
+ * user's (evaluated). Playing a move of the user's list as Psion's without
+ * its evaluation left the game's records incomplete, and a later search
+ * read past the engine's memory (found under the address sanitizer: the
+ * default mode's game below, at its twelfth search). */
+static struct psion_engine *stop_engine;
+static long stop_makes, stop_at;
+static void on_make_stop(void *ctx, uint16_t move)
+{
+    (void)ctx;
+    (void)move;
+    if (++stop_makes == stop_at)
+        psion_game_move_now(stop_engine);
+}
+
+static void test_play_on(void)
+{
+    static const struct psion_host stop_host = {NULL, on_make_stop, NULL, NULL, on_fault};
+    static const long stops[] = {10887, 36916, 38336, 493, 1422, 10028, 60, 33927,
+                                 23427, 15737, 35369, 36430, 2000, 25000, 700, 9000};
+    for (int strict = 0; strict < 2; strict++)
+        for (int other = 0; other < 2; other++) {
+            struct psion_engine *e = psion_engine_new();
+            stop_engine = e;
+            psion_set_host(e, &stop_host, NULL);
+            psion_game_set_strict(e, strict);
+            psion_game_set_book(e, 0);
+            int played = 0;
+            for (int ply = 0; ply < (int)(sizeof stops / sizeof stops[0]); ply++) {
+                if (psion_game_status(e) != PSION_GAME_ON)
+                    break;
+                psion_game_clear_killers(e);
+                psion_game_set_random(e, (uint16_t)(ply * 7919));
+                psion_game_time_infinite(e);
+                stop_makes = 0;
+                stop_at = stops[ply];
+                struct psion_think r;
+                if (psion_game_think(e, &r) != 1)
+                    break;
+                struct psion_move m = r.move;
+                /* Every other search, another legal move for that side. */
+                if (other && ply % 2) {
+                    struct psion_setup p;
+                    psion_game_get_position(e, &p);
+                    struct psion_engine *t = psion_engine_new();
+                    psion_game_set_strict(t, 0);
+                    for (int k = 0; k < 64 * 64; k++) {
+                        struct psion_move c = {(uint8_t)(k / 64), (uint8_t)(k % 64), 0};
+                        if (!same_move(c, r.move) && psion_game_set_position(t, &p, &c, 1) == 1) {
+                            m = c;
+                            break;
+                        }
+                    }
+                    psion_engine_free(t);
+                }
+                CHECK(psion_game_play(e, &m) == 1);
+                played++;
+            }
+            CHECK(played >= 12);
+            psion_engine_free(e);
+        }
+}
+
 /* Manifestly wrong input is refused, not corrected (castling rights
  * without their king and rook, and an en passant square no pawn can take,
  * aside); huge counts saturate instead of overflowing. */
@@ -1374,6 +1438,7 @@ int main(void)
     test_wrong_input();
     test_psions_move();
     test_think_result();
+    test_play_on();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
