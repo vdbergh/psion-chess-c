@@ -45,14 +45,12 @@ struct psion_think result;
 int found = psion_game_think(eng, &result); /* the callbacks run in here */
 ```
 
-## Squares and moves
+## Encodings
 
-**Squares** A square with file `f` (0 = a) and rank `r` (0 = rank 1) is
-numbered `(7 - r) * 8 + f`. Thus a8 = 0, b8 = 1, …, h8 = 7, a7 = 8, …, h1 = 63.
-This numbering is used in the structs `psion_move` and `psion_setup`.
+**Squares** Throughout a square with file `f` (0 = a) and rank `r` (0 = rank 1) is
+encoded as `(7 - r) * 8 + f`. Thus a8 = 0, b8 = 1, …, h8 = 7, a7 = 8, …, h1 = 63.
 
-
-**Moves** are represented by the struct
+**Moves** Throughout moves are represented by the struct
 `psion_move`:
 
 ```c
@@ -62,14 +60,14 @@ struct psion_move {
 };
 ```
 where castling is represented by the king's move (like e1g1).
-`PSION_MOVE_NONE` (`{0, 0, 0}`) is no move: its `from` and `to` are the
-same, which no real move has. `PSION_MOVE_IS_NONE(m)` tests for it,
-for example for a ponder move.
-The only exception is the move callback argument for `make` which uses
+The only exception is the `move`  argument for the `make` callback which uses
 Psion's internal 16-bit encoding. Decoding
 millions of moves a second would slow the search too much.
 
-**Scores** in the reports, are for the side to move. To obtain
+The absence of a move is encoded as `PSION_MOVE_NONE` (`{0, 0, 0}`) and
+`PSION_MOVE_IS_NONE(m)` tests for it.
+
+**Scores** in the reports are for the side to move. To obtain
 the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 
 ## Making an engine
@@ -119,11 +117,11 @@ struct psion_setup {
   as in psion-uci.
 
 `void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)`
-: Returns the current position. Do not call it from a callback.
+: Returns the current position.
 
 `void psion_game_new(struct psion_engine *eng)`
 : A new game from the start position: a shorthand for
-  `psion_game_set_position(eng, NULL, NULL, 0)`, in both modes.
+  `psion_game_set_position(eng, NULL, NULL, 0)`.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
 : Plays a move in the game. Returns 0 if it isn't legal.
