@@ -151,8 +151,6 @@ The result of a search is represented by the following struct:
   struct psion_think {
       struct psion_move move;    /* PSION_MOVE_NONE if none */
       struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
-      int scored;                /* 0 for a book move or when the move has no PV */
-      uint16_t score;            /* its last line's, for the side to move */
       enum psion_search_end end; /* why the search ended */
   };
   ```
@@ -167,9 +165,8 @@ The result of a search is represented by the following struct:
 
   `ponder` is the second move of the last line that started with the
   move found and had one; in strict mode, only of the search's last
-  line, as in psion-uci. `score` is the score of the move's last line;
-  `scored` is 0 when no line started with it (a book move). After a
-  book move, when not in strict mode, `ponder` is the book's reply to
+  line, as in psion-uci. The score and the line come with the `line`
+  report (`psion_set_reports()`). After a book move, when not in strict mode, `ponder` is the book's reply to
   it, found on a copy of the engine: the game and the random number
   are untouched.
 
