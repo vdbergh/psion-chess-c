@@ -500,6 +500,7 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
 
 int psion_game_think(struct psion_engine *eng, struct psion_move *move)
 {
+    *move = PSION_MOVE_NONE;
     if (eng->drawn)
         return -1;
     eng->search_end = PSION_END_NONE;
@@ -536,6 +537,7 @@ static void play_found(struct psion_engine *eng)
 
 int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)
 {
+    *move = PSION_MOVE_NONE;
     if (!eng->found || !eng->from_book)
         return 0;
     play_found(eng);

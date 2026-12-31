@@ -62,6 +62,8 @@ struct psion_move {
 };
 ```
 where castling is represented by the king's move (like e1g1).
+`PSION_MOVE_NONE` (`{0, 0, 0}`) is no move: its `from` and `to` are the
+same, which no real move has.
 The only exception is the move callback argument for `make` which uses
 Psion's internal 16-bit encoding. Decoding
 millions of moves a second would slow the search too much.
@@ -146,9 +148,9 @@ struct psion_setup {
 
 `int psion_game_think(struct psion_engine *eng, struct psion_move *move)`
 : Searches the game's position for the side to move and returns the best move or the book move in `*move`, without playing it.
-  Returns 1 with move 0
+  Returns 1 with the move, or 0 with `PSION_MOVE_NONE`
   if the side to move is mated or stalemated. When not in strict mode, a drawn position is searched like any other
-  position but in strict mode -1 is returned (also with move 0) when Psion thinks the position is a draw.
+  position but in strict mode -1 is returned (also with `PSION_MOVE_NONE`) when Psion thinks the position is a draw.
 
 `enum psion_search_end psion_game_search_end(struct psion_engine *eng)`
 : Why the last `psion_game_think()` ended:
@@ -174,8 +176,9 @@ struct psion_setup {
 
 `int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move)`
 : When the move found was the book's: plays it, and gives the book's
-  reply to it in `*move`, a move to ponder on. Returns 0 if the move
-  wasn't the book's or the book has no reply. The game is then a move
+  reply to it in `*move`, a move to ponder on. Returns 0, with
+  `PSION_MOVE_NONE`, if the move wasn't the book's or the book has no
+  reply. The game is then a move
   on, and the random number drawn on: set the position again before
   the next search.
 

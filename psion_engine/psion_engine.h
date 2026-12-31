@@ -66,6 +66,8 @@ struct psion_move {
     uint8_t from, to;               /* 0 = a8, ..., 63 = h1 */
     uint8_t promotion;              /* 'Q', 'R', 'B', 'N', or 0 */
 };
+/* No move: from == to, which no real move has. */
+static const struct psion_move PSION_MOVE_NONE = {0, 0, 0};
 int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
                             const struct psion_move *moves, int n);
 /* A new game, from the start position: a shorthand for
@@ -76,7 +78,8 @@ void psion_game_new(struct psion_engine *eng);
  * other the user's. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Psion's move for the side to move, found but not played: 1 with
- * the move, 0 if the search found none, -1 if the game is drawn. */
+ * the move, 0 if the search found none, -1 if the game is drawn (strict);
+ * then *move is PSION_MOVE_NONE. */
 int psion_game_think(struct psion_engine *eng, struct psion_move *move);
 /* Why the last psion_game_think() ended. */
 enum psion_search_end {
@@ -90,7 +93,8 @@ enum psion_search_end {
 enum psion_search_end psion_game_search_end(struct psion_engine *eng);
 /* When the move psion_game_think() found is the book's: plays it, and gives
  * the book's reply to it (as psion_game_think() gives a move), for the move
- * to ponder on. 0 if the move was not the book's or the book has no reply.
+ * to ponder on. 0, with PSION_MOVE_NONE, if the move was not the book's or
+ * the book has no reply.
  * The game is then a move on, and the random number drawn on: the next
  * search sets the position again. */
 int psion_game_book_reply(struct psion_engine *eng, struct psion_move *move);

@@ -1091,6 +1091,26 @@ static void test_psions_move(void)
         struct psion_setup p;
         psion_game_get_position(e, &p);
         CHECK(p.plies == 3 && p.white == 0);
+        /* No move: PSION_MOVE_NONE written, whatever *move held. */
+        struct psion_move fools[4] = {move_of("f2f3"), move_of("e7e5"),
+                                      move_of("g2g4"), move_of("d8h4")};
+        CHECK(psion_game_set_position(e, NULL, fools, 4) == 4);
+        found = move_of("a2a4");
+        CHECK(psion_game_think(e, &found) == 0);
+        CHECK(found.from == found.to && found.promotion == 0);
+        found = move_of("a2a4");
+        CHECK(psion_game_book_reply(e, &found) == 0);
+        CHECK(found.from == found.to && found.promotion == 0);
+        if (strict) {                           /* Psion's draw: -1 */
+            struct psion_move knights[8] = {move_of("g1f3"), move_of("g8f6"),
+                                            move_of("f3g1"), move_of("f6g8"),
+                                            move_of("g1f3"), move_of("g8f6"),
+                                            move_of("f3g1"), move_of("f6g8")};
+            CHECK(psion_game_set_position(e, NULL, knights, 8) == 8);
+            found = move_of("a2a4");
+            CHECK(psion_game_think(e, &found) == -1);
+            CHECK(found.from == found.to && found.promotion == 0);
+        }
         psion_engine_free(e);
     }
 }
