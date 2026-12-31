@@ -91,7 +91,7 @@ enum psion_search_end {
 struct psion_think {
     struct psion_move move;         /* PSION_MOVE_NONE if none */
     struct psion_move ponder;       /* the reply expected, or PSION_MOVE_NONE */
-    int scored;                     /* whether score is the move's */
+    int scored;                     /* 0 for a book move or when the move has no PV */
     uint16_t score;                 /* its last line's, for the side to move */
     enum psion_search_end end;
 };

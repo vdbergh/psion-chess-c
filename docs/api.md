@@ -145,21 +145,25 @@ struct psion_setup {
 
 ## Searching
 
+The result of a search is represented by the following struct:
+
+  ```c
+  struct psion_think {
+      struct psion_move move;    /* PSION_MOVE_NONE if none */
+      struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
+      int scored;                /* 0 for a book move or when the move has no PV */
+      uint16_t score;            /* its last line's, for the side to move */
+      enum psion_search_end end; /* why the search ended */
+  };
+  ```
+
+
 `int psion_game_think(struct psion_engine *eng, struct psion_think *result)`
 : Searches the game's position for the side to move and returns the best move or the book move in `result->move`, without playing it.
   Returns 1 with the move, or 0 with `PSION_MOVE_NONE`
   if the side to move is mated or stalemated. When not in strict mode, a drawn position is searched like any other
   position but in strict mode -1 is returned (also with `PSION_MOVE_NONE`) when Psion thinks the position is a draw.
 
-  ```c
-  struct psion_think {
-      struct psion_move move;    /* PSION_MOVE_NONE if none */
-      struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
-      int scored;                /* whether score is the move's */
-      uint16_t score;            /* its last line's, for the side to move */
-      enum psion_search_end end; /* why the search ended */
-  };
-  ```
 
   `ponder` is the second move of the last line that started with the
   move found and had one; in strict mode, only of the search's last

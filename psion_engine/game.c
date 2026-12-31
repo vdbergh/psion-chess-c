@@ -295,7 +295,15 @@ static int en_passant_legal(struct psion_engine *eng, int ep)
 
 /* The move at `entry` made and recorded in the game, the user's or Psion's;
  * then the draw test. */
-static int play(struct psion_engine *eng, uint16_t entry, int users)
+/* Who plays a move, and from which list (play()). */
+enum mover {
+    PSIONS_FOUND,       /* Psion's move found, from the search's root list (244D) */
+    PSIONS_SIDE,        /* another move for the side searched for: from the
+                           user's list, evaluated, but no user's time */
+    USERS               /* the user's: evaluated, the user's time */
+};
+
+static int play(struct psion_engine *eng, uint16_t entry, enum mover by)
 {
     uint16_t move = entry_move(eng, entry), tried;
     char board[64];
@@ -314,8 +322,11 @@ static int play(struct psion_engine *eng, uint16_t entry, int users)
     /* The game changes: the move found is no longer one to play. */
     eng->found = 0;
     eng->from_book = 0;
-    if (users) {
-        user_time(PSION_SEARCH(eng));
+    /* A move from the user's list is evaluated, as Psion did for the
+     * user's move; the search did it for the root list's. */
+    if (by != PSIONS_FOUND) {
+        if (by == USERS)
+            user_time(PSION_SEARCH(eng));
         struct eval ev;
         evaluation(PSION_SEARCH(eng), entry, &ev);
     }
@@ -486,17 +497,26 @@ void psion_game_new(struct psion_engine *eng)
 
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
 {
-    /* The first move after psion_game_think() is Psion's own (244D): its
-     * side is the side searched for. Any other is the user's. */
+    /* The first move after psion_game_think() is Psion's own: its side is
+     * the side searched for. The move found is played from the search's
+     * root list (244D); another, from the user's. Any later move is the
+     * user's. */
+    if (eng->found) {
+        struct psion_move found;
+        psion_word_move(eng->sr.root, entry_move(eng, eng->found), &found);
+        if (found.from == move->from && found.to == move->to &&
+            found.promotion == move->promotion)
+            return play(eng, eng->found, PSIONS_FOUND);
+    }
     int psions = eng->found != 0;
     user_moves(eng);
     uint16_t entry = user_entry(eng, move);
     if (!entry)
         return 0;
     if (psions)
-        return play(eng, entry, 0);
+        return play(eng, entry, PSIONS_SIDE);
     STATE(eng)->search_time = 0;
-    return play(eng, entry, 1);
+    return play(eng, entry, USERS);
 }
 
 static void book_reply(const struct psion_engine *eng, struct psion_move *move);
@@ -550,7 +570,7 @@ int psion_game_think(struct psion_engine *eng, struct psion_think *result)
 static void play_found(struct psion_engine *eng)
 {
     if (eng->found)
-        play(eng, eng->found, 0);
+        play(eng, eng->found, PSIONS_FOUND);
     eng->found = 0;
 }
 
