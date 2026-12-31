@@ -1259,6 +1259,38 @@ static void test_wrong_input(void)
     }
 }
 
+/* Not strict, a search does not depend on the one before it: the engine
+ * clears the killers itself. Strict, it does (Psion's killers). */
+static void test_fresh_killers(void)
+{
+    struct psion_move e2e4 = move_of("e2e4"), d2d4 = move_of("d2d4");
+    for (int strict = 0; strict <= 1; strict++) {
+        uint64_t nodes[2];
+        for (int before = 0; before <= 1; before++) {
+            struct psion_engine *e = psion_engine_new();
+            CHECK(e != 0);
+            if (!e)
+                return;
+            psion_game_set_strict(e, strict);
+            psion_game_set_book(e, 0);
+            struct psion_move found;
+            if (before) {
+                psion_game_set_position(e, NULL, &d2d4, 1);
+                psion_game_time_step(e, 7);
+                CHECK(think(e, &found) == 1);
+            }
+            psion_game_set_position(e, NULL, &e2e4, 1);
+            psion_game_set_random(e, 1);
+            psion_game_time_step(e, 7);
+            uint64_t start = psion_game_nodes(e);
+            CHECK(think(e, &found) == 1);
+            nodes[before] = psion_game_nodes(e) - start;
+            psion_engine_free(e);
+        }
+        CHECK(strict ? nodes[0] != nodes[1] : nodes[0] == nodes[1]);
+    }
+}
+
 /* The first move after a think is Psion's own, whichever move it is;
  * legality is checked as for the user's. */
 static void test_psions_move(void)
@@ -1468,6 +1500,7 @@ int main(void)
     test_psions_move();
     test_think_result();
     test_play_on();
+    test_fresh_killers();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

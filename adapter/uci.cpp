@@ -427,7 +427,6 @@ namespace psion {
                    game_state.moves.size(), board);
         bool white = game_state.start.white ==
                      (game_state.moves.size() % 2 == 0);
-        psion_game_clear_killers(host_engine);
         psion_game_set_random(host_engine,
                               search_random(position_random(board, white)));
     }

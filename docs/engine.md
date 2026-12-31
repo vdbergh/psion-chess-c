@@ -106,8 +106,9 @@ the adapter uses them:
   (`psion_game_set_book()`), the moves to choose among
   (`psion_game_search_moves()`), the time in ms
   (`psion_game_time_given()`, `psion_game_time_ponderhit()` at a ponderhit),
-  and for a search on its own the killers cleared and the random number
-  set (`psion_game_clear_killers()`, `psion_game_set_random()`).
+  and for a search on its own the random number set
+  (`psion_game_set_random()`; when strict, also the killers cleared,
+  `psion_game_clear_killers()`).
 - **The book:** `psion_book_walk()` goes through its tree, for a FEN
   that is a book position (set up as the book's moves to it).
 - **During a search:** the engine polls the adapter where Psion read
@@ -398,12 +399,14 @@ same process, through new games too.
 - **The killers** (`KILLER(p2)`, in `SEARCH`): a move a ply. The search
   writes them when a quiet move becomes a ply's new bound (`killer()`
   in `lines.c`, from `new_bound()`), and between iterations the best
-  line goes over the killers of the plies 2 to 6 (`copy_line()`). Nothing clears them, not at a search's start and not at a
-  new game: they are 0 only when the engine is made. The
+  line goes over the killers of the plies 2 to 6 (`copy_line()`). When strict nothing clears them, not at a search's start
+  and not at a new game: they are 0 only when the engine is made (or by
+  `psion_game_clear_killers()`). Not strict, `psion_game_think()` clears
+  them before each search. The
   first iteration of a search tries each ply's killer right after the
   recapture, if it can be played there (`move_possible()`). So
-  the order of the moves, the tree and at times the move chosen depend
-  on every search before it in the process. This is why a psion-uci
+  when strict the order of the moves, the tree and at times the move
+  chosen depend on every search before it in the process. This is why a psion-uci
   session matches a fresh start only in its first game
   ([harness.md](porting/harness.md)), why `make validate` compares whole
   sessions ([uci.md](uci.md)), and why bug 1's crash could not be

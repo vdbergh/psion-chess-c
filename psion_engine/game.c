@@ -531,6 +531,10 @@ void psion_game_think(struct psion_engine *eng, struct psion_think *result)
         return;
     result->end = PSION_END_NO_MOVE;
     eng->search_end = PSION_END_NO_MOVE;
+    /* Not strict, each search starts from no killers: Psion carried them
+     * from search to search. */
+    if (!eng->sr.strict)
+        memset(SEARCH(eng)->killer, 0, sizeof SEARCH(eng)->killer);
     GAME(eng)->level = eng->sr.mode_level;
     turn_begins(eng);
     board_letters(eng, eng->sr.root);

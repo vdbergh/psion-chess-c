@@ -161,7 +161,8 @@ void psion_game_add_random(struct psion_engine *eng, uint16_t n);
 /* Sets the random number: for searches that do not depend on
  * the ones before them (docs/engine.md, "What a search inherits"). */
 void psion_game_set_random(struct psion_engine *eng, uint16_t n);
-/* Clears the killers, as the start-up image has them. */
+/* Clears the killers, as the start-up image has them. Only strict needs
+ * it: otherwise psion_game_think() clears them itself. */
 void psion_game_clear_killers(struct psion_engine *eng);
 /* Stops the search (MOVE-NOW: time up), from a poll or between polls for a
  * search that does not poll. */
