@@ -173,22 +173,18 @@ The result of a search is represented by the following struct:
 `void psion_game_think(struct psion_engine *eng, struct psion_think *result)`
 : Searches the position and returns the result, without playing the move found, if any.
   When not in strict mode, a drawn position, which is not stalemate, is searched like any other
-  position but in strict mode the engine returns `PSION_MOVE_NONE`, with `PSION_END_DRAWN` when Psion thinks the position is a draw.
+  position but in strict mode the engine returns `PSION_MOVE_NONE` with `PSION_END_DRAWN` when Psion thinks the position is a draw.
 
 `void psion_game_move_now(struct psion_engine *eng)`
-: Stops the search: should be called from the callbacks, `poll` or `make`.
+: Stops the search: should be called from one of the callbacks `poll` or `make`.
 
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
-: Search the first `n` moves from the given list, up to `PSION_SEARCH_MOVES_MAX` (256). Ignores the book.
-
-The moves the next searches choose among (UCI's `go searchmoves`):
-  `n` legal moves, at most `PSION_SEARCH_MOVES_MAX` (256). `n = 0` for
-  all moves, the default. With moves given, the book isn't asked.
-  Returns 1, or 0 if `n` is below 0 or above `PSION_SEARCH_MOVES_MAX`;
-  then the search moves stay as they were.
+: Instructs future searches on the current position to search the first `n` moves from the given list,
+  and to ignore the book. Returns 0 if one of the first `n`
+  entries from the list is illegal or if `n < 0` or `n > PSION_SEARCH_MOVES_MAX` (256), in which case nothing changes. Returns 1 otherwise. `psion_game_search_moves(eng, NULL, 0)` reverts the effect of this call.
 
 `void psion_game_set_book(struct psion_engine *eng, int on)`
-: Whether a search may play the book's move. On for a new engine.
+: `on == 1` enables the book; `on == 0` disables it.
 
 ### A search on its own
 
