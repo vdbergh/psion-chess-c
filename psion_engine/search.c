@@ -964,6 +964,8 @@ int search_driver(struct psion_engine *eng, uint16_t *entry)
     SCORE(sr) = best;
     STATE(sr)->last_score = best;
     STATE(sr)->time_up = 0;
+    if (eng->moved_now)                 /* stopped at the poll before the search */
+        STATE(sr)->time_up = 1;
     sr->deepest = 2;
     STATE(sr)->search_time = 0;
     VARS(sr)->pondered = 0;

@@ -405,11 +405,6 @@ namespace psion {
 
     // Before Psion is asked to move (and so before its book).
     static void start_search_state() {
-        if (!deterministic()) {
-            // Psion's clock, out of a search: the time waited, the user's
-            // (with --strict it counts Psion's random number up).
-            psion_game_clock(host_engine, GetTicks());
-        }
         if (strict) {
             return;
         }

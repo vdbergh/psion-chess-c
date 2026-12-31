@@ -134,15 +134,17 @@ enum psion_game_status {     /* exactly one is returned; powers of two, for mask
                          PSION_GAME_FIFTY | PSION_GAME_MATERIAL)
 enum psion_game_status psion_game_status(struct psion_engine *eng);
 /* Psion's clock (its timer interrupt): the caller's time now, in ms (a
- * monotonic clock; 32 bits, so it may wrap). The time since the last call
- * passes on Psion's clock: none at the first call, nor if the time went
- * back. During a search it is the search's time, otherwise the user's (and
- * when strict Psion's input loop counts the random number up while it
- * waits). */
+ * monotonic clock; 32 bits, so it may wrap), typically from the poll
+ * callback. The time since the last call passes on Psion's clock: none at
+ * the first call, nor if the time went back. During a search it is the
+ * search's time, otherwise the user's (and when strict Psion's input loop
+ * counts the random number up while it waits). psion_game_think() polls
+ * once before its search starts, so the wait is counted there. */
 void psion_game_clock(struct psion_engine *eng, uint32_t now);
 
 /* The game's state, for the adapter (psion_engine/game.c). */
-uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step */
+uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step (0 at
+                                                               the poll before the search) */
 /* Strict: Psion 2.13 as it was, for the comparisons with psion-uci (the
  * adapter's --strict): lines of 8 moves at most, and none of the fixes of
  * docs/bugs.md that change a search. Otherwise (the default for a new

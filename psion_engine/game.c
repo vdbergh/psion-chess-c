@@ -326,9 +326,8 @@ static int play(struct psion_engine *eng, uint16_t entry, enum mover by)
     eng->from_book = 0;
     /* A move from the user's list is evaluated, as Psion did for the
      * user's move; the search did it for the root list's. */
+    eng->user_moved = by == USERS;      /* its time: at the next search's start */
     if (by != PSIONS_FOUND) {
-        if (by == USERS)
-            user_time(PSION_SEARCH(eng));
         struct eval ev;
         evaluation(PSION_SEARCH(eng), entry, &ev);
     }
@@ -436,6 +435,7 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
     uint8_t keep[64];
     eng->search_n = 0;                  /* the search moves were the old position's */
     eng->waited = 0;
+    eng->user_moved = 0;
     if (setup && setup->ep >= 0) {
         stepped = en_passant(setup, &before, &step);
         if (stepped < 0)
@@ -519,7 +519,6 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
         return 0;
     if (psions)
         return play(eng, entry, PSIONS_SIDE);
-    STATE(eng)->search_time = eng->waited;      /* the user's time */
     return play(eng, entry, USERS);
 }
 
@@ -544,6 +543,20 @@ void psion_game_think(struct psion_engine *eng, struct psion_think *result)
     eng->moved_now = 0;
     eng->sr.n_lines = 0;
     eng->sr.last_line = -1;
+    /* A poll before the search, its clock not yet running: the host feeds
+     * Psion's clock there, and the time since its last call is the wait
+     * for the user's move (the random number counted up when strict,
+     * before the book asks it). The user's time then goes to the levels,
+     * as when Psion began to think right after the user's move. */
+    eng->before_search = 1;             /* no iteration yet */
+    host_poll(PSION_SEARCH(eng));
+    eng->before_search = 0;
+    if (eng->user_moved) {
+        STATE(eng)->search_time = eng->waited;
+        user_time(PSION_SEARCH(eng));
+        eng->user_moved = 0;
+    }
+    eng->waited = 0;
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
     int found = search_driver(eng, &eng->found);
@@ -676,7 +689,10 @@ enum psion_game_status psion_game_status(struct psion_engine *eng)
     return STATE(eng)->last.flags & ENTRY_CHECK ? PSION_GAME_CHECKMATE
                                                 : PSION_GAME_STALEMATE;
 }
-uint8_t psion_game_iteration(struct psion_engine *eng) { return STATE(eng)->step; }
+uint8_t psion_game_iteration(struct psion_engine *eng)
+{
+    return eng->before_search ? 0 : STATE(eng)->step;
+}
 void psion_game_set_strict(struct psion_engine *eng, int strict) { eng->sr.strict = strict; }
 unsigned psion_game_deepest(struct psion_engine *eng) { return eng->sr.deepest / 2u; }
 unsigned long long psion_game_nodes(struct psion_engine *eng) { return eng->sr.made; }

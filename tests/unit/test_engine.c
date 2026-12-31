@@ -1260,6 +1260,60 @@ static void test_wrong_input(void)
     }
 }
 
+/* The poll before the search: a wait reported there is the user's, not the
+ * search's; a stop there still gives a move. The clock: 1 ms a poll, and a
+ * jump of `jump` ms at the first. */
+static struct psion_engine *poll_engine;
+static uint32_t poll_now, poll_jump;
+static int polls, stop_at_first, stale_iteration;
+static void on_poll(void *ctx)
+{
+    (void)ctx;
+    if (polls == 0 && psion_game_iteration(poll_engine) != 0)
+        stale_iteration++;          /* the last search's, at the poll before */
+    poll_now += polls++ == 0 ? poll_jump : 1;
+    psion_game_clock(poll_engine, poll_now);
+    if (polls == 1 && stop_at_first)
+        psion_game_move_now(poll_engine);
+}
+static void on_quiet(void *ctx, const char *what) { (void)ctx; (void)what; }
+static const struct psion_host polling = { on_poll, 0, 0, on_quiet, on_fault };
+
+static void test_poll_before_search(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        unsigned iteration[2];
+        for (int jump = 0; jump <= 1; jump++) {
+            struct psion_engine *e = psion_engine_new();
+            CHECK(e != 0);
+            if (!e)
+                return;
+            psion_set_host(e, &polling, 0);
+            psion_game_set_strict(e, strict);
+            psion_game_set_book(e, 0);
+            poll_engine = e;
+            poll_now = 0;
+            poll_jump = jump ? 1000000 : 0;
+            polls = stop_at_first = 0;
+            psion_game_clock(e, 0);
+            psion_game_time_given(e, 200, 400, PSION_NO_CAP);
+            struct psion_move found;
+            CHECK(think(e, &found) == 1);
+            CHECK(last_think.end == PSION_END_TIME);
+            iteration[jump] = psion_game_iteration(e);
+            /* Stopped at the poll before the search: still a move. */
+            polls = 0;
+            stop_at_first = 1;
+            psion_game_time_infinite(e);
+            CHECK(think(e, &found) == 1);
+            CHECK(last_think.end == PSION_END_STOPPED);
+            psion_engine_free(e);
+        }
+        CHECK(iteration[0] == iteration[1] && iteration[0] > 3);
+        CHECK(stale_iteration == 0);
+    }
+}
+
 /* Not strict, a search does not depend on the one before it: the engine
  * clears the killers itself. Strict, it does (Psion's killers). */
 static void test_fresh_killers(void)
@@ -1502,6 +1556,7 @@ int main(void)
     test_think_result();
     test_play_on();
     test_fresh_killers();
+    test_poll_before_search();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
