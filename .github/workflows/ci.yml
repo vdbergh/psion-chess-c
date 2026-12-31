@@ -328,9 +328,22 @@ jobs:
       - name: Integration tests
         run: make integration CC=s390x-linux-gnu-gcc CXX=s390x-linux-gnu-g++ LDFLAGS=-static RUN=qemu-s390x
 
+  # The unit tests under the address and undefined-behaviour sanitizers:
+  # an out-of-bounds read or undefined behaviour fails the job.
+  sanitize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Unit tests, sanitized
+        run: make sanitize
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, integration, validate, build-windows, test-windows, macos]
+    needs: [build, integration, validate, build-windows, test-windows, macos, sanitize]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

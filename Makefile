@@ -2,6 +2,8 @@
 #
 #   make              build ./psion (the UCI engine)
 #   make check        unit tests of the adapter's chess logic and files
+#   make sanitize     the unit tests under the address and undefined-
+#                     behaviour sanitizers, in build-sanitize/
 #   make integration  UCI tests against ./psion
 #   make ref          build the reference: psion-uci with
 #                     validation/reference.patch, in ref/psion-uci
@@ -146,6 +148,12 @@ check: $(BUILD)/test_chess$(EXE) $(BUILD)/test_engine$(EXE) $(BUILD)/example$(EX
 	$(RUN) $(BUILD)/test_engine$(EXE)
 	$(RUN) $(BUILD)/example$(EXE) | tail -1 | grep -q '^bestmove b5c6 '
 
+# Any error the sanitizers find stops the run with a failure.
+SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+sanitize:
+	$(MAKE) BUILD=build-sanitize CFLAGS="-O1 -g $(SANITIZE)" \
+		CXXFLAGS="-O1 -g $(SANITIZE)" LDFLAGS="$(SANITIZE)" check
+
 integration: psion$(EXE)
 	python3 -I tests/uci_test.py "$(strip $(RUN) $(abspath psion$(EXE)))"
 
@@ -170,8 +178,8 @@ data:
 	python3 tools/gendata.py
 
 clean:
-	rm -rf build build-windows build-base psion psion.exe
+	rm -rf build build-windows build-base build-sanitize psion psion.exe
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
-.PHONY: all check integration ref validate data clean FORCE quick equiv
+.PHONY: all check sanitize integration ref validate data clean FORCE quick equiv

@@ -180,6 +180,7 @@ Psion's files: the engine's data is in `psion_engine/data.c` and `data.h`.
 
     make                # ./psion
     make check          # unit tests
+    make sanitize       # the unit tests under the address and undefined-behaviour sanitizers
     make integration    # UCI tests against ./psion
     make equiv          # the same searches as tests/equiv*.expected, make by make
     make TARGET=windows # psion.exe, with MinGW-w64 (x86-64, posix threads)
@@ -222,8 +223,9 @@ those of what the program does:
 - `make equiv` against the program before a change.
 
 CI (`.github/workflows/ci.yml`) builds for Linux, Windows and macOS, runs
-the unit, equivalence and integration tests, and runs `make validate`
-with Psion's files. `make data` generates `psion_engine/data.c` and `data.h`
+the unit, equivalence and integration tests, runs the unit tests under
+the sanitizers (`make sanitize`), and runs `make validate` with Psion's
+files. `make data` generates `psion_engine/data.c` and `data.h`
 from Psion's files.
 
 [docs/engine.md](docs/engine.md) describes the engine as it is, and
