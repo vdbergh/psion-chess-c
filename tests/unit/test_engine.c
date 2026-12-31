@@ -1024,7 +1024,7 @@ static void test_legal_lines(void)
 /* psion_game_think()'s result against the lines reported: the score of the
  * move's last line; the ponder move the second of its last line that had
  * one, strict only of the search's last line. A book move has neither. */
-static struct { struct psion_move first, second; int has_second; uint16_t score; } tr_lines[256];
+static struct { struct psion_move first, second; int has_second; } tr_lines[256];
 static int tr_n, tr_last, tr_last_second;
 
 static void on_line_result(void *ctx, uint16_t score, const struct psion_move *moves, int n)
@@ -1044,7 +1044,6 @@ static void on_line_result(void *ctx, uint16_t score, const struct psion_move *m
         tr_lines[i].second = moves[1];
         tr_lines[i].has_second = 1;
     }
-    tr_lines[i].score = score;
     tr_last = i;
     tr_last_second = n > 1;
 }
@@ -1070,12 +1069,8 @@ static void test_think_result(void)
                     break;
                 thinks++;
                 struct psion_move ponder = PSION_MOVE_NONE;
-                int scored = 0;
-                uint16_t score = 0;
                 for (int i = 0; i < tr_n; i++)
                     if (same_move(tr_lines[i].first, r.move)) {
-                        scored = 1;
-                        score = tr_lines[i].score;
                         if (tr_lines[i].has_second &&
                             (!strict || (i == tr_last && tr_last_second)))
                             ponder = tr_lines[i].second;
@@ -1084,7 +1079,7 @@ static void test_think_result(void)
                 psion_game_get_position(e, &after);
                 if (r.end == PSION_END_BOOK) {
                     books++;
-                    CHECK(tr_n == 0 && !r.scored);
+                    CHECK(tr_n == 0);
                     if (!strict && !PSION_MOVE_IS_NONE(r.ponder)) {
                         /* The book's reply: legal after the move, and the
                          * game untouched by finding it. */
@@ -1098,8 +1093,6 @@ static void test_think_result(void)
                         ponder = r.ponder;
                     }
                 }
-                CHECK(r.scored == scored);
-                CHECK(!scored || r.score == score);
                 CHECK(same_move(r.ponder, ponder));
                 ponders += !PSION_MOVE_IS_NONE(r.ponder);
                 if (!psion_game_play(e, &r.move))

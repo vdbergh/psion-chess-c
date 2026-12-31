@@ -91,8 +91,8 @@ void failed_high(struct psion_searcher *sr, uint16_t entry)
     }
 }
 
-/* A line kept for psion_game_think()'s result: per first move, the score
- * of its last line, and the second move of the last that had one. */
+/* A line kept for psion_game_think()'s ponder move: per first move, the
+ * second move of its last line that had one. */
 static void result_line(struct psion_searcher *sr, const struct psion_move *moves, int n)
 {
     int i = 0;
@@ -109,7 +109,6 @@ static void result_line(struct psion_searcher *sr, const struct psion_move *move
     }
     if (n > 1)
         sr->lines[i].second = moves[1];
-    sr->lines[i].score = SCORE(sr);
     sr->last_line = i;
     sr->last_has_second = n > 1;
 }

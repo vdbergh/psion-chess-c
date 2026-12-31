@@ -524,8 +524,6 @@ static void book_reply(const struct psion_engine *eng, struct psion_move *move);
 int psion_game_think(struct psion_engine *eng, struct psion_think *result)
 {
     result->move = result->ponder = PSION_MOVE_NONE;
-    result->scored = 0;
-    result->score = 0;
     result->end = PSION_END_NONE;
     if (eng->drawn)
         return -1;
@@ -553,8 +551,6 @@ int psion_game_think(struct psion_engine *eng, struct psion_think *result)
         const struct psion_move *f = &eng->sr.lines[i].first;
         if (f->from != m->from || f->to != m->to || f->promotion != m->promotion)
             continue;
-        result->scored = 1;
-        result->score = eng->sr.lines[i].score;
         if (!eng->sr.strict)
             result->ponder = eng->sr.lines[i].second;
         else if (i == eng->sr.last_line && eng->sr.last_has_second)
