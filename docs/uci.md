@@ -244,8 +244,8 @@ Differences from psion-uci that a GUI can see:
   counter `714E`). By default the port takes a fresh random number
   before each search (from a generator seeded from the clock; the
   position's hash under `$PSION_DETERMINISTIC`), so the book's choices
-  are random. With `--strict` the port seeds Psion's number once at
-  start-up instead of counting the time waited, so its book choices are
+  are random. With `--strict` the time the adapter waited counts
+  Psion's number up, through Psion's clock, so its book choices are
   random too, though not the same as psion-uci's. With `--strict`, the random number also
   counts the passes of the input loop, which are not psion-uci's since
   the game is set from scratch without keys; so are the writes of 0000
@@ -331,7 +331,7 @@ the harness ([lifter.md](porting/lifter.md), [harness.md](porting/harness.md)).
 Between the validations, `make equiv` (`tests/equiv.py`) checks a change
 in seconds without psion-uci: a UCI session of 30 searches at depth 5
 with `--strict`, searched without timing (`$PSION_DETERMINISTIC`: no
-random number not seeded, no clock), every make
+no clock, so no time waited), every make
 and `info` line the same as in `tests/equiv.expected`; then the same
 session in the default mode (`--stateless`, 29 searches: the rules end
 the game of king against king before a search), against `tests/equiv-default.expected`,

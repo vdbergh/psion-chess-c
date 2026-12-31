@@ -347,9 +347,14 @@ namespace psion {
         return true;
     }
 
+    // The time since the last search, fed to Psion's clock out of a search:
+    // the user's time, and with --strict the random number for Psion's
+    // book, which Psion counts up while it waits for a key.
+    static unsigned int idle_since = 0;
+
     // For the equivalence check (tests/equiv.py): with
-    // $PSION_DETERMINISTIC set, the random number is not seeded and Psion's
-    // clock does not run, so that a session gives the same searches every
+    // $PSION_DETERMINISTIC set, Psion's clock does not run, neither in a
+    // search nor out of it, so that a session gives the same searches every
     // time.
     static bool deterministic() {
         static const bool d = getenv("PSION_DETERMINISTIC") != NULL;
@@ -405,6 +410,9 @@ namespace psion {
 
     // Before Psion is asked to move (and so before its book).
     static void start_search_state() {
+        if (!deterministic()) {
+            psion_game_clock(host_engine, GetTicks() - idle_since);
+        }
         if (strict) {
             return;
         }
@@ -1374,12 +1382,7 @@ namespace psion {
         // Psion 2.13 as it was with --strict, else long lines and the
         // fixes of docs/bugs.md.
         psion_game_set_strict(host_engine, strict);
-        // Strict, the random number is seeded once: Psion counted it up
-        // while it waited for a key, so its book choices varied from
-        // session to session.
-        if (strict && !deterministic()) {
-            psion_game_set_random(host_engine, search_random(0));
-        }
+        idle_since = GetTicks();
         for (;;) {
             std::string line;
             bool eof = false;
@@ -1404,6 +1407,7 @@ namespace psion {
                     !must_wait(Tokenize(deferred_commands.front().c_str()))) {
                     continue;
                 }
+                idle_since = GetTicks();
                 wait_for_input();
                 continue;
             }

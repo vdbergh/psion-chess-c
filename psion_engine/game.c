@@ -309,6 +309,7 @@ static int play(struct psion_engine *eng, uint16_t entry, enum mover by)
     char board[64];
     struct psion_move played;
     eng->search_n = 0;                  /* the search moves were the old position's */
+    eng->waited = 0;                    /* the next move's time starts */
     board_letters(eng, board);
     psion_word_move(board, move, &played);
     /* Lang's make tests legality and takes an illegal move back (0). The
@@ -434,6 +435,7 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
     int stepped = 0;
     uint8_t keep[64];
     eng->search_n = 0;                  /* the search moves were the old position's */
+    eng->waited = 0;
     if (setup && setup->ep >= 0) {
         stepped = en_passant(setup, &before, &step);
         if (stepped < 0)
@@ -517,7 +519,7 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
         return 0;
     if (psions)
         return play(eng, entry, PSIONS_SIDE);
-    STATE(eng)->search_time = 0;
+    STATE(eng)->search_time = eng->waited;      /* the user's time */
     return play(eng, entry, USERS);
 }
 
@@ -814,8 +816,15 @@ void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32
  * tested for the most time at each: here the time reached in this call. */
 void psion_game_clock(struct psion_engine *eng, uint32_t ms)
 {
-    if (!VARS(eng)->clock_on)
+    if (!VARS(eng)->clock_on) {
+        /* Out of a search Psion waits for the user's move: the clock counts
+         * the user's time, and when strict the input loop counts the random
+         * number up (about 97 passes a ms on the 8086). */
+        eng->waited = eng->waited + ms < eng->waited ? UINT32_MAX : eng->waited + ms;
+        if (eng->sr.strict)
+            VARS(eng)->random = (uint16_t)(VARS(eng)->random + ms * 97u);
         return;
+    }
     uint32_t before = STATE(eng)->search_time, cap = eng->sr.time_cap;
     uint32_t t = before + ms < before ? cap : before + ms;
     if (t > cap)

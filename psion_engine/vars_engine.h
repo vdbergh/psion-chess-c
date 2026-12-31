@@ -30,6 +30,8 @@ struct psion_engine {
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;
+    uint32_t waited;        /* ms on Psion's clock since the last move, out
+                               of a search: the user's time */
     int psion_drawn;        /* the draw by the last move for
                                psion_game_status(): strict Psion's
                                (PSION_GAME_REPETITION or _FIFTY), else the
