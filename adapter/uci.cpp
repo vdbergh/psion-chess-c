@@ -1096,7 +1096,7 @@ namespace psion {
 
     static void own_tm_ponderhit() {
         OwnTimes o = own_tm_times(0);
-        psion_game_time_ponderhit(host_engine, o.target, o.limit);
+        psion_game_time_ponderhit(host_engine);
         uci.own_tm_fallback = o.fallback_ms;
     }
 
@@ -1226,7 +1226,9 @@ namespace psion {
     static void run_search() {
         uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
         if (uci.own_tm) {
-            OwnTimes t = own_tm_times(GetTicks() - uci.search_start);
+            // While pondering the set-up is on the opponent's clock: the
+            // times are the move's, kept at the ponderhit.
+            OwnTimes t = own_tm_times(uci.ponder ? 0 : GetTicks() - uci.search_start);
             if (uci.ponder) {
                 psion_game_time_ponder(host_engine, t.target, t.limit);
             } else {

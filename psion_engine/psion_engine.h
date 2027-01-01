@@ -198,10 +198,11 @@ void psion_game_time_beginner(struct psion_engine *eng);
  * range. The functions that can fail return 0 on success and -1 on failure
  * (psion_game_set_position(): the moves played, or -1). */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
-/* At a ponderhit, with the caller's times for the move now: the search's
- * clock starts again, without the hold; the time pondered (as fed by
- * psion_game_clock(), at most the target) counts for starting iterations. */
-void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit);
+/* At a ponderhit, usually from poll (after psion_game_clock()): the search
+ * goes on with psion_game_time_ponder()'s times, its clock started again
+ * without the hold; the time pondered (as fed by psion_game_clock(), at most
+ * the target) counts for starting iterations. */
+void psion_game_time_ponderhit(struct psion_engine *eng);
 
 /* The most moves of a line the search reports. */
 #define PSION_LINE_MAX 20

@@ -102,8 +102,9 @@ screen:
   search (`psion_game_time_given()`; while pondering
   `psion_game_time_ponder()`, which holds the search's clock at a quarter
   of the target, as psion-uci capped Psion's, and at the ponderhit
-  `psion_game_time_ponderhit()`, where the engine counts the time
-  pondered itself).
+  `psion_game_time_ponderhit()`, which keeps those times and where the
+  engine counts the time pondered itself; the ponder times are computed
+  without the set-up's deduction, which is on the opponent's clock).
 
   The node count is the moves the search made, not those refused (a
   king left in check; `psion_game_nodes()`, since phase 24). With

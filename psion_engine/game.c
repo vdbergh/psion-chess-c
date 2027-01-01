@@ -840,10 +840,10 @@ int psion_game_time_step(struct psion_engine *eng, uint8_t step)
     return 0;
 }
 
-void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit)
+void psion_game_time_ponderhit(struct psion_engine *eng)
 {
-    STATE(eng)->time_normal = target;
-    STATE(eng)->time_most = limit;
+    /* The times stay psion_game_time_ponder()'s. */
+    uint32_t target = STATE(eng)->time_normal;
     VARS(eng)->pondered = eng->searched < target ? eng->searched : target;
     STATE(eng)->search_time = 0;
     eng->sr.time_cap = PSION_NO_CAP;

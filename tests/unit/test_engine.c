@@ -1438,7 +1438,7 @@ static void on_ponder_poll(void *ctx)
     (void)ctx;
     psion_game_clock(ponder_engine, ++ponder_now);
     if (ponder_now == hit_at) {
-        psion_game_time_ponderhit(ponder_engine, 200, 400);
+        psion_game_time_ponderhit(ponder_engine);
         hit_iteration = psion_game_iteration(ponder_engine);
     }
 }
