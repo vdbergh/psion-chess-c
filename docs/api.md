@@ -161,12 +161,11 @@ The result of a search is represented by the following struct:
   - `PSION_END_STOPPED`: the caller stopped the search using `psion_game_move_now()`.
   - `PSION_END_TIME`: Psion's own time management ended the search.
   - `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth limit) was searched.
-    In strict mode at level Infinite (`psion_game_time_infinite()`), the engine never returns `PSION_END_COMPLETE` but
-    repeats the last iteration over and over again. It is the resposibility of the caller to stop it.
-  - `PSION_END_GAME_OVER`: no search: the game is over as the engine sees it,
-    and `psion_game_status()` says why. Either the side to move has no legal
-    move (mate or stalemate), or, only in strict mode, Psion thinks the
-    position is a draw (a repetition or the fifty moves) and does not search it.
+    In strict mode at level Infinite (implemented in the api as `psion_game_time_infinite()`), the engine never returns `PSION_END_COMPLETE` but
+    repeats the last iteration over and over again. It is the responsibility of the caller to stop it.
+  - `PSION_END_GAME_OVER`: no search: the position is mate or stalemate or, in strict mode, Psion thinks the
+    position is a 3-fold repetition or a fifty moves draw. Use `psion_game_status()` to
+    get the actual result.
 
 
 
@@ -188,16 +187,22 @@ The result of a search is represented by the following struct:
 
 ### A search on its own
 
-Psion carries its killer moves and its random number from one search to
-the next, so a search depends on all those before it. The following
-functions make it possible to manipulate Psion's state.
+In strict mode Psion carries its killer moves and updates its random number from one search to
+the next, so a search depends on all those before it. In non-strict mode, searches
+in the same position return identical results.
+
+The following
+functions make it possible to interact with Psion's state.
 
 `void psion_game_clear_killers(struct psion_engine *eng)`
 : Clears the killer moves. This is only useful in strict mode.
-In non-strict mode `psion_game_think()` clears the killers itself.
+  In non-strict mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
-: Seeds Psion's random number generator which is used to select the book moves.
+: Provides the engine with a number, presumably randomly chosen, which is used to select book moves.
+  In non-strict mode this number is kept constant across api calls so that
+  searches in the same position return identical results. In strict mode
+  the random number is updated internally by Psion.
 
 ## Time
 
