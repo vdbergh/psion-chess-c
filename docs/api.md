@@ -208,7 +208,7 @@ functions make it possible to interact with Psion's state.
 
 ## Time
 
-The engine does not measure time itself: the caller feeds it the time passed
+The engine does not measure time itself: the caller feeds it the time
 with `psion_game_clock()` typically from the `poll` callback.
 The engine has three time management modes which may be selected
 using one of the following api calls:
