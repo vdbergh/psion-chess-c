@@ -12,26 +12,23 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 ## Overview
 
 - **An engine** is an opaque struct named `psion_engine`. It is created
-  and initialized via `psion_engine_new()`. Every api call takes an engine as its first argument.
-  The api has no mutable global data so a program can use any
-  number of engines at the same time.
+  and initialized via `psion_engine_new()`. Every api call takes an engine
+  as its first argument. The api has no mutable global data so a program
+  can use any number of engines at the same time.
 - **Api calls are synchronous.** No api call waits for input or starts a
-  thread. While searching, the engine communicates
-  with the caller through callbacks, executed in the same thread.
-  A search may stop by itself or it may be stopped
-  by the caller from a callback. 
+  thread. While searching, the engine communicates with the caller through
+  callbacks, executed in the same thread. A search may stop by itself or
+  it may be stopped by the caller from a callback.
 - **The engine is completely deterministic.** It has no clock and no
   randomness of its own. The caller gives it the time through the `time`
-  callback, and it passes
-  the random number  used for selecting book moves via `psion_game_set_random()`.
-  Thus, given the same sequence of calls, an engine
-  searches exactly the same way.
+  callback, and it passes the random number used for selecting book moves
+  via `psion_game_set_random()`. Thus, given the same sequence of calls,
+  an engine searches exactly the same way.
 - **Error handling.** Illegal arguments are handled gracefully by the api.
-  If the engine
-  crashes, freezes or invokes the `fault` callback (a failed assertion) then that is considered to
-  be an engine bug.
-  In strict mode, recovery from a bug in Lang's code that would cause a crash, freeze or corrupted data
-  triggers a `notice` callback with a diagnostic message.
+  If the engine crashes, freezes or invokes the `fault` callback (a failed
+  assertion) then that is considered to be an engine bug. In strict mode,
+  recovery from a bug in Lang's code that would cause a crash, freeze or
+  corrupted data triggers a `notice` callback with a diagnostic message.
 
 A typical search:
 
@@ -47,11 +44,11 @@ psion_game_think(eng, &result);            /* the callbacks run in here */
 
 ## Encodings and conventions
 
-**Squares** Throughout a square with file `f` (0 = a) and rank `r` (0 = rank 1) is
-encoded as `(7 - r) * 8 + f`. Thus a8 = 0, b8 = 1, …, h8 = 7, a7 = 8, …, h1 = 63.
+**Squares** Throughout a square with file `f` (0 = a) and rank `r` (0 =
+rank 1) is encoded as `(7 - r) * 8 + f`. Thus a8 = 0, b8 = 1, …, h8 = 7,
+a7 = 8, …, h1 = 63.
 
-**Moves** Throughout moves are represented by the struct
-`psion_move`:
+**Moves** Throughout moves are represented by the struct `psion_move`:
 
 ```c
 struct psion_move {
@@ -59,37 +56,38 @@ struct psion_move {
     uint8_t promotion;     /* 'Q', 'R', 'B', 'N', or 0 */
 };
 ```
-where castling is represented by the king's move (like e1g1).
-The only exception is the `move`  argument for the `make` callback which uses
-Psion's internal 16-bit encoding. Decoding
-millions of moves a second would slow the search too much.
+where castling is represented by the king's move (like e1g1). The only
+exception is the `move` argument for the `make` callback which uses
+Psion's internal 16-bit encoding. Decoding millions of moves a second
+would slow the search too much.
 
 The absence of a move is encoded as `PSION_MOVE_NONE` (`{0, 0, 0}`) and
 `PSION_MOVE_IS_NONE(m)` tests for it.
 
-**Scores** in the reports are for the side to move. To obtain
-the centipawn score use `((int)score - 0x8000) * 100 / 24`.
+**Scores** in the reports are for the side to move. To obtain the
+centipawn score use `((int)score - 0x8000) * 100 / 24`.
 
-**Times** are expressed in `psion_ms` (`uint32_t`). By convention we think of
-time as being expressed in wall clock milliseconds but any unit can be used.
+**Times** are expressed in `psion_ms` (`uint32_t`). By convention we think
+of time as being expressed in wall clock milliseconds but any unit can be
+used.
 
 ## Creating an engine
 
 `struct psion_engine *psion_engine_new(void)`
-: Creates the engine and sets up the start position. Returns `NULL` if the memory
-  allocation fails.
+: Creates the engine and sets up the start position. Returns `NULL` if the
+  memory allocation fails.
 
 `void psion_engine_free(struct psion_engine *eng)`
 : Frees the engine.
 
 `void psion_game_set_strict(struct psion_engine *eng, int strict)`
-: In strict mode (`strict != 0`) the engine behaves almost
-  exactly like Psion 2.13. Only three very rare issues with Psion's search
-  that could lead to an engine crash or freeze have been fixed. In the default mode
-  (`strict == 0`, a new engine's) some further small bugs and quirks in the interaction
-  of Psion's search with its environment have also been fixed. See
-  [Changes](../README.md#Changes).
-  
+: In strict mode (`strict != 0`) the engine behaves almost exactly like
+  Psion 2.13. Only three very rare issues with Psion's search that could
+  lead to an engine crash or freeze have been fixed. In the default mode
+  (`strict == 0`, a new engine's) some further small bugs and quirks in
+  the interaction of Psion's search with its environment have also been
+  fixed. See [Changes](../README.md#Changes).
+
 ## Setting up a position
 
 A position is represented by the following struct:
@@ -106,17 +104,17 @@ struct psion_setup {
 ```
 
 `int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
-: Sets up a position (or the start position if `setup == NULL`) and plays `n` moves from the given list.
-  Returns -1 when Psion rejects the position and
-  otherwise returns the number of moves played.  This may be fewer than `n` if an illegal move
-  is encountered or if a position
-  is encountered in strict mode which Psion considers to be drawn. 
-  Invalid castling or en passant rights are silently corrected
-  but otherwise invalid input is rejected.
-  
-  When in strict mode, the engine also does  after each move  what Psion does at
-  the start of the user's turn: it scores the legal moves and asks the
-  book for a hint. This changes the killer moves and the random state.
+: Sets up a position (or the start position if `setup == NULL`) and plays
+  `n` moves from the given list. Returns -1 when Psion rejects the
+  position and otherwise returns the number of moves played. This may be
+  fewer than `n` if an illegal move is encountered or if a position is
+  encountered in strict mode which Psion considers to be drawn. Invalid
+  castling or en passant rights are silently corrected but otherwise
+  invalid input is rejected.
+
+  When in strict mode, the engine also does after each move what Psion
+  does at the start of the user's turn: it scores the legal moves and asks
+  the book for a hint. This changes the killer moves and the random state.
 
 `void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)`
 : Returns the current position.
@@ -126,122 +124,129 @@ struct psion_setup {
   `psion_game_set_position(eng, NULL, NULL, 0)`.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
-: Plays a move in the game. Returns 0 on success and -1 if the move is illegal.
- If Psion's own time management is used (the "levels", implemented in the api as `psion_game_time_per_move()`)
- then the time spent on a move played
-  right after `psion_game_think()` is charged to Psion. Any other move
-  is charged to the user.
-
+: Plays a move in the game. Returns 0 on success and -1 if the move is
+  illegal. If Psion's own time management is used (the "levels",
+  implemented in the api as `psion_game_time_per_move()`) then the time
+  spent on a move played right after `psion_game_think()` is charged to
+  Psion. Any other move is charged to the user.
 
 `enum psion_game_status psion_game_status(struct psion_engine *eng)`
-: Returns the current game state. Possible values are
-   `PSION_GAME_ON`, `PSION_GAME_CHECKMATE`, `PSION_GAME_STALEMATE`,
-   `PSION_GAME_REPETITION`, `PSION_GAME_FIFTY`, `PSION_GAME_MATERIAL`.
-   Here `PSION_GAME_ON = 0` and the other states are powers of two
-   so they can be tested with a mask. To check if a game is drawn use `status & PSION_GAME_DRAW`.
-  Note that in strict mode draw detection is buggy: 3-fold repetition
-  detection does not take castling or en passant rights into account;
-  the halfmove counter is reset after castling (which is against the rules) and a draw by insufficient
-  material is not recognized. So in strict mode it is recommended that the caller
-  handles draw detection itself.
+: Returns the current game state. Possible values are `PSION_GAME_ON`,
+  `PSION_GAME_CHECKMATE`, `PSION_GAME_STALEMATE`, `PSION_GAME_REPETITION`,
+  `PSION_GAME_FIFTY`, `PSION_GAME_MATERIAL`. Here `PSION_GAME_ON = 0` and
+  the other states are powers of two so they can be tested with a mask. To
+  check if a game is drawn use `status & PSION_GAME_DRAW`. Note that in
+  strict mode draw detection is buggy: 3-fold repetition detection does
+  not take castling or en passant rights into account; the halfmove
+  counter is reset after castling (which is against the rules) and a draw
+  by insufficient material is not recognized. So in strict mode it is
+  recommended that the caller handles draw detection itself.
 
 ## Searching
 
 The result of a search is represented by the following struct:
 
-  ```c
-  struct psion_think {
-      struct psion_move move;    /* PSION_MOVE_NONE if none */
-      struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
-      enum psion_search_end end; /* how did the search end? */
-  };
-  ```
+```c
+struct psion_think {
+    struct psion_move move;    /* PSION_MOVE_NONE if none */
+    struct psion_move ponder;  /* the reply expected, or PSION_MOVE_NONE */
+    enum psion_search_end end; /* how did the search end? */
+};
+```
 
-  The possible values for `end` are:
-  
-  - `PSION_END_BOOK`: the move comes from the book.
-  - `PSION_END_STOPPED`: the caller stopped the search using `psion_game_move_now()`.
-  - `PSION_END_TIME`: Psion's own time management ended the search.
-  - `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth limit) was searched.
-    In strict mode at level Infinite (implemented in the api as `psion_game_time_infinite()`), the engine never returns `PSION_END_COMPLETE` but
-    repeats the last iteration over and over again. It is the responsibility of the caller to stop it.
-  - `PSION_END_GAME_OVER`: no search: the position is mate or stalemate or, in strict mode, Psion thinks the
-    position is a 3-fold repetition or a fifty moves draw. Use `psion_game_status()` to
-    get the actual result.
+The possible values for `end` are:
 
-
+- `PSION_END_BOOK`: the move comes from the book.
+- `PSION_END_STOPPED`: the caller stopped the search using
+  `psion_game_move_now()`.
+- `PSION_END_TIME`: Psion's own time management ended the search.
+- `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth
+  limit) was searched. In strict mode at level Infinite (implemented in
+  the api as `psion_game_time_infinite()`), the engine never returns
+  `PSION_END_COMPLETE` but repeats the last iteration over and over again.
+  It is the responsibility of the caller to stop it.
+- `PSION_END_GAME_OVER`: no search: the position is mate or stalemate or,
+  in strict mode, Psion thinks the position is a 3-fold repetition or a
+  fifty moves draw. Use `psion_game_status()` to get the actual result.
 
 `void psion_game_think(struct psion_engine *eng, struct psion_think *result)`
-: Searches the position and returns the result, without playing the move found, if any.
-  In the default mode, a drawn position, which is not stalemate, is searched like any other
-  position but in strict mode the engine returns `PSION_MOVE_NONE` with `PSION_END_GAME_OVER` when Psion thinks the position is a draw.
+: Searches the position and returns the result, without playing the move
+  found, if any. In the default mode, a drawn position, which is not
+  stalemate, is searched like any other position but in strict mode the
+  engine returns `PSION_MOVE_NONE` with `PSION_END_GAME_OVER` when Psion
+  thinks the position is a draw.
 
 `void psion_game_move_now(struct psion_engine *eng)`
-: Stops the search: should be called from one of the callbacks `poll` or `make`.
+: Stops the search: should be called from one of the callbacks `poll` or
+  `make`.
 
 `void psion_game_time_ponderhit(struct psion_engine *eng)`
 : Ends the pondering of a search started with `psion_game_time_ponder()`:
   should be called from the `poll` callback.
 
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
-: Instructs future searches on the current position to search the first `n` moves from the given list,
-  and to ignore the book. Returns -1 if one of the first `n`
-  entries from the list is illegal or if `n < 0` or `n > PSION_SEARCH_MOVES_MAX` (256), in which case nothing changes. Returns 0 otherwise. `psion_game_search_moves(eng, NULL, 0)` reverts the effect of this call.
+: Instructs future searches on the current position to search the first
+  `n` moves from the given list, and to ignore the book. Returns -1 if one
+  of the first `n` entries from the list is illegal or if `n < 0` or
+  `n > PSION_SEARCH_MOVES_MAX` (256), in which case nothing changes.
+  Returns 0 otherwise. `psion_game_search_moves(eng, NULL, 0)` reverts the
+  effect of this call.
 
 `void psion_game_set_book(struct psion_engine *eng, int on)`
 : `on == 1` enables the book; `on == 0` disables it.
 
 ### Search independence
 
-In strict mode Psion carries its killer moves and updates its random number from one search to
-the next, so a search depends on all those before it. In the default mode, searches
-in the same position return identical results.
+In strict mode Psion carries its killer moves and updates its random
+number from one search to the next, so a search depends on all those
+before it. In the default mode, searches in the same position return
+identical results.
 
-The following
-functions make it possible to interact with Psion's state.
+The following functions make it possible to interact with Psion's state.
 
 `void psion_game_clear_killers(struct psion_engine *eng)`
-: Clears the killer moves. This is only useful in strict mode.
-  In the default mode `psion_game_think()` clears the killers itself.
+: Clears the killer moves. This is only useful in strict mode. In the
+  default mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
-: Provides the engine with a number, typically randomly chosen, which is used to select book moves
-  (the random move when `psion_game_time_beginner()` is used).
-  In the default mode this number is kept constant across api calls so that
-  searches in the same position return moves. In strict mode
-  the number is updated internally by Psion.
+: Provides the engine with a number, typically randomly chosen, which is
+  used to select book moves (the random move when
+  `psion_game_time_beginner()` is used). In the default mode this number
+  is kept constant across api calls so that searches in the same position
+  return moves. In strict mode the number is updated internally by Psion.
 
 ## Time
 
-The engine does not measure time itself but receives the time from the caller
-through the `time` callback. There are five time management modes. The first three correspond to
-Psion's "levels".
+The engine does not measure time itself but receives the time from the
+caller through the `time` callback. There are five time management modes.
+The first three correspond to Psion's "levels".
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
-: A search runs until the caller calls
-  `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`). This
-  corresponds to Psion's level 13.
+: A search runs until the caller calls `psion_game_move_now()` or until it
+  is complete (`end == PSION_END_COMPLETE`). This corresponds to Psion's
+  level 13.
 
 `void psion_game_time_per_move(struct psion_engine *eng, psion_ms target)`
-: Psion uses its own time management (as used in its levels 1-12) for the whole game
-  and tries to make the
-  average time per move equal to the target.
+: Psion uses its own time management (as used in its levels 1-12) for the
+  whole game and tries to make the average time per move equal to the
+  target.
 
 `void psion_game_time_beginner(struct psion_engine *eng)`
-: a search executes a single iteration and then chooses a random
-  move among the best moves. The search ends with `PSION_END_TIME`. This is Psion's
-  level 0.
+: a search executes a single iteration and then chooses a random move
+  among the best moves. The search ends with `PSION_END_TIME`. This is
+  Psion's level 0.
 
-Since Psion's time management is not flexible enough to cover the full range of
-UCI time controls, the next two modes specialize Psion's time management to a single search.
+Since Psion's time management is not flexible enough to cover the full
+range of UCI time controls, the next two modes specialize Psion's time
+management to a single search.
 
 `void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)`
 : Psion decides when to stop a search using its own time management,
   taking into account the target and limit times the caller provides.
 
 `void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)`
-: Like `psion_game_time_given()` but a search does not stop
-  by time until the caller calls `psion_game_time_ponderhit()`.
+: Like `psion_game_time_given()` but a search does not stop by time until
+  the caller calls `psion_game_time_ponderhit()`.
 
 ## Callbacks
 
@@ -258,46 +263,48 @@ struct psion_host {
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
 ```
 
-For a callback that isn't implemented, the corresponding field should be set to NULL.
-A freshly created engine implements no callbacks. The `host` pointer should remain
-valid for the duration of the engine's life.
-The callbacks may only call
-`psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions that
-read its state.
-The pointer argument `ctx` (opaque to the engine) allows the host to preserve state across api calls.
+For a callback that isn't implemented, the corresponding field should be
+set to NULL. A freshly created engine implements no callbacks. The `host`
+pointer should remain valid for the duration of the engine's life. The
+callbacks may only call `psion_game_move_now()`,
+`psion_game_time_ponderhit()` and the functions that read its state. The
+pointer argument `ctx` (opaque to the engine) allows the host to preserve
+state across api calls.
 
 `poll`
-: Called regularly during a search and at least once an iteration. It is an opportunity
-  for the caller to inspect its input stream and to possibly call 
-  `psion_game_move_now()` or `psion_game_time_ponderhit()`. Corresponds to Psion reading its keyboard.
+: Called regularly during a search and at least once an iteration. It is
+  an opportunity for the caller to inspect its input stream and to
+  possibly call `psion_game_move_now()` or `psion_game_time_ponderhit()`.
+  Corresponds to Psion reading its keyboard.
 
 `make`
-: Called for each move made during search, using Psion's
-  internal encoding for the move (see
-  [engine.md](engine.md#psions-move-words)). A caller
-  could for example check a node limit here to possibly stop a search. Keep it
-  quick: it's called millions of times a second.
+: Called for each move made during search, using Psion's internal encoding
+  for the move (see [engine.md](engine.md#psions-move-words)). A caller
+  could for example check a node limit here to possibly stop a search.
+  Keep it quick: it's called millions of times a second.
 
 `notice`
-: Called in strict mode after recovery from a bug in Lang's code that would cause a crash, freeze or corrupted data.
-  The argument is a diagnostic message.
+: Called in strict mode after recovery from a bug in Lang's code that
+  would cause a crash, freeze or corrupted data. The argument is a
+  diagnostic message.
 
 `fault`
-: Called when an internal check fails: a fault always means a bug in the engine, never a mistake of the
-  caller. Please report it with its message if you ever encounter one.
+: Called when an internal check fails: a fault always means a bug in the
+  engine, never a mistake of the caller. Please report it with its message
+  if you ever encounter one.
 
-  The `fault` callback is not meant to return like a normal function. The caller should
-  either abort the whole
-  program or use `longjmp()` to return to a place where the engine can be safely freed.
-  If the  `fault` callback is not implemented or if it returns, the engine calls `abort()`.
+  The `fault` callback is not meant to return like a normal function. The
+  caller should either abort the whole program or use `longjmp()` to
+  return to a place where the engine can be safely freed. If the `fault`
+  callback is not implemented or if it returns, the engine calls
+  `abort()`.
 
 `time`
-: Returns the caller's time from a monotonic clock in `psion_ms`
-  (32 bits, so it may wrap). A `time` callback that is not implemented
-  is pretended to always return 0. This is not an
-  an error but usually nonsensical except when `psion_game_time_infinite()`
-  or `psion_game_time_beginner()` are in effect.
-
+: Returns the caller's time from a monotonic clock in `psion_ms` (32 bits,
+  so it may wrap). A `time` callback that is not implemented is pretended
+  to always return 0. This is not an an error but usually nonsensical
+  except when `psion_game_time_infinite()` or `psion_game_time_beginner()`
+  are in effect.
 
 ### The reports
 
@@ -320,42 +327,45 @@ the corresponding callback is not used. Calling `psion_set_reports()` with
 : The start of an iteration with its score window.
 
 `root_move`
-: A new root move is searched. Root moves whose result is only evaluated and not searched further
-  aren't reported. This occurs very often during the first few iterations.
+: A new root move is searched. Root moves whose result is only evaluated
+  and not searched further aren't reported. This occurs very often during
+  the first few iterations.
 
 `line`
-: A new best line at the root with its score and PV (length `n` moves). In strict mode
-  `n <= 8`. The line is always legal.
+: A new best line at the root with its score and PV (length `n` moves). In
+  strict mode `n <= 8`. The line is always legal.
 
 `fail_low`, `fail_high`
-: An iteration failed low or high. In the latter case the move failing high is also reported.
+: An iteration failed low or high. In the latter case the move failing
+  high is also reported.
 
 ### The search's state
 
-The following functions may be called at any time, also from the callbacks.
+The following functions may be called at any time, also from the
+callbacks.
 
 `uint8_t psion_game_iteration(struct psion_engine *eng)`
 : The iteration's step. Convert to depth via (step + 1) / 2. Note that as
-  the [Limitations](../README.md#Limitations) section of the README.md points out,
-  this is slightly incorrect.
+  the [Limitations](../README.md#Limitations) section of the README.md
+  points out, this is slightly incorrect.
 
 `unsigned psion_game_deepest(struct psion_engine *eng)`
 : The deepest ply reached by this search.
 
 `unsigned long long psion_game_nodes(struct psion_engine *eng)`
-: The current node count (the number of legal moves made) in this or the latest search.
+: The current node count (the number of legal moves made) in this or the
+  latest search.
 
 `unsigned long long psion_board_zero_writes(struct psion_engine *eng)`
-: A legacy function. The number of zero writes
-  to the board since the engine was created. Halving this number gives an approximation for the
-  (cumulative) node count.
-  This is how psion-uci counted nodes. This function is used in the UCI adapter when started with `--strict`.
+: A legacy function. The number of zero writes to the board since the
+  engine was created. Halving this number gives an approximation for the
+  (cumulative) node count. This is how psion-uci counted nodes. This
+  function is used in the UCI adapter when started with `--strict`.
 
 ## The book
 
 `int psion_book_moves(const struct psion_move *path, int n, struct psion_move moves[PSION_BOOK_MOVES_MAX])`
-: Returns the opening book's moves after the sequence of moves `path[0..n-1]` from the start
-  position into the array `moves`.
-  Returns the number of book moves or -1 if the line isn't in the book. Used by the UCI adapter to verify
-  if a FEN is in the book.
-
+: Returns the opening book's moves after the sequence of moves
+  `path[0..n-1]` from the start position into the array `moves`. Returns
+  the number of book moves or -1 if the line isn't in the book. Used by
+  the UCI adapter to verify if a FEN is in the book.
