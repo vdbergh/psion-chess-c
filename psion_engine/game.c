@@ -559,6 +559,7 @@ static void think(struct psion_engine *eng, struct psion_think *result)
      * for the user's move (the random number counted up when strict,
      * before the book asks it). The user's time then goes to the levels,
      * as when Psion began to think right after the user's move. */
+    eng->sr.made = 0;                   /* the search's nodes */
     eng->before_search = 1;             /* no iteration yet */
     read_clock(eng);
     host_poll(PSION_SEARCH(eng));

@@ -18,7 +18,7 @@ static void on_fault(__attribute__((unused)) void *ctx, const char *what)
 /* What the host keeps of a search: its engine and its node budget. */
 struct search {
     struct psion_engine *eng;
-    unsigned long long start, nodes;
+    unsigned long long nodes;
     int stopped;
 };
 
@@ -27,7 +27,7 @@ struct search {
 static void on_make(void *ctx, __attribute__((unused)) uint16_t move)
 {
     struct search *s = ctx;
-    if (!s->stopped && psion_game_nodes(s->eng) - s->start >= s->nodes) {
+    if (!s->stopped && psion_game_nodes(s->eng) >= s->nodes) {
         s->stopped = 1;
         psion_game_move_now(s->eng);
     }
@@ -73,7 +73,7 @@ int main(void)
     psion_game_set_strict(eng, 0);      /* the fixes (a new engine is strict) */
     psion_game_set_book(eng, 0);        /* search, even in the book */
 
-    struct search s = {eng, 0, 200000, 0};
+    struct search s = {eng, 200000, 0};
     static const struct psion_host host = {NULL, on_make, NULL, on_fault};
     static const struct psion_reports reports = {NULL, NULL, on_line, NULL, NULL};
     psion_set_host(eng, &host, &s);
@@ -94,15 +94,13 @@ int main(void)
      * depend on the position alone (the engine clears the killers). */
     psion_game_time_infinite(eng);
     psion_game_set_random(eng, 1);
-    s.start = psion_game_nodes(eng);
 
     struct psion_think found;
     psion_game_think(eng, &found);
     if (!PSION_MOVE_IS_NONE(found.move)) {
         char name[6];
         move_name(&found.move, name);
-        printf("bestmove %s (%llu nodes)\n", name,
-               psion_game_nodes(eng) - s.start);
+        printf("bestmove %s (%llu nodes)\n", name, psion_game_nodes(eng));
     } else {
         enum psion_game_status status = psion_game_status(eng);
         printf("no move (%s)\n", status & PSION_GAME_DRAW ? "drawn" : "mate");

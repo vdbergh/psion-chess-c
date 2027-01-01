@@ -119,7 +119,7 @@ the adapter uses them:
   root move begun, a new best line, a fail low or high).
   The adapter runs Psion's clock (the `time` callback, its own time in ms),
   and reads the search's state: the step, the deepest ply, the board,
-  the nodes (`psion_game_nodes()`: the moves made; with `--strict`
+  the nodes (`psion_game_nodes()`: the search's moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
 - **Out:** the calls of `struct psion_host`, set per engine with a
   context (`psion_set_host()`): the poll, each move made in a search

@@ -474,8 +474,8 @@ uint16_t make_move(struct psion_searcher *sr, uint16_t entry, uint16_t move, uin
     struct left l = { 0 };
     uint16_t result = make_any(sr, entry, move, &l);
     *tried_left = l.residue;
-    if (result)
-        sr->made++;
+    if (result && VARS(sr)->clock_on)
+        sr->made++;                     /* a node: in a search only */
     return result;
 }
 

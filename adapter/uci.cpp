@@ -486,19 +486,17 @@ namespace psion {
     } uci;
 
     // A search's nodes: the moves it made (not those refused), each a
-    // node (psion_game_nodes()). When strict as
+    // node (psion_game_nodes(), counted from 0 by the engine). When strict as
     // psion-uci counts them: the writes of 0 to the search board
     // (Nodes_Writes()), two a node, the difference of the halved totals
     // (which can be one more or less after other searches).
     static unsigned long long search_start_writes = 0;
-    static unsigned long long search_start_nodes = 0;
     static unsigned long search_nodes() {
         if (strict) {
             unsigned long long w = Nodes_Writes();
             return (unsigned long)(w / 2 - search_start_writes / 2);
         }
-        return (unsigned long)(psion_game_nodes(host_engine) -
-                               search_start_nodes);
+        return (unsigned long)psion_game_nodes(host_engine);
     }
 
     static std::string info_head(bool mate, int score) {
@@ -1243,7 +1241,6 @@ namespace psion {
             psion_game_time_infinite(host_engine);
         }
         search_start_writes = Nodes_Writes();
-        search_start_nodes = psion_game_nodes(host_engine);
         Nodes_ClearPv();
         uci.info_move.clear();
         uci.ponder_move.clear();

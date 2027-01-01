@@ -181,7 +181,8 @@ struct psion_searcher {
      * fixes). */
     int strict;
     uint8_t deepest;    /* the deepest ply searched, as the ply counter */
-    unsigned long long made;    /* the moves made (not refused): the nodes */
+    unsigned long long made;    /* the search's moves made (not refused):
+                                   its nodes, from 0 at psion_game_think() */
     /* Not strict: the game's plies at a set-up position less Psion's ply
      * there (20 or 21), for the evaluation's opening term. 0 otherwise. */
     int ply_offset;

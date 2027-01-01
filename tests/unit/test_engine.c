@@ -843,9 +843,8 @@ static void test_game_status(void)
                     for (int j = 0; j < 3; j++)
                         CHECK(psion_game_status(a) == PSION_GAME_ON);
                 CHECK(psion_board_zero_writes(a) == zeros);
-                unsigned long long before = psion_game_nodes(a);
                 CHECK(think(a, &found[ask][k]) == 1);
-                nodes[ask][k] = psion_game_nodes(a) - before;
+                nodes[ask][k] = psion_game_nodes(a);
             }
             psion_engine_free(a);
         }
@@ -1467,7 +1466,8 @@ static void test_root_moves(void)
 }
 
 /* make is called in a search only: not for the game's moves (a set-up's,
- * psion_game_play()'s), nor for Psion's scoring of them while it waits. */
+ * psion_game_play()'s), nor for Psion's scoring of them while it waits; and
+ * psion_game_nodes() counts the search's moves only. */
 static unsigned long game_makes;
 static void on_count_make(void *ctx, uint16_t move) { (void)ctx; (void)move; game_makes++; }
 static const struct psion_host make_counting = { 0, on_count_make, on_quiet, on_fault };
@@ -1492,8 +1492,16 @@ static void test_make_in_search_only(void)
         CHECK(think(e, &found) == 1);
         CHECK(game_makes > 0);
         unsigned long in_search = game_makes;
+        unsigned long long nodes = psion_game_nodes(e);
+        CHECK(nodes > 0 && nodes <= in_search);
         CHECK(psion_game_play(e, &found) == 0);
         CHECK(game_makes == in_search);
+        /* The nodes: the last search's, not the game's moves; from 0 at the
+         * next search. */
+        CHECK(psion_game_nodes(e) == nodes);
+        psion_game_time_step(e, 1);
+        CHECK(think(e, &found) == 1);
+        CHECK(psion_game_nodes(e) < nodes);
         psion_engine_free(e);
     }
 }
@@ -1549,10 +1557,9 @@ static void test_ponder(void)
             hit_always = hits;          /* the clock back to 0: no time */
             psion_game_time_given(e, 200, 400);
             psion_game_clear_killers(e);    /* strict: else the last search's */
-            unsigned long long n0 = psion_game_nodes(e);
             CHECK(think(e, &found) == 1);
             CHECK(last_think.end == PSION_END_TIME);
-            n[hits] = psion_game_nodes(e) - n0;
+            n[hits] = psion_game_nodes(e);
         }
         hit_always = 0;
         CHECK(n[0] == n[1] && ponder_now <= 401);
@@ -1590,9 +1597,8 @@ static void test_fresh_killers(void)
             psion_game_set_position(e, NULL, &e2e4, 1);
             psion_game_set_random(e, 1);
             psion_game_time_step(e, 7);
-            uint64_t start = psion_game_nodes(e);
             CHECK(think(e, &found) == 1);
-            nodes[before] = psion_game_nodes(e) - start;
+            nodes[before] = psion_game_nodes(e);
             psion_engine_free(e);
         }
         CHECK(strict ? nodes[0] != nodes[1] : nodes[0] == nodes[1]);
