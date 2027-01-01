@@ -223,7 +223,8 @@ static inline void host_notice(struct psion_searcher *sr, const char *what)
         sr->host->notice(sr->host_ctx, what);
 }
 /* The notices of the cases where Lang's code would go wrong and the port's
- * does not: given once per search or set-up (docs/bugs.md, bugs 3 to 5). */
+ * does not: strict only, an audit trail of where the engine departs from
+ * Psion; given once per search or set-up (docs/bugs.md, bugs 2 to 5). */
 enum {
     NOTICE_SEARCH_LISTS = 1,        /* the search's lists past Lang's buffer */
     NOTICE_USER_LIST = 2,           /* the user's list past Lang's 76 entries */
@@ -232,7 +233,7 @@ enum {
 };
 static inline void host_notice_once(struct psion_searcher *sr, unsigned which, const char *what)
 {
-    if (!(sr->noticed & which)) {
+    if (sr->strict && !(sr->noticed & which)) {
         sr->noticed |= which;
         host_notice(sr, what);
     }

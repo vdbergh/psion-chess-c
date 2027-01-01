@@ -497,6 +497,13 @@ static void test_list_notices(void)
     if (!e)
         return;
     psion_set_host(e, &host, 0);
+    /* Not strict: no notice. */
+    psion_game_set_strict(e, 0);
+    psion_game_set_position(e, NULL, NULL, 0);
+    notices = 0;
+    entry_of(e, LANG_LISTS_END + 0x10, "e2", "e4");
+    CHECK(notices == 0);
+    psion_game_set_strict(e, 1);
     psion_game_set_position(e, NULL, NULL, 0);
     notices = 0;
     entry_of(e, SEARCH_LIST_TOP, "e2", "e4");
@@ -517,7 +524,7 @@ static void test_list_notices(void)
         /* Strict, the set-up makes the user's list (the user's turn). */
         CHECK(psion_game_set_position(e, &s, NULL, 0) == 0);
         CHECK(psion_game_status(e) == PSION_GAME_ON);
-        CHECK(notices == 1);
+        CHECK(notices == strict);
     }
     psion_engine_free(e);
 }

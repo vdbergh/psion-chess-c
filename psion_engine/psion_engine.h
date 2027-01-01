@@ -234,7 +234,9 @@ struct psion_host {
      * or overwrite its data) and went on in a way of its own: a king
      * captured in the search (strict), the move lists past Lang's room, an
      * iteration that would not poll again (strict); docs/bugs.md, bugs 2 to
-     * 5. Each kind once per search or set-up. For the host to report. */
+     * 5. Only in strict mode, as an audit trail of where the engine
+     * departs from Psion's play; each kind once per search or set-up. For
+     * the host to report. */
     void (*notice)(void *ctx, const char *what);
     /* A case the engine can't go on from: Lang's code would go astray here
      * (a list or an address outside its data, a case it does not handle).

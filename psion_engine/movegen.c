@@ -373,7 +373,7 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
     push(sr, &g, 0);
     uint16_t end = g.list;
     /* Past Lang's buffer Psion would overwrite the game's history (bug 3)
-     * or, for the user's list, its far end (bug 4). */
+     * or, for the user's list, its far end (bug 4): a notice when strict. */
     if (end >= USER_LISTS_START) {
         if (end < LANG_USER_LIST_END)
             host_notice_once(sr, NOTICE_USER_LIST,

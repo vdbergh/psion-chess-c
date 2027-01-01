@@ -173,9 +173,9 @@ at `7B00`; `LISTS_START`, `psion_engine/vars_searcher.h`), 180 a ply for the
 and checks never come near. No search that fits in Lang's buffer
 changes (`make equiv` and 280 random searches at depth 5 the same make
 by make), so there is no switch for it, as for bug 4. Beyond the
-buffer the port still faults. A search whose lists pass Lang's buffer
-gives a notice (`struct psion_host`'s `notice`, once per search), since
-Psion 2.13 would have overwritten the game's moves there.
+buffer the port still faults. With `--strict`, a search whose lists pass
+Lang's buffer gives a notice (`struct psion_host`'s `notice`, once per
+search), since Psion 2.13 would have overwritten the game's moves there.
 
 ## 4. The user's move list has room for 76 entries (fixed in the port)
 
@@ -194,8 +194,8 @@ faulted where it ended. The list is made for each move of the UCI
 
 **The fix:** a buffer with room for 972 entries (`USER_LISTS`,
 `psion_engine/vars_searcher.h`); 16 pieces have at most 432 moves. No search
-changes, so there is no switch for it. A user's list of more than 76
-entries gives a notice (once per search or set-up). Test: `test_many_moves` in
+changes, so there is no switch for it. With `--strict`, a user's list of
+more than 76 entries gives a notice (once per search or set-up). Test: `test_many_moves` in
 `tests/uci_test.py`.
 
 ## 5. A search that goes no deeper than the root never reads the keyboard (fixed in the port)
