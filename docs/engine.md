@@ -344,7 +344,7 @@ operation is straight code, and none waits.
   set-up mode does it (a piece's code with its colour), then his
   end of set-up mode: the piece lists, the side to move, the
   checks; his ILLEGAL POSITION is a failure to the caller. His set-up
-  takes every position as at move 11; when not strict the FEN's move
+  takes every position as at move 11; in the default mode the FEN's move
   number counts for the evaluation's opening term (`ply_offset`).
 - **A move played** (`play()`): the user's found in the list of
   the legal moves (`user_entry()`; a promotion's piece as well),
@@ -443,8 +443,8 @@ same process, through new games too.
   in `lines.c`, from `new_bound()`), and between iterations the best
   line goes over the killers of the plies 2 to 6 (`copy_line()`). When strict nothing clears them, not at a search's start
   and not at a new game: they are 0 only when the engine is made (or by
-  `psion_game_clear_killers()`). Not strict, `psion_game_think()` clears
-  them before each search. The
+  `psion_game_clear_killers()`). In the default mode, `psion_game_think()`
+  clears them before each search. The
   first iteration of a search tries each ply's killer right after the
   recapture, if it can be played there (`move_possible()`). So
   when strict the order of the moves, the tree and at times the move
@@ -496,7 +496,7 @@ the evaluation's tables.
 `make_move()` makes a move on the board, the piece lists, the
 attack counts and the balance, and records each change on an undo stack
 (the square and what was on it). It tests legality as it goes: a king's
-move to an attacked square (and, when not strict, next to the other
+move to an attacked square (and, in the default mode, next to the other
 king: bug 2), a move that leaves the king on a
 line to an enemy slider, castling through check, and, when the
 side is in check, whether the move answers it. An illegal move

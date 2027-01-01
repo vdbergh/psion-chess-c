@@ -59,8 +59,8 @@ struct psion_setup {
     unsigned castling;              /* PSION_CASTLE_* */
     int ep;                         /* the en passant square, -1 for none */
     /* The game's plies before the position (from a FEN's move number), -1
-     * if not known. Not strict, the evaluation's opening term counts from
-     * it; Psion's set-up mode takes every position as at move 11. */
+     * if not known. In the default mode, the evaluation's opening term counts
+     * from it; Psion's set-up mode takes every position as at move 11. */
     int plies;
     /* The halfmove clock: plies since a capture or a pawn move (a FEN's),
      * for psion_game_status()'s fifty moves; 0 if not known. */
@@ -91,7 +91,8 @@ enum psion_search_end {
     PSION_END_STOPPED,      /* stopped by the host (psion_game_move_now()) */
     PSION_END_TIME,         /* Psion's time management ended it */
     PSION_END_COMPLETE      /* searched all it can: nothing below the root, or
-                               the deepest step; not strict, at any level */
+                               the deepest step; in the default mode, at any
+                               level */
 };
 /* What a psion_game_think() found. */
 struct psion_think {
@@ -102,8 +103,8 @@ struct psion_think {
 /* Psion's move for the side to move, found but not played, in
  * result->move (PSION_MOVE_NONE if none: then result->end says why).
  * The ponder move is the second of the move's last line that had one;
- * strict, only of the search's last line (psion-uci's); not strict, after
- * a book move, the book's reply. */
+ * strict, only of the search's last line (psion-uci's); in the default mode,
+ * after a book move, the book's reply. */
 void psion_game_think(struct psion_engine *eng, struct psion_think *result);
 /* The moves the next searches choose among (UCI's go searchmoves): n of
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
@@ -124,8 +125,8 @@ void psion_game_set_book(struct psion_engine *eng, int on);
 #define PSION_BOOK_MOVES_MAX 32     /* the most after a line: 17, at the start */
 int psion_book_moves(const struct psion_move *path, int n, struct psion_move moves[PSION_BOOK_MOVES_MAX]);
 /* The game: on, the side to move mated or stalemated, or drawn and why.
- * Not strict by the rules: threefold repetition (the rights count), the
- * fifty moves (the halfmove clock from the set-up's), insufficient
+ * In the default mode, by the rules: threefold repetition (the rights count),
+ * the fifty moves (the halfmove clock from the set-up's), insufficient
  * material. Strict Psion's: its repetition and fifty-move tests only
  * (docs/bugs.md, bugs 1, 6, 7). Changes nothing. */
 enum psion_game_status {     /* exactly one is returned; powers of two, for masks */
@@ -134,7 +135,7 @@ enum psion_game_status {     /* exactly one is returned; powers of two, for mask
     PSION_GAME_STALEMATE = 2,
     PSION_GAME_REPETITION = 4,  /* drawn: the position the third time */
     PSION_GAME_FIFTY = 8,       /* drawn: fifty moves without a capture or a pawn move */
-    PSION_GAME_MATERIAL = 16    /* drawn: insufficient material (not strict) */
+    PSION_GAME_MATERIAL = 16    /* drawn: insufficient material (default) */
 };
 /* The draws, stalemate included: status & PSION_GAME_DRAW. */
 #define PSION_GAME_DRAW (PSION_GAME_STALEMATE | PSION_GAME_REPETITION | \
@@ -146,8 +147,8 @@ uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's 
                                                                the poll before the search) */
 /* Strict: Psion 2.13 as it was, for the comparisons with psion-uci (the
  * adapter's --strict): lines of 8 moves at most, and none of the fixes of
- * docs/bugs.md that change a search. Otherwise (the default for a new
- * engine is strict) lines to the deepest ply and the fixes. */
+ * docs/bugs.md that change a search. Otherwise, the default mode (a new
+ * engine's): lines to the deepest ply and the fixes. */
 void psion_game_set_strict(struct psion_engine *eng, int strict);
 /* The deepest ply this search has reached. */
 unsigned psion_game_deepest(struct psion_engine *eng);

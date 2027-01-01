@@ -469,8 +469,8 @@ static void test_get_position(struct psion_engine *eng)
 }
 
 /* Bug 5 (docs/bugs.md): every move of Black's king repeats a position,
- * so the search goes no deeper than the root. Not strict, the search ends
- * by itself after the first iteration: complete. Strict, at the level
+ * so the search goes no deeper than the root. In the default mode, the search
+ * ends by itself after the first iteration: complete. Strict, at the level
  * Infinite it iterates on, and a host that stops searches only from
  * poll() still gets a move: the engine polls at the end of an iteration
  * that has not. */
@@ -499,7 +499,7 @@ static void test_list_notices(void)
     if (!e)
         return;
     psion_set_host(e, &host, 0);
-    /* Not strict: no notice. */
+    /* In the default mode: no notice. */
     psion_game_set_strict(e, 0);
     psion_game_set_position(e, NULL, NULL, 0);
     notices = 0;
@@ -575,7 +575,7 @@ static void test_no_poll(struct psion_engine *eng)
 }
 
 /* The search's end (psion_think.end): the book's move; king against king at the
- * level Infinite, complete at the deepest step (not strict) or stopped
+ * level Infinite, complete at the deepest step (default mode) or stopped
  * from poll() (strict, where Psion iterates on); no legal move. */
 static void test_search_end(struct psion_engine *eng)
 {
@@ -588,8 +588,8 @@ static void test_search_end(struct psion_engine *eng)
     CHECK(last_think.end == PSION_END_BOOK);
 
     static const char *kings[] = {"Ka1", "kh8"};
-    /* Not strict, a host that never stops it; strict, one that stops it
-     * from poll(). */
+    /* In the default mode, a host that never stops it; strict, one that stops
+     * it from poll(). */
     static const struct psion_host never = {0, on_stop_make, 0, on_fault};
     static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, on_fault};
     poll_stops = eng;
@@ -864,7 +864,7 @@ static int play_line(struct psion_engine *e, const struct psion_setup *s, const 
     return psion_game_set_position(e, s, m, n);
 }
 
-/* The rules' draw (not strict) against Psion's (strict): a position whose
+/* The rules' draw (default mode) against Psion's (strict): a position whose
  * castling or en passant rights were other the first time is not the same;
  * the fifty moves count from a FEN's halfmove clock, not reset by
  * castling; a mate on the hundredth ply stands. */
@@ -935,7 +935,7 @@ static void test_rules_draw(void)
 }
 
 /* The cases the adapter's own rules were tested with (test_chess.cpp,
- * before phase 62), now the engine's, not strict. */
+ * before phase 62), now the engine's, in the default mode. */
 static void test_rules_draw_cases(void)
 {
     static const char *knights[] = {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"};
@@ -1018,7 +1018,7 @@ static void test_rules_draw_cases(void)
     psion_engine_free(e);
 }
 
-/* Insufficient material (not strict): a dead position by the material, the
+/* Insufficient material (default mode): a dead position by the material, the
  * bishops' squares counting, not their side; with --strict Psion's, which
  * knows none. */
 /* Every line the engine reports is legal from the root: played out after
@@ -1342,8 +1342,8 @@ static void test_beginner(void)
     }
 }
 
-/* Not strict, the book's draws do not carry over: the same search twice
- * gives the same book move. Strict they do, so at times another. */
+/* In the default mode, the book's draws do not carry over: the same search
+ * twice gives the same book move. Strict they do, so at times another. */
 static void test_same_book_move(void)
 {
     for (int strict = 0; strict <= 1; strict++) {
@@ -1624,8 +1624,8 @@ static void test_ponder(void)
     }
 }
 
-/* Not strict, a search does not depend on the one before it: the engine
- * clears the killers itself. Strict, it does (Psion's killers). */
+/* In the default mode, a search does not depend on the one before it: the
+ * engine clears the killers itself. Strict, it does (Psion's killers). */
 static void test_fresh_killers(void)
 {
     struct psion_move e2e4 = move_of("e2e4"), d2d4 = move_of("d2d4");

@@ -88,10 +88,11 @@ screen:
   `psion_game_time_given()`, `psion_game_time_infinite()`).
 - **The rules of chess** are the engine's. The adapter checks the GUI's
   moves, the moves of `go searchmoves` and a FEN by playing them out on
-  an engine of its own (not strict, and not the one that plays), and
-  takes the position keys for the book after a FEN from it (`chess.cpp`).
-  The `info` lines are the engine's lines as they are, legal from the
-  root and with the pieces of their promotions (docs/api.md).
+  an engine of its own (in the default mode, and not the one that plays),
+  and takes the position keys for the book after a FEN from it
+  (`chess.cpp`). The `info` lines are the engine's lines as they are,
+  legal from the root and with the pieces of their promotions
+  (docs/api.md).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
   reports what happens (`struct psion_reports`, `psion_engine/report.c`): an

@@ -354,8 +354,8 @@ static int play(struct psion_engine *eng, uint16_t entry, enum mover by)
                                                               : PSION_GAME_REPETITION;
         return 1;
     }
-    /* Not strict, the rules' draw for psion_game_status(), on Psion's test:
-     * its walk back stops where the castling or en passant rights were
+    /* In the default mode, the rules' draw for psion_game_status(), on Psion's
+     * test: its walk back stops where the castling or en passant rights were
      * other (the position after a move that lost a right; the one after a
      * double step that can be taken en passant); the fifty moves from the
      * halfmove clock (psion_game_status()). Not Psion's; no search reads
@@ -526,7 +526,7 @@ static void think(struct psion_engine *eng, struct psion_think *result);
 
 void psion_game_think(struct psion_engine *eng, struct psion_think *result)
 {
-    /* Not strict, the random number stays as it was: the book's draws
+    /* In the default mode, the random number stays as it was: the book's draws
      * (psion_random_next()) do not carry over, so that the same search
      * gives the same result. Strict, they do, as in Psion. */
     uint16_t random = VARS(eng)->random;
@@ -543,8 +543,8 @@ static void think(struct psion_engine *eng, struct psion_think *result)
         return;
     eng->search_end = PSION_END_GAME_OVER;
     eng->sr.noticed = 0;
-    /* Not strict, each search starts from no killers: Psion carried them
-     * from search to search. */
+    /* In the default mode, each search starts from no killers: Psion carried
+     * them from search to search. */
     if (!eng->sr.strict)
         memset(SEARCH(eng)->killer, 0, sizeof SEARCH(eng)->killer);
     GAME(eng)->level = eng->sr.mode_level;

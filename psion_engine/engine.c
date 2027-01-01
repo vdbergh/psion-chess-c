@@ -19,7 +19,7 @@ struct psion_engine *psion_engine_new(void)
     psion_sorted(eng)[0] = 0xFFFF;      /* stops the sub-search's sort */
     eng->sr.time_cap = PSION_NO_CAP;
     eng->sr.mode_level = 0x0D;          /* infinite (psion_game_time_infinite()) */
-    eng->sr.strict = 1;                 /* Psion 2.13 as it was */
+    /* The default mode (the fixes): strict is asked for. */
     GAME_BOARD(eng, 0x40) = GAME_BOARD(eng, 0x41) = 0xFF;       /* its end mark */
     game_start(eng);
     return eng;

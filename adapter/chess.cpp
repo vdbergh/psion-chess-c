@@ -149,12 +149,10 @@ namespace psion {
 
     // The rules are the engine's: an engine of the adapter's own (not the
     // one that plays), on which games are played out to see whether they
-    // are legal. Not strict (a new engine is): Psion's own draw does not
-    // end its games.
+    // are legal. In the default mode: Psion's own draw does not end its
+    // games.
     static struct psion_engine *new_rules_engine() {
-        struct psion_engine *e = psion_engine_new();
-        psion_game_set_strict(e, 0);
-        return e;
+        return psion_engine_new();
     }
 
     static struct psion_engine *rules_engine() {

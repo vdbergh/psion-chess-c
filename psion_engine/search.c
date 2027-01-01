@@ -882,8 +882,8 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
         }
         /* An iteration that searched nothing below the root (every root
          * move repeats a position) has not polled, and the next would
-         * only repeat it. Not strict, the search ends: complete. Strict
-         * (Psion's: at the level Infinite it iterates on), a poll at its
+         * only repeat it. In the default mode, the search ends: complete.
+         * Strict (Psion's: at the level Infinite it iterates on), a poll at its
          * end, so that the host can stop the search (docs/bugs.md,
          * bug 5). Neither is Psion's, and neither changes a search. */
         if (!eng->polled) {
@@ -902,7 +902,7 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
         if (level == 0)
             return random_move(eng, root);
         /* The deepest step done: Psion stops there, but at the level
-         * Infinite, where it repeats it; not strict, there too. */
+         * Infinite, where it repeats it; in the default mode, there too. */
         if (STATE(eng)->step == 0x1B && (level != 0x0D || !eng->sr.strict)) {
             eng->search_end = PSION_END_COMPLETE;
             break;

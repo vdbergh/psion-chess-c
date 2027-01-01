@@ -475,7 +475,7 @@ namespace psion {
         std::string info_move;
         // The move to ponder on: the engine's (psion_game_think()).
         std::string ponder_move;
-        // go searchmoves (not strict): the legal ones of them.
+        // go searchmoves (default mode): the legal ones of them.
         std::vector<std::string> searchmoves;
         std::vector<std::string> info_pv;
         bool info_mate;
@@ -737,9 +737,9 @@ namespace psion {
         return false;
     }
 
-    // Not strict: a FEN position that is in the book (with an en passant
-    // square too: the engine plays the double step) is set up as the start
-    // position and the book's moves to it, so that Psion uses its book
+    // In the default mode: a FEN position that is in the book (with an en
+    // passant square too: the engine plays the double step) is set up as the
+    // start position and the book's moves to it, so that Psion uses its book
     // there as after those moves. The halfmove clock is then the moves'.
     static void book_start(PositionRequest &req) {
         static BookSearch cached; // the last position looked for

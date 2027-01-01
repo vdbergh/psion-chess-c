@@ -243,7 +243,7 @@ the count.
 **The fix:** in play, since bug 1's fix, the fifty moves are decided by
 the rule, from the FEN's halfmove clock: at first by the adapter, since
 phase 62 by the engine's `psion_game_status()`, which has done it since
-phase 60 when not strict: a halfmove clock reset
+phase 60 in the default mode: a halfmove clock reset
 only by a capture or a pawn move, from `struct psion_setup`'s
 `halfmoves`, and a mate stands on the hundredth half-move. With
 `--strict` it is Psion's count. Test: `test_rules_draw` in
