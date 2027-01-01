@@ -109,7 +109,7 @@ struct psion_setup {
 : Sets up a position (or the start position if `setup == NULL`). Returns
   0 on success and -1 when Psion rejects the position. Invalid castling
   or en passant rights are silently corrected but otherwise invalid input
-  is rejected. The game's moves are then played with `psion_game_play()`.
+  is rejected.
 
   When in strict mode, the engine also does after the set-up what Psion
   does at the start of the user's turn: it scores the legal moves and asks
