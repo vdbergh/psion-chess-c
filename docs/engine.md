@@ -179,6 +179,27 @@ searcher (`struct psion_searcher`, 29,888), laid out mostly as in Lang's
   (`POSV(eng)->pawn_files`), the pawn structure's score kept between
   evaluations.
 
+### Psion's move words
+
+Psion's word for a move (the `make` callback's argument, the move lists,
+the history, the book) is the from-square << 8 | the to-square, each
+square as Psion's byte: the rank in bits 5–7, counted from the 8th, the
+file in bits 1–3 (a8 = `00`, e4 = `88`, h1 = `EE`; see
+[The position](#the-position)). The free bits 0 and 4 of each byte
+mark the special moves, as Lang's generator makes them (`movegen.c`):
+
+- **A capture:** the to-square + 1 (bit 0). For en passant, the to-square
+  is the empty square the pawn moves to, + 1.
+- **A double step or castling:** the from-square + 1 (bit 0).
+- **A promotion:** the from-square + 0, 1, 10h or 11h, for a queen, a
+  rook, a bishop or a knight.
+- **In the history,** a pawn move also gets bit 4 of its to-square, so
+  that any of the bits 0 and 4 (`& 1111h`) marks an irreversible move for
+  the repetition test.
+
+`& 0xEE` gives a byte's square alone. Decoding a word needs the
+position: which piece moved, and for a promotion the pawn's side.
+
 ### Moves
 
 - **An entry** (`struct entry`): four bytes, the move (the to- and
