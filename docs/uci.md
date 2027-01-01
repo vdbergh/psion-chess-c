@@ -244,7 +244,7 @@ Differences from psion-uci that a GUI can see:
   after a FEN it is not used. By default a FEN position that is in the
   book (or comes after the first move given, for a FEN with an en
   passant square) is set up as the start position and the book's moves
-  to it (`book_start()` in `uci.cpp`, with `psion_book_walk()`); then
+  to it (`book_start()` in `uci.cpp`, a walk with `psion_book_moves()`); then
   the book is used as after those moves, and the halfmove clock is the
   moves'.
 - **Book moves** depend on the time Psion waited for the last key (the

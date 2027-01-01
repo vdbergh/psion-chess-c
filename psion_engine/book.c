@@ -205,39 +205,95 @@ int book_move(struct psion_engine *eng, uint16_t list_end)
     return BOOK_VARS(eng)->choice != 0;
 }
 
-/* The entries of the list at *at (a word each, its subtree after an entry
- * without 0100h, 1000h on all but the last), and their subtrees, depth
- * first; *at past them. Not Psion's: for psion_book_walk(). */
-static int walk_list(uint16_t *at, struct psion_move *path, const char *board, int depth,
-                     int (*visit)(const struct psion_move *, int, int, void *), void *ctx)
+/* Past the subtree that follows an entry (a list, and its entries'
+ * subtrees). Not Psion's: for psion_book_moves(). */
+static uint16_t skip_list(uint16_t at)
 {
     for (;;) {
-        uint16_t m = data_word(data_book, *at);
-        if (depth >= PSION_BOOK_DEPTH_MAX)
-            plain_fault("book too deep");
-        psion_word_move(board, m & 0xEEEE, &path[depth]);
-        *at = (uint16_t)(*at + 2);
-        int subtree = !(m & 0x0100);
-        if (visit(path, depth + 1, subtree, ctx))
-            return 1;
-        if (subtree) {
-            char after[64];
-            for (int k = 0; k < 64; k++)
-                after[k] = board[k];
-            psion_apply_move(after, &path[depth]);
-            if (walk_list(at, path, after, depth + 1, visit, ctx))
-                return 1;
-        }
+        uint16_t m = data_word(data_book, at);
+        at = (uint16_t)(at + 2);
+        if (!(m & 0x0100))
+            at = skip_list(at);
         if (!(m & 0x1000))
-            return 0;
+            return at;
     }
 }
 
-int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx)
+/* A line can reach several lists: a few of the book's lists have a move
+ * twice, each with its own subtree (after 1.e4 c5 2.Nf3 d6, 3.d4). */
+#define BOOK_LISTS_MAX 16
+
+int psion_book_moves(const struct psion_move *path, int n, struct psion_move *moves, int max)
 {
     static const char start[64] = "rnbqkbnrpppppppp\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
                                   "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0PPPPPPPPRNBQKBNR";
-    uint16_t at = DATA_BOOK;
-    struct psion_move path[PSION_BOOK_DEPTH_MAX];
-    return walk_list(&at, path, start, 0, visit, ctx);
+    char board[64];
+    for (int k = 0; k < 64; k++)
+        board[k] = start[k];
+    if (n < 0)
+        return -1;
+    /* Down the line: at each move, the subtrees of every entry with it. */
+    uint16_t lists[BOOK_LISTS_MAX];
+    int n_lists = 1;
+    lists[0] = DATA_BOOK;
+    for (int d = 0; d < n; d++) {
+        uint16_t below[BOOK_LISTS_MAX];
+        int n_below = 0, found = 0;
+        for (int l = 0; l < n_lists; l++) {
+            uint16_t at = lists[l];
+            for (;;) {
+                uint16_t m = data_word(data_book, at);
+                at = (uint16_t)(at + 2);
+                struct psion_move e;
+                psion_word_move(board, m & 0xEEEE, &e);
+                int same = e.from == path[d].from && e.to == path[d].to && !path[d].promotion;
+                found |= same;
+                if (!(m & 0x0100)) {
+                    if (same) {
+                        if (n_below == BOOK_LISTS_MAX)
+                            plain_fault("book: too many lists for a line");
+                        below[n_below++] = at;
+                    }
+                    at = skip_list(at);
+                }
+                if (!(m & 0x1000))
+                    break;
+            }
+        }
+        if (!found)
+            return -1;                  /* not among the book's moves */
+        if (n_below == 0)
+            return d == n - 1 ? 0 : -1; /* the book ends there */
+        for (int l = 0; l < n_below; l++)
+            lists[l] = below[l];
+        n_lists = n_below;
+        psion_apply_move(board, &path[d]);
+    }
+    /* The moves there, each once, in the book's order. */
+    int count = 0;
+    struct psion_move seen[64];
+    for (int l = 0; l < n_lists; l++) {
+        uint16_t at = lists[l];
+        for (;;) {
+            uint16_t m = data_word(data_book, at);
+            at = (uint16_t)(at + 2);
+            struct psion_move e;
+            psion_word_move(board, m & 0xEEEE, &e);
+            int dup = 0;
+            for (int k = 0; k < count && k < 64; k++)
+                dup |= seen[k].from == e.from && seen[k].to == e.to;
+            if (!dup) {
+                if (count < 64)
+                    seen[count] = e;
+                if (count < max && moves)
+                    moves[count] = e;
+                count++;
+            }
+            if (!(m & 0x0100))
+                at = skip_list(at);
+            if (!(m & 0x1000))
+                break;
+        }
+    }
+    return count;
 }

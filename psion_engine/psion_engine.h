@@ -115,13 +115,14 @@ int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *m
 /* Whether the search plays the book's moves (UCI's OwnBook; on for a new
  * engine). Not Psion's. */
 void psion_game_set_book(struct psion_engine *eng, int on);
-/* Every entry of the opening book, depth first: visit() with the moves from
- * the start position to it, its own the last, and whether it has moves
- * after it. The walk stops when visit() returns
- * non-zero, and returns that. Not Psion's: for a FEN set up as the book's
- * moves to it. */
-#define PSION_BOOK_DEPTH_MAX 32
-int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx);
+/* The opening book's moves after the line path[0..n) from the start
+ * position (n = 0: the start position's), in the book's order: up to max of
+ * them into moves. Returns how many the book has there (0 if the line ends
+ * in the book there), or -1 if the line is not in the book. Some of them
+ * Psion never plays itself: they are there for the position after them.
+ * Not Psion's: for walking the book (a FEN set up as the book's moves to
+ * it). */
+int psion_book_moves(const struct psion_move *path, int n, struct psion_move *moves, int max);
 /* The game: on, the side to move mated or stalemated, or drawn and why.
  * Not strict by the rules: threefold repetition (the rights count), the
  * fifty moves (the halfmove clock from the set-up's), insufficient

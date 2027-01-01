@@ -701,30 +701,39 @@ namespace psion {
     }
 
     // A book position: the moves from the start position to it (UCI
-    // notation), found by the walk of the book (psion_book_walk()).
+    // notation), found by a walk of the book (psion_book_moves()).
     struct BookSearch {
         std::string key;     // the position looked for
         std::vector<std::string> found;
         bool any;
     };
 
-    static int book_visit(const struct psion_move *path, int n, int subtree,
-                          void *ctx) {
-        BookSearch &s = *(BookSearch *)ctx;
-        if (!subtree) {
-            return 0; // nothing in the book after it
+    // The book below the line path, depth first, in the book's order: the
+    // first position with moves after it that is the one looked for.
+    static bool book_walk(std::vector<struct psion_move> &path,
+                          BookSearch &s) {
+        struct psion_move next[64];
+        int n = psion_book_moves(path.data(), (int)path.size(), next, 64);
+        for (int i = 0; i < n && i < 64; i++) {
+            path.push_back(next[i]);
+            if (psion_book_moves(path.data(), (int)path.size(), nullptr, 0) > 0) {
+                std::vector<std::string> moves;
+                for (size_t k = 0; k < path.size(); k++) {
+                    moves.push_back(MoveName(path[k]));
+                }
+                std::string key;
+                if (PositionKey(StandardStart(), moves, key) && key == s.key) {
+                    s.found = moves;
+                    s.any = true;
+                    return true;
+                }
+                if (book_walk(path, s)) {
+                    return true;
+                }
+            }
+            path.pop_back();
         }
-        std::vector<std::string> moves;
-        for (int i = 0; i < n; i++) {
-            moves.push_back(MoveName(path[i]));
-        }
-        std::string key;
-        if (PositionKey(StandardStart(), moves, key) && key == s.key) {
-            s.found = moves;
-            s.any = true;
-            return 1;
-        }
-        return 0;
+        return false;
     }
 
     // Not strict: a FEN position that is in the book (with an en passant
@@ -744,7 +753,8 @@ namespace psion {
             s = cached;
         } else {
             s.any = false;
-            psion_book_walk(book_visit, &s);
+            std::vector<struct psion_move> path;
+            book_walk(path, s);
             cached = s;
         }
         if (s.any) {

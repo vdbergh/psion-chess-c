@@ -109,8 +109,11 @@ the adapter uses them:
   and for a search on its own the random number set
   (`psion_game_set_random()`; when strict, also the killers cleared,
   `psion_game_clear_killers()`).
-- **The book:** `psion_book_walk()` goes through its tree, for a FEN
-  that is a book position (set up as the book's moves to it).
+- **The book:** `psion_book_moves()` gives its moves after a line from
+  the start position; the adapter walks the book with it, for a FEN that
+  is a book position (set up as the book's moves to it). A few lists
+  have a move twice, each with its own continuations: the function gives
+  the move once, and after it both entries' moves.
 - **During a search:** the engine polls the adapter where Psion read
   its keyboard (`struct psion_host`'s `poll`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and

@@ -356,11 +356,12 @@ The following functions may be called at any time, also from the callbacks.
 
 ## The book
 
-`int psion_book_walk(int (*visit)(const struct psion_move *path, int n, int subtree, void *ctx), void *ctx)`
-: Goes through every entry of the opening book, depth first, without an
-  engine. For each, `visit()` gets the moves from the start position
-  to it, its own the last (`n` of them, at most
-  `PSION_BOOK_DEPTH_MAX`), and whether it has moves after it. The walk
-  stops when `visit()` returns non-zero, and returns that. The UCI
-  program uses it to find whether a FEN is a book position, so that
-  it can set it up as the book's moves to it.
+`int psion_book_moves(const struct psion_move *path, int n, struct psion_move *moves, int max)`
+: The opening book's moves after the line `path[0..n)` from the start
+  position (`n == 0`: the start position's), in the book's order, up to
+  `max` of them into `moves`; no engine is needed. Returns how many the
+  book has there (0 if the book ends there), or -1 if the line isn't in
+  the book. A caller can walk the whole book with it: the UCI program
+  does, to find whether a FEN is a book position, so that it can set it
+  up as the book's moves to it. Some of the moves Psion never plays
+  itself; they're in the book for the position after them.

@@ -1422,6 +1422,38 @@ static void test_poll_before_search(void)
     }
 }
 
+/* psion_book_moves(): the start position's 17 book moves; a line not in the
+ * book; a line where the book ends; and a move the book has twice in a
+ * list (after 1.e4 c5 2.Nf3 d6, 3.d4), given once with both entries'
+ * continuations. */
+static void test_book_moves(void)
+{
+    struct psion_move m[64], line[64];
+    CHECK(psion_book_moves(NULL, 0, m, 64) == 17);
+    CHECK(same_move(m[0], move_of("e2e4")) && same_move(m[1], move_of("d2d4")));
+    CHECK(psion_book_moves(NULL, 0, m, 2) == 17);       /* the count, 2 given */
+    line[0] = move_of("e2e3");
+    line[1] = move_of("a7a5");
+    CHECK(psion_book_moves(line, 2, m, 64) == -1);
+    /* Down the first moves to where the book ends: 0, and -1 past it. */
+    int n = 0, k;
+    while ((k = psion_book_moves(line, n, m, 64)) > 0)
+        line[n++] = m[0];
+    CHECK(k == 0 && n > 4);
+    line[n] = move_of("a2a3");
+    CHECK(psion_book_moves(line, n + 1, m, 64) == -1);
+    const char *najdorf[] = {"e2e4", "c7c5", "g1f3", "d7d6"};
+    for (int i = 0; i < 4; i++)
+        line[i] = move_of(najdorf[i]);
+    k = psion_book_moves(line, 4, m, 64);
+    int d4 = 0;
+    for (int i = 0; i < k; i++)
+        d4 += same_move(m[i], move_of("d2d4"));
+    CHECK(k > 0 && d4 == 1);
+    line[4] = move_of("d2d4");
+    CHECK(psion_book_moves(line, 5, m, 64) > 0);
+}
+
 /* root_move gives each root move searched below the root: legal in the
  * root position; from the start position at step 5, all 20 of them. */
 static struct psion_move roots[64];
@@ -1823,6 +1855,7 @@ int main(void)
     test_ponder();
     test_make_in_search_only();
     test_root_moves();
+    test_book_moves();
     test_same_book_move();
     test_beginner();
     printf("%d engine checks, %d failures\n", checks, failures);
