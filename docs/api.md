@@ -323,8 +323,8 @@ goes for `psion_set_reports()`.
   counted at the poll `psion_game_think()` makes before its search. In
   strict mode Psion counts its random number up while it waits.
 
-  Without a `time` callback the engine has no clock: time never passes.
-  That's not an error. `psion_game_time_infinite()` and
+  The absence of a `time` callback is interpreted as a `time` callback
+  that always returns 0, so time never passes. That's not an error. `psion_game_time_infinite()` and
   `psion_game_time_beginner()` work as with a clock. With
   `psion_game_time_given()`, `psion_game_time_ponder()` and
   `psion_game_time_per_move()`, Psion never reaches its target or limit,
