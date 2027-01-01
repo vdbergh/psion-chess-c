@@ -48,7 +48,7 @@ struct psion_think result;
 psion_game_think(eng, &result);            /* the callbacks run in here */
 ```
 
-## Encodings
+## Encodings and conventions
 
 **Squares** Throughout a square with file `f` (0 = a) and rank `r` (0 = rank 1) is
 encoded as `(7 - r) * 8 + f`. Thus a8 = 0, b8 = 1, …, h8 = 7, a7 = 8, …, h1 = 63.
@@ -72,6 +72,9 @@ The absence of a move is encoded as `PSION_MOVE_NONE` (`{0, 0, 0}`) and
 
 **Scores** in the reports are for the side to move. To obtain
 the centipawn score use `((int)score - 0x8000) * 100 / 24`.
+
+**Times** are expressed in `psion_ms` (`uint32_t`). By convention we think of
+time as being expressed in wall clock milliseconds but any unit can be used.
 
 ## Creating an engine
 
@@ -181,13 +184,7 @@ The result of a search is represented by the following struct:
 
 `void psion_game_time_ponderhit(struct psion_engine *eng)`
 : Ends the pondering of a search started with `psion_game_time_ponder()`:
-  should be called from the `poll` callback, after `psion_game_clock()`.
-  The search goes on with the times given to `psion_game_time_ponder()`,
-  its clock started again, and the time pondered (at most the target) counts
-  toward Psion's rule for starting new iterations. Outside a running ponder
-  search it does nothing. A ponder search may still end by itself before the
-  ponderhit (a book move, a single legal move, a mate found, a complete
-  search): holding the move until then is the caller's job.
+  should be called from the `poll` callback.
 
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
 : Instructs future searches on the current position to search the first `n` moves from the given list,
@@ -220,9 +217,7 @@ functions make it possible to interact with Psion's state.
 
 The engine does not measure time itself: the caller feeds it the time
 with `psion_game_clock()` typically from the `poll` callback.
-Times have the type `psion_ms` (`uint32_t`). By convention we think of
-time as being expressed in wall clock milliseconds, but this is only a
-convention. Any unit can be used.
+
 
 The engine has five time management modes which may be selected
 using one of the following api calls:
@@ -236,9 +231,8 @@ using one of the following api calls:
   taking into account the target and limit times the caller provides.
 
 `void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)`
-: For pondering: as `psion_game_time_given()`, with the times for the move
-  pondered on, but the search's clock is held at a quarter of the target,
-  so that Psion does not stop by time until `psion_game_time_ponderhit()`.
+: Like `psion_game_time_given()` but a search does not stop
+  by time until the caller calls `psion_game_time_ponderhit()`.
 
 `void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms)`
 : Psion decides, with its own schedule over the game, for an average
