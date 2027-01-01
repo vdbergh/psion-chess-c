@@ -125,7 +125,7 @@ struct psion_setup {
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
 : Plays a move in the game. Returns 0 on success and -1 if the move is
-  illegal. If Psion's own time management is used (the "levels",
+  illegal. If Psion's own time management is used (the levels 1-12,
   implemented in the api as `psion_game_time_per_move()`) then the time
   spent on a move played right after `psion_game_think()` is charged to
   Psion. Any other move is charged to the user.
