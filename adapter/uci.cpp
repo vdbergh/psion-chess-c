@@ -626,7 +626,7 @@ namespace psion {
     }
 
     static void UciAnalysis();
-    static void own_tm_ponderhit(unsigned int now);
+    static void own_tm_ponderhit();
 
     // Called when Psion has played a move in a search.
     static void UciEngineMoved(const std::string &move) {
@@ -865,7 +865,7 @@ namespace psion {
                 finish_search(uci.held_move);
             } else if (uci.search == SEARCH_RUNNING && uci.own_tm &&
                        !uci.movenow_sent) {
-                own_tm_ponderhit(uci.search_start);
+                own_tm_ponderhit();
             }
         } else if (cmd == "stop") {
             uci.stop_received = true;
@@ -1094,11 +1094,9 @@ namespace psion {
         return o;
     }
 
-    static void own_tm_ponderhit(unsigned int now) {
+    static void own_tm_ponderhit() {
         OwnTimes o = own_tm_times(0);
-        unsigned int pondered = now - uci.thinking_start;
-        psion_game_time_ponderhit(host_engine, o.target, o.limit,
-                                  std::min(pondered, o.target));
+        psion_game_time_ponderhit(host_engine, o.target, o.limit);
         uci.own_tm_fallback = o.fallback_ms;
     }
 
@@ -1148,15 +1146,16 @@ namespace psion {
         unsigned int now = GetTicks();
         std::string line;
         bool eof;
+        // Psion's clock, before the input: a ponderhit then counts the
+        // time pondered up to now.
+        if (!deterministic()) {
+            psion_game_clock(host_engine, now);
+        }
         while (read_input_line(line, eof)) {
             UciCommand(line.c_str());
         }
         if (eof) {
             quit_now(0);
-        }
-        // Psion's clock: the time since the last poll.
-        if (!deterministic()) {
-            psion_game_clock(host_engine, now);
         }
         UciAnalysis();
         if (!uci.movenow_sent && (time_up(now) || search_limit_reached())) {
@@ -1228,8 +1227,11 @@ namespace psion {
         uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
         if (uci.own_tm) {
             OwnTimes t = own_tm_times(GetTicks() - uci.search_start);
-            psion_game_time_given(host_engine, t.target, t.limit,
-                                  uci.ponder ? t.target / 4 : PSION_NO_CAP);
+            if (uci.ponder) {
+                psion_game_time_ponder(host_engine, t.target, t.limit);
+            } else {
+                psion_game_time_given(host_engine, t.target, t.limit);
+            }
             uci.own_tm_fallback = t.fallback_ms;
         } else {
             psion_game_time_infinite(host_engine);

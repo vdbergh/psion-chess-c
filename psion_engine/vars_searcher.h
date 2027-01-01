@@ -140,6 +140,9 @@ struct search_vars {
 #define UNDO_BLOCKS 64
 
 /* The search (see PSION_SEARCH above). */
+/* The search's clock without a hold (psion_game_time_ponder()). */
+#define PSION_NO_CAP 0xFFFFFFFFu
+
 /* The search's move lists' handles (below). */
 #define LISTS_START 0x5B00              /* the search's lists' first handle */
 #define SEARCH_LIST_TOP 0x9074          /* the first ply's list's start */
@@ -168,7 +171,8 @@ struct psion_searcher {
      * counted again from the moves played (after a new game or a set-up),
      * in ms. Not Psion's. */
     uint8_t mode_level;
-    uint32_t given_normal, given_most, time_cap;
+    uint32_t given_normal, given_most, time_cap;   /* time_cap: PSION_NO_CAP,
+                                       or a quarter of the target (pondering) */
     uint32_t per_move_ms, used_ms;
     int used_unknown;
     /* psion_engine/lines.c: the long lines (LONG_LINE()). */

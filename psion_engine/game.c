@@ -571,6 +571,7 @@ static void think(struct psion_engine *eng, struct psion_think *result)
     eng->waited = 0;
     STATE(eng)->own_search = 0xFF;
     VARS(eng)->clock_on = 0xFF;
+    eng->searched = 0;
     int found = search_driver(eng, &eng->found);
     VARS(eng)->clock_on = 0;
     if (!found) {
@@ -816,9 +817,14 @@ void psion_game_time_beginner(struct psion_engine *eng)
     set_mode(eng, MODE_BEGINNER, 0, 0, PSION_NO_CAP, 0);
 }
 
-void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)
+void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit)
 {
-    set_mode(eng, MODE_TIMED, target, limit, cap, 0);
+    set_mode(eng, MODE_TIMED, target, limit, PSION_NO_CAP, 0);
+}
+
+void psion_game_time_ponder(struct psion_engine *eng, uint32_t target, uint32_t limit)
+{
+    set_mode(eng, MODE_TIMED, target, limit, target / 4, 0);
 }
 
 void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)
@@ -834,11 +840,11 @@ int psion_game_time_step(struct psion_engine *eng, uint8_t step)
     return 0;
 }
 
-void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)
+void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit)
 {
     STATE(eng)->time_normal = target;
     STATE(eng)->time_most = limit;
-    VARS(eng)->pondered = spent;
+    VARS(eng)->pondered = eng->searched < target ? eng->searched : target;
     STATE(eng)->search_time = 0;
     eng->sr.time_cap = PSION_NO_CAP;
 }
@@ -867,6 +873,7 @@ void psion_game_clock(struct psion_engine *eng, uint32_t now)
             VARS(eng)->random = (uint16_t)(VARS(eng)->random + ms * 97u);
         return;
     }
+    eng->searched = eng->searched + ms < eng->searched ? UINT32_MAX : eng->searched + ms;
     uint32_t before = STATE(eng)->search_time, cap = eng->sr.time_cap;
     uint32_t t = before + ms < before ? cap : before + ms;
     if (t > cap)

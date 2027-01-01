@@ -98,9 +98,12 @@ screen:
   iteration begun, with its step and window; a root move begun; a new
   best line at the root; a fail low or high. The deepest ply reached
   (seldepth) the adapter asks for (`psion_game_deepest()`). For its own
-  time management it gives the engine its target and limit, and while
-  pondering a cap on the time of the search, before the search
-  (`psion_game_time_given()`).
+  time management it gives the engine its target and limit before the
+  search (`psion_game_time_given()`; while pondering
+  `psion_game_time_ponder()`, which holds the search's clock at a quarter
+  of the target, as psion-uci capped Psion's, and at the ponderhit
+  `psion_game_time_ponderhit()`, where the engine counts the time
+  pondered itself).
 
   The node count is the moves the search made, not those refused (a
   king left in check; `psion_game_nodes()`, since phase 24). With

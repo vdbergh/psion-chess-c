@@ -218,7 +218,7 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
     psion_game_clear_killers(eng);
     psion_game_set_random(eng, 1);
     if (limit)
-        psion_game_time_given(eng, target, limit, PSION_NO_CAP);
+        psion_game_time_given(eng, target, limit);
     else
         psion_game_time_per_move(eng, target);
     makes = 0;
@@ -1409,7 +1409,7 @@ static void test_poll_before_search(void)
             poll_jump = jump ? 1000000 : 0;
             polls = stop_at_first = 0;
             psion_game_clock(e, 0);
-            psion_game_time_given(e, 200, 400, PSION_NO_CAP);
+            psion_game_time_given(e, 200, 400);
             struct psion_move found;
             CHECK(think(e, &found) == 1);
             CHECK(last_think.end == PSION_END_TIME);
@@ -1424,6 +1424,47 @@ static void test_poll_before_search(void)
         }
         CHECK(iteration[0] == iteration[1] && iteration[0] > 3);
         CHECK(stale_iteration == 0);
+    }
+}
+
+/* Pondering: the clock held, Psion does not stop by itself, even well past
+ * the limit; after the ponderhit it stops at the limit, and with the time
+ * pondered past the target it starts no new iteration. 1 ms a poll. */
+static struct psion_engine *ponder_engine;
+static uint32_t ponder_now, hit_at;
+static unsigned hit_iteration;
+static void on_ponder_poll(void *ctx)
+{
+    (void)ctx;
+    psion_game_clock(ponder_engine, ++ponder_now);
+    if (ponder_now == hit_at) {
+        psion_game_time_ponderhit(ponder_engine, 200, 400);
+        hit_iteration = psion_game_iteration(ponder_engine);
+    }
+}
+static const struct psion_host pondering = { on_ponder_poll, 0, 0, on_quiet, on_fault };
+
+static void test_ponder(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &pondering, 0);
+        psion_game_set_strict(e, strict);
+        psion_game_set_book(e, 0);
+        ponder_engine = e;
+        ponder_now = 0;
+        hit_at = 3000;                  /* far past the limit */
+        psion_game_clock(e, 0);
+        psion_game_time_ponder(e, 200, 400);
+        struct psion_move found;
+        CHECK(think(e, &found) == 1);
+        CHECK(last_think.end == PSION_END_TIME);
+        CHECK(ponder_now > hit_at && ponder_now <= hit_at + 401);
+        CHECK(psion_game_iteration(e) == hit_iteration);
+        psion_engine_free(e);
     }
 }
 
@@ -1624,7 +1665,7 @@ static void test_bad_arguments(void)
         psion_game_status(e);
         psion_game_search_moves(e, m, bad_r(8) == 0 ? -(int)bad_r(20) : (int)bad_r(25));
         switch (bad_r(5)) {
-        case 0: psion_game_time_given(e, bad_r(100000), bad_r(100000), bad_r(2) ? PSION_NO_CAP : bad_r(1000)); break;
+        case 0: if (bad_r(2)) psion_game_time_given(e, bad_r(100000), bad_r(100000)); else psion_game_time_ponder(e, bad_r(100000), bad_r(100000)); break;
         case 1: psion_game_time_per_move(e, bad_r(100000)); break;
         case 2: psion_game_time_step(e, (uint8_t)bad_r(256)); break;
         case 3: psion_game_time_beginner(e); break;
@@ -1673,6 +1714,7 @@ int main(void)
     test_play_on();
     test_fresh_killers();
     test_poll_before_search();
+    test_ponder();
     test_same_book_move();
     test_beginner();
     printf("%d engine checks, %d failures\n", checks, failures);

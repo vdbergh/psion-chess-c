@@ -30,6 +30,8 @@ struct psion_engine {
      * none), and whether the game is drawn. */
     uint16_t found;
     int drawn;
+    uint32_t searched;      /* ms on Psion's clock in this search, without
+                               the hold (for psion_game_time_ponderhit()) */
     uint32_t waited;        /* ms on Psion's clock since the last move, out
                                of a search: the user's time */
     int before_search;      /* in psion_game_think()'s poll before its search */

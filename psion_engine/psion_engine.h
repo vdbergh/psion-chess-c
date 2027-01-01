@@ -178,10 +178,12 @@ void psion_game_move_now(struct psion_engine *eng);
 /* Infinite: the caller stops the search (psion_game_move_now()). */
 void psion_game_time_infinite(struct psion_engine *eng);
 /* The caller's times: Psion starts no iteration past half the target, and
- * stops at the limit. The time of the search counts to cap at most
- * (PSION_NO_CAP: no cap), for pondering, until psion_game_time_ponderhit(). */
-#define PSION_NO_CAP 0xFFFFFFFFu
-void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap);
+ * stops at the limit. */
+void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit);
+/* For pondering: as psion_game_time_given(), with the times for the move
+ * pondered on, but the search's clock held at a quarter of the target, so
+ * that Psion does not stop by itself, until psion_game_time_ponderhit(). */
+void psion_game_time_ponder(struct psion_engine *eng, uint32_t target, uint32_t limit);
 /* Psion's own schedule (as its levels 1 to 12), for an average time per
  * move: 20 moves in 20 times it, then 10 in 10 times it. Not Psion's
  * arithmetic (its seconds and 16 bits): ms and 32 bits. */
@@ -196,9 +198,10 @@ void psion_game_time_beginner(struct psion_engine *eng);
  * range. The functions that can fail return 0 on success and -1 on failure
  * (psion_game_set_position(): the moves played, or -1). */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
-/* For a ponderhit with the caller's times: the time targets (ms), the time
- * already spent; the search's clock starts again, without a cap. */
-void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent);
+/* At a ponderhit, with the caller's times for the move now: the search's
+ * clock starts again, without the hold; the time pondered (as fed by
+ * psion_game_clock(), at most the target) counts for starting iterations. */
+void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit);
 
 /* The most moves of a line the search reports. */
 #define PSION_LINE_MAX 20
