@@ -92,13 +92,13 @@ the adapter uses them:
 - **The game** (`game.c`) is a set of operations, and the adapter
   decides what comes next (phase 12 of the [plan](porting/plan.md)):
   - `psion_game_set_strict()`, once (the adapter's `--strict`);
-  - `psion_game_set_position()`: a new game, a FEN set up, the moves
-    played; `psion_game_new()`, a new game alone;
+  - `psion_game_set_position()`: a new game, a FEN set up;
+    `psion_game_new()`, a new game alone;
   - `psion_game_think()`: Psion's move, not played, with the move to
     ponder on, its score and why the search ended;
-  - `psion_game_play()`, the user's move, or Psion's when right after
-    `psion_game_think()`: for a game that goes on from move to move (not used by
-    the adapter);
+  - `psion_game_play()`, a move of the game: the user's, or Psion's
+    when right after `psion_game_think()`. The adapter plays the game's
+    moves with it after each set-up;
   - `psion_game_status()`: whether the game is over, and why: Psion's
     own draw when strict, the rules otherwise (bugs 1, 6, 7).
 - **The settings** of the searches to come: the level and easy mode,

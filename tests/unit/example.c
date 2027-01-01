@@ -85,8 +85,10 @@ int main(void)
         moves[i].to = square(uci[i] + 2);
         moves[i].promotion = 0;
     }
-    if (psion_game_set_position(eng, NULL, moves, 6) != 6)
-        return 1;
+    psion_game_set_position(eng, NULL);
+    for (int i = 0; i < 6; i++)
+        if (psion_game_play(eng, &moves[i]) != 0)
+            return 1;
 
     /* Level Infinite, with no times of its own: the search runs until the
      * host stops it. The same random number before every search makes it

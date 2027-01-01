@@ -35,7 +35,9 @@ A typical search:
 ```c
 struct psion_engine *eng = psion_engine_new();
 psion_set_host(eng, &host, ctx);           /* the callbacks */
-psion_game_set_position(eng, setup, moves, n);
+psion_game_set_position(eng, setup);
+for (int i = 0; i < n; i++)
+    psion_game_play(eng, &moves[i]);
 psion_game_time_infinite(eng);             /* the caller stops it */
 psion_game_set_random(eng, r);
 struct psion_think result;
@@ -103,16 +105,13 @@ struct psion_setup {
 };
 ```
 
-`int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup, const struct psion_move *moves, int n)`
-: Sets up a position (or the start position if `setup == NULL`) and plays
-  `n` moves from the given list. Returns -1 when Psion rejects the
-  position and otherwise returns the number of moves played. This may be
-  fewer than `n` if an illegal move is encountered or if a position is
-  encountered in strict mode which Psion considers to be drawn. Invalid
-  castling or en passant rights are silently corrected but otherwise
-  invalid input is rejected.
+`int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup)`
+: Sets up a position (or the start position if `setup == NULL`). Returns
+  0 on success and -1 when Psion rejects the position. Invalid castling
+  or en passant rights are silently corrected but otherwise invalid input
+  is rejected. The game's moves are then played with `psion_game_play()`.
 
-  When in strict mode, the engine also does after each move what Psion
+  When in strict mode, the engine also does after the set-up what Psion
   does at the start of the user's turn: it scores the legal moves and asks
   the book for a hint. This changes the killer moves and the random state.
 
@@ -121,11 +120,13 @@ struct psion_setup {
 
 `void psion_game_new(struct psion_engine *eng)`
 : A new game from the start position: a shorthand for
-  `psion_game_set_position(eng, NULL, NULL, 0)`.
+  `psion_game_set_position(eng, NULL)`.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
 : Plays a move in the game. Returns 0 on success and -1 if the move is
-  illegal. If Psion's own time management is used (the levels 1-12,
+  illegal or, in strict mode, if Psion considers the game drawn. In strict
+  mode, after each move the engine also does what Psion does at the start
+  of the user's turn (see `psion_game_set_position()`). If Psion's own time management is used (the levels 1-12,
   implemented in the api as `psion_game_time_per_move()`) then the time
   spent on a move played right after `psion_game_think()` is charged to
   Psion. Any other move is charged to the user.

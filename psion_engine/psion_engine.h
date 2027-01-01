@@ -33,22 +33,20 @@ void psion_engine_free(struct psion_engine *eng);
 
 /* A game set from scratch: from the start position (`setup` NULL), or with
  * `setup` the position set up from a new game (as Psion's set-up mode sets
- * it up, the way psion-uci typed it in: docs/api.md), then the moves
- * played. Squares
+ * it up, the way psion-uci typed it in: docs/api.md); the game's moves are
+ * then played with psion_game_play(). Squares
  * are numbered 0 = a8, 7 = h8, ..., 63 = h1. A castling right whose king
  * and rook are not on their squares is ignored, and so is an en passant
  * square where no pawn can take: Psion takes en passant from the last move
  * played, so the position is set up before the pawn's double step, which
- * is then played (and not reported to the host's move()). When strict
- * (psion_game_set_strict()), the legal moves are scored and the book asked
- * for a hint after each step, as Psion does at
- * the user's turn, so that the killers and the random number are those of
- * psion-uci (the adapter's --strict). Returns the moves played (fewer if
- * one is not legal or the game is drawn), or -1 if Psion does not take
- * the position (or the en passant square does not fit it), or the input
- * is wrong (n, plies below -1, halfmoves below 0, castling bits beyond
- * the four rights): then the engine holds a new game from the start
- * position. */
+ * is then played. When strict (psion_game_set_strict()), the legal moves
+ * are scored and the book asked for a hint after the set-up, as Psion does
+ * at the user's turn, so that the killers and the random number are those
+ * of psion-uci (the adapter's --strict). Returns 0, or -1 if Psion does
+ * not take the position (or the en passant square does not fit it), or
+ * the input is wrong (plies below -1, halfmoves below 0, castling bits
+ * beyond the four rights): then the engine holds a new game from the
+ * start position. */
 #define PSION_CASTLE_WK 1u              /* White's O-O */
 #define PSION_CASTLE_WQ 2u              /* White's O-O-O */
 #define PSION_CASTLE_BK 4u
@@ -73,14 +71,15 @@ struct psion_move {
 /* No move: from == to, which no real move has. */
 static const struct psion_move PSION_MOVE_NONE = {0, 0, 0};
 #define PSION_MOVE_IS_NONE(m) ((m).from == (m).to)
-int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n);
+int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup);
 /* A new game, from the start position: a shorthand for
- * psion_game_set_position(eng, NULL, NULL, 0), in both modes. */
+ * psion_game_set_position(eng, NULL), in both modes. */
 void psion_game_new(struct psion_engine *eng);
-/* A move played: 0, or -1 if it is not legal. The first move after
+/* A move played: 0, or -1 if it is not legal, or strict, if the game is
+ * drawn as Psion counts it (psion_game_status()). The first move after
  * psion_game_think() is Psion's own (its time is not the user's), any
- * other the user's. */
+ * other the user's. Strict, after each move Psion's user's turn, as after
+ * a set-up. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Why a psion_game_think() ended. */
 enum psion_search_end {
@@ -193,8 +192,8 @@ void psion_game_time_beginner(struct psion_engine *eng);
 /* One iteration, at the step given (odd, 1..1Bh, as Psion's steps go;
  * Psion's level of its own), with no time; for tests and experiments.
  * Returns 0, or -1 and changes nothing for an even step or one out of
- * range. The functions that can fail return 0 on success and -1 on failure
- * (psion_game_set_position(): the moves played, or -1). */
+ * range. The functions that can fail return 0 on success and -1 on
+ * failure. */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
 /* At a ponderhit, usually from poll; nothing outside a ponder search
  * (psion_game_time_ponder()) that is running: the search goes on with

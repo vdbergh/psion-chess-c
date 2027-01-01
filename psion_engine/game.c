@@ -424,8 +424,7 @@ static int en_passant(const struct psion_setup *setup, struct psion_setup *befor
     return 1;
 }
 
-static int set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                        const struct psion_move *moves, int n)
+static int set_position(struct psion_engine *eng, const struct psion_setup *setup)
 {
     int strict = eng->sr.strict;
     struct psion_setup before;
@@ -465,27 +464,18 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
         eng->sr.host = host;
         if (played < 0)
             return -1;
-        if (strict && !eng->drawn)
-            users_turn(eng);
     }
-    for (int i = 0; i < n; i++) {
-        if (eng->drawn || psion_game_play(eng, &moves[i]) < 0)
-            return i;
-        if (strict && !eng->drawn)
-            users_turn(eng);
-    }
-    return n;
+    return 0;
 }
 
-int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup,
-                            const struct psion_move *moves, int n)
+int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *setup)
 {
     /* Input that is manifestly wrong is refused, not corrected (but for
      * castling rights without their king and rook, and an en passant square
      * no pawn can take: kept_squares(), en_passant()). */
-    int wrong = n < 0 || (setup && (setup->plies < -1 || setup->halfmoves < 0 ||
-                                    (setup->castling & ~0x0Fu)));
-    int played = wrong ? -1 : set_position(eng, setup, moves, n);
+    int wrong = setup && (setup->plies < -1 || setup->halfmoves < 0 ||
+                          (setup->castling & ~0x0Fu));
+    int played = wrong ? -1 : set_position(eng, setup);
     /* A set-up refused may have been written in part: a new game instead,
      * so that the engine is never left with a position it cannot search.
      * Not Psion's. */
@@ -496,10 +486,10 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
 
 void psion_game_new(struct psion_engine *eng)
 {
-    set_position(eng, NULL, NULL, 0);
+    set_position(eng, NULL);
 }
 
-int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
+static int play_move(struct psion_engine *eng, const struct psion_move *move)
 {
     /* The first move after psion_game_think() is Psion's own: its side is
      * the side searched for. The move found is played from the search's
@@ -510,14 +500,27 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
         psion_word_move(eng->sr.root, entry_move(eng, eng->found), &found);
         if (found.from == move->from && found.to == move->to &&
             found.promotion == move->promotion)
-            return play(eng, eng->found, PSIONS_FOUND) ? 0 : -1;
+            return play(eng, eng->found, PSIONS_FOUND);
     }
     int psions = eng->found != 0;
     user_moves(eng);
     uint16_t entry = user_entry(eng, move);
     if (!entry)
+        return 0;
+    return play(eng, entry, psions ? PSIONS_SIDE : USERS);
+}
+
+int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
+{
+    /* Strict, no move after Psion's draw (the game is over for Psion); and
+     * after each move Psion's user's turn, as psion-uci's Psion waiting for
+     * the next move typed: the legal moves scored and the book asked for a
+     * hint (the killers and the random number change). */
+    if (eng->drawn || !play_move(eng, move))
         return -1;
-    return play(eng, entry, psions ? PSIONS_SIDE : USERS) ? 0 : -1;
+    if (eng->sr.strict && !eng->drawn)
+        users_turn(eng);
+    return 0;
 }
 
 static void book_reply(const struct psion_engine *eng, struct psion_move *move);

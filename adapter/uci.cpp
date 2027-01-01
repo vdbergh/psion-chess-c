@@ -1017,8 +1017,8 @@ namespace psion {
 
     // Sets Psion's game to the position the GUI asked for, from scratch,
     // before each search and for each new position:
-    // psion_game_set_position() starts a new game, sets up a FEN and plays
-    // the moves. (Psion's takeback also plays the game again from its
+    // psion_game_set_position() starts a new game and sets up a FEN, and
+    // psion_game_play() plays the moves. (Psion's takeback also plays the game again from its
     // start, so the pieces get the same slots as in psion-uci.)
     static void set_position() {
         if (!uci.has_target || uci.unsupported) {
@@ -1040,15 +1040,18 @@ namespace psion {
         } else {
             game_state.start.halfmoves = uci.target_start.halfmoves;
         }
-        int played = psion_game_set_position(
-            host_engine, fen ? &setup : 0, moves.data(), (int)moves.size());
-        if (played < 0) {
+        if (psion_game_set_position(host_engine, fen ? &setup : 0) < 0) {
             game_state.start = StandardStart();
             game_state.moves.clear();
             setup_failed();
             return;
         }
         // The game as played: the moves the engine accepted.
+        int played = 0;
+        while (played < (int)moves.size() &&
+               psion_game_play(host_engine, &moves[played]) == 0) {
+            played++;
+        }
         for (int i = 0; i < played; i++) {
             game_state.moves.push_back(MoveName(moves[i]));
         }

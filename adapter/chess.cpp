@@ -172,9 +172,16 @@ namespace psion {
         for (size_t i = 0; i < n && i < moves.size(); i++) {
             m.push_back(EngineMove(moves[i]));
         }
-        return psion_game_set_position(rules_engine(),
-                                       start.standard ? 0 : &s, m.data(),
-                                       (int)m.size());
+        struct psion_engine *e = rules_engine();
+        if (psion_game_set_position(e, start.standard ? 0 : &s) < 0) {
+            return -1;
+        }
+        int played = 0;
+        while (played < (int)m.size() &&
+               psion_game_play(e, &m[played]) == 0) {
+            played++;
+        }
+        return played;
     }
 
     std::vector<std::string> Tokenize(const char *line) {

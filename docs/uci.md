@@ -51,9 +51,9 @@ screen:
 - **The game** is set from scratch for each new position and before
   each search (since phase 10 of the [plan](porting/plan.md)), by
   `psion_game_set_position()` (`psion_engine/game.c`), directly: a new game,
-  a FEN through set-up's routines (`267A`: the piece lists, the checks),
-  then each move found among the legal ones and made and recorded as a
-  typed move is (`2606`). With `--strict` a draw by repetition or the
+  a FEN through set-up's routines (`267A`: the piece lists, the checks);
+  then `psion_game_play()` for each move, found among the legal ones and
+  made and recorded as a typed move is (`2606`). With `--strict` a draw by repetition or the
   50 moves as Psion counts them ends the game there, as in Psion
   (otherwise the adapter decides by the rules: "The end of the game",
   below). With `--strict` the engine
