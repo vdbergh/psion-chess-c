@@ -37,12 +37,10 @@ A typical search:
 
 ```c
 struct psion_engine *eng = psion_engine_new();
-psion_game_set_strict(eng, 0);
 psion_set_host(eng, &host, ctx);           /* the callbacks */
 
 psion_game_set_position(eng, setup, moves, n);
 psion_game_time_infinite(eng);             /* the caller stops it */
-psion_game_clear_killers(eng);             /* a search on its own */
 psion_game_set_random(eng, r);
 struct psion_think result;
 psion_game_think(eng, &result);            /* the callbacks run in here */
