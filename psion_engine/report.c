@@ -53,6 +53,8 @@ void psion_set_host(struct psion_engine *eng, const struct psion_host *host, voi
 {
     eng->sr.host = host;
     eng->sr.host_ctx = ctx;
+    eng->clock_known = 0;               /* a new clock: its first reading */
+    read_clock(eng);
 }
 
 unsigned long long psion_board_zero_writes(struct psion_engine *eng)

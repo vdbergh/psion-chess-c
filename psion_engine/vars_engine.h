@@ -37,7 +37,7 @@ struct psion_engine {
     int before_search;      /* in psion_game_think()'s poll before its search */
     int user_moved;         /* the last move was the user's: its time goes
                                to the levels at the next search's start */
-    uint32_t clock_last;    /* psion_game_clock(): the caller's last time */
+    uint32_t clock_last;    /* the host's time callback: its last reading */
     int clock_known;        /*   (once called) */
     int psion_drawn;        /* the draw by the last move for
                                psion_game_status(): strict Psion's
@@ -94,5 +94,8 @@ static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
  * board from scratch, the evaluation's tables, a new game, and Psion's
  * user's turn, as psion-uci starts. */
 void game_start(struct psion_engine *eng);
+/* psion_engine/game.c: the host's time read (struct psion_host's time), if
+ * it has one, onto Psion's clock. */
+void read_clock(struct psion_engine *eng);
 
 #endif

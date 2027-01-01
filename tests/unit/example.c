@@ -23,7 +23,7 @@ struct search {
 };
 
 /* Each move made: stop the search once its nodes are spent. A host with a
- * clock would rather stop it from poll() (and feed psion_game_clock()). */
+ * clock would rather stop it from poll() (and give a time callback). */
 static void on_make(void *ctx, __attribute__((unused)) uint16_t move)
 {
     struct search *s = ctx;

@@ -52,12 +52,14 @@ static void on_make(void *ctx, uint16_t move)
 {
     (void)ctx;
     (void)move;
-    if (clocked && ++makes % 100 == 0)
-        psion_game_clock(clocked, (uint32_t)(makes / 100));
+    if (clocked)
+        makes++;
 }
+/* The clock: 1 ms every 100 moves made while clocked. */
+static psion_ms on_time(void *ctx) { (void)ctx; return (psion_ms)(makes / 100); }
 static int moves_recorded;
 static void on_recorded(void *ctx, const struct psion_move *move) { (void)ctx; (void)move; moves_recorded++; }
-static const struct psion_host host = { 0, on_make, on_recorded, on_notice, on_fault };
+static const struct psion_host host = { 0, on_make, on_recorded, on_notice, on_fault, on_time };
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
@@ -221,8 +223,7 @@ static unsigned timed_search(struct psion_engine *eng, uint32_t target, uint32_t
         psion_game_time_given(eng, target, limit);
     else
         psion_game_time_per_move(eng, target);
-    makes = 0;
-    psion_game_clock(eng, 0);           /* the clock's start (or back to 0: no time) */
+    makes = 0;                          /* the clock back to 0: no time */
     clocked = eng;
     CHECK(think(eng, &move) == 1);
     clocked = 0;
@@ -244,8 +245,9 @@ static void test_time_rules(struct psion_engine *eng)
     CHECK(t_short >= 50 && t_short < 1000);
     CHECK(t_long >= 1000 && t_long < 20000);
     CHECK(it_long > it_short);
-    /* The limit stops the search within its iteration. */
-    CHECK(t_limited == 150);
+    /* The limit stops the search within its iteration (the clock read at
+     * the polls, a few ms apart). */
+    CHECK(t_limited >= 150 && t_limited <= 155);
     (void)it_limited;
     /* Psion's schedule, 100 ms a move: at the start, 20 moves to the
      * control, so a normal time of 100 less a quarter (75) and a most of
@@ -1377,20 +1379,20 @@ static void test_same_book_move(void)
  * search's; a stop there still gives a move. The clock: 1 ms a poll, and a
  * jump of `jump` ms at the first. */
 static struct psion_engine *poll_engine;
-static uint32_t poll_now, poll_jump;
+static uint32_t poll_now;
 static int polls, stop_at_first, stale_iteration;
 static void on_poll(void *ctx)
 {
     (void)ctx;
     if (polls == 0 && psion_game_iteration(poll_engine) != 0)
         stale_iteration++;          /* the last search's, at the poll before */
-    poll_now += polls++ == 0 ? poll_jump : 1;
-    psion_game_clock(poll_engine, poll_now);
-    if (polls == 1 && stop_at_first)
+    poll_now++;
+    if (++polls == 1 && stop_at_first)
         psion_game_move_now(poll_engine);
 }
 static void on_quiet(void *ctx, const char *what) { (void)ctx; (void)what; }
-static const struct psion_host polling = { on_poll, 0, 0, on_quiet, on_fault };
+static psion_ms on_poll_time(void *ctx) { (void)ctx; return poll_now; }
+static const struct psion_host polling = { on_poll, 0, 0, on_quiet, on_fault, on_poll_time };
 
 static void test_poll_before_search(void)
 {
@@ -1401,14 +1403,13 @@ static void test_poll_before_search(void)
             CHECK(e != 0);
             if (!e)
                 return;
-            psion_set_host(e, &polling, 0);
+            poll_now = 0;
+            psion_set_host(e, &polling, 0);     /* the clock's first reading */
             psion_game_set_strict(e, strict);
             psion_game_set_book(e, 0);
             poll_engine = e;
-            poll_now = 0;
-            poll_jump = jump ? 1000000 : 0;
+            poll_now = jump ? 1000000 : 0;      /* waited before the search */
             polls = stop_at_first = 0;
-            psion_game_clock(e, 0);
             psion_game_time_given(e, 200, 400);
             struct psion_move found;
             CHECK(think(e, &found) == 1);
@@ -1437,7 +1438,7 @@ static int hit_always;               /* a ponderhit at every poll */
 static void on_ponder_poll(void *ctx)
 {
     (void)ctx;
-    psion_game_clock(ponder_engine, ++ponder_now);
+    ++ponder_now;
     if (hit_always)
         psion_game_time_ponderhit(ponder_engine);
     else if (ponder_now == hit_at) {
@@ -1445,7 +1446,8 @@ static void on_ponder_poll(void *ctx)
         hit_iteration = psion_game_iteration(ponder_engine);
     }
 }
-static const struct psion_host pondering = { on_ponder_poll, 0, 0, on_quiet, on_fault };
+static psion_ms on_ponder_time(void *ctx) { (void)ctx; return ponder_now; }
+static const struct psion_host pondering = { on_ponder_poll, 0, 0, on_quiet, on_fault, on_ponder_time };
 
 static void test_ponder(void)
 {
@@ -1454,13 +1456,12 @@ static void test_ponder(void)
         CHECK(e != 0);
         if (!e)
             return;
+        ponder_now = 0;
         psion_set_host(e, &pondering, 0);
         psion_game_set_strict(e, strict);
         psion_game_set_book(e, 0);
         ponder_engine = e;
-        ponder_now = 0;
         hit_at = 3000;                  /* far past the limit */
-        psion_game_clock(e, 0);
         psion_game_time_ponder(e, 200, 400);
         struct psion_move found;
         CHECK(think(e, &found) == 1);
@@ -1475,8 +1476,7 @@ static void test_ponder(void)
             psion_game_new(e);
             ponder_now = 0;
             hit_at = 0;
-            hit_always = hits;
-            psion_game_clock(e, 0);
+            hit_always = hits;          /* the clock back to 0: no time */
             psion_game_time_given(e, 200, 400);
             psion_game_clear_killers(e);    /* strict: else the last search's */
             unsigned long long n0 = psion_game_nodes(e);
@@ -1489,7 +1489,6 @@ static void test_ponder(void)
         psion_game_new(e);
         ponder_now = 0;
         hit_at = 3000;
-        psion_game_clock(e, 0);
         psion_game_time_ponder(e, 200, 400);
         psion_game_time_ponderhit(e);   /* before the search: nothing */
         CHECK(think(e, &found) == 1);
@@ -1638,9 +1637,11 @@ static void on_bad_make(void *ctx, uint16_t move)
     if (++bad_makes == 3000)
         psion_game_move_now(bad_engine);
 }
+/* A clock that jumps about. */
+static psion_ms on_bad_time(void *ctx) { (void)ctx; return (psion_ms)bad_r(1000000); }
 static void test_bad_arguments(void)
 {
-    static const struct psion_host counting = {0, on_bad_make, 0, 0, on_fault_jump};
+    static const struct psion_host counting = {0, on_bad_make, 0, 0, on_fault_jump, on_bad_time};
     static const char letters[] = "PNBRQKpnbrqkxZ0 \x80\xff";
     static const char *fixed[3][4] = {{"Ke1"}, {"Ke1", "Ke2", "kh8"}, {"Ke1", "kh8", "Pa8"}};
     static const int fixed_n[3] = {1, 3, 3};
@@ -1702,7 +1703,6 @@ static void test_bad_arguments(void)
         default: psion_game_time_infinite(e);
         }
         psion_game_set_book(e, (int)bad_r(3) - 1);
-        psion_game_clock(e, bad_r(1000000));
         psion_game_move_now(e);
         bad_makes = 0;
         struct psion_move found;

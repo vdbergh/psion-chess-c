@@ -326,14 +326,24 @@ namespace psion {
         uci_send("info string Psion: %s\n", what);
     }
 
+    // Psion's clock: the engine reads the time (at each poll, before it).
+    static psion_ms time_hook(void *) { return GetTicks(); }
+    static bool deterministic();
+
     static bool start_psion() {
         if (!host_start()) {
             return false;
         }
-        // The engine's calls out (one engine: no context needed).
+        // The engine's calls out (one engine: no context needed); no clock
+        // with $PSION_DETERMINISTIC.
         static const struct psion_host calls = {ev_poll, ev_make, ev_move,
-                                                 notice_hook, host_fault};
-        psion_set_host(host_engine, &calls, nullptr);
+                                                 notice_hook, host_fault,
+                                                 time_hook};
+        static const struct psion_host no_clock = {ev_poll, ev_make, ev_move,
+                                                    notice_hook, host_fault,
+                                                    nullptr};
+        psion_set_host(host_engine, deterministic() ? &no_clock : &calls,
+                       nullptr);
         Nodes_Start();
         game_state.start = StandardStart();
         game_state.moves.clear();
@@ -1140,17 +1150,13 @@ namespace psion {
 
     /* During a search. */
 
-    // At every poll of a search: the input, Psion's clock, the analysis,
+    // At every poll of a search (the engine has read the time just before):
+    // the input, the analysis,
     // and whether to stop the search (MOVE-NOW).
     static void search_step() {
         unsigned int now = GetTicks();
         std::string line;
         bool eof;
-        // Psion's clock, before the input: a ponderhit then counts the
-        // time pondered up to now.
-        if (!deterministic()) {
-            psion_game_clock(host_engine, now);
-        }
         while (read_input_line(line, eof)) {
             UciCommand(line.c_str());
         }
@@ -1370,9 +1376,6 @@ namespace psion {
         // Psion 2.13 as it was with --strict, else long lines and the
         // fixes of docs/bugs.md.
         psion_game_set_strict(host_engine, strict);
-        if (!deterministic()) {
-            psion_game_clock(host_engine, GetTicks());   // the clock's start
-        }
         for (;;) {
             std::string line;
             bool eof = false;

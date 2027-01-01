@@ -139,14 +139,6 @@ enum psion_game_status {     /* exactly one is returned; powers of two, for mask
 #define PSION_GAME_DRAW (PSION_GAME_STALEMATE | PSION_GAME_REPETITION | \
                          PSION_GAME_FIFTY | PSION_GAME_MATERIAL)
 enum psion_game_status psion_game_status(struct psion_engine *eng);
-/* Psion's clock (its timer interrupt): the caller's time now, in ms (a
- * monotonic clock; 32 bits, so it may wrap), typically from the poll
- * callback. The time since the last call passes on Psion's clock: none at
- * the first call, nor if the time went back. During a search it is the
- * search's time, otherwise the user's (and when strict Psion's input loop
- * counts the random number up while it waits). psion_game_think() polls
- * once before its search starts, so the wait is counted there. */
-void psion_game_clock(struct psion_engine *eng, psion_ms now);
 
 /* The game's state, for the adapter (psion_engine/game.c). */
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step (0 at
@@ -178,7 +170,7 @@ void psion_game_clear_killers(struct psion_engine *eng);
  * search that does not poll. */
 void psion_game_move_now(struct psion_engine *eng);
 /* The time management of the searches to come (docs/api.md, "Time"); a new
- * engine's is infinite. Times in ms, fed by psion_game_clock(). */
+ * engine's is infinite. Times in psion_ms, as the host's time callback. */
 /* Infinite: the caller stops the search (psion_game_move_now()). */
 void psion_game_time_infinite(struct psion_engine *eng);
 /* The caller's times: Psion starts no iteration past half the target, and
@@ -202,11 +194,11 @@ void psion_game_time_beginner(struct psion_engine *eng);
  * range. The functions that can fail return 0 on success and -1 on failure
  * (psion_game_set_position(): the moves played, or -1). */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
-/* At a ponderhit, usually from poll (after psion_game_clock()); nothing
- * outside a ponder search (psion_game_time_ponder()) that is running: the
- * search goes on with psion_game_time_ponder()'s times, its clock started again
- * without the hold; the time pondered (as fed by psion_game_clock(), at most
- * the target) counts for starting iterations. */
+/* At a ponderhit, usually from poll; nothing outside a ponder search
+ * (psion_game_time_ponder()) that is running: the search goes on with
+ * psion_game_time_ponder()'s times, its clock started again without the
+ * hold; the time pondered (by the host's time callback, at most the target)
+ * counts for starting iterations. */
 void psion_game_time_ponderhit(struct psion_engine *eng);
 
 /* The most moves of a line the search reports. */
@@ -260,6 +252,15 @@ struct psion_host {
      * and then only frees the engine. Without it, or if it returns, the
      * engine calls abort(). */
     void (*fault)(void *ctx, const char *what);
+    /* The host's time now (Psion's timer interrupt): a monotonic clock in
+     * psion_ms, which may wrap. The engine reads it when the host is set,
+     * at each poll (before poll is called) and at a ponderhit; the time
+     * passed since the last reading goes on Psion's clock (none if the time
+     * went back). In a search it is the search's time; otherwise the wait
+     * for the user's move (when strict Psion counts its random number up
+     * while it waits), counted at the poll before a search. Without it
+     * there is no clock: only infinite and fixed searches are meaningful. */
+    psion_ms (*time)(void *ctx);
 };
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
 

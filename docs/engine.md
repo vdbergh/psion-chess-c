@@ -117,7 +117,7 @@ the adapter uses them:
   reports what it does (`struct psion_reports`, with a context of its
   own, `psion_set_reports()`: an iteration or a
   root move begun, a new best line, a fail low or high).
-  The adapter runs Psion's clock (`psion_game_clock()`, its own time in ms),
+  The adapter runs Psion's clock (the `time` callback, its own time in ms),
   and reads the search's state: the step, the deepest ply, the board,
   the nodes (`psion_game_nodes()`: the moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
@@ -432,8 +432,8 @@ same process, through new games too.
 - **The random number** (`VARS(eng)->random`): counted up at each of the
   user's turns (with `--strict`), by the book (`psion_random_next()`) and,
   with `--strict`, by Psion's clock while it waits for the user's move
-  (`psion_game_clock()` out of a search; the adapter doesn't feed the
-  clock under `$PSION_DETERMINISTIC`). By default `psion_game_think()`
+  (the `time` callback read out of a search; the adapter gives no `time`
+  callback under `$PSION_DETERMINISTIC`). By default `psion_game_think()`
   restores it after the search, so the book's draws don't carry over and
   the same search gives the same result; the adapter sets it before each
   search (`psion_game_set_random()`), for the book's variety. It chooses among the book's moves and,

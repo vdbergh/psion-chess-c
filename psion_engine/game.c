@@ -561,6 +561,7 @@ static void think(struct psion_engine *eng, struct psion_think *result)
      * before the book asks it). The user's time then goes to the levels,
      * as when Psion began to think right after the user's move. */
     eng->before_search = 1;             /* no iteration yet */
+    read_clock(eng);
     host_poll(PSION_SEARCH(eng));
     eng->before_search = 0;
     if (eng->user_moved) {
@@ -845,6 +846,7 @@ void psion_game_time_ponderhit(struct psion_engine *eng)
     /* Only in a ponder search (running, its clock held): else nothing. */
     if (!VARS(eng)->clock_on || eng->sr.time_cap == PSION_NO_CAP)
         return;
+    read_clock(eng);                    /* the time pondered, up to now */
     /* The times stay psion_game_time_ponder()'s. */
     uint32_t target = STATE(eng)->time_normal;
     VARS(eng)->pondered = eng->searched < target ? eng->searched : target;
@@ -857,7 +859,7 @@ void psion_game_time_ponderhit(struct psion_engine *eng)
  * for the move is "time up", unless the iteration's step says not yet (bit
  * 7) or the level is Infinite. Psion counted its seconds, once each, and
  * tested for the most time at each: here the time reached in this call. */
-void psion_game_clock(struct psion_engine *eng, psion_ms now)
+static void clock_at(struct psion_engine *eng, psion_ms now)
 {
     /* The time passed since the last call: none at the first, and none if
      * the time went back (a difference of more than 2^31 ms); across the
@@ -888,10 +890,18 @@ void psion_game_clock(struct psion_engine *eng, psion_ms now)
         STATE(eng)->time_up = 1;
 }
 
+void read_clock(struct psion_engine *eng)
+{
+    const struct psion_host *host = eng->sr.host;
+    if (host && host->time)
+        clock_at(eng, host->time(eng->sr.host_ctx));
+}
+
 /* A poll of the search, where Psion read its keyboard. The adapter reads its
  * input there, and calls psion_game_move_now() to stop the search. */
 void poll_adapter(struct psion_engine *eng)
 {
     eng->polled = 1;
+    read_clock(eng);
     host_poll(PSION_SEARCH(eng));
 }

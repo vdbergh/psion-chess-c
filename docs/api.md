@@ -21,8 +21,8 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   A search may stop by itself or it may be stopped
   by the caller from a callback. 
 - **The engine is completely deterministic.** It has no clock and no
-  randomness of its own. The caller tells it how much time has passed
-  via `psion_game_clock()`, typically from the `poll` callback, and it passes
+  randomness of its own. The caller gives it the time through the `time`
+  callback, and it passes
   the random number  used for selecting book moves via `psion_game_set_random()`.
   Thus, given the same sequence of calls, an engine
   searches exactly the same way.
@@ -217,14 +217,10 @@ functions make it possible to interact with Psion's state.
 
 The engine does not measure time itself but receives the time from the caller.
 
-`void psion_game_clock(struct psion_engine *eng, psion_ms now)`
-: The caller's time now, in ms, from a monotonic clock (32 bits, so it
-  may wrap), usually from `poll`. The engine counts the time passed
-  since the last call: none at the first call, nor if the time went
-  back. During a search it is the search's time; otherwise it is the
-  time waited for the user's move, and in strict mode Psion counts its
-  random number up while it waits. `psion_game_think()` polls once before
-  its search starts, so a wait is counted there.
+It reads it through the `time` callback (see [The host](#the-host)).
+Without that callback there is no clock, and only
+`psion_game_time_infinite()` and `psion_game_time_beginner()` are
+meaningful.
 
 
 
@@ -268,6 +264,7 @@ struct psion_host {
     void (*move)(void *ctx, const struct psion_move *move);
     void (*notice)(void *ctx, const char *what);
     void (*fault)(void *ctx, const char *what);
+    psion_ms (*time)(void *ctx);
 };
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
 ```
@@ -281,8 +278,7 @@ goes for `psion_set_reports()`.
 `poll`
 : Called regularly during a search, where Psion read its keyboard, and
   at least once an iteration ([bugs.md](bugs.md), bug 5). Here the
-  caller reads its input, feeds the
-  clock (`psion_game_clock()`) and stops the search if it must
+  caller reads its input and stops the search if it must
   (`psion_game_move_now()`).
 
 `make`
@@ -317,8 +313,27 @@ goes for `psion_set_reports()`.
   code that then only frees that engine; other engines go on. Without
   a `fault` callback, or if it returns, the engine calls `abort()`.
 
+`time`
+: Returns the caller's time now, from a monotonic clock in `psion_ms`
+  (32 bits, so it may wrap). The engine reads it when the host is set,
+  at each poll (just before `poll` is called) and at
+  `psion_game_time_ponderhit()`, and counts the time passed since the
+  last reading: none if the time went back. During a search it is the
+  search's time; otherwise it is the time waited for the user's move,
+  counted at the poll `psion_game_think()` makes before its search. In
+  strict mode Psion counts its random number up while it waits.
+
+  Without a `time` callback the engine has no clock: time never passes.
+  That's not an error. `psion_game_time_infinite()` and
+  `psion_game_time_beginner()` work as with a clock. With
+  `psion_game_time_given()`, `psion_game_time_ponder()` and
+  `psion_game_time_per_move()`, Psion never reaches its target or limit,
+  so the search doesn't stop by time: the caller has to stop it with
+  `psion_game_move_now()`. A ponderhit then counts no time pondered, and in
+  strict mode the random number doesn't count up while the engine waits.
+
 None of the callbacks may call into the engine other than
-`psion_game_move_now()`, `psion_game_clock()` and the functions that
+`psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions that
 read its state (below).
 
 ### The reports
