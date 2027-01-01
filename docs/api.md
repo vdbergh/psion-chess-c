@@ -217,21 +217,12 @@ The engine has four time management modes which may be selected
 using one of the following api calls:
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
-:  the search runs until the caller calls
+:  a search runs until the caller calls
   `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
 
 `void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)`
-: Psion uses its own time management  to decide																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																						when to stop the search, taking into account the caller provided a target
-  and limit times.
-
-
-Psion decides, with the caller's times, in ms: the time to aim for
-  and the most to use. Psion starts no new iteration once half the
-  target is used, and stops at the limit. The search's time counts up
-  to `cap` at most (`PSION_NO_CAP`: no cap). A cap is for pondering:
-  the time thought on the opponent's clock counts only so far, until
-  `psion_game_time_ponderhit()`. This is how the UCI program plays with
-  a clock; [uci.md](uci.md) describes how it computes the times.
+: Psion decide when to stop a search using its own time management
+  taking into account the caller provide target and limit times.
 
 `void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)`
 : Psion decides, with its own schedule over the game, for an average
