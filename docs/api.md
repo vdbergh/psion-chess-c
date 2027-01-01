@@ -324,13 +324,14 @@ goes for `psion_set_reports()`.
   strict mode Psion counts its random number up while it waits.
 
   The absence of a `time` callback is interpreted as a `time` callback
-  that always returns 0, so time never passes. That's not an error. `psion_game_time_infinite()` and
-  `psion_game_time_beginner()` work as with a clock. With
-  `psion_game_time_given()`, `psion_game_time_ponder()` and
-  `psion_game_time_per_move()`, Psion never reaches its target or limit,
-  so the search doesn't stop by time: the caller has to stop it with
-  `psion_game_move_now()`. A ponderhit then counts no time pondered, and in
-  strict mode the random number doesn't count up while the engine waits.
+  that always returns 0, so time never passes. That's not an error.
+  `psion_game_time_infinite()` and `psion_game_time_beginner()` work as
+  with a clock. With `psion_game_time_given()`, `psion_game_time_ponder()`
+  and `psion_game_time_per_move()`, Psion never reaches its target or
+  limit, so the search doesn't stop by time: the caller has to stop it
+  with `psion_game_move_now()`. A ponderhit then counts no time pondered,
+  and in strict mode the random number doesn't count up while the engine
+  waits.
 
 None of the callbacks may call into the engine other than
 `psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions that
