@@ -131,9 +131,13 @@ struct search_vars {
 /* The deepest ply (as the ply counter: twice the ply): its bounds are the
  * last of BOUND, its routine the last of PLY_ROUTINE. */
 #define MAX_PLY2 38
-/* The undo stack (psion_engine/makemove.c). */
-#define UNDO_WORDS 4096
-#define UNDO_BLOCKS 512
+/* The undo stack (psion_engine/makemove.c): a block for each move made and
+ * not taken back, at most about 20 (MAX_PLY2), each of at most about 6 words
+ * (the balance, a capture's 3, the piece's 2, a castling rook's 3 more).
+ * The tests used at most 78 words and 15 blocks; a search that needed more
+ * would be an engine fault. */
+#define UNDO_WORDS 512
+#define UNDO_BLOCKS 64
 
 /* The search (see PSION_SEARCH above). */
 /* The search's move lists' handles (below). */
