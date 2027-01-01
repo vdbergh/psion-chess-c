@@ -126,7 +126,7 @@ struct psion_setup {
   `psion_game_set_position(eng, NULL, NULL, 0)`.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
-: Plays a move in the game. Returns 0, or -1 if it isn't legal.
+: Plays a move in the game. Returns 0 on success and -1 if the move is illegal.
  If Psion's own time management is used (the "levels", implemented in the api as `psion_game_time_per_move()`)
  then the time spent on a move played
   right after `psion_game_think()` is charged to Psion. Any other move
@@ -210,17 +210,22 @@ functions make it possible to interact with Psion's state.
 
 The engine does not measure time itself: the caller feeds it the time
 with `psion_game_clock()` typically from the `poll` callback.
+By convention we think of time as being expressed in wall clock
+milliseconds, but this is only a convention. Any unit can be used.
+
 The engine has four time management modes which may be selected
 using one of the following api calls:
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
-: The caller decides: the search runs until the caller calls
-  `psion_game_move_now()`, for a fixed time, depth or number of nodes,
-  or until it is complete (`end` is `PSION_END_COMPLETE`). This is how the
-  UCI program runs `go movetime`, `depth`, `nodes` and `infinite`.
+:  the search runs until the caller calls
+  `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
 
 `void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)`
-: Psion decides, with the caller's times, in ms: the time to aim for
+: Psion uses its own time management  to decide																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																																						when to stop the search, taking into account the caller provided a target
+  and limit times.
+
+
+Psion decides, with the caller's times, in ms: the time to aim for
   and the most to use. Psion starts no new iteration once half the
   target is used, and stops at the limit. The search's time counts up
   to `cap` at most (`PSION_NO_CAP`: no cap). A cap is for pondering:
