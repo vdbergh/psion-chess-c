@@ -215,16 +215,8 @@ functions make it possible to interact with Psion's state.
 
 ## Time
 
-The engine does not measure time itself but receives the time from the caller.
-
-It reads it through the `time` callback (see [The host](#the-host)).
-Without that callback there is no clock, and only
-`psion_game_time_infinite()` and `psion_game_time_beginner()` are
-meaningful.
-
-
-
-The engine has five time management modes. The first three correspond to
+The engine does not measure time itself but receives the time from the caller
+through the `time` callback. There are five time management modes. The first three correspond to
 Psion's "levels".
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
@@ -269,23 +261,20 @@ struct psion_host {
 void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
 ```
 
-Each callback gets the `ctx` given to `psion_set_host()`, so several
-engines in one program can be told apart. A member left `NULL` isn't
-called, and a new engine has none. The engine keeps the pointer, not a
-copy, so the struct must stay valid while the engine uses it. The same
-goes for `psion_set_reports()`.
+For a callback that isn't implemented, the corresponding field should be set to NULL.
+A freshly created engine implements no callbacks. The `host` pointer should remain
+valid for the duration of the engine's life.
+The pointer argument `ctx` (opaque to the engine) allows the host to preserve state across api calls.
 
 `poll`
-: Called regularly during a search, where Psion read its keyboard, and
-  at least once an iteration ([bugs.md](bugs.md), bug 5). Here the
-  caller reads its input and stops the search if it must
-  (`psion_game_move_now()`).
+: Called regularly during a search and at least once an iteration. It is an opportunity
+  for the caller to inspect its input stream and to possibly call 
+  `psion_game_move_now()` or `psion_game_time_ponderhit()`. Corresponds to Psion reading its keyboard.
 
 `make`
-: Called for each move made, in the search or the game, with Psion's
-  word for the move: the from-square in the high byte and the to-square
-  in the low byte, as offsets on its board (a8 = 00h, h1 = EEh), with
-  flags in bits 0 and 4 of each. It's for counting and tracing;
+: Called for each move made, in the search or the game, using Psion's
+  internal encoding for the move: the from-square in the high byte and the to-square
+  in the low byte with flags in bits 0,4 of each. It's for counting and tracing;
   decoding it needs the position, which only the engine has. A caller
   can check a node limit here, to stop a search exactly at it. Keep it
   quick: it's called millions of times a second.
