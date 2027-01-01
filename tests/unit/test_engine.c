@@ -1426,32 +1426,50 @@ static void test_poll_before_search(void)
  * book; a line where the book ends; and a move the book has twice in a
  * list (after 1.e4 c5 2.Nf3 d6, 3.d4), given once with both entries'
  * continuations. */
+/* The whole book, depth first: each list fits in PSION_BOOK_MOVES_MAX;
+ * counts its lines (the distinct ones) and the largest list. */
+static void book_walk(struct psion_move *line, int n, int *lines, int *largest)
+{
+    struct psion_move m[PSION_BOOK_MOVES_MAX];
+    int k = psion_book_moves(line, n, m);
+    CHECK(k >= 0 && k <= PSION_BOOK_MOVES_MAX);
+    if (k > *largest)
+        *largest = k;
+    for (int i = 0; i < k && n < 63; i++) {
+        line[n] = m[i];
+        (*lines)++;
+        book_walk(line, n + 1, lines, largest);
+    }
+}
+
 static void test_book_moves(void)
 {
-    struct psion_move m[64], line[64];
-    CHECK(psion_book_moves(NULL, 0, m, 64) == 17);
+    struct psion_move m[PSION_BOOK_MOVES_MAX], line[64];
+    CHECK(psion_book_moves(NULL, 0, m) == 17);
     CHECK(same_move(m[0], move_of("e2e4")) && same_move(m[1], move_of("d2d4")));
-    CHECK(psion_book_moves(NULL, 0, m, 2) == 17);       /* the count, 2 given */
     line[0] = move_of("e2e3");
     line[1] = move_of("a7a5");
-    CHECK(psion_book_moves(line, 2, m, 64) == -1);
+    CHECK(psion_book_moves(line, 2, m) == -1);
     /* Down the first moves to where the book ends: 0, and -1 past it. */
     int n = 0, k;
-    while ((k = psion_book_moves(line, n, m, 64)) > 0)
+    while ((k = psion_book_moves(line, n, m)) > 0)
         line[n++] = m[0];
     CHECK(k == 0 && n > 4);
     line[n] = move_of("a2a3");
-    CHECK(psion_book_moves(line, n + 1, m, 64) == -1);
+    CHECK(psion_book_moves(line, n + 1, m) == -1);
     const char *najdorf[] = {"e2e4", "c7c5", "g1f3", "d7d6"};
     for (int i = 0; i < 4; i++)
         line[i] = move_of(najdorf[i]);
-    k = psion_book_moves(line, 4, m, 64);
+    k = psion_book_moves(line, 4, m);
     int d4 = 0;
     for (int i = 0; i < k; i++)
         d4 += same_move(m[i], move_of("d2d4"));
     CHECK(k > 0 && d4 == 1);
     line[4] = move_of("d2d4");
-    CHECK(psion_book_moves(line, 5, m, 64) > 0);
+    CHECK(psion_book_moves(line, 5, m) > 0);
+    int lines = 0, largest = 0;
+    book_walk(line, 0, &lines, &largest);
+    CHECK(lines == 3681 && largest == 17);
 }
 
 /* root_move gives each root move searched below the root: legal in the

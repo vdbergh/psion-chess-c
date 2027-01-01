@@ -223,7 +223,7 @@ static uint16_t skip_list(uint16_t at)
  * twice, each with its own subtree (after 1.e4 c5 2.Nf3 d6, 3.d4). */
 #define BOOK_LISTS_MAX 16
 
-int psion_book_moves(const struct psion_move *path, int n, struct psion_move *moves, int max)
+int psion_book_moves(const struct psion_move *path, int n, struct psion_move moves[PSION_BOOK_MOVES_MAX])
 {
     static const char start[64] = "rnbqkbnrpppppppp\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
                                   "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0PPPPPPPPRNBQKBNR";
@@ -271,7 +271,6 @@ int psion_book_moves(const struct psion_move *path, int n, struct psion_move *mo
     }
     /* The moves there, each once, in the book's order. */
     int count = 0;
-    struct psion_move seen[64];
     for (int l = 0; l < n_lists; l++) {
         uint16_t at = lists[l];
         for (;;) {
@@ -280,14 +279,12 @@ int psion_book_moves(const struct psion_move *path, int n, struct psion_move *mo
             struct psion_move e;
             psion_word_move(board, m & 0xEEEE, &e);
             int dup = 0;
-            for (int k = 0; k < count && k < 64; k++)
-                dup |= seen[k].from == e.from && seen[k].to == e.to;
+            for (int k = 0; k < count; k++)
+                dup |= moves[k].from == e.from && moves[k].to == e.to;
             if (!dup) {
-                if (count < 64)
-                    seen[count] = e;
-                if (count < max && moves)
-                    moves[count] = e;
-                count++;
+                if (count == PSION_BOOK_MOVES_MAX)
+                    plain_fault("book: too many moves after a line");
+                moves[count++] = e;
             }
             if (!(m & 0x0100))
                 at = skip_list(at);

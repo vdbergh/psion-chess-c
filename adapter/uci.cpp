@@ -712,11 +712,12 @@ namespace psion {
     // first position with moves after it that is the one looked for.
     static bool book_walk(std::vector<struct psion_move> &path,
                           BookSearch &s) {
-        struct psion_move next[64];
-        int n = psion_book_moves(path.data(), (int)path.size(), next, 64);
-        for (int i = 0; i < n && i < 64; i++) {
+        struct psion_move next[PSION_BOOK_MOVES_MAX];
+        int n = psion_book_moves(path.data(), (int)path.size(), next);
+        for (int i = 0; i < n; i++) {
+            struct psion_move after[PSION_BOOK_MOVES_MAX];
             path.push_back(next[i]);
-            if (psion_book_moves(path.data(), (int)path.size(), nullptr, 0) > 0) {
+            if (psion_book_moves(path.data(), (int)path.size(), after) > 0) {
                 std::vector<std::string> moves;
                 for (size_t k = 0; k < path.size(); k++) {
                     moves.push_back(MoveName(path[k]));

@@ -116,13 +116,13 @@ int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *m
  * engine). Not Psion's. */
 void psion_game_set_book(struct psion_engine *eng, int on);
 /* The opening book's moves after the line path[0..n) from the start
- * position (n = 0: the start position's), in the book's order: up to max of
- * them into moves. Returns how many the book has there (0 if the line ends
- * in the book there), or -1 if the line is not in the book. Some of them
- * Psion never plays itself: they are there for the position after them.
- * Not Psion's: for walking the book (a FEN set up as the book's moves to
- * it). */
-int psion_book_moves(const struct psion_move *path, int n, struct psion_move *moves, int max);
+ * position (n = 0: the start position's), in the book's order, into moves
+ * (room for PSION_BOOK_MOVES_MAX). Returns how many (0 if the line ends in
+ * the book there), or -1 if the line is not in the book. Some of them Psion
+ * never plays itself: they are there for the position after them. Not
+ * Psion's: for walking the book (a FEN set up as the book's moves to it). */
+#define PSION_BOOK_MOVES_MAX 32     /* the most after a line: 17, at the start */
+int psion_book_moves(const struct psion_move *path, int n, struct psion_move moves[PSION_BOOK_MOVES_MAX]);
 /* The game: on, the side to move mated or stalemated, or drawn and why.
  * Not strict by the rules: threefold repetition (the rights count), the
  * fifty moves (the halfmove clock from the set-up's), insufficient
