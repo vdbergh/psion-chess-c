@@ -215,38 +215,7 @@ functions make it possible to interact with Psion's state.
 
 ## Time
 
-The engine does not measure time itself: the caller feeds it the time
-with `psion_game_clock()` typically from the `poll` callback.
-
-
-The engine has five time management modes which may be selected
-using one of the following api calls:
-
-`void psion_game_time_infinite(struct psion_engine *eng)`
-: A search runs until the caller calls
-  `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
-
-`void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)`
-: Psion decides when to stop a search using its own time management,
-  taking into account the target and limit times the caller provides.
-
-`void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)`
-: Like `psion_game_time_given()` but a search does not stop
-  by time until the caller calls `psion_game_time_ponderhit()`.
-
-`void psion_game_time_per_move(struct psion_engine *eng, psion_ms target)`
-: Psion decides, with its own schedule over the game, for an average
-  of `target` a move: 20 moves in 20 times that, then 10 moves in 10 times,
-  each move's target and limit from the time left to the control. It's
-  the schedule of Psion's levels 1 to 12, computed in ms and 32 bits
-  instead of Psion's seconds and 16 bits. The UCI program doesn't use
-  it; it's for experiments with Psion's own time management.
-
-`void psion_game_time_beginner(struct psion_engine *eng)`
-: Psion's level 0, its weakest: one iteration at the shallowest step,
-  then a move chosen at random among the best, by the number set with
-  `psion_game_set_random()`. The search ends with `PSION_END_TIME`. The
-  UCI program doesn't use it.
+The engine does not measure time itself but receives the time from the caller.
 
 `void psion_game_clock(struct psion_engine *eng, psion_ms now)`
 : The caller's time now, in ms, from a monotonic clock (32 bits, so it
@@ -256,6 +225,37 @@ using one of the following api calls:
   time waited for the user's move, and in strict mode Psion counts its
   random number up while it waits. `psion_game_think()` polls once before
   its search starts, so a wait is counted there.
+
+
+
+The engine has five time management modes. The first three correspond to
+Psion's "levels".
+
+`void psion_game_time_infinite(struct psion_engine *eng)`
+: A search runs until the caller calls
+  `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`). This
+  corresponds to Psion's level 13.
+
+`void psion_game_time_per_move(struct psion_engine *eng, psion_ms target)`
+: Psion uses its own time management (as used in its levels 1-12) for the whole game
+  and tries to make the
+  average time per move equal to the target.
+
+`void psion_game_time_beginner(struct psion_engine *eng)`
+: a search executes a single iteration and then chooses a random
+  move among the best moves. The search ends with `PSION_END_TIME`. This is Psion's
+  level 0.
+
+Since Psion's time management is not flexible enough to cover the full range of
+UCI time controls, the next two modes specialize Psion's time management to a single search.
+
+`void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)`
+: Psion decides when to stop a search using its own time management,
+  taking into account the target and limit times the caller provides.
+
+`void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)`
+: Like `psion_game_time_given()` but a search does not stop
+  by time until the caller calls `psion_game_time_ponderhit()`.
 
 ## Callbacks
 
