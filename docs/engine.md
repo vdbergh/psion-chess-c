@@ -136,6 +136,21 @@ the adapter uses them:
 All of it is in C objects (`vars_*.h`), 0 at the start but for the
 little that Lang's data gives (`psion_engine_new()`, `engine.c`).
 
+`struct psion_engine` is 30,608 bytes (on x86-64), nearly all of it the
+searcher (`struct psion_searcher`, 29,888), laid out mostly as in Lang's
+8086 program:
+
+| Part | Bytes | What it is |
+|---|---|---|
+| `o_lists` | 13,688 | the search's move lists, one per ply: Lang's memory from 5B00h to 9074h, at its size and addresses (the lists' handles) |
+| `pos` | 5,280 | the position: Lang's board with its attack tables (`o_board`, 1,606), the evaluation's tables (`o_tables`, 3,328), the piece lists (256) |
+| `user_lists` | 3,894 | the user's move list (Lang's area for it) |
+| `history` | 2,190 | the game's moves, for the repetition test (1,095 words, as in Psion) |
+| `lines` | 1,536 | per root move, its line's first two moves, for the ponder move (not Lang's) |
+| `undo`, `blocks` | 1,024, 256 | the undo stack, for taking moves back (not Lang's; `makemove.c`) |
+| `long_lines` | 882 | the lines of up to 20 moves per ply, for the reports |
+| the rest | about 800 | the root list, the bounds, the search's and the game's variables; outside the searcher the book's path and the game's board |
+
 ### The position
 
 - **The board** (`CELL(eng, sq)`): Lang's 0x88-like board of words, a square
