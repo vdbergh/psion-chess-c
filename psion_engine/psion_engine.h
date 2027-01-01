@@ -23,8 +23,7 @@ extern "C" {
 struct psion_engine;
 
 /* The engine's time unit: usually wall-clock milliseconds, but only by
- * convention; psion_game_clock() and the times given to the time modes
- * must use the same unit. 32 bits, so a clock may wrap. */
+ * convention. 32 bits, so a clock may wrap. */
 typedef uint32_t psion_ms;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);

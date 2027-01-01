@@ -222,8 +222,7 @@ The engine does not measure time itself: the caller feeds it the time
 with `psion_game_clock()` typically from the `poll` callback.
 Times have the type `psion_ms` (`uint32_t`). By convention we think of
 time as being expressed in wall clock milliseconds, but this is only a
-convention. Any unit can be used, as long as `psion_game_clock()` and the
-times given to the time modes use the same one.
+convention. Any unit can be used.
 
 The engine has five time management modes which may be selected
 using one of the following api calls:
