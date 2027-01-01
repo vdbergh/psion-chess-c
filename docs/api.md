@@ -179,6 +179,16 @@ The result of a search is represented by the following struct:
 `void psion_game_move_now(struct psion_engine *eng)`
 : Stops the search: should be called from one of the callbacks `poll` or `make`.
 
+`void psion_game_time_ponderhit(struct psion_engine *eng)`
+: Ends the pondering of a search started with `psion_game_time_ponder()`:
+  should be called from the `poll` callback, after `psion_game_clock()`.
+  The search goes on with the times given to `psion_game_time_ponder()`,
+  its clock started again, and the time pondered (at most the target) counts
+  toward Psion's rule for starting new iterations. Outside a running ponder
+  search it does nothing. A ponder search may still end by itself before the
+  ponderhit (a book move, a single legal move, a mate found, a complete
+  search): holding the move until then is the caller's job.
+
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
 : Instructs future searches on the current position to search the first `n` moves from the given list,
   and to ignore the book. Returns -1 if one of the first `n`
@@ -213,16 +223,21 @@ with `psion_game_clock()` typically from the `poll` callback.
 By convention we think of time as being expressed in wall clock
 milliseconds, but this is only a convention. Any unit can be used.
 
-The engine has four time management modes which may be selected
+The engine has five time management modes which may be selected
 using one of the following api calls:
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
 :  a search runs until the caller calls
   `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
 
-`void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)`
+`void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit)`
 : Psion decide when to stop a search using its own time management
   taking into account the caller provide target and limit times.
+
+`void psion_game_time_ponder(struct psion_engine *eng, uint32_t target, uint32_t limit)`
+: For pondering: as `psion_game_time_given()`, with the times for the move
+  pondered on, but the search's clock is held at a quarter of the target,
+  so that Psion does not stop by time until `psion_game_time_ponderhit()`.
 
 `void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)`
 : Psion decides, with its own schedule over the game, for an average
@@ -237,11 +252,6 @@ using one of the following api calls:
   then a move chosen at random among the best, by the number set with
   `psion_game_set_random()`. The search ends with `PSION_END_TIME`. The
   UCI program doesn't use it.
-
-`void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)`
-: At a ponderhit, with the caller's times: the times for the move now,
-  the time already spent pondering, and the search's clock starting
-  again without a cap.
 
 `void psion_game_clock(struct psion_engine *eng, uint32_t now)`
 : The caller's time now, in ms, from a monotonic clock (32 bits, so it
