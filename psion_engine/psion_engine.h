@@ -74,7 +74,7 @@ int psion_game_set_position(struct psion_engine *eng, const struct psion_setup *
 /* A new game, from the start position: a shorthand for
  * psion_game_set_position(eng, NULL, NULL, 0), in both modes. */
 void psion_game_new(struct psion_engine *eng);
-/* A move played: 0 if it is not legal. The first move after
+/* A move played: 0, or -1 if it is not legal. The first move after
  * psion_game_think() is Psion's own (its time is not the user's), any
  * other the user's. */
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
@@ -103,8 +103,9 @@ struct psion_think {
 void psion_game_think(struct psion_engine *eng, struct psion_think *result);
 /* The moves the next searches choose among (UCI's go searchmoves): n of
  * them, legal, at most PSION_SEARCH_MOVES_MAX; n = 0 for all (the default).
- * With moves given the book is not asked. Returns 0 (the search moves
- * unchanged) if n is below 0 or above PSION_SEARCH_MOVES_MAX. Not Psion's. */
+ * With moves given the book is not asked. Returns 0, or -1 (the search
+ * moves unchanged) if n is below 0 or above PSION_SEARCH_MOVES_MAX or a
+ * move is not legal. Cleared by a new position or a move. Not Psion's. */
 #define PSION_SEARCH_MOVES_MAX 256
 int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n);
 /* Whether the search plays the book's moves (UCI's OwnBook; on for a new
@@ -187,7 +188,9 @@ void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t l
 void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms);
 /* One iteration, at the step given (odd, 1..1Bh, as Psion's steps go;
  * Psion's level of its own), with no time; for tests and experiments.
- * Returns 0, and changes nothing, for an even step or one out of range. */
+ * Returns 0, or -1 and changes nothing for an even step or one out of
+ * range. The functions that can fail return 0 on success and -1 on failure
+ * (psion_game_set_position(): the moves played, or -1). */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
 /* For a ponderhit with the caller's times: the time targets (ms), the time
  * already spent; the search's clock starts again, without a cap. */

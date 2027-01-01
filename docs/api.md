@@ -26,7 +26,8 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   the random number  used for selecting book moves via `psion_game_set_random()`.
   Thus, given the same sequence of calls, an engine
   searches exactly the same way.
-- **Error handling.** Illegal arguments are handled gracefully by the api. If the engine
+- **Error handling.** Illegal arguments are handled gracefully by the api.
+  If the engine
   crashes, freezes or invokes the `fault` callback (a failed assertion) then that is considered to
   be an engine bug.
   In strict mode, recovery from a bug in Lang's code that would cause a crash, freeze or corrupted data
@@ -125,7 +126,7 @@ struct psion_setup {
   `psion_game_set_position(eng, NULL, NULL, 0)`.
 
 `int psion_game_play(struct psion_engine *eng, const struct psion_move *move)`
-: Plays a move in the game. Returns 0 if it isn't legal.
+: Plays a move in the game. Returns 0, or -1 if it isn't legal.
  If Psion's own time management is used (the "levels", implemented in the api as `psion_game_time_per_move()`)
  then the time spent on a move played
   right after `psion_game_think()` is charged to Psion. Any other move
@@ -180,8 +181,8 @@ The result of a search is represented by the following struct:
 
 `int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)`
 : Instructs future searches on the current position to search the first `n` moves from the given list,
-  and to ignore the book. Returns 0 if one of the first `n`
-  entries from the list is illegal or if `n < 0` or `n > PSION_SEARCH_MOVES_MAX` (256), in which case nothing changes. Returns 1 otherwise. `psion_game_search_moves(eng, NULL, 0)` reverts the effect of this call.
+  and to ignore the book. Returns -1 if one of the first `n`
+  entries from the list is illegal or if `n < 0` or `n > PSION_SEARCH_MOVES_MAX` (256), in which case nothing changes. Returns 0 otherwise. `psion_game_search_moves(eng, NULL, 0)` reverts the effect of this call.
 
 `void psion_game_set_book(struct psion_engine *eng, int on)`
 : `on == 1` enables the book; `on == 0` disables it.

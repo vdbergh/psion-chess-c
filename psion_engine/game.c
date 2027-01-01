@@ -464,13 +464,13 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
         eng->sr.host = NULL;
         int played = psion_game_play(eng, &step);
         eng->sr.host = host;
-        if (!played)
+        if (played < 0)
             return -1;
         if (strict && !eng->drawn)
             users_turn(eng);
     }
     for (int i = 0; i < n; i++) {
-        if (eng->drawn || !psion_game_play(eng, &moves[i]))
+        if (eng->drawn || psion_game_play(eng, &moves[i]) < 0)
             return i;
         if (strict && !eng->drawn)
             users_turn(eng);
@@ -511,16 +511,14 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
         psion_word_move(eng->sr.root, entry_move(eng, eng->found), &found);
         if (found.from == move->from && found.to == move->to &&
             found.promotion == move->promotion)
-            return play(eng, eng->found, PSIONS_FOUND);
+            return play(eng, eng->found, PSIONS_FOUND) ? 0 : -1;
     }
     int psions = eng->found != 0;
     user_moves(eng);
     uint16_t entry = user_entry(eng, move);
     if (!entry)
-        return 0;
-    if (psions)
-        return play(eng, entry, PSIONS_SIDE);
-    return play(eng, entry, USERS);
+        return -1;
+    return play(eng, entry, psions ? PSIONS_SIDE : USERS) ? 0 : -1;
 }
 
 static void book_reply(const struct psion_engine *eng, struct psion_move *move);
@@ -633,14 +631,14 @@ static void book_reply(const struct psion_engine *eng, struct psion_move *move)
 int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *moves, int n)
 {
     if (n < 0 || n > PSION_SEARCH_MOVES_MAX)
-        return 0;                       /* refused: the search moves unchanged */
+        return -1;                      /* refused: the search moves unchanged */
     /* Every move must be legal: else refused, unchanged. */
     if (n > 0)
         user_moves(eng);
     for (int i = 0; i < n; i++) {
         uint16_t at = user_entry(eng, &moves[i]);
         if (!at || !legal_move(PSION_SEARCH(eng), at, entry_move(eng, at)))
-            return 0;
+            return -1;
     }
     for (int i = 0; i < n; i++) {
         uint8_t bits = moves[i].promotion == 'R' ? 0x01 : moves[i].promotion == 'B' ? 0x10
@@ -652,7 +650,7 @@ int psion_game_search_moves(struct psion_engine *eng, const struct psion_move *m
             eng->search_moves[i] |= 0x0001;
     }
     eng->search_n = n;
-    return 1;
+    return 0;
 }
 
 void psion_game_set_book(struct psion_engine *eng, int on) { eng->no_book = !on; }
@@ -825,9 +823,9 @@ void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)
 int psion_game_time_step(struct psion_engine *eng, uint8_t step)
 {
     if (!(step & 1) || step > 0x1B)
-        return 0;                       /* Psion's steps: odd, 1..1Bh */
+        return -1;                      /* Psion's steps: odd, 1..1Bh */
     set_mode(eng, (uint8_t)(0x80 | step), 0, 0, PSION_NO_CAP, 0);
-    return 1;
+    return 0;
 }
 
 void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)
