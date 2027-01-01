@@ -234,9 +234,9 @@ using one of the following api calls:
 : Like `psion_game_time_given()` but a search does not stop
   by time until the caller calls `psion_game_time_ponderhit()`.
 
-`void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms)`
+`void psion_game_time_per_move(struct psion_engine *eng, psion_ms target)`
 : Psion decides, with its own schedule over the game, for an average
-  of `ms` a move: 20 moves in 20 times that, then 10 moves in 10 times,
+  of `target` a move: 20 moves in 20 times that, then 10 moves in 10 times,
   each move's target and limit from the time left to the control. It's
   the schedule of Psion's levels 1 to 12, computed in ms and 32 bits
   instead of Psion's seconds and 16 bits. The UCI program doesn't use

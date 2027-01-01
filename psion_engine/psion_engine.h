@@ -189,9 +189,9 @@ void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms l
  * that Psion does not stop by itself, until psion_game_time_ponderhit(). */
 void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit);
 /* Psion's own schedule (as its levels 1 to 12), for an average time per
- * move: 20 moves in 20 times it, then 10 in 10 times it. Not Psion's
- * arithmetic (its seconds and 16 bits): ms and 32 bits. */
-void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms);
+ * move of target: 20 moves in 20 times it, then 10 in 10 times it. Not
+ * Psion's arithmetic (its seconds and 16 bits): ms and 32 bits. */
+void psion_game_time_per_move(struct psion_engine *eng, psion_ms target);
 /* Psion's level 0, its weakest: one iteration at step 3, then a move at
  * random among those within reach of the best (by the random number; see
  * psion_game_set_random()). The search's end is PSION_END_TIME. */

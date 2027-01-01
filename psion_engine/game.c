@@ -827,9 +827,9 @@ void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms 
     set_mode(eng, MODE_TIMED, target, limit, target / 4, 0);
 }
 
-void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms)
+void psion_game_time_per_move(struct psion_engine *eng, psion_ms target)
 {
-    set_mode(eng, MODE_TIMED, 0, 0, PSION_NO_CAP, ms ? ms : 1);
+    set_mode(eng, MODE_TIMED, 0, 0, PSION_NO_CAP, target ? target : 1);
 }
 
 int psion_game_time_step(struct psion_engine *eng, uint8_t step)
