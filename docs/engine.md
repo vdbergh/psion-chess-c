@@ -430,8 +430,10 @@ same process, through new games too.
   user's turns (with `--strict`), by the book (`psion_random_next()`) and,
   with `--strict`, by Psion's clock while it waits for the user's move
   (`psion_game_clock()` out of a search; the adapter doesn't feed the
-  clock under `$PSION_DETERMINISTIC`). By default the adapter sets it
-  before each search (`psion_game_set_random()`). It chooses among the book's moves and,
+  clock under `$PSION_DETERMINISTIC`). By default `psion_game_think()`
+  restores it after the search, so the book's draws don't carry over and
+  the same search gives the same result; the adapter sets it before each
+  search (`psion_game_set_random()`), for the book's variety. It chooses among the book's moves and,
   at level 0, among the best moves.
 - **The time used** (`GAME(eng)->time_used`): the level's schedule counts
   it from move to move. This one is the game's by design.

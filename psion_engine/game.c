@@ -524,7 +524,20 @@ int psion_game_play(struct psion_engine *eng, const struct psion_move *move)
 
 static void book_reply(const struct psion_engine *eng, struct psion_move *move);
 
+static void think(struct psion_engine *eng, struct psion_think *result);
+
 void psion_game_think(struct psion_engine *eng, struct psion_think *result)
+{
+    /* Not strict, the random number stays as it was: the book's draws
+     * (psion_random_next()) do not carry over, so that the same search
+     * gives the same result. Strict, they do, as in Psion. */
+    uint16_t random = VARS(eng)->random;
+    think(eng, result);
+    if (!eng->sr.strict)
+        VARS(eng)->random = random;
+}
+
+static void think(struct psion_engine *eng, struct psion_think *result)
 {
     result->move = result->ponder = PSION_MOVE_NONE;
     result->end = PSION_END_GAME_OVER;

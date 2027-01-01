@@ -1262,6 +1262,33 @@ static void test_wrong_input(void)
     }
 }
 
+/* Not strict, the book's draws do not carry over: the same search twice
+ * gives the same book move. Strict they do, so at times another. */
+static void test_same_book_move(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        int differ = 0;
+        for (uint16_t seed = 1; seed <= 40; seed++) {
+            struct psion_engine *e = psion_engine_new();
+            CHECK(e != 0);
+            if (!e)
+                return;
+            psion_game_set_strict(e, strict);
+            psion_game_set_random(e, (uint16_t)(seed * 7919));
+            struct psion_move first, second;
+            psion_game_set_position(e, NULL, NULL, 0);
+            psion_game_time_step(e, 3);
+            CHECK(think(e, &first) == 1);
+            CHECK(last_think.end == PSION_END_BOOK);
+            psion_game_time_step(e, 3);
+            CHECK(think(e, &second) == 1);
+            differ += first.from != second.from || first.to != second.to;
+            psion_engine_free(e);
+        }
+        CHECK(strict ? differ > 0 : differ == 0);
+    }
+}
+
 /* The poll before the search: a wait reported there is the user's, not the
  * search's; a stop there still gives a move. The clock: 1 ms a poll, and a
  * jump of `jump` ms at the first. */
@@ -1560,6 +1587,7 @@ int main(void)
     test_play_on();
     test_fresh_killers();
     test_poll_before_search();
+    test_same_book_move();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;
