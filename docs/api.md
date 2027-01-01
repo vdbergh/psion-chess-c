@@ -88,8 +88,8 @@ time as being expressed in wall clock milliseconds but any unit can be used.
 `void psion_game_set_strict(struct psion_engine *eng, int strict)`
 : In strict mode (`strict != 0`) the engine behaves almost
   exactly like Psion 2.13. Only three very rare issues with Psion's search
-  that could lead to an engine crash or freeze have been fixed. In non-strict mode
-  (`strict == 0`) some further small bugs and quirks in the interaction
+  that could lead to an engine crash or freeze have been fixed. In the default mode
+  (`strict == 0`, a new engine's) some further small bugs and quirks in the interaction
   of Psion's search with its environment have also been fixed. See
   [Changes](../README.md#Changes).
   
@@ -176,7 +176,7 @@ The result of a search is represented by the following struct:
 
 `void psion_game_think(struct psion_engine *eng, struct psion_think *result)`
 : Searches the position and returns the result, without playing the move found, if any.
-  When not in strict mode, a drawn position, which is not stalemate, is searched like any other
+  In the default mode, a drawn position, which is not stalemate, is searched like any other
   position but in strict mode the engine returns `PSION_MOVE_NONE` with `PSION_END_GAME_OVER` when Psion thinks the position is a draw.
 
 `void psion_game_move_now(struct psion_engine *eng)`
@@ -197,7 +197,7 @@ The result of a search is represented by the following struct:
 ### Search independence
 
 In strict mode Psion carries its killer moves and updates its random number from one search to
-the next, so a search depends on all those before it. In non-strict mode, searches
+the next, so a search depends on all those before it. In the default mode, searches
 in the same position return identical results.
 
 The following
@@ -205,12 +205,12 @@ functions make it possible to interact with Psion's state.
 
 `void psion_game_clear_killers(struct psion_engine *eng)`
 : Clears the killer moves. This is only useful in strict mode.
-  In non-strict mode `psion_game_think()` clears the killers itself.
+  In the default mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
 : Provides the engine with a number, typically randomly chosen, which is used to select book moves
   (the random move when `psion_game_time_beginner()` is used).
-  In non-strict mode this number is kept constant across api calls so that
+  In the default mode this number is kept constant across api calls so that
   searches in the same position return moves. In strict mode
   the number is updated internally by Psion.
 
