@@ -817,17 +817,17 @@ void psion_game_time_beginner(struct psion_engine *eng)
     set_mode(eng, MODE_BEGINNER, 0, 0, PSION_NO_CAP, 0);
 }
 
-void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit)
+void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)
 {
     set_mode(eng, MODE_TIMED, target, limit, PSION_NO_CAP, 0);
 }
 
-void psion_game_time_ponder(struct psion_engine *eng, uint32_t target, uint32_t limit)
+void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)
 {
     set_mode(eng, MODE_TIMED, target, limit, target / 4, 0);
 }
 
-void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)
+void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms)
 {
     set_mode(eng, MODE_TIMED, 0, 0, PSION_NO_CAP, ms ? ms : 1);
 }
@@ -857,7 +857,7 @@ void psion_game_time_ponderhit(struct psion_engine *eng)
  * for the move is "time up", unless the iteration's step says not yet (bit
  * 7) or the level is Infinite. Psion counted its seconds, once each, and
  * tested for the most time at each: here the time reached in this call. */
-void psion_game_clock(struct psion_engine *eng, uint32_t now)
+void psion_game_clock(struct psion_engine *eng, psion_ms now)
 {
     /* The time passed since the last call: none at the first, and none if
      * the time went back (a difference of more than 2^31 ms); across the

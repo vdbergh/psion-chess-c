@@ -21,6 +21,11 @@ extern "C" {
  * psion_engine_new() makes one, at the start of a new game (NULL if there
  * is no memory). */
 struct psion_engine;
+
+/* The engine's time unit: usually wall-clock milliseconds, but only by
+ * convention; psion_game_clock() and the times given to the time modes
+ * must use the same unit. 32 bits, so a clock may wrap. */
+typedef uint32_t psion_ms;
 struct psion_engine *psion_engine_new(void);
 void psion_engine_free(struct psion_engine *eng);
 
@@ -142,7 +147,7 @@ enum psion_game_status psion_game_status(struct psion_engine *eng);
  * search's time, otherwise the user's (and when strict Psion's input loop
  * counts the random number up while it waits). psion_game_think() polls
  * once before its search starts, so the wait is counted there. */
-void psion_game_clock(struct psion_engine *eng, uint32_t now);
+void psion_game_clock(struct psion_engine *eng, psion_ms now);
 
 /* The game's state, for the adapter (psion_engine/game.c). */
 uint8_t psion_game_iteration(struct psion_engine *eng);      /* the iteration's step (0 at
@@ -179,15 +184,15 @@ void psion_game_move_now(struct psion_engine *eng);
 void psion_game_time_infinite(struct psion_engine *eng);
 /* The caller's times: Psion starts no iteration past half the target, and
  * stops at the limit. */
-void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit);
+void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit);
 /* For pondering: as psion_game_time_given(), with the times for the move
  * pondered on, but the search's clock held at a quarter of the target, so
  * that Psion does not stop by itself, until psion_game_time_ponderhit(). */
-void psion_game_time_ponder(struct psion_engine *eng, uint32_t target, uint32_t limit);
+void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit);
 /* Psion's own schedule (as its levels 1 to 12), for an average time per
  * move: 20 moves in 20 times it, then 10 in 10 times it. Not Psion's
  * arithmetic (its seconds and 16 bits): ms and 32 bits. */
-void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms);
+void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms);
 /* Psion's level 0, its weakest: one iteration at step 3, then a move at
  * random among those within reach of the best (by the random number; see
  * psion_game_set_random()). The search's end is PSION_END_TIME. */

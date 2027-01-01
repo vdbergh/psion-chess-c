@@ -220,8 +220,10 @@ functions make it possible to interact with Psion's state.
 
 The engine does not measure time itself: the caller feeds it the time
 with `psion_game_clock()` typically from the `poll` callback.
-By convention we think of time as being expressed in wall clock
-milliseconds, but this is only a convention. Any unit can be used.
+Times have the type `psion_ms` (`uint32_t`). By convention we think of
+time as being expressed in wall clock milliseconds, but this is only a
+convention. Any unit can be used, as long as `psion_game_clock()` and the
+times given to the time modes use the same one.
 
 The engine has five time management modes which may be selected
 using one of the following api calls:
@@ -230,16 +232,16 @@ using one of the following api calls:
 :  a search runs until the caller calls
   `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
 
-`void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit)`
+`void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)`
 : Psion decide when to stop a search using its own time management
   taking into account the caller provide target and limit times.
 
-`void psion_game_time_ponder(struct psion_engine *eng, uint32_t target, uint32_t limit)`
+`void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)`
 : For pondering: as `psion_game_time_given()`, with the times for the move
   pondered on, but the search's clock is held at a quarter of the target,
   so that Psion does not stop by time until `psion_game_time_ponderhit()`.
 
-`void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms)`
+`void psion_game_time_per_move(struct psion_engine *eng, psion_ms ms)`
 : Psion decides, with its own schedule over the game, for an average
   of `ms` a move: 20 moves in 20 times that, then 10 moves in 10 times,
   each move's target and limit from the time left to the control. It's
@@ -253,7 +255,7 @@ using one of the following api calls:
   `psion_game_set_random()`. The search ends with `PSION_END_TIME`. The
   UCI program doesn't use it.
 
-`void psion_game_clock(struct psion_engine *eng, uint32_t now)`
+`void psion_game_clock(struct psion_engine *eng, psion_ms now)`
 : The caller's time now, in ms, from a monotonic clock (32 bits, so it
   may wrap), usually from `poll`. The engine counts the time passed
   since the last call: none at the first call, nor if the time went
