@@ -289,7 +289,7 @@ The pointer argument `ctx` (opaque to the engine) allows the host to preserve st
 : Called when an internal check fails: a fault always means a bug in the engine, never a mistake of the
   caller. Please report it with its message if you ever encounter one.
 
-  The `fault callback` is not meant to return like a normal function. The caller should
+  The `fault` callback is not meant to return like a normal function. The caller should
   either abort the whole
   program or use `longjmp()` to return to a place where the engine can be safely freed.
   If the  `fault` callback is not implemented or if it returns, the engine calls `abort()`.
@@ -323,38 +323,36 @@ the corresponding callback is not used. Calling `psion_set_reports()` with
 : The start of an iteration with its score window.
 
 `root_move`
-: A root move is searched below the root, with the move. Root moves the
-  search scores at the root alone, without going deeper, aren't reported;
-  at the shallow steps that's many of them.
+: A new root move is searched. Root moves whose result is only evaluated and not searched further
+  aren't reported. This occurs very often during the first few iterations.
 
 `line`
-: A new best line at the root: its score and its `n` moves, at most
-  `PSION_LINE_MAX` (20); when in strict mode, 8 at most. The engine decodes
-  them by following the line from the root. The line is legal from the
-  root position.
+: A new best line at the root with its score and PV (length `n` moves). In strict mode
+  `n <= 8`. The line is always legal.
 
 `fail_low`, `fail_high`
-: No root move got above the window's lower end, or this move
-  (`fail_high`'s `move`) reached its upper end. The iteration is searched again without that end.
+: An iteration failed low or high. In the latter case the move failing high is also reported.
 
 ### The search's state
 
-These may be called at any time, also from the callbacks.
+The following functions may be called at any time, also from the callbacks.
 
 `uint8_t psion_game_iteration(struct psion_engine *eng)`
-: The iteration's step, as Psion counts its depth.
+: The iteration's step. Convert to depth via (step + 1) / 2. Note that as
+  the [Limitations](../README.md#Limitations) section of the README.md points out,
+  this is slightly incorrect.
 
 `unsigned psion_game_deepest(struct psion_engine *eng)`
-: The deepest ply this search has reached.
+: The deepest ply reached by this search.
 
 `unsigned long long psion_game_nodes(struct psion_engine *eng)`
-: The moves made since the engine was made, counting only the moves
-  that are legal. For a search's nodes, take the difference from its
-  start.
+: The current node count (the number of legal moves made) in this or the latest search.
 
 `unsigned long long psion_board_zero_writes(struct psion_engine *eng)`
-: Psion's own node count, as psion-uci measured it: the writes of 0
-  to the board, two per node. Used with `--strict`.
+: A legacy function. The number of zero writes
+  to the board since the engine was created. Halving this number gives an approximation for the
+  (cumulative) node count.
+  This is how psion-uci counted nodes. This function is used in the UCI adapter when started with `--strict`.
 
 ## The book
 
