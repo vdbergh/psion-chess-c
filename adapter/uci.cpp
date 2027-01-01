@@ -307,16 +307,6 @@ namespace psion {
         }
     }
 
-    static void ev_move(void *, const struct psion_move *m) {
-        game_state.moves.push_back(MoveName(*m));
-        if (verbose) {
-            for (size_t i = 0; i < game_state.moves.size(); i++) {
-                say("%s ", game_state.moves[i].c_str());
-            }
-            say("\n");
-        }
-    }
-
     static bool psion_started = false;
 
     // The engine's notices (a case where Lang's code would go wrong and
@@ -336,10 +326,9 @@ namespace psion {
         }
         // The engine's calls out (one engine: no context needed); no clock
         // with $PSION_DETERMINISTIC.
-        static const struct psion_host calls = {ev_poll, ev_make, ev_move,
-                                                 notice_hook, host_fault,
-                                                 time_hook};
-        static const struct psion_host no_clock = {ev_poll, ev_make, ev_move,
+        static const struct psion_host calls = {ev_poll, ev_make, notice_hook,
+                                                 host_fault, time_hook};
+        static const struct psion_host no_clock = {ev_poll, ev_make,
                                                     notice_hook, host_fault,
                                                     nullptr};
         psion_set_host(host_engine, deterministic() ? &no_clock : &calls,
@@ -1038,7 +1027,6 @@ namespace psion {
             moves.push_back(EngineMove(uci.target[i]));
         }
         if (fen) {
-            // The moves are recorded as they are played (ev_move).
             game_state.start = uci.target_start;
         } else {
             game_state.start.halfmoves = uci.target_start.halfmoves;
@@ -1050,6 +1038,16 @@ namespace psion {
             game_state.moves.clear();
             setup_failed();
             return;
+        }
+        // The game as played: the moves the engine accepted.
+        for (int i = 0; i < played; i++) {
+            game_state.moves.push_back(MoveName(moves[i]));
+        }
+        if (verbose) {
+            for (size_t i = 0; i < game_state.moves.size(); i++) {
+                say("%s ", game_state.moves[i].c_str());
+            }
+            say("\n");
         }
         if ((size_t)played < moves.size()) {
             const std::string &m = uci.target[played];

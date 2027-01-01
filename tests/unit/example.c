@@ -74,7 +74,7 @@ int main(void)
     psion_game_set_book(eng, 0);        /* search, even in the book */
 
     struct search s = {eng, 0, 200000, 0};
-    static const struct psion_host host = {NULL, on_make, NULL, NULL, on_fault};
+    static const struct psion_host host = {NULL, on_make, NULL, on_fault};
     static const struct psion_reports reports = {NULL, NULL, on_line, NULL, NULL};
     psion_set_host(eng, &host, &s);
     psion_set_reports(eng, &reports, &s);

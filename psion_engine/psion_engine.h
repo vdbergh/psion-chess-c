@@ -236,8 +236,6 @@ struct psion_host {
      * (from-square high, to-square low, on its board): for counting and
      * tracing; the host may also stop the search here. */
     void (*make)(void *ctx, uint16_t move);
-    /* Each move recorded in the game, the user's or the engine's. */
-    void (*move)(void *ctx, const struct psion_move *move);
     /* The engine met a case where Lang's code would go wrong (crash, hang
      * or overwrite its data) and went on in a way of its own: a king
      * captured in the search (strict), the move lists past Lang's room, an

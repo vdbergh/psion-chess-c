@@ -57,9 +57,7 @@ static void on_make(void *ctx, uint16_t move)
 }
 /* The clock: 1 ms every 100 moves made while clocked. */
 static psion_ms on_time(void *ctx) { (void)ctx; return (psion_ms)(makes / 100); }
-static int moves_recorded;
-static void on_recorded(void *ctx, const struct psion_move *move) { (void)ctx; (void)move; moves_recorded++; }
-static const struct psion_host host = { 0, on_make, on_recorded, on_notice, on_fault, on_time };
+static const struct psion_host host = { 0, on_make, on_notice, on_fault, on_time };
 
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
@@ -268,7 +266,7 @@ static void test_time_rules(struct psion_engine *eng)
 
 /* Two engines in one process: each one's calls out come with its own
  * context. */
-static void on_move(void *ctx, const struct psion_move *move) { (void)move; ++*(int *)ctx; }
+static void on_ctx_make(void *ctx, uint16_t move) { (void)move; ++*(int *)ctx; }
 static void test_two_engines(struct psion_engine *eng)
 {
     (void)eng;
@@ -277,18 +275,22 @@ static void test_two_engines(struct psion_engine *eng)
     if (!a || !b)
         return;
     int moves_a = 0, moves_b = 0;
-    static const struct psion_host counting = { 0, 0, on_move, 0, on_fault };
+    static const struct psion_host counting = { 0, on_ctx_make, 0, on_fault };
     psion_set_host(a, &counting, &moves_a);
     psion_set_host(b, &counting, &moves_b);
     psion_game_new(a);
     psion_game_new(b);
-    /* e2e4 to a, then e7e5 too: two moves to a, none to b. */
-    struct psion_move e4 = { 52, 36, 0 }, e5 = { 12, 28, 0 };
-    CHECK(psion_game_play(a, &e4) == 0);
-    CHECK(psion_game_play(a, &e5) == 0);
-    CHECK(moves_a == 2 && moves_b == 0);
-    CHECK(psion_game_play(b, &e4) == 0);
-    CHECK(moves_a == 2 && moves_b == 1);
+    psion_game_set_book(a, 0);
+    psion_game_set_book(b, 0);
+    /* A search by a: its makes to a's context, none to b's. */
+    struct psion_move found;
+    psion_game_time_step(a, 3);
+    CHECK(think(a, &found) == 1);
+    CHECK(moves_a > 0 && moves_b == 0);
+    int by_a = moves_a;
+    psion_game_time_step(b, 3);
+    CHECK(think(b, &found) == 1);
+    CHECK(moves_a == by_a && moves_b > 0);
     psion_engine_free(a);
     psion_engine_free(b);
 }
@@ -382,14 +384,12 @@ static void test_setup(struct psion_engine *eng)
     CHECK(piece_at(eng, 7, 0) == '.');
     CHECK(psion_game_play(eng, &oo) == -1);
 
-    /* En passant: Black's d7-d5 is played (not reported to move()), and
+    /* En passant: Black's d7-d5 is played (part of the set-up), and
      * e5xd6 is legal; without the square it is not. */
     static const char *ep[] = {"Ke1", "Pe5", "ke8", "pd5"};
     struct psion_move exd6 = move_of("e5d6");
     s = setup_of(ep, 4, 1, 0, "d6");
-    moves_recorded = 0;
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
-    CHECK(moves_recorded == 0);
     CHECK(piece_at(eng, 3, 4) == 'p' && piece_at(eng, 3, 6) == '.');
     CHECK(psion_game_play(eng, &exd6) == 0);
     CHECK(piece_at(eng, 3, 4) == '.' && piece_at(eng, 3, 5) == 'P');
@@ -548,7 +548,7 @@ static void test_no_poll(struct psion_engine *eng)
     int n = 0;
     for (const char *p = game; *p; p += 5)
         m[n++] = move_of(p);
-    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, on_notice, on_fault};
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, on_notice, on_fault};
     psion_set_host(eng, &stop, 0);
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
@@ -590,8 +590,8 @@ static void test_search_end(struct psion_engine *eng)
     static const char *kings[] = {"Ka1", "kh8"};
     /* Not strict, a host that never stops it; strict, one that stops it
      * from poll(). */
-    static const struct psion_host never = {0, on_stop_make, 0, 0, on_fault};
-    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0, on_fault};
+    static const struct psion_host never = {0, on_stop_make, 0, on_fault};
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, on_fault};
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
         psion_set_host(eng, strict ? &stop : &never, 0);
@@ -620,16 +620,8 @@ static void test_search_end(struct psion_engine *eng)
 
 /* The moves the engine gives out (psion_engine/words.c): a word's
  * promotion piece from the bits 11h of its from-square, castling and en
- * passant on the letters' board; and the moves of the game as the move
- * callback, the search and its lines give them. */
-static struct psion_move recorded[8];
-static int n_recorded;
-static void on_record(void *ctx, const struct psion_move *move)
-{
-    (void)ctx;
-    if (n_recorded < 8)
-        recorded[n_recorded++] = *move;
-}
+ * passant on the letters' board; and the game's special moves, the search's
+ * move and its lines. */
 static struct psion_move line_first;
 static int lines;
 static void on_first(void *ctx, uint16_t score, const struct psion_move *moves, int n)
@@ -673,21 +665,24 @@ static void test_moves_out(struct psion_engine *eng)
     CHECK(board[index_of("c1")] == 'K' && board[index_of("d1")] == 'R' && !board[index_of("a1")]);
     CHECK(board[index_of("d6")] == 'P' && !board[index_of("d5")] && !board[index_of("e5")]);
 
-    /* The game's moves through the move callback: a double step, en
-     * passant, castling and an underpromotion. */
-    static const struct psion_host record = {0, 0, on_record, 0, on_fault};
-    psion_set_host(eng, &record, 0);
+    /* The game's special moves: a double step, en passant, castling and an
+     * underpromotion, and the position they give. */
+    psion_set_host(eng, 0, 0);
     psion_game_set_strict(eng, 0);
     static const char *pieces[] = {"Ke1", "Rh1", "Pb7", "Pe2", "ka5", "pd4"};
     struct psion_setup s = setup_of(pieces, 6, 1, PSION_CASTLE_WK, "");
     struct psion_move game[5] = {move_of("e2e4"), move_of("d4e3"), move_of("e1g1"),
                                  move_of("a5a4"), move_of("b7b8")};
     game[4].promotion = 'N';
-    n_recorded = 0;
     CHECK(psion_game_set_position(eng, &s, game, 5) == 5);
-    CHECK(n_recorded == 5);
-    for (int i = 0; i < 5 && i < n_recorded; i++)
-        CHECK(same_move(recorded[i], game[i]));
+    struct psion_setup after;
+    psion_game_get_position(eng, &after);
+    CHECK(after.piece[index_of("g1")] == 'K' && after.piece[index_of("f1")] == 'R');
+    CHECK(!after.piece[index_of("e1")] && !after.piece[index_of("h1")]);
+    CHECK(after.piece[index_of("e3")] == 'p' && !after.piece[index_of("e4")]);
+    CHECK(!after.piece[index_of("d4")] && !after.piece[index_of("e2")]);
+    CHECK(after.piece[index_of("b8")] == 'N' && !after.piece[index_of("b7")]);
+    CHECK(after.piece[index_of("a4")] == 'k' && !after.white);
 
     /* The search's move and its lines: b7b8 promotes. */
     static const char *promote[] = {"Ka1", "Pb7", "kh1"};
@@ -722,7 +717,7 @@ static void on_fault_jump(void *ctx, const char *what)
 }
 static void test_fault_callback(void)
 {
-    static const struct psion_host jumping = {0, 0, 0, 0, on_fault_jump};
+    static const struct psion_host jumping = {0, 0, 0, on_fault_jump};
     int ctx;
     for (int k = 0; k < 3; k++) {
         struct psion_engine *e = psion_engine_new();
@@ -1183,7 +1178,7 @@ static void on_make_stop(void *ctx, uint16_t move)
 
 static void test_play_on(void)
 {
-    static const struct psion_host stop_host = {NULL, on_make_stop, NULL, NULL, on_fault};
+    static const struct psion_host stop_host = {NULL, on_make_stop, NULL, on_fault};
     static const long stops[] = {10887, 36916, 38336, 493, 1422, 10028, 60, 33927,
                                  23427, 15737, 35369, 36430, 2000, 25000, 700, 9000};
     for (int strict = 0; strict < 2; strict++)
@@ -1392,7 +1387,7 @@ static void on_poll(void *ctx)
 }
 static void on_quiet(void *ctx, const char *what) { (void)ctx; (void)what; }
 static psion_ms on_poll_time(void *ctx) { (void)ctx; return poll_now; }
-static const struct psion_host polling = { on_poll, 0, 0, on_quiet, on_fault, on_poll_time };
+static const struct psion_host polling = { on_poll, 0, on_quiet, on_fault, on_poll_time };
 
 static void test_poll_before_search(void)
 {
@@ -1432,7 +1427,7 @@ static void test_poll_before_search(void)
  * psion_game_play()'s), nor for Psion's scoring of them while it waits. */
 static unsigned long game_makes;
 static void on_count_make(void *ctx, uint16_t move) { (void)ctx; (void)move; game_makes++; }
-static const struct psion_host make_counting = { 0, on_count_make, 0, on_quiet, on_fault };
+static const struct psion_host make_counting = { 0, on_count_make, on_quiet, on_fault };
 
 static void test_make_in_search_only(void)
 {
@@ -1479,7 +1474,7 @@ static void on_ponder_poll(void *ctx)
     }
 }
 static psion_ms on_ponder_time(void *ctx) { (void)ctx; return ponder_now; }
-static const struct psion_host pondering = { on_ponder_poll, 0, 0, on_quiet, on_fault, on_ponder_time };
+static const struct psion_host pondering = { on_ponder_poll, 0, on_quiet, on_fault, on_ponder_time };
 
 static void test_ponder(void)
 {
@@ -1673,7 +1668,7 @@ static void on_bad_make(void *ctx, uint16_t move)
 static psion_ms on_bad_time(void *ctx) { (void)ctx; return (psion_ms)bad_r(1000000); }
 static void test_bad_arguments(void)
 {
-    static const struct psion_host counting = {0, on_bad_make, 0, 0, on_fault_jump, on_bad_time};
+    static const struct psion_host counting = {0, on_bad_make, 0, on_fault_jump, on_bad_time};
     static const char letters[] = "PNBRQKpnbrqkxZ0 \x80\xff";
     static const char *fixed[3][4] = {{"Ke1"}, {"Ke1", "Ke2", "kh8"}, {"Ke1", "kh8", "Pa8"}};
     static const int fixed_n[3] = {1, 3, 3};

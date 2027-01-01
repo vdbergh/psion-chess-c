@@ -36,9 +36,8 @@ static void user_time(struct psion_searcher *sr)
 static void board_letters(struct psion_engine *eng, char board[64]);
 
 /* A move played: the game's board from the search board. */
-static void record_move(struct psion_engine *eng, const struct psion_move *move)
+static void record_move(struct psion_engine *eng)
 {
-    host_move(PSION_SEARCH(eng), move);
     copy_board(PSION_POS(eng), psion_o_game_board(eng));
 }
 
@@ -332,7 +331,7 @@ static int play(struct psion_engine *eng, uint16_t entry, enum mover by)
         evaluation(PSION_SEARCH(eng), entry, &ev);
     }
     HIST(eng, next_ply(PSION_SEARCH(eng), entry)) = 0;
-    record_move(eng, &played);
+    record_move(eng);
     psion_stack_reset(eng);
     /* Psion's draw: by repetition, or the 50 moves. It ends the game only
      * when strict (bug 1, docs/bugs.md: its test ignores the en passant and

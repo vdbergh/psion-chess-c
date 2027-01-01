@@ -216,11 +216,6 @@ static inline void host_poll(struct psion_searcher *sr)
 }
 /* Each move made (out of line: inlined into make, the call slows it). */
 void host_make(struct psion_searcher *sr, uint16_t move);
-static inline void host_move(struct psion_searcher *sr, const struct psion_move *move)
-{
-    if (sr->host && sr->host->move)
-        sr->host->move(sr->host_ctx, move);
-}
 static inline void host_notice(struct psion_searcher *sr, const char *what)
 {
     if (sr->host && sr->host->notice)

@@ -122,9 +122,9 @@ the adapter uses them:
   the nodes (`psion_game_nodes()`: the moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
 - **Out:** the calls of `struct psion_host`, set per engine with a
-  context (`psion_set_host()`): the poll, each move made (`make`: there
-  the adapter also stops a search that does not poll), each move played
-  (`move`), and a notice of a case where Lang's code would go wrong and
+  context (`psion_set_host()`): the poll, each move made in a search
+  (`make`: there the adapter also stops a search that does not poll), the
+  time (`time`), and a notice of a case where Lang's code would go wrong and
   the engine went its own way (`notice`, only with `--strict`, as an
   audit trail of where the engine departs from Psion; each kind once per
   search or set-up: bugs 2 to 5 of [bugs.md](bugs.md)), and a fault, a case the engine can't go on from (`fault`,
