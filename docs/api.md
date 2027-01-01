@@ -18,8 +18,8 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 - **Api calls are synchronous.** No api call waits for input or starts a
   thread. While searching, the engine communicates
   with the caller through callbacks, executed in the same thread.
-  A search continues until a stop condition is met or until
-  the caller stops it from a callback. 
+  A search may stop by itself or it may be stopped
+  by the caller from a callback. 
 - **The engine is completely deterministic.** It has no clock and no
   randomness of its own. The caller tells it how much time has passed
   via `psion_game_clock()`, typically from the `poll` callback, and it passes
@@ -27,8 +27,10 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
   Thus, given the same sequence of calls, an engine
   searches exactly the same way.
 - **Error handling.** Illegal arguments are handled gracefully by the api. If the engine
- crashes or invokes the `fault` callback then that's a bug. Interesting or unusual events
- are reported via the notice callback.
+  crashes, freezes or invokes the `fault` callback (a failed assertion) then that is considered to
+  be an engine bug.
+  In strict mode, recovery from a bug in Lang's code that would cause a crash, freeze or corrupted data
+  triggers a `notice` callback with a diagnostic message.
 
 A typical search:
 
@@ -70,10 +72,10 @@ The absence of a move is encoded as `PSION_MOVE_NONE` (`{0, 0, 0}`) and
 **Scores** in the reports are for the side to move. To obtain
 the centipawn score use `((int)score - 0x8000) * 100 / 24`.
 
-## Making an engine
+## Creating an engine
 
 `struct psion_engine *psion_engine_new(void)`
-: Creates the engine and sets it up for a new game. Returns `NULL` if the memory
+: Creates the engine and sets up the start position. Returns `NULL` if the memory
   allocation fails.
 
 `void psion_engine_free(struct psion_engine *eng)`
@@ -106,15 +108,14 @@ struct psion_setup {
 : Sets up a position (or the start position if `setup == NULL`) and plays `n` moves from the given list.
   Returns -1 when Psion rejects the position and
   otherwise returns the number of moves played.  This may be fewer than `n` if an illegal move
-  is encountered or if a drawn position
-  is encountered in strict mode. 
+  is encountered or if a position
+  is encountered in strict mode which Psion considers to be drawn. 
   Invalid castling or en passant rights are silently corrected
   but otherwise invalid input is rejected.
   
   When in strict mode, the engine also does  after each move  what Psion does at
   the start of the user's turn: it scores the legal moves and asks the
-  book for a hint. This changes the killer moves and the random number,
-  as in psion-uci.
+  book for a hint. This changes the killer moves and the random state.
 
 `void psion_game_get_position(struct psion_engine *eng, struct psion_setup *position)`
 : Returns the current position.
@@ -139,7 +140,7 @@ struct psion_setup {
    so they can be tested with a mask. To check if a game is drawn use `status & PSION_GAME_DRAW`.
   Note that in strict mode draw detection is buggy: 3-fold repetition
   detection does not take castling or en passant rights into account;
-  the halfmove counter is incorrectly reset after castling and a draw by insufficient
+  the halfmove counter is reset after castling (which is against the rules) and a draw by insufficient
   material is not recognized. So in strict mode it is recommended that the caller
   handles draw detection itself.
 
@@ -199,17 +200,17 @@ functions make it possible to interact with Psion's state.
   In non-strict mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
-: Provides the engine with a number, presumably randomly chosen, which is used to select book moves.
+: Provides the engine with a number, typically randomly chosen, which is used to select book moves.
   In non-strict mode this number is kept constant across api calls so that
-  searches in the same position return identical results. In strict mode
-  the random number is updated internally by Psion.
+  searches in the same position return identical book moves. In strict mode
+  the number is updated internally by Psion.
 
 ## Time
 
-The engine measures nothing itself: the caller feeds it the time passed
-with `psion_game_clock()`. One of three modes decides when a search
-ends; it holds for the searches to come, and a new engine's is
-infinite.
+The engine does not measure time itself: the caller feeds it the time passed
+with `psion_game_clock()` typically from the `poll` callback.
+The engine has three time management modes which may be selected
+using one of the following api calls:
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
 : The caller decides: the search runs until the caller calls
