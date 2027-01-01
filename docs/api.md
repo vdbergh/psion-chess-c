@@ -194,7 +194,7 @@ The result of a search is represented by the following struct:
 `void psion_game_set_book(struct psion_engine *eng, int on)`
 : `on == 1` enables the book; `on == 0` disables it.
 
-### A search on its own
+### Search independence
 
 In strict mode Psion carries its killer moves and updates its random number from one search to
 the next, so a search depends on all those before it. In non-strict mode, searches
@@ -208,9 +208,10 @@ functions make it possible to interact with Psion's state.
   In non-strict mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
-: Provides the engine with a number, typically randomly chosen, which is used to select book moves.
+: Provides the engine with a number, typically randomly chosen, which is used to select book moves
+  (the random move when `psion_game_time_beginner()` is used).
   In non-strict mode this number is kept constant across api calls so that
-  searches in the same position return identical book moves. In strict mode
+  searches in the same position return moves. In strict mode
   the number is updated internally by Psion.
 
 ## Time
@@ -253,7 +254,6 @@ UCI time controls, the next two modes specialize Psion's time management to a si
 struct psion_host {
     void (*poll)(void *ctx);
     void (*make)(void *ctx, uint16_t move);
-    void (*move)(void *ctx, const struct psion_move *move);
     void (*notice)(void *ctx, const char *what);
     void (*fault)(void *ctx, const char *what);
     psion_ms (*time)(void *ctx);
@@ -264,6 +264,9 @@ void psion_set_host(struct psion_engine *eng, const struct psion_host *host, voi
 For a callback that isn't implemented, the corresponding field should be set to NULL.
 A freshly created engine implements no callbacks. The `host` pointer should remain
 valid for the duration of the engine's life.
+The callbacks may only call
+`psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions that
+read its state.
 The pointer argument `ctx` (opaque to the engine) allows the host to preserve state across api calls.
 
 `poll`
@@ -278,52 +281,26 @@ The pointer argument `ctx` (opaque to the engine) allows the host to preserve st
   could for example check a node limit here to possibly stop a search. Keep it
   quick: it's called millions of times a second.
 
-`move`
-: Called for each move played in the game, the caller's or the
-  engine's.
-
 `notice`
-: Called when the engine met a case Lang's code doesn't handle and went
-  on in a way of its own (such as a king captured deep in a search),
-  for the caller to report.
+: Called in strict mode after recovery from a bug in Lang's code that would cause a crash, freeze or corrupted data.
+  The argument is a diagnostic message.
 
 `fault`
-: Called when an internal check fails: the engine has met a case it
-  can't go on from, where Lang's code would go astray (a list or an
-  address outside its data, or a case it doesn't handle). Like a failed
-  `assert()`, a fault means a bug in the engine, never a mistake of the
-  caller's. Wrong input is returned as a result instead: an illegal
-  move or set-up, for example. No fault has been seen in play since
-  v4.1; if one occurs, please report it with its message.
+: Called when an internal check fails: a fault always means a bug in the engine, never a mistake of the
+  caller. Please report it with its message if you ever encounter one.
 
-  It must not return. The caller either ends the program (the UCI
-  program prints the message and exits) or leaves with `longjmp()` to
-  code that then only frees that engine; other engines go on. Without
-  a `fault` callback, or if it returns, the engine calls `abort()`.
+  The `fault callback` is not meant to return like a normal function. The caller should
+  either abort the whole
+  program or use `longjmp()` to return to a place where the engine can be safely freed.
+  If the  `fault` callback is not implemented or if it returns, the engine calls `abort()`.
 
 `time`
-: Returns the caller's time now, from a monotonic clock in `psion_ms`
-  (32 bits, so it may wrap). The engine reads it when the host is set,
-  at each poll (just before `poll` is called) and at
-  `psion_game_time_ponderhit()`, and counts the time passed since the
-  last reading: none if the time went back. During a search it is the
-  search's time; otherwise it is the time waited for the user's move,
-  counted at the poll `psion_game_think()` makes before its search. In
-  strict mode Psion counts its random number up while it waits.
+: Returns the caller's time from a monotonic clock in `psion_ms`
+  (32 bits, so it may wrap). A `time` callback that is not implemented
+  is pretended to always return 0. This is not an
+  an error but usually nonsensical except when `psion_game_time_infinite()`
+  or `psion_game_time_beginner()` are in effect.
 
-  The absence of a `time` callback is interpreted as a `time` callback
-  that always returns 0, so time never passes. That's not an error.
-  `psion_game_time_infinite()` and `psion_game_time_beginner()` work as
-  with a clock. With `psion_game_time_given()`, `psion_game_time_ponder()`
-  and `psion_game_time_per_move()`, Psion never reaches its target or
-  limit, so the search doesn't stop by time: the caller has to stop it
-  with `psion_game_move_now()`. A ponderhit then counts no time pondered,
-  and in strict mode the random number doesn't count up while the engine
-  waits.
-
-None of the callbacks may call into the engine other than
-`psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions that
-read its state (below).
 
 ### The reports
 
@@ -338,16 +315,15 @@ struct psion_reports {
 void psion_set_reports(struct psion_engine *eng, const struct psion_reports *reports, void *ctx);
 ```
 
-What the search reports as it goes, each with the `ctx` given to
-`psion_set_reports()`. A member left `NULL` isn't called, and `reports = NULL`
-turns the reports off.
+Callbacks triggered by events during the search. A NULL field means that
+the corresponding callback is not used. Calling `psion_set_reports()` with
+`reports = NULL` turns off reporting.
 
 `iteration`
-: An iteration begins: its step (`psion_game_iteration()`), and the
-  window of its scores.
+: The start of an iteration with its score window.
 
 `root_move`
-: The search of a root move begins.
+: The start of a root move search.
 
 `line`
 : A new best line at the root: its score and its `n` moves, at most
