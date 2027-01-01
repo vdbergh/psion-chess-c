@@ -197,11 +197,7 @@ functions make it possible to manipulate Psion's state.
 In non-strict mode `psion_game_think()` clears the killers itself.
 
 `void psion_game_set_random(struct psion_engine *eng, uint16_t n)`
-: Seeds Psion's random number which is used to select the book moves.
-
-`void psion_game_add_random(struct psion_engine *eng, uint16_t n)`
-: Adds to the random number, as Psion counted it up while it waited for
-  a key in strict mode.
+: Seeds Psion's random number generator which is used to select the book moves.
 
 ## Time
 
