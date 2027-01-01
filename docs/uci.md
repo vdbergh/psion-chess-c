@@ -286,8 +286,8 @@ modes:
 - the move generator (`psion_engine/movegen.c`) ends that side's list without
   king moves;
 - the engine reports it (`struct psion_host`'s `notice`), and the UCI program sends
-  `info string Psion: a king was captured in the search ...` once per
-  search.
+  `info string Psion: a king was captured in the search ...` (the engine
+  gives each kind of notice once per search).
 
 Nothing else changes: searches that do not capture a king are the same,
 make by make (`make validate`, `make equiv`).

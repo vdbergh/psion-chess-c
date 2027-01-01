@@ -331,7 +331,7 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
              * its handler, which ends the list, is gone, and Lang's walk
              * runs past the table (into the squares' words). The list
              * ends here, without king moves. */
-            host_notice(sr, "a king was captured in the search (Psion 2.13 allows "
+            host_notice_once(sr, NOTICE_KING, "a king was captured in the search (Psion 2.13 allows "
                         "a king next to the other king); scored as lost for its side");
             break;
         }
@@ -372,6 +372,18 @@ static uint16_t generate(struct psion_searcher *sr, uint16_t skip1, uint16_t ski
     push(sr, &g, 0);
     push(sr, &g, 0);
     uint16_t end = g.list;
+    /* Past Lang's buffer Psion would overwrite the game's history (bug 3)
+     * or, for the user's list, its far end (bug 4). */
+    if (end >= USER_LISTS_START) {
+        if (end < LANG_USER_LIST_END)
+            host_notice_once(sr, NOTICE_USER_LIST,
+                             "the user's move list passed Lang's 76 entries (Psion 2.13 "
+                             "would run into the history's far end)");
+    } else if (end < LANG_LISTS_END) {
+        host_notice_once(sr, NOTICE_SEARCH_LISTS,
+                         "the search's move lists passed Lang's buffer (Psion 2.13 "
+                         "would overwrite the game's moves)");
+    }
     int next = PLY2(sr) + 2;                /* the next ply's base */
     LIST_BASE(sr, next) = end;
     uint16_t list = LIST_BASE(sr, next - 2);

@@ -198,8 +198,10 @@ static void test_king_captured(struct psion_engine *eng)
     CHECK(e.score == 0xE000);           /* won, for Black that moved */
     next_ply(sr, entry);
     /* White, without a king: its other moves, the list ended where the
-     * king's would be. */
+     * king's would be. (The notice is once per search: cleared to see
+     * this one too.) */
     notices = 0;
+    sr->noticed = 0;
     CHECK(entry_of(eng, USER_LIST_TOP, "c4", "c5") != 0);
     CHECK(notices == 1);
 }
@@ -485,6 +487,41 @@ static void on_stop_make(void *ctx, uint16_t move)
     if (++makes > 50000000ul)
         test_fault("bug 5: the search never polled");
 }
+/* Where Lang's lists would run into the history (bugs 3 and 4), a notice,
+ * once: the search's past 7B00h (lists made just above it), the user's past
+ * 76 entries (seven queens). */
+static void test_list_notices(void)
+{
+    struct psion_engine *e = psion_engine_new();
+    CHECK(e != 0);
+    if (!e)
+        return;
+    psion_set_host(e, &host, 0);
+    psion_game_set_position(e, NULL, NULL, 0);
+    notices = 0;
+    entry_of(e, SEARCH_LIST_TOP, "e2", "e4");
+    CHECK(notices == 0);
+    entry_of(e, LANG_LISTS_END + 0x10, "e2", "e4");
+    CHECK(notices == 1);
+    entry_of(e, LANG_LISTS_END + 0x10, "e2", "e4");
+    CHECK(notices == 1);                /* once */
+    psion_game_set_position(e, NULL, NULL, 0);
+    entry_of(e, USER_LIST_TOP, "e2", "e4");
+    CHECK(notices == 1);                /* 20 moves: within Lang's 76 */
+    static const char *const queens[] = {"Kh1", "Qb3", "Qc2", "Qd3", "Qe2", "Qf4",
+                                         "Qg5", "Qh3", "ka8"};
+    struct psion_setup s = setup_of(queens, 9, 1, 0, "");
+    for (int strict = 0; strict <= 1; strict++) {
+        psion_game_set_strict(e, strict);
+        notices = 0;
+        /* Strict, the set-up makes the user's list (the user's turn). */
+        CHECK(psion_game_set_position(e, &s, NULL, 0) == 0);
+        CHECK(psion_game_status(e) == PSION_GAME_ON);
+        CHECK(notices == 1);
+    }
+    psion_engine_free(e);
+}
+
 static void test_no_poll(struct psion_engine *eng)
 {
     static const char *game =
@@ -502,7 +539,7 @@ static void test_no_poll(struct psion_engine *eng)
     int n = 0;
     for (const char *p = game; *p; p += 5)
         m[n++] = move_of(p);
-    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, 0, on_fault};
+    static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, on_notice, on_fault};
     psion_set_host(eng, &stop, 0);
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
@@ -511,8 +548,11 @@ static void test_no_poll(struct psion_engine *eng)
         psion_game_time_infinite(eng);
         stop_polls = 0;
         makes = 0;
+        notices = 0;
         struct psion_move found;
         CHECK(think(eng, &found) == 1);
+        /* Strict, Psion would hang here: a notice, once. */
+        CHECK(notices == strict);
         if (strict) {
             CHECK(stop_polls >= 50);
             CHECK(last_think.end == PSION_END_STOPPED);
@@ -1571,6 +1611,7 @@ int main(void)
     test_setup(eng);
     test_get_position(eng);
     test_no_poll(eng);
+    test_list_notices();
     test_search_end(eng);
     test_moves_out(eng);
     test_fault_callback();

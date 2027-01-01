@@ -891,6 +891,9 @@ static uint16_t choose_move(struct psion_engine *eng, uint16_t list)
                 eng->search_end = PSION_END_COMPLETE;
                 break;
             }
+            host_notice_once(PSION_SEARCH(eng), NOTICE_NO_POLL,
+                             "an iteration searched nothing below the root (Psion 2.13 "
+                             "would not poll again: at level Infinite it hangs)");
             poll_adapter(eng);
         }
         /* On, but at level 0 (a random move), and at step 1Bh unless at

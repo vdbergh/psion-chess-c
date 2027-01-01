@@ -319,16 +319,10 @@ namespace psion {
 
     static bool psion_started = false;
 
-    // The engine's notices (psion_notice: a case Lang's code does not
-    // handle, e.g. a king captured in the search), as an info string,
-    // once per search.
-    static bool notice_sent = false;
-
+    // The engine's notices (a case where Lang's code would go wrong and
+    // the engine went on its own way, e.g. a king captured in the search),
+    // as an info string. The engine gives each kind once per search.
     static void notice_hook(void *, const char *what) {
-        if (notice_sent) {
-            return;
-        }
-        notice_sent = true;
         uci_send("info string Psion: %s\n", what);
     }
 
@@ -1231,7 +1225,6 @@ namespace psion {
 
     // Psion searches the target position and plays its move.
     static void run_search() {
-        notice_sent = false;
         uci.own_tm = uci.clock_search && (!uci.infinite || uci.ponder);
         if (uci.own_tm) {
             OwnTimes t = own_tm_times(GetTicks() - uci.search_start);

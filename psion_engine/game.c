@@ -433,6 +433,7 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
     struct psion_move step;
     int stepped = 0;
     uint8_t keep[64];
+    eng->sr.noticed = 0;
     eng->search_n = 0;                  /* the search moves were the old position's */
     eng->waited = 0;
     eng->user_moved = 0;
@@ -544,6 +545,7 @@ static void think(struct psion_engine *eng, struct psion_think *result)
     if (eng->drawn)
         return;
     eng->search_end = PSION_END_GAME_OVER;
+    eng->sr.noticed = 0;
     /* Not strict, each search starts from no killers: Psion carried them
      * from search to search. */
     if (!eng->sr.strict)

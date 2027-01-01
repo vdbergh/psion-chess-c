@@ -124,8 +124,9 @@ the adapter uses them:
 - **Out:** the calls of `struct psion_host`, set per engine with a
   context (`psion_set_host()`): the poll, each move made (`make`: there
   the adapter also stops a search that does not poll), each move played
-  (`move`), and a notice of a case Lang's code does not handle
-  (`notice`), and a fault, a case the engine can't go on from (`fault`,
+  (`move`), and a notice of a case where Lang's code would go wrong and
+  the engine went its own way (`notice`, each kind once per search or
+  set-up: a king captured, bugs 3 to 5 of [bugs.md](bugs.md)), and a fault, a case the engine can't go on from (`fault`,
   which does not return; without it the engine calls `abort()`). A
   member left 0 is not called. The engine's code reports a fault with
   what it has at hand (`engine_fault()`, `searcher_fault()`,

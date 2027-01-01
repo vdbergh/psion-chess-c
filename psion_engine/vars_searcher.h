@@ -200,6 +200,8 @@ struct psion_searcher {
     int n_lines, last_line, last_has_second;   /* the last line's, or -1 */
     const struct psion_host *host;
     void *host_ctx;
+    unsigned noticed;               /* the notices given (NOTICE_*), once each
+                                       per search or set-up */
 };
 
 /* The host's calls (struct psion_host), if set. */
@@ -219,6 +221,21 @@ static inline void host_notice(struct psion_searcher *sr, const char *what)
 {
     if (sr->host && sr->host->notice)
         sr->host->notice(sr->host_ctx, what);
+}
+/* The notices of the cases where Lang's code would go wrong and the port's
+ * does not: given once per search or set-up (docs/bugs.md, bugs 3 to 5). */
+enum {
+    NOTICE_SEARCH_LISTS = 1,        /* the search's lists past Lang's buffer */
+    NOTICE_USER_LIST = 2,           /* the user's list past Lang's 76 entries */
+    NOTICE_NO_POLL = 4,             /* strict: an iteration that did not poll */
+    NOTICE_KING = 8,                /* strict: a king captured (bug 2) */
+};
+static inline void host_notice_once(struct psion_searcher *sr, unsigned which, const char *what)
+{
+    if (!(sr->noticed & which)) {
+        sr->noticed |= which;
+        host_notice(sr, what);
+    }
 }
 
 PSION_ACCESS struct psion_position *psion_pos_of_search_(struct psion_searcher *sr) { return &sr->pos; }
@@ -277,6 +294,10 @@ static inline uint16_t *hist_word(struct psion_searcher *sr, unsigned i)
  *   more than 16 pieces can have moves; Lang's has 76 before it runs into the
  *   history's far end (bug 4, docs/bugs.md). */
 #define USER_LIST_TOP 0xA032            /* the user's list's start */
+/* Where Lang's lists end: the search's at 7B00h (the same handles), the
+ * user's 76 entries below its start (7C32h in Lang's memory). */
+#define LANG_LISTS_END 0x7B00
+#define LANG_USER_LIST_END (USER_LIST_TOP - (0x7C32 - 0x7B00))
 static inline uint8_t *ml_at(struct psion_searcher *sr, uint16_t a)
 {
     if ((uint16_t)(a - LISTS_START) < sizeof sr->o_lists)

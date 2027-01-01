@@ -230,9 +230,11 @@ struct psion_host {
     void (*make)(void *ctx, uint16_t move);
     /* Each move recorded in the game, the user's or the engine's. */
     void (*move)(void *ctx, const struct psion_move *move);
-    /* The engine met a case that Lang's code does not handle, and went on
-     * in a way of its own (e.g. a king captured in the search: see
-     * psion_engine/evaluate.c). For the host to report. */
+    /* The engine met a case where Lang's code would go wrong (crash, hang
+     * or overwrite its data) and went on in a way of its own: a king
+     * captured in the search (strict), the move lists past Lang's room, an
+     * iteration that would not poll again (strict); docs/bugs.md, bugs 2 to
+     * 5. Each kind once per search or set-up. For the host to report. */
     void (*notice)(void *ctx, const char *what);
     /* A case the engine can't go on from: Lang's code would go astray here
      * (a list or an address outside its data, a case it does not handle).

@@ -33,7 +33,7 @@
  * psion_host's notice). */
 static void king_captured(struct psion_searcher *sr, struct eval *e, int black_king)
 {
-    host_notice(sr, "a king was captured in the search (Psion 2.13 allows a king "
+    host_notice_once(sr, NOTICE_KING, "a king was captured in the search (Psion 2.13 allows a king "
                 "next to the other king); scored as lost for its side");
     uint8_t to = (uint8_t)(ENTRY(sr, e->entry)->to & 0xEE);
     int mover_black = (CELL(sr, to).piece & 0x80) != 0;
