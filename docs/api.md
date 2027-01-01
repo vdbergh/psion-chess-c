@@ -272,11 +272,10 @@ The pointer argument `ctx` (opaque to the engine) allows the host to preserve st
   `psion_game_move_now()` or `psion_game_time_ponderhit()`. Corresponds to Psion reading its keyboard.
 
 `make`
-: Called for each move made, in the search or the game, with Psion's
-  own word for the move (see
-  [engine.md](engine.md#psions-move-words)). It's for counting and tracing;
-  decoding it needs the position, which only the engine has. A caller
-  can check a node limit here, to stop a search exactly at it. Keep it
+: Called for each move made during search, using Psion's
+  internal encoding for the move (see
+  [engine.md](engine.md#psions-move-words)). A caller
+  could for example check a node limit here to possibly stop a search. Keep it
   quick: it's called millions of times a second.
 
 `move`
