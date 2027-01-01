@@ -86,7 +86,7 @@ used.
   lead to an engine crash or freeze have been fixed. In the default mode
   (`strict == 0`, a new engine's) some further small bugs and quirks in
   the interaction of Psion's search with its environment have also been
-  fixed. See [Changes](../README.md#Changes).
+  fixed. See [Changes](../README.md#changes).
 
 ## Setting up a position
 
@@ -213,7 +213,8 @@ The following functions make it possible to interact with Psion's state.
   used to select book moves (the random move when
   `psion_game_time_beginner()` is used). In the default mode this number
   is kept constant across api calls so that searches in the same position
-  return moves. In strict mode the number is updated internally by Psion.
+  return identical moves. In strict mode the number is updated internally
+  by Psion.
 
 ## Time
 
@@ -302,7 +303,7 @@ state across api calls.
 `time`
 : Returns the caller's time from a monotonic clock in `psion_ms` (32 bits,
   so it may wrap). A `time` callback that is not implemented is pretended
-  to always return 0. This is not an an error but usually nonsensical
+  to always return 0. This is not an error but usually nonsensical
   except when `psion_game_time_infinite()` or `psion_game_time_beginner()`
   are in effect.
 
@@ -346,7 +347,7 @@ callbacks.
 
 `uint8_t psion_game_iteration(struct psion_engine *eng)`
 : The iteration's step. Convert to depth via (step + 1) / 2. Note that as
-  the [Limitations](../README.md#Limitations) section of the README.md
+  the [Limitations](../README.md#limitations) section of the README.md
   points out, this is slightly incorrect.
 
 `unsigned psion_game_deepest(struct psion_engine *eng)`
