@@ -38,7 +38,6 @@ A typical search:
 ```c
 struct psion_engine *eng = psion_engine_new();
 psion_set_host(eng, &host, ctx);           /* the callbacks */
-
 psion_game_set_position(eng, setup, moves, n);
 psion_game_time_infinite(eng);             /* the caller stops it */
 psion_game_set_random(eng, r);
