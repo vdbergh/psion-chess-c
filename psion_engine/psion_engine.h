@@ -232,7 +232,7 @@ struct psion_host {
     /* A poll of the search (where Psion read its keyboard): the host reads
      * its input there, and stops the search with psion_game_move_now(). */
     void (*poll)(void *ctx);
-    /* Each move made, in the search or the game (make), as Psion's word
+    /* Each move made in a search (make; not the game's moves), as Psion's word
      * (from-square high, to-square low, on its board): for counting and
      * tracing; the host may also stop the search here. */
     void (*make)(void *ctx, uint16_t move);

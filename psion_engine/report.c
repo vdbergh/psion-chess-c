@@ -43,9 +43,11 @@ void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a, 
     eng->sr.reports_ctx = ctx;
 }
 
+/* Only in a search (the clock on): not for the game's moves, nor Psion's
+ * scoring of the user's moves while it waits (strict). */
 __attribute__((noinline)) void host_make(struct psion_searcher *sr, uint16_t move)
 {
-    if (sr->host && sr->host->make)
+    if (sr->host && sr->host->make && VARS(sr)->clock_on)
         sr->host->make(sr->host_ctx, move);
 }
 

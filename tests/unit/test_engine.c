@@ -1428,6 +1428,38 @@ static void test_poll_before_search(void)
     }
 }
 
+/* make is called in a search only: not for the game's moves (a set-up's,
+ * psion_game_play()'s), nor for Psion's scoring of them while it waits. */
+static unsigned long game_makes;
+static void on_count_make(void *ctx, uint16_t move) { (void)ctx; (void)move; game_makes++; }
+static const struct psion_host make_counting = { 0, on_count_make, 0, on_quiet, on_fault };
+
+static void test_make_in_search_only(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        struct psion_engine *e = psion_engine_new();
+        CHECK(e != 0);
+        if (!e)
+            return;
+        psion_set_host(e, &make_counting, 0);
+        psion_game_set_strict(e, strict);
+        psion_game_set_book(e, 0);
+        struct psion_move mv[2] = { move_of("e2e4"), move_of("e7e5") }, m3 = move_of("g1f3");
+        game_makes = 0;
+        CHECK(psion_game_set_position(e, NULL, mv, 2) == 2);
+        CHECK(psion_game_play(e, &m3) == 0);
+        CHECK(game_makes == 0);
+        psion_game_time_step(e, 3);
+        struct psion_move found;
+        CHECK(think(e, &found) == 1);
+        CHECK(game_makes > 0);
+        unsigned long in_search = game_makes;
+        CHECK(psion_game_play(e, &found) == 0);
+        CHECK(game_makes == in_search);
+        psion_engine_free(e);
+    }
+}
+
 /* Pondering: the clock held, Psion does not stop by itself, even well past
  * the limit; after the ponderhit it stops at the limit, and with the time
  * pondered past the target it starts no new iteration. 1 ms a poll. */
@@ -1745,6 +1777,7 @@ int main(void)
     test_fresh_killers();
     test_poll_before_search();
     test_ponder();
+    test_make_in_search_only();
     test_same_book_move();
     test_beginner();
     printf("%d engine checks, %d failures\n", checks, failures);
