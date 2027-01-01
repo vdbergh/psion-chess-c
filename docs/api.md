@@ -163,17 +163,17 @@ The result of a search is represented by the following struct:
   - `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth limit) was searched.
     In strict mode at level Infinite (`psion_game_time_infinite()`), the engine never returns `PSION_END_COMPLETE` but
     repeats the last iteration over and over again. It is the resposibility of the caller to stop it.
-  - `PSION_END_NO_MOVE`: no search: the side to move has no legal move
-    (mate or stalemate; `psion_game_status()` says which).
-  - `PSION_END_DRAWN`: only relevant for strict mode: Psion thinks the
-    position is a draw and does not search it.
+  - `PSION_END_GAME_OVER`: no search: the game is over as the engine sees it,
+    and `psion_game_status()` says why. Either the side to move has no legal
+    move (mate or stalemate), or, only in strict mode, Psion thinks the
+    position is a draw (a repetition or the fifty moves) and does not search it.
 
 
 
 `void psion_game_think(struct psion_engine *eng, struct psion_think *result)`
 : Searches the position and returns the result, without playing the move found, if any.
   When not in strict mode, a drawn position, which is not stalemate, is searched like any other
-  position but in strict mode the engine returns `PSION_MOVE_NONE` with `PSION_END_DRAWN` when Psion thinks the position is a draw.
+  position but in strict mode the engine returns `PSION_MOVE_NONE` with `PSION_END_GAME_OVER` when Psion thinks the position is a draw.
 
 `void psion_game_move_now(struct psion_engine *eng)`
 : Stops the search: should be called from one of the callbacks `poll` or `make`.

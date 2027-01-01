@@ -80,8 +80,9 @@ void psion_game_new(struct psion_engine *eng);
 int psion_game_play(struct psion_engine *eng, const struct psion_move *move);
 /* Why a psion_game_think() ended. */
 enum psion_search_end {
-    PSION_END_NO_MOVE,      /* no search: no legal move (mate or stalemate) */
-    PSION_END_DRAWN,        /* no search: strict, Psion's draw ended the game */
+    PSION_END_GAME_OVER,    /* no search: the game is over as the engine sees
+                               it (psion_game_status() says why: mate,
+                               stalemate, or strict Psion's draw) */
     PSION_END_BOOK,         /* the book's move */
     PSION_END_STOPPED,      /* stopped by the host (psion_game_move_now()) */
     PSION_END_TIME,         /* Psion's time management ended it */

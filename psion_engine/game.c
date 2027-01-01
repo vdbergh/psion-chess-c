@@ -527,11 +527,10 @@ static void book_reply(const struct psion_engine *eng, struct psion_move *move);
 void psion_game_think(struct psion_engine *eng, struct psion_think *result)
 {
     result->move = result->ponder = PSION_MOVE_NONE;
-    result->end = PSION_END_DRAWN;
+    result->end = PSION_END_GAME_OVER;
     if (eng->drawn)
         return;
-    result->end = PSION_END_NO_MOVE;
-    eng->search_end = PSION_END_NO_MOVE;
+    eng->search_end = PSION_END_GAME_OVER;
     /* Not strict, each search starts from no killers: Psion carried them
      * from search to search. */
     if (!eng->sr.strict)
@@ -563,7 +562,7 @@ void psion_game_think(struct psion_engine *eng, struct psion_think *result)
     VARS(eng)->clock_on = 0;
     if (!found) {
         eng->found = 0;
-        eng->search_end = PSION_END_NO_MOVE;
+        eng->search_end = PSION_END_GAME_OVER;
         return;
     }
     struct psion_move *m = &result->move;

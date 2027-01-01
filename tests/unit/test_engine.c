@@ -68,10 +68,11 @@ static int think(struct psion_engine *eng, struct psion_move *move)
 {
     psion_game_think(eng, &last_think);
     *move = last_think.move;
-    if (last_think.end == PSION_END_DRAWN)
-        return PSION_MOVE_IS_NONE(last_think.move) ? -1 : -2;
-    if (last_think.end == PSION_END_NO_MOVE)
-        return PSION_MOVE_IS_NONE(last_think.move) ? 0 : -2;
+    if (last_think.end == PSION_END_GAME_OVER) {
+        if (!PSION_MOVE_IS_NONE(last_think.move))
+            return -2;
+        return psion_game_status(eng) & (PSION_GAME_REPETITION | PSION_GAME_FIFTY) ? -1 : 0;
+    }
     return PSION_MOVE_IS_NONE(last_think.move) ? -2 : 1;   /* -2: inconsistent */
 }
 
@@ -563,7 +564,8 @@ static void test_search_end(struct psion_engine *eng)
     struct psion_setup s = setup_of(stalemate, 3, 0, 0, "");
     CHECK(psion_game_set_position(eng, &s, 0, 0) == 0);
     CHECK(think(eng, &found) == 0);
-    CHECK(last_think.end == PSION_END_NO_MOVE);
+    CHECK(last_think.end == PSION_END_GAME_OVER);
+    CHECK(psion_game_status(eng) == PSION_GAME_STALEMATE);
     psion_game_set_strict(eng, 1);
 }
 
@@ -1388,7 +1390,8 @@ static void test_psions_move(void)
             CHECK(psion_game_set_position(e, NULL, knights, 8) == 8);
             found = move_of("a2a4");
             CHECK(think(e, &found) == -1);
-            CHECK(last_think.end == PSION_END_DRAWN);
+            CHECK(last_think.end == PSION_END_GAME_OVER);
+            CHECK(psion_game_status(e) == PSION_GAME_REPETITION);
             CHECK(PSION_MOVE_IS_NONE(found) && found.promotion == 0);
         }
         psion_engine_free(e);

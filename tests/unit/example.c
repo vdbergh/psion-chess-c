@@ -104,7 +104,8 @@ int main(void)
         printf("bestmove %s (%llu nodes)\n", name,
                psion_game_nodes(eng) - s.start);
     } else {
-        printf("no move (%s)\n", found.end == PSION_END_DRAWN ? "drawn" : "none found");
+        enum psion_game_status status = psion_game_status(eng);
+        printf("no move (%s)\n", status & PSION_GAME_DRAW ? "drawn" : "mate");
     }
     psion_engine_free(eng);
     return 0;

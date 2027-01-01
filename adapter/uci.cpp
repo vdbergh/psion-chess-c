@@ -1274,13 +1274,17 @@ namespace psion {
         psion_game_search_moves(host_engine, given.data(),
                                 (int)given.size());
         psion_game_think(host_engine, &found);
-        if (makes_file && found.end != PSION_END_DRAWN) {
+        // Strict, Psion's draw has ended the game: no search at all.
+        bool psion_drawn = found.end == PSION_END_GAME_OVER &&
+                           (psion_game_status(host_engine) &
+                            (PSION_GAME_REPETITION | PSION_GAME_FIFTY));
+        if (makes_file && !psion_drawn) {
             makes_begin();
             fprintf(makes_file, "e\n");
             fflush(makes_file);
         }
         searching = false;
-        if (found.end == PSION_END_DRAWN) {
+        if (psion_drawn) {
             // Psion does not search: it considers the game a draw.
             uci_send("info string Game over (Psion shows DRAW)\n");
             report_move("0000");
