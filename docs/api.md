@@ -106,7 +106,7 @@ struct psion_setup {
 : Sets up a position (or the start position if `setup == NULL`) and plays `n` moves from the given list.
   Returns -1 when Psion rejects the position and
   otherwise returns the number of moves played.  This may be fewer than `n` if an illegal move
-  is encountered or if a draw position
+  is encountered or if a drawn position
   is encountered in strict mode. 
   Invalid castling or en passant rights are silently corrected
   but otherwise invalid input is rejected.
@@ -136,7 +136,7 @@ struct psion_setup {
    `PSION_GAME_ON`, `PSION_GAME_CHECKMATE`, `PSION_GAME_STALEMATE`,
    `PSION_GAME_REPETITION`, `PSION_GAME_FIFTY`, `PSION_GAME_MATERIAL`.
    Here `PSION_GAME_ON = 0` and the other states are powers of two
-   so they can be or'ed. To check if a game is draw use `status & PSION_GAME_DRAW`.
+   so they can be tested with a mask. To check if a game is drawn use `status & PSION_GAME_DRAW`.
   Note that in strict mode draw detection is buggy: 3-fold repetition
   detection does not take castling or en passant rights into account;
   the halfmove counter is incorrectly reset after castling and a draw by insufficient
@@ -166,7 +166,7 @@ The result of a search is represented by the following struct:
   - `PSION_END_NO_MOVE`: no search: the side to move has no legal move
     (mate or stalemate; `psion_game_status()` says which).
   - `PSION_END_DRAWN`: only relevant for strict mode: Psion thinks the
-    position is a draw and does not search if.
+    position is a draw and does not search it.
 
 
 
