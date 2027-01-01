@@ -198,8 +198,9 @@ void psion_game_time_beginner(struct psion_engine *eng);
  * range. The functions that can fail return 0 on success and -1 on failure
  * (psion_game_set_position(): the moves played, or -1). */
 int psion_game_time_step(struct psion_engine *eng, uint8_t step);
-/* At a ponderhit, usually from poll (after psion_game_clock()): the search
- * goes on with psion_game_time_ponder()'s times, its clock started again
+/* At a ponderhit, usually from poll (after psion_game_clock()); nothing
+ * outside a ponder search (psion_game_time_ponder()) that is running: the
+ * search goes on with psion_game_time_ponder()'s times, its clock started again
  * without the hold; the time pondered (as fed by psion_game_clock(), at most
  * the target) counts for starting iterations. */
 void psion_game_time_ponderhit(struct psion_engine *eng);

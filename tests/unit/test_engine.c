@@ -1433,11 +1433,14 @@ static void test_poll_before_search(void)
 static struct psion_engine *ponder_engine;
 static uint32_t ponder_now, hit_at;
 static unsigned hit_iteration;
+static int hit_always;               /* a ponderhit at every poll */
 static void on_ponder_poll(void *ctx)
 {
     (void)ctx;
     psion_game_clock(ponder_engine, ++ponder_now);
-    if (ponder_now == hit_at) {
+    if (hit_always)
+        psion_game_time_ponderhit(ponder_engine);
+    else if (ponder_now == hit_at) {
         psion_game_time_ponderhit(ponder_engine);
         hit_iteration = psion_game_iteration(ponder_engine);
     }
@@ -1464,6 +1467,33 @@ static void test_ponder(void)
         CHECK(last_think.end == PSION_END_TIME);
         CHECK(ponder_now > hit_at && ponder_now <= hit_at + 401);
         CHECK(psion_game_iteration(e) == hit_iteration);
+        /* Ponderhits outside a ponder search change nothing: a timed search
+         * with them at every poll makes the same moves; one before a ponder
+         * search leaves its hold. */
+        unsigned long long n[2];
+        for (int hits = 0; hits <= 1; hits++) {
+            psion_game_new(e);
+            ponder_now = 0;
+            hit_at = 0;
+            hit_always = hits;
+            psion_game_clock(e, 0);
+            psion_game_time_given(e, 200, 400);
+            psion_game_clear_killers(e);    /* strict: else the last search's */
+            unsigned long long n0 = psion_game_nodes(e);
+            CHECK(think(e, &found) == 1);
+            CHECK(last_think.end == PSION_END_TIME);
+            n[hits] = psion_game_nodes(e) - n0;
+        }
+        hit_always = 0;
+        CHECK(n[0] == n[1] && ponder_now <= 401);
+        psion_game_new(e);
+        ponder_now = 0;
+        hit_at = 3000;
+        psion_game_clock(e, 0);
+        psion_game_time_ponder(e, 200, 400);
+        psion_game_time_ponderhit(e);   /* before the search: nothing */
+        CHECK(think(e, &found) == 1);
+        CHECK(ponder_now > hit_at);
         psion_engine_free(e);
     }
 }

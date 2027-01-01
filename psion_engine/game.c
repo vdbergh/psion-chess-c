@@ -842,6 +842,9 @@ int psion_game_time_step(struct psion_engine *eng, uint8_t step)
 
 void psion_game_time_ponderhit(struct psion_engine *eng)
 {
+    /* Only in a ponder search (running, its clock held): else nothing. */
+    if (!VARS(eng)->clock_on || eng->sr.time_cap == PSION_NO_CAP)
+        return;
     /* The times stay psion_game_time_ponder()'s. */
     uint32_t target = STATE(eng)->time_normal;
     VARS(eng)->pondered = eng->searched < target ? eng->searched : target;
