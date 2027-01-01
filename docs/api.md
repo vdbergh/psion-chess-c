@@ -307,7 +307,7 @@ The pointer argument `ctx` (opaque to the engine) allows the host to preserve st
 ```c
 struct psion_reports {
     void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
-    void (*root_move)(void *ctx);
+    void (*root_move)(void *ctx, const struct psion_move *move);
     void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
     void (*fail_low)(void *ctx, uint16_t low);
     void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
@@ -323,7 +323,9 @@ the corresponding callback is not used. Calling `psion_set_reports()` with
 : The start of an iteration with its score window.
 
 `root_move`
-: The start of a root move search.
+: A root move is searched below the root, with the move. Root moves the
+  search scores at the root alone, without going deeper, aren't reported;
+  at the shallow steps that's many of them.
 
 `line`
 : A new best line at the root: its score and its `n` moves, at most

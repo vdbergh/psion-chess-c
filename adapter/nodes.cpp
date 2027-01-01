@@ -95,7 +95,7 @@ namespace psion {
         window_low = low;
     }
 
-    static void on_root_move(void *) {
+    static void on_root_move(void *, const struct psion_move *) {
         root_moves++;
     }
 

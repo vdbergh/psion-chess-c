@@ -1423,6 +1423,49 @@ static void test_poll_before_search(void)
     }
 }
 
+/* root_move gives each root move searched below the root: legal in the
+ * root position; from the start position at step 5, all 20 of them. */
+static struct psion_move roots[64];
+static int n_roots;
+static void on_root(void *ctx, const struct psion_move *move)
+{
+    (void)ctx;
+    if (n_roots < 64)
+        roots[n_roots++] = *move;
+}
+
+static void test_root_moves(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        struct psion_engine *e = psion_engine_new(), *check = psion_engine_new();
+        CHECK(e && check);
+        if (!e || !check)
+            return;
+        static const struct psion_reports reporting = { 0, on_root, 0, 0, 0 };
+        psion_set_reports(e, &reporting, 0);
+        psion_game_set_strict(e, strict);
+        psion_game_set_book(e, 0);
+        psion_game_time_step(e, 5);
+        n_roots = 0;
+        struct psion_move found;
+        CHECK(think(e, &found) == 1);
+        CHECK(n_roots >= 20);
+        int distinct = 0;
+        for (int i = 0; i < n_roots; i++) {
+            psion_game_new(check);
+            CHECK(psion_game_search_moves(check, &roots[i], 1) == 0);    /* legal */
+            int dup = 0;
+            for (int k = 0; k < i; k++)
+                dup |= same_move(roots[k], roots[i]);
+            distinct += !dup;
+        }
+        CHECK(distinct == 20);
+        psion_set_reports(e, 0, 0);
+        psion_engine_free(check);
+        psion_engine_free(e);
+    }
+}
+
 /* make is called in a search only: not for the game's moves (a set-up's,
  * psion_game_play()'s), nor for Psion's scoring of them while it waits. */
 static unsigned long game_makes;
@@ -1773,6 +1816,7 @@ int main(void)
     test_poll_before_search();
     test_ponder();
     test_make_in_search_only();
+    test_root_moves();
     test_same_book_move();
     test_beginner();
     printf("%d engine checks, %d failures\n", checks, failures);

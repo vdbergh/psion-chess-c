@@ -71,11 +71,14 @@ void iteration_begins(struct psion_searcher *sr)
         sr->reports->iteration(sr->reports_ctx, STATE(sr)->step, VARS(sr)->window_low, (uint16_t)-BOUND(sr, 2));
 }
 
-/* A root move, made last, is to be searched. */
-void root_move_begins(struct psion_searcher *sr)
+/* A root move, made last (its entry), is to be searched. */
+void root_move_begins(struct psion_searcher *sr, uint16_t entry)
 {
-    if (sr->reports && sr->reports->root_move)
-        sr->reports->root_move(sr->reports_ctx);
+    if (sr->reports && sr->reports->root_move) {
+        struct psion_move m;
+        psion_word_move(sr->root, entry_move(sr, entry), &m);
+        sr->reports->root_move(sr->reports_ctx, &m);
+    }
 }
 
 /* No root move got above the window's lower end. */

@@ -457,7 +457,7 @@ static enum move_end search_deeper(struct psion_engine *eng, uint16_t entry, uin
     if (next > sr->deepest)
         sr->deepest = next;
     if (ply == 2)
-        root_move_begins(sr);
+        root_move_begins(sr, entry);
     uint16_t list = (uint16_t)(LIST_BASE(sr, next) - 4);
     LIST_BASE(sr, next + 2) = (uint16_t)(list - 0x14);
     set_entry_move(sr, list - 4, 0);

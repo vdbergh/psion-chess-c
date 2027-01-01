@@ -209,8 +209,10 @@ void psion_game_time_ponderhit(struct psion_engine *eng);
 struct psion_reports {
     /* An iteration begins: its step, and the window of its scores. */
     void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
-    /* The search of a root move begins. */
-    void (*root_move)(void *ctx);
+    /* A root move is searched below the root (not those the search
+     * scores at the root alone, as many are at the shallow steps): the
+     * move. */
+    void (*root_move)(void *ctx, const struct psion_move *move);
     /* A new best line at the root: its score, and its n moves
      * (PSION_LINE_MAX at most), legal from the root position. */
     void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
