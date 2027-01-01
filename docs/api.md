@@ -228,7 +228,7 @@ The engine has five time management modes which may be selected
 using one of the following api calls:
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
-:  a search runs until the caller calls
+: A search runs until the caller calls
   `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
 
 `void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)`
