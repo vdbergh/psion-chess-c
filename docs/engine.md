@@ -397,8 +397,9 @@ over a game (phases 42 and 54 of the [plan](porting/plan.md)):
   (`DATA_LEVEL_TIMES`) in Psion's seconds, which here would run 300
   times too fast; the interface's mode computes the same schedule in
   ms instead (`schedule_ms()`, `schedule.c`).
-- **Level 0**, a random move among the best (`random_move()`, wider in
-  easy mode). The interface no longer reaches it.
+- **Level 0** (`psion_game_time_beginner()`): one iteration at step 3,
+  then a move at random among the best (`random_move()`, by Psion's
+  random number; wider in easy mode, which the interface does not set).
 - **A level of its own** (`psion_game_time_step()`): one iteration, its
   step the level (`psion_next_iteration()`). An even step would reach
   Lang's per-ply routines for the even steps (`ROUTINE_EVEN_*`,

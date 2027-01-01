@@ -792,6 +792,7 @@ void psion_game_move_now(struct psion_engine *eng)
 
 /* The modes as Lang's levels: Infinite (0Dh), level 11 (0Bh) with the
  * caller's times or the schedule's in ms, a level of its own (80h..). */
+#define MODE_BEGINNER 0x00
 #define MODE_INFINITE 0x0D
 #define MODE_TIMED 0x0B
 
@@ -808,6 +809,11 @@ static void set_mode(struct psion_engine *eng, uint8_t level, uint32_t target, u
 void psion_game_time_infinite(struct psion_engine *eng)
 {
     set_mode(eng, MODE_INFINITE, 0, 0, PSION_NO_CAP, 0);
+}
+
+void psion_game_time_beginner(struct psion_engine *eng)
+{
+    set_mode(eng, MODE_BEGINNER, 0, 0, PSION_NO_CAP, 0);
 }
 
 void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t cap)

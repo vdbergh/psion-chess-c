@@ -1309,6 +1309,43 @@ static void test_wrong_input(void)
     }
 }
 
+/* Psion's level 0 (psion_game_time_beginner()): one iteration at step 3,
+ * a legal move chosen by the random number: the same for the same number,
+ * and from the start position not always the same over 16 numbers. */
+static void test_beginner(void)
+{
+    for (int strict = 0; strict <= 1; strict++) {
+        struct psion_move seen[16];
+        int distinct = 0;
+        for (unsigned seed = 1; seed <= 16; seed++) {
+            struct psion_move m[2];
+            for (int again = 0; again < 2; again++) {
+                struct psion_engine *e = psion_engine_new();
+                CHECK(e != 0);
+                if (!e)
+                    return;
+                psion_game_set_strict(e, strict);
+                psion_game_set_book(e, 0);
+                psion_game_set_position(e, NULL, NULL, 0);
+                psion_game_set_random(e, (uint16_t)(seed * 40503u));
+                psion_game_time_beginner(e);
+                CHECK(think(e, &m[again]) == 1);
+                CHECK(last_think.end == PSION_END_TIME);
+                CHECK(psion_game_iteration(e) == 3);
+                CHECK(psion_game_play(e, &m[again]) == 0);      /* legal */
+                psion_engine_free(e);
+            }
+            CHECK(m[0].from == m[1].from && m[0].to == m[1].to);
+            int dup = 0;
+            for (int k = 0; k < distinct; k++)
+                dup |= seen[k].from == m[0].from && seen[k].to == m[0].to;
+            if (!dup)
+                seen[distinct++] = m[0];
+        }
+        CHECK(distinct > 1);
+    }
+}
+
 /* Not strict, the book's draws do not carry over: the same search twice
  * gives the same book move. Strict they do, so at times another. */
 static void test_same_book_move(void)
@@ -1586,10 +1623,11 @@ static void test_bad_arguments(void)
         }
         psion_game_status(e);
         psion_game_search_moves(e, m, bad_r(8) == 0 ? -(int)bad_r(20) : (int)bad_r(25));
-        switch (bad_r(4)) {
+        switch (bad_r(5)) {
         case 0: psion_game_time_given(e, bad_r(100000), bad_r(100000), bad_r(2) ? PSION_NO_CAP : bad_r(1000)); break;
         case 1: psion_game_time_per_move(e, bad_r(100000)); break;
         case 2: psion_game_time_step(e, (uint8_t)bad_r(256)); break;
+        case 3: psion_game_time_beginner(e); break;
         default: psion_game_time_infinite(e);
         }
         psion_game_set_book(e, (int)bad_r(3) - 1);
@@ -1636,6 +1674,7 @@ int main(void)
     test_fresh_killers();
     test_poll_before_search();
     test_same_book_move();
+    test_beginner();
     printf("%d engine checks, %d failures\n", checks, failures);
     psion_engine_free(eng);
     return failures != 0;

@@ -186,6 +186,10 @@ void psion_game_time_given(struct psion_engine *eng, uint32_t target, uint32_t l
  * move: 20 moves in 20 times it, then 10 in 10 times it. Not Psion's
  * arithmetic (its seconds and 16 bits): ms and 32 bits. */
 void psion_game_time_per_move(struct psion_engine *eng, uint32_t ms);
+/* Psion's level 0, its weakest: one iteration at step 3, then a move at
+ * random among those within reach of the best (by the random number; see
+ * psion_game_set_random()). The search's end is PSION_END_TIME. */
+void psion_game_time_beginner(struct psion_engine *eng);
 /* One iteration, at the step given (odd, 1..1Bh, as Psion's steps go;
  * Psion's level of its own), with no time; for tests and experiments.
  * Returns 0, or -1 and changes nothing for an even step or one out of

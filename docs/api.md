@@ -210,7 +210,7 @@ functions make it possible to interact with Psion's state.
 
 The engine does not measure time itself: the caller feeds it the time
 with `psion_game_clock()` typically from the `poll` callback.
-The engine has three time management modes which may be selected
+The engine has four time management modes which may be selected
 using one of the following api calls:
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
@@ -236,15 +236,25 @@ using one of the following api calls:
   instead of Psion's seconds and 16 bits. The UCI program doesn't use
   it; it's for experiments with Psion's own time management.
 
+`void psion_game_time_beginner(struct psion_engine *eng)`
+: Psion's level 0, its weakest: one iteration at the shallowest step,
+  then a move chosen at random among the best, by the number set with
+  `psion_game_set_random()`. The search ends with `PSION_END_TIME`. The
+  UCI program doesn't use it.
+
 `void psion_game_time_ponderhit(struct psion_engine *eng, uint32_t target, uint32_t limit, uint32_t spent)`
 : At a ponderhit, with the caller's times: the times for the move now,
   the time already spent pondering, and the search's clock starting
   again without a cap.
 
-`void psion_game_clock(struct psion_engine *eng, uint32_t ms)`
-: During a search: `ms` more of the search's time. Psion's timer
-  interrupt counted its seconds; here the caller adds the time passed
-  since its last call, usually from `poll`.
+`void psion_game_clock(struct psion_engine *eng, uint32_t now)`
+: The caller's time now, in ms, from a monotonic clock (32 bits, so it
+  may wrap), usually from `poll`. The engine counts the time passed
+  since the last call: none at the first call, nor if the time went
+  back. During a search it is the search's time; otherwise it is the
+  time waited for the user's move, and in strict mode Psion counts its
+  random number up while it waits. `psion_game_think()` polls once before
+  its search starts, so a wait is counted there.
 
 ## Callbacks
 
