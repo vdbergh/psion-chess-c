@@ -233,8 +233,8 @@ using one of the following api calls:
   `psion_game_move_now()` or until it is complete (`end == PSION_END_COMPLETE`).
 
 `void psion_game_time_given(struct psion_engine *eng, psion_ms target, psion_ms limit)`
-: Psion decide when to stop a search using its own time management
-  taking into account the caller provide target and limit times.
+: Psion decides when to stop a search using its own time management,
+  taking into account the target and limit times the caller provides.
 
 `void psion_game_time_ponder(struct psion_engine *eng, psion_ms target, psion_ms limit)`
 : For pondering: as `psion_game_time_given()`, with the times for the move
