@@ -182,7 +182,8 @@ The possible values for `end` are:
 
 `void psion_game_move_now(struct psion_engine *eng)`
 : Stops the search: should be called from one of the callbacks `poll` or
-  `make`.
+  `make`. This corresponds to the user pressing "M" (move now) in Psion's
+  graphical interface, except that no move is being made.
 
 `void psion_game_time_ponderhit(struct psion_engine *eng)`
 : Ends the pondering of a search started with `psion_game_time_ponder()`:
@@ -199,7 +200,7 @@ The possible values for `end` are:
 `void psion_game_set_book(struct psion_engine *eng, int on)`
 : `on == 1` enables the book; `on == 0` disables it.
 
-### Search independence
+### Independent searches
 
 In strict mode Psion carries its killer moves and updates its random
 number from one search to the next, so a search depends on all those

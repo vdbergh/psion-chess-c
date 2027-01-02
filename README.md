@@ -204,6 +204,13 @@ In addition, every push is built by GitHub Actions: the packages are on
 the run's page under *Actions*, *Artifacts* (for 90 days, and only when
 logged in to GitHub).
 
+## How to use the Psion engine
+
+The translated Psion engine is compiled as a library `libpsionengine.a`.
+The interface `psion_engine.h` is documented in [api.md](docs/api.md).
+It tries to stay reasonably close to the interaction of Richard Lang's original Psion engine with the graphical
+interface of the 1985 Psion Chess program (which is not translated). The UCI adapter is implemented using only this interface.
+
 ## How it was made, and how it is checked
 
 The engine is Lang's code, first translated mechanically from the 8086
