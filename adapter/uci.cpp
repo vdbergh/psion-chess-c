@@ -1215,7 +1215,7 @@ namespace psion {
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
-            psion_game_move_now(host_engine);
+            psion_game_stop_think(host_engine);
             return;
         }
         search_step();
@@ -1224,7 +1224,7 @@ namespace psion {
             if (makes_file) {
                 fprintf(makes_file, "k\n");
             }
-            psion_game_move_now(host_engine);
+            psion_game_stop_think(host_engine);
         }
     }
 
@@ -1234,7 +1234,7 @@ namespace psion {
     static void search_makes() {
         search_step();
         if (uci.stop_pending && uci.movenow_sent) {
-            psion_game_move_now(host_engine);
+            psion_game_stop_think(host_engine);
         }
     }
 

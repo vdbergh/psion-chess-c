@@ -122,7 +122,7 @@ screen:
   - it runs Psion's clock;
   - it sends the `info` lines;
   - it decides on MOVE-NOW, which it gives at that poll with
-    `psion_game_move_now()` (what the key `M` did there, `0662`: time
+    `psion_game_stop_think()` (what the key `M` did there, `0662`: time
     up); for a search that does not poll, within 1,024 makes. psion-uci
     sets level 11 for that too, which the port does not need.
 - **Psion's clock**: the engine reads the adapter's time in ms through

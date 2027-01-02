@@ -29,7 +29,7 @@ static void on_make(void *ctx, __attribute__((unused)) uint16_t move)
     struct search *s = ctx;
     if (!s->stopped && psion_game_nodes(s->eng) >= s->nodes) {
         s->stopped = 1;
-        psion_game_move_now(s->eng);
+        psion_game_stop_think(s->eng);
     }
 }
 

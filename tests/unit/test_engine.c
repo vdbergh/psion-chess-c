@@ -521,7 +521,7 @@ static void on_stop_poll(void *ctx)
 {
     (void)ctx;
     if (++stop_polls == 50)
-        psion_game_move_now(poll_stops);
+        psion_game_stop_think(poll_stops);
 }
 static void on_stop_make(void *ctx, uint16_t move)
 {
@@ -1213,7 +1213,7 @@ static void on_make_stop(void *ctx, uint16_t move)
     (void)ctx;
     (void)move;
     if (++stop_makes == stop_at)
-        psion_game_move_now(stop_engine);
+        psion_game_stop_think(stop_engine);
 }
 
 static void test_play_on(void)
@@ -1422,7 +1422,7 @@ static void on_poll(void *ctx)
         stale_iteration++;          /* the last search's, at the poll before */
     poll_now++;
     if (++polls == 1 && stop_at_first)
-        psion_game_move_now(poll_engine);
+        psion_game_stop_think(poll_engine);
 }
 static void on_quiet(void *ctx, const char *what) { (void)ctx; (void)what; }
 static psion_ms on_poll_time(void *ctx) { (void)ctx; return poll_now; }
@@ -1801,7 +1801,7 @@ static void on_bad_make(void *ctx, uint16_t move)
     (void)ctx;
     (void)move;
     if (++bad_makes == 3000)
-        psion_game_move_now(bad_engine);
+        psion_game_stop_think(bad_engine);
 }
 /* A clock that jumps about. */
 static psion_ms on_bad_time(void *ctx) { (void)ctx; return (psion_ms)bad_r(1000000); }
@@ -1869,7 +1869,7 @@ static void test_bad_arguments(void)
         default: psion_game_time_infinite(e);
         }
         psion_game_set_book(e, (int)bad_r(3) - 1);
-        psion_game_move_now(e);
+        psion_game_stop_think(e);
         bad_makes = 0;
         struct psion_move found;
         think(e, &found);

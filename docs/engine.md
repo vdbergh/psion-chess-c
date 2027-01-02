@@ -116,7 +116,7 @@ the adapter uses them:
   the move once, and after it both entries' moves.
 - **During a search:** the engine polls the adapter where Psion read
   its keyboard (`struct psion_callbacks`' `poll`: there the adapter reads its input, and stops
-  the search with `psion_game_move_now()`), and
+  the search with `psion_game_stop_think()`), and
   reports what it does (`struct psion_callbacks`, in the engine,
   `psion_engine_callbacks()`: an iteration or a
   root move begun, a new best line, a fail low or high).

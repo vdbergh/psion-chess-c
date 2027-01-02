@@ -87,7 +87,7 @@ enum psion_search_end {
                                it (psion_game_status() says why: mate,
                                stalemate, or strict Psion's draw) */
     PSION_END_BOOK,         /* the book's move */
-    PSION_END_STOPPED,      /* stopped by the host (psion_game_move_now()) */
+    PSION_END_STOPPED,      /* stopped by the host (psion_game_stop_think()) */
     PSION_END_TIME,         /* Psion's time management ended it */
     PSION_END_COMPLETE      /* searched all it can: nothing below the root, or
                                the deepest step; in the default mode, at any
@@ -169,10 +169,10 @@ void psion_game_set_random(struct psion_engine *eng, uint16_t n);
 void psion_game_clear_killers(struct psion_engine *eng);
 /* Stops the search (MOVE-NOW: time up), from a poll or between polls for a
  * search that does not poll. */
-void psion_game_move_now(struct psion_engine *eng);
+void psion_game_stop_think(struct psion_engine *eng);
 /* The time management of the searches to come (docs/api.md, "Time"); a new
  * engine's is infinite. Times in psion_ms, as the host's time callback. */
-/* Infinite: the caller stops the search (psion_game_move_now()). */
+/* Infinite: the caller stops the search (psion_game_stop_think()). */
 void psion_game_time_infinite(struct psion_engine *eng);
 /* The caller's times: Psion starts no iteration past half the target, and
  * stops at the limit. */
@@ -216,7 +216,7 @@ unsigned long long psion_board_zero_writes(struct psion_engine *eng);
  * pawn, biased by 8000h. */
 struct psion_callbacks {
     /* A poll of the search (where Psion read its keyboard): the host reads
-     * its input there, and stops the search with psion_game_move_now(). */
+     * its input there, and stops the search with psion_game_stop_think(). */
     void (*poll)(void *ctx);
     /* Each move made in a search (make; not the game's moves), as Psion's word
      * (from-square high, to-square low, on its board): for counting and

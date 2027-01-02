@@ -785,7 +785,7 @@ void psion_game_clear_killers(struct psion_engine *eng)
     memset(SEARCH(eng)->killer, 0, sizeof SEARCH(eng)->killer);
 }
 
-void psion_game_move_now(struct psion_engine *eng)
+void psion_game_stop_think(struct psion_engine *eng)
 {
     eng->moved_now = 1;
     STATE(eng)->time_up = 1;
@@ -902,7 +902,7 @@ void read_clock(struct psion_engine *eng)
 }
 
 /* A poll of the search, where Psion read its keyboard. The adapter reads its
- * input there, and calls psion_game_move_now() to stop the search. */
+ * input there, and calls psion_game_stop_think() to stop the search. */
 void poll_adapter(struct psion_engine *eng)
 {
     eng->polled = 1;
