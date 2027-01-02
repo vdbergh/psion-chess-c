@@ -228,9 +228,9 @@ caller through the `time` callback. There are five time management modes.
 The first three correspond to Psion's "levels".
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
-: A search runs until the caller calls `psion_game_stop_think()` or until it
-  is complete (`end == PSION_END_COMPLETE`). This corresponds to Psion's
-  level 13.
+: A search runs until the caller calls `psion_game_stop_think()` or
+  until it is complete (`end == PSION_END_COMPLETE`). This corresponds to
+  Psion's level 13.
 
 `void psion_game_time_per_move(struct psion_engine *eng, psion_ms target)`
 : Psion uses its own time management (as used in its levels 1-12) for the
@@ -298,8 +298,9 @@ A freshly created engine implements no callbacks.
 `poll`
 : Called regularly during a search and at least once per iteration. It is
   an opportunity for the caller to inspect its input stream and to
-  possibly call `psion_game_stop_think()` or `psion_game_time_ponderhit()`.
-  Corresponds to Psion reading its keyboard.
+  possibly call `psion_game_stop_think()` or
+  `psion_game_time_ponderhit()`. Corresponds to Psion reading its
+  keyboard.
 
 `make`
 : Called for each move made during search, using Psion's internal encoding
