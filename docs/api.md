@@ -255,6 +255,8 @@ management to a single search.
 
 ## Callbacks
 
+The engine's collection of callbacks is given by the following struct.
+
 ```c
 struct psion_callbacks {
     /* the host */
@@ -270,20 +272,26 @@ struct psion_callbacks {
     void (*fail_low)(void *ctx, uint16_t low);
     void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
-struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng);
 ```
 
-`psion_engine_callbacks()` returns the engine's own `struct
-psion_callbacks`. In a freshly created engine all its fields are NULL: the
-caller sets the ones it implements, and a NULL field is not called. Each
-callback gets the `ctx` given to `psion_engine_new()`. The callbacks may
+A NULL field means that the callback is not implemented.
+Each callback is called with the `ctx` argument given to `psion_engine_new()`.
+The callbacks may
 only call `psion_game_move_now()`, `psion_game_time_ponderhit()` and the
-functions that read its state.
+functions that read the engine's state (see below).
+A freshly created engine implements no callbacks.
+
+
+
+`struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng)`
+: Returns the engine's collection of callbacks.
+
+
 
 ### The host
 
 `poll`
-: Called regularly during a search and at least once an iteration. It is
+: Called regularly during a search and at least once per iteration. It is
   an opportunity for the caller to inspect its input stream and to
   possibly call `psion_game_move_now()` or `psion_game_time_ponderhit()`.
   Corresponds to Psion reading its keyboard.
@@ -307,7 +315,7 @@ functions that read its state.
   The `fault` callback is not meant to return like a normal function. The
   caller should either abort the whole program or use `longjmp()` to
   return to a place where the engine can be safely freed. If the `fault`
-  callback is not implemented or if it returns, the engine calls
+  callback is not implemented or if it returns anyway, the engine calls
   `abort()`.
 
 `time`
