@@ -148,6 +148,11 @@ def started(args=('--verbose',)):
     return e
 
 
+def analysis(line):
+    """Whether line is an info line of the analysis (not currmove)."""
+    return line.startswith('info depth') and ' currmove ' not in line
+
+
 def bestmove(engine, timeout):
     line, _ = engine.expect('bestmove', timeout)
     return line.split()[1]
@@ -526,7 +531,7 @@ class UciTest(unittest.TestCase):
         e.send('position startpos moves ' + ' '.join(moves))
         e.send('go movetime 3000')
         line, before = e.expect('bestmove', 15)
-        infos = [l.split() for l in before if l.startswith('info ')]
+        infos = [l.split() for l in before if analysis(l)]
         self.assertTrue(infos, before)
         # The selective depth, after the depth: the deepest ply searched,
         # so at least the depth, and it only grows during a search.
@@ -651,7 +656,7 @@ class UciTest(unittest.TestCase):
         e.ready()
         e.send('go nodes 15000')
         line, before = e.expect('bestmove', 30)
-        infos = [l.split() for l in before if l.startswith('info depth')]
+        infos = [l.split() for l in before if analysis(l)]
         for i, info in enumerate(infos):
             infos[i] = info[:3] + info[5:7] + info[11:]  # no seldepth, nodes
         self.assertIn('upperbound', infos[-1], before)
@@ -674,7 +679,7 @@ class UciTest(unittest.TestCase):
         e.send('go nodes 4500')
         line, before = e.expect('bestmove', 30)
         self.assertEqual(line.split(), ['bestmove', 'f6e8'], before)
-        infos = [l.split() for l in before if l.startswith('info depth')]
+        infos = [l.split() for l in before if analysis(l)]
         for i, info in enumerate(infos):
             infos[i] = info[:3] + info[5:7] + info[11:]  # no seldepth, nodes
         self.assertEqual(sum('lowerbound' in i for i in infos), 2, before)
@@ -689,7 +694,7 @@ class UciTest(unittest.TestCase):
         e.send('position startpos')
         e.send('go movetime 2000')
         line, before = e.expect('bestmove', 15)
-        infos = [l.split() for l in before if l.startswith('info ')]
+        infos = [l.split() for l in before if analysis(l)]
         self.assertEqual(len(infos), 1, before)
         self.assertEqual(infos[0][:4] + infos[0][5:],
                          ['info', 'depth', '1', 'time', 'nodes', '1', 'pv',
@@ -928,6 +933,28 @@ class UciTest(unittest.TestCase):
         line, _ = e.expect('bestmove', 30)
         self.assertNotEqual(line.split()[1], 'e1e2')
 
+    def test_currmove(self):
+        # Once a search has run for a second, the root move searched, with
+        # its number in the iteration. With --strict none, as in psion-uci.
+        fen = ('r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2N2/PP2BPPP/R2QKB1R w '
+               'KQ - 0 9')
+        pattern = re.compile(r'info depth (\d+) currmove ([a-h][1-8]){2}[qrbn]?'
+                             r' currmovenumber (\d+)$')
+        for strict in (False, True):
+            e = self.engine_for(strict)
+            e.send('position fen ' + fen)
+            e.send('go movetime 2500')
+            _, before = e.expect('bestmove', 30)
+            current = [l for l in before if ' currmove ' in l]
+            if strict:
+                self.assertEqual(current, [])
+                continue
+            self.assertTrue(current, before)
+            for l in current:
+                m = pattern.match(l)
+                self.assertTrue(m, l)
+                self.assertGreaterEqual(int(m.group(3)), 1, l)
+
     def test_book_after_fen(self):
         # A FEN of a book position (1. e4 e5 2. Nf3 Nc6, with and without
         # an en passant square after 1. e4) gets a book move: a line of
@@ -967,7 +994,7 @@ class UciTest(unittest.TestCase):
                 e.send('go depth 6')
                 line, before = e.expect('bestmove', 60)
                 out.append([re.sub(r' (time|nps) \d+', '', l)
-                            for l in before if l.startswith('info depth')]
+                            for l in before if analysis(l)]
                            + [line])
             if strict:
                 self.assertNotEqual(out[0], out[1])
@@ -1133,7 +1160,7 @@ class UciTest(unittest.TestCase):
             start = time.time()
             e.send(go)
             line, before = e.expect('bestmove', 60)
-            infos = [l.split() for l in before if l.startswith('info depth')]
+            infos = [l.split() for l in before if analysis(l)]
             self.assertTrue(infos, before)
             self.assertTrue(Board(moves).plausible(line.split()[1]), line)
             return time.time() - start, infos[-1]
@@ -1335,7 +1362,7 @@ class QuitTest(unittest.TestCase):
                     e.send('go depth 6')
                     _, out = e.expect('bestmove', 60)
                 return [re.sub(r' (time|nps|hashfull) \d+', '', l)
-                        for l in out if l.startswith('info depth')]
+                        for l in out if analysis(l)]
             finally:
                 e.close()
 

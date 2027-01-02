@@ -30,6 +30,9 @@ namespace psion {
     // root moves begun, and whether a line has come.
     static int root_moves = 0;
     static bool line_seen = false;
+    // The root move begun last, if not yet taken (Nodes_TakeRootMove()).
+    static struct psion_move root_move;
+    static bool root_move_new = false;
     // Whether a fail low, or a fail high, has not been followed by a line
     // yet.
     static bool fail_low_open = false;
@@ -95,8 +98,10 @@ namespace psion {
         window_low = low;
     }
 
-    static void on_root_move(void *, const struct psion_move *) {
+    static void on_root_move(void *, const struct psion_move *move) {
         root_moves++;
+        root_move = *move;
+        root_move_new = true;
     }
 
     // A fail low or high is told only after a line (the first iteration's
@@ -145,8 +150,19 @@ namespace psion {
         have_line = false;
         root_moves = 0;
         line_seen = false;
+        root_move_new = false;
         fail_low_open = false;
         fail_high_open = false;
+    }
+
+    bool Nodes_TakeRootMove(struct psion_move &move, int &number) {
+        if (!root_move_new) {
+            return false;
+        }
+        root_move_new = false;
+        move = root_move;
+        number = root_moves;
+        return true;
     }
 
     bool Nodes_BelowWindow(unsigned short &alpha) {

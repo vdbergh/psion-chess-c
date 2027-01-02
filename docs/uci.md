@@ -107,6 +107,11 @@ screen:
   engine counts the time pondered itself; the ponder times are computed
   without the set-up's deduction, which is on the opponent's clock).
 
+  Once a search has run for a second, the root move begun is sent at
+  the next poll (`info depth D currmove M currmovenumber N`, `N` from 1
+  in the iteration, again after a fail low). Not with `--strict`:
+  psion-uci sent none.
+
   The node count is the moves the search made, not those refused (a
   king left in check; `psion_game_nodes()`, since phase 24). With
   `--strict` it is, as in psion-uci, the writes of 0 to the search

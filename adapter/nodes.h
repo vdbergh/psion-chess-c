@@ -49,6 +49,10 @@ namespace psion {
     // level Infinite without a change, so that one never counts here.
     unsigned char Nodes_CompletedIteration();
 
+    // The root move Psion began last, with its number in the iteration
+    // (from 1, again after a fail low), if it has not been taken since.
+    bool Nodes_TakeRootMove(struct psion_move &move, int &number);
+
     // Whether the move Psion would play has come back below the current
     // iteration's window: its first move (the previous best) was searched
     // without a line (and no root move failed high since), or the root

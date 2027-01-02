@@ -1160,6 +1160,23 @@ namespace psion {
 
     /* During a search. */
 
+    // The root move being searched (default mode; psion-uci sent none),
+    // once the search has run for a while: the first iterations go through
+    // the root moves within milliseconds.
+    static const unsigned int CURRMOVE_AFTER_MS = 1000;
+    static void send_currmove(unsigned int now) {
+        struct psion_move move;
+        int number;
+        if (strict || uci.search != SEARCH_RUNNING ||
+            now - uci.thinking_start < CURRMOVE_AFTER_MS ||
+            !Nodes_TakeRootMove(move, number)) {
+            return;
+        }
+        uci_send("info depth %d currmove %s currmovenumber %d\n",
+                 IterationDepth(Nodes_Iteration()), MoveName(move).c_str(),
+                 number);
+    }
+
     // At every poll of a search (the engine has read the time just before):
     // the input, the analysis,
     // and whether to stop the search (MOVE-NOW).
@@ -1174,6 +1191,7 @@ namespace psion {
             quit_now(0);
         }
         UciAnalysis();
+        send_currmove(now);
         if (!uci.movenow_sent && (time_up(now) || search_limit_reached())) {
             press_move_now();
         }
