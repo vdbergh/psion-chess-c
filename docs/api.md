@@ -162,7 +162,7 @@ The possible values for `end` are:
 
 - `PSION_END_BOOK`: the move comes from the book.
 - `PSION_END_STOPPED`: the caller stopped the search using
-  `psion_game_move_now()`.
+  `psion_game_stop_think()`.
 - `PSION_END_TIME`: Psion's own time management ended the search.
 - `PSION_END_COMPLETE`: the entire tree (bounded by Psion's built in depth
   limit) was searched. In strict mode at level Infinite (implemented in
@@ -180,7 +180,7 @@ The possible values for `end` are:
   engine returns `PSION_MOVE_NONE` with `PSION_END_GAME_OVER` when Psion
   thinks the position is a draw.
 
-`void psion_game_move_now(struct psion_engine *eng)`
+`void psion_game_stop_think(struct psion_engine *eng)`
 : Stops the search: should be called from one of the callbacks `poll` or
   `make`. This corresponds to the user pressing "M" (move now) in Psion's
   graphical interface, except that no move is being made.
@@ -228,7 +228,7 @@ caller through the `time` callback. There are five time management modes.
 The first three correspond to Psion's "levels".
 
 `void psion_game_time_infinite(struct psion_engine *eng)`
-: A search runs until the caller calls `psion_game_move_now()` or until it
+: A search runs until the caller calls `psion_game_stop_think()` or until it
   is complete (`end == PSION_END_COMPLETE`). This corresponds to Psion's
   level 13.
 
@@ -278,7 +278,7 @@ struct psion_callbacks {
 A NULL field means that the callback is not implemented.
 Each callback is called with the `ctx` argument given to `psion_engine_new()`.
 The callbacks may
-only call `psion_game_move_now()`, `psion_game_time_ponderhit()` and the
+only call `psion_game_stop_think()`, `psion_game_time_ponderhit()` and the
 functions that read the engine's state (see below).
 A freshly created engine implements no callbacks.
 
@@ -298,7 +298,7 @@ A freshly created engine implements no callbacks.
 `poll`
 : Called regularly during a search and at least once per iteration. It is
   an opportunity for the caller to inspect its input stream and to
-  possibly call `psion_game_move_now()` or `psion_game_time_ponderhit()`.
+  possibly call `psion_game_stop_think()` or `psion_game_time_ponderhit()`.
   Corresponds to Psion reading its keyboard.
 
 `make`
