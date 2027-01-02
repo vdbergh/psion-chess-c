@@ -330,17 +330,15 @@ namespace psion {
              "name=0 pause=0 nps=0 debug=0 memory=0 smp=0\n",
              PSION_VERSION);
         send("feature option=\"OwnBook -check %d\"\n", xb.own_book ? 1 : 0);
-        // Names without spaces: python-chess (and so lichess-bot) ends a
-        // name at the first space.
-        send("feature option=\"MoveOverhead -spin %u 0 %u\"\n", xb.overhead_ms,
+        send("feature option=\"Move Overhead -spin %u 0 %u\"\n", xb.overhead_ms,
              MAX_OPTION_MS);
-        send("feature option=\"ClockBuffer -spin %u 0 %u\"\n", xb.buffer_ms,
+        send("feature option=\"Clock Buffer -spin %u 0 %u\"\n", xb.buffer_ms,
              MAX_OPTION_MS);
         send("feature done=1\n");
     }
 
-    // An option's name as given, without its spaces: "Move Overhead" is
-    // MoveOverhead too.
+    // An option's name as given, without its spaces: "MoveOverhead" is
+    // Move Overhead too.
     static bool is_option(std::string name, const char *option) {
         name.erase(std::remove(name.begin(), name.end(), ' '), name.end());
         return SameOptionName(name, option);

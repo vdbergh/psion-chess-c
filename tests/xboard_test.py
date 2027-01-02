@@ -98,8 +98,8 @@ class XboardTest(unittest.TestCase):
     def test_features(self):
         for f in ('setboard=1', 'usermove=1', 'ping=1', 'analyze=1',
                   'time=1', 'san=0', 'option="OwnBook -check 1"',
-                  'option="MoveOverhead -spin 10 0 5000"',
-                  'option="ClockBuffer -spin 100 0 5000"'):
+                  'option="Move Overhead -spin 10 0 5000"',
+                  'option="Clock Buffer -spin 100 0 5000"'):
             self.assertIn(f, self.features)
         self.assertEqual(self.e.sync(), [])
 
@@ -122,7 +122,7 @@ class XboardTest(unittest.TestCase):
         self.assertTrue([s for s in seen if THINKING.match(s)], seen)
 
     def test_move_overhead(self):
-        self.e.send('option MoveOverhead=600')
+        self.e.send('option Move Overhead=600')
         self.e.send('force')
         self.e.send('setboard ' + MIDGAME)
         self.e.send('st 1')

@@ -20,17 +20,15 @@ The features announced after `protover 2`: `setboard=1 usermove=1
 ping=1 playother=1 analyze=1 time=1 san=0 draw=0 sigint=0 sigterm=0
 reuse=1 colors=0 done=1`. Only the variant `normal` is supported.
 
-The options are the UCI options `OwnBook`, `Move Overhead` and `Clock
-Buffer` ([README](../README.md#uci-options)), named without spaces
-because python-chess (and so lichess-bot) ends an xboard option's name
-at its first space. They are set with `option NAME=VALUE`; the names
-with spaces are taken too.
+The options are the UCI options of the same names
+([README](../README.md#uci-options)), set with `option NAME=VALUE` (the
+names without their spaces are taken too):
 
 - `OwnBook` (check, default 1): whether Psion plays its book's moves.
   Analysis never uses the book.
-- `MoveOverhead` (spin, ms, 0 to 5000, default 10): the time kept back
+- `Move Overhead` (spin, ms, 0 to 5000, default 10): the time kept back
   for each move for the GUI and the network.
-- `ClockBuffer` (spin, ms, 0 to 5000, default 100): the time Psion tries
+- `Clock Buffer` (spin, ms, 0 to 5000, default 100): the time Psion tries
   to leave on the clock after each search.
 
 A bad name or value gets `Error (bad option): ...`. The options stay
