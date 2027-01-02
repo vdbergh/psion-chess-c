@@ -286,6 +286,10 @@ A freshly created engine implements no callbacks.
 `struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng)`
 : Returns the engine's collection of callbacks.
 
+`void psion_engine_callbacks_reset(struct psion_engine *eng)`
+: Sets all the callbacks back to NULL, as in a freshly created engine.
+  The `ctx` given to `psion_engine_new()` is kept.
+
 
 
 ### The host
