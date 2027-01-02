@@ -107,7 +107,10 @@ def run(engine):
             line = stdout.readline()
             if not line:
                 sys.exit("equiv: the engine stopped")
-            if line.startswith(("info", "bestmove")):
+            # Not currmove: it depends on the wall clock (after a second;
+            # a slow machine, qemu, gets there at these depths).
+            if (line.startswith(("info", "bestmove"))
+                    and " currmove " not in line):
                 out.append(re.sub(r" (time|nps|hashfull) \d+", "",
                                   line.rstrip("\n")))
             if line.startswith(prefix):
