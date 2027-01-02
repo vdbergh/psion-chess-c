@@ -11,6 +11,13 @@
 // controller reads the input. A command that needs the search to end
 // (force, new, a move while analysing, ...) stops it and is kept for
 // after it, in order; "?" stops it and the move is played.
+//
+// Pondering (after "hard"): after its move Psion plays the reply it
+// expects and searches the position after it, with the times for its
+// next move held (psion_game_time_ponder()). If the opponent plays that
+// move, the search goes on as Psion's (psion_game_time_ponderhit());
+// any other move or command stops it, the expected move is taken back,
+// and the command is carried out.
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -70,9 +77,12 @@ namespace psion {
         bool own_book;
         unsigned int overhead_ms;   // Move Overhead
         unsigned int buffer_ms;     // Clock Buffer
-        // The reply Psion expects after its last move, for "hint".
+        // The reply Psion expects after its last move, for "hint" and
+        // pondering.
         struct psion_move hint;
         size_t hint_at;         // the game's moves when it is valid
+        bool ponder;            // "hard"; off after "easy" (and at start)
+        bool ponder_due;        // a ponder search to run, after Psion's move
     } xb;
 
     // During a search.
@@ -85,6 +95,9 @@ namespace psion {
         unsigned long makes;
         struct psion_move root_move;
         bool have_root_move;
+        bool pondering;         // on the expected move, not yet played
+        bool hit;               // the expected move was played
+        unsigned int hit_stop;  // after a hit, stop_at from the hit (0: none)
     } search;
 
     // Commands for after the search, in order.
@@ -211,7 +224,19 @@ namespace psion {
 
     // The time for Psion's move, as the UCI controller's default mode
     // gives it (Psion's own time management with a target and a limit).
-    static void set_time() {
+    // When pondering, the times are for after the hit.
+    static void set_time_for_move(bool ponder);
+
+    static void set_time(bool ponder) {
+        set_time_for_move(ponder);
+        search.hit_stop = 0;
+        if (ponder) {
+            search.hit_stop = search.stop_at;
+            search.stop_at = 0;     // not before the hit
+        }
+    }
+
+    static void set_time_for_move(bool ponder) {
         search.stop_at = 0;
         if (xb.analyzing) {
             psion_game_time_infinite(host_engine);
@@ -256,14 +281,20 @@ namespace psion {
         tp.max = OWN_TM_MAX;
         unsigned int target = ScaledThinkTime(allocated, mine, xb.overhead_ms, tp, 100);
         unsigned int limit = MaxThinkTime(allocated, mine, xb.overhead_ms, tp);
-        psion_game_time_given(host_engine, target, limit);
+        if (ponder) {
+            psion_game_time_ponder(host_engine, target, limit);
+        } else {
+            psion_game_time_given(host_engine, target, limit);
+        }
         search.stop_at = MoveNowTime(limit, 0) + OWN_TM_SLACK_MS;
     }
 
-    static void think(struct psion_think &result) {
+    static void think(struct psion_think &result, bool ponder = false) {
         psion_game_set_random(host_engine, next_random());
         psion_game_set_book(host_engine, xb.own_book && !xb.analyzing);
-        set_time();
+        set_time(ponder);
+        search.pondering = ponder;
+        search.hit = false;
         search.running = true;
         search.stop_sent = false;
         search.abort = false;
@@ -292,12 +323,8 @@ namespace psion {
         return true;
     }
 
-    static void play_move() {
-        struct psion_think r;
-        think(r);
-        if (search.abort) {
-            return;
-        }
+    // Psion's move found: played and sent (or the result, if none).
+    static void finish_move(const struct psion_think &r) {
         if (PSION_MOVE_IS_NONE(r.move)) {
             claim_result();
             xb.engine = NONE;
@@ -308,8 +335,103 @@ namespace psion {
         send("move %s\n", MoveName(r.move).c_str());
         xb.hint = r.ponder;
         xb.hint_at = xb.moves.size();
+        xb.ponder_due = true;
         if (claim_result()) {
             xb.engine = NONE;
+        }
+    }
+
+    static void play_move() {
+        struct psion_think r;
+        think(r);
+        if (!search.abort) {
+            finish_move(r);
+        }
+    }
+
+    // The move of a "usermove M" or a bare "M", if it is one.
+    static bool move_command(const std::vector<std::string> &t, std::string &m) {
+        if (t[0] == "usermove" && t.size() == 2) {
+            m = t[1];
+        } else if (t.size() == 1 && IsMoveString(t[0])) {
+            m = t[0];
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    // The expected move played: the ponder search goes on as Psion's.
+    static void ponder_hit() {
+        search.pondering = false;
+        search.hit = true;
+        xb.moves.push_back(xb.hint);    // the engine has played it
+        psion_game_time_ponderhit(host_engine);
+        if (search.hit_stop) {
+            search.stop_at = GetTicks() - search.start + search.hit_stop;
+        }
+    }
+
+    static bool command_at_once(const std::vector<std::string> &t);
+    static void command(const std::string &line);
+
+    // After Psion's move, with "hard": a search of the position after the
+    // reply it expects, until the opponent moves.
+    static void ponder() {
+        xb.ponder_due = false;
+        struct psion_move expected = xb.hint;
+        if (PSION_MOVE_IS_NONE(expected) ||
+            psion_game_play(host_engine, &expected) != 0) {
+            return;
+        }
+        if (psion_game_status(host_engine) != PSION_GAME_ON) {
+            replay();
+            return;
+        }
+        struct psion_think r;
+        think(r, true);
+        if (search.abort) {
+            if (!search.hit) {
+                replay();               // the expected move taken back
+            }
+            return;
+        }
+        if (search.hit) {
+            finish_move(r);
+            return;
+        }
+        // The search ended by itself (the book, or all searched): its move
+        // is held for the opponent's move.
+        for (;;) {
+            std::string line, m;
+            bool eof;
+            if (!ReadInputLine(line, eof)) {
+                if (eof) {
+                    quit(0);
+                }
+                WaitForInput();
+                continue;
+            }
+            std::vector<std::string> t = Tokenize(line.c_str());
+            if (t.empty() || t[0] == "?" || t[0] == ".") {
+                continue;
+            }
+            if (t[0] == "quit") {
+                quit(0);
+            }
+            if (move_command(t, m) && m == MoveName(expected)) {
+                xb.moves.push_back(expected);
+                finish_move(r);
+                return;
+            }
+            if (t[0] == "ping" || t[0] == "hint" || t[0] == "bk" ||
+                (t[0] != "easy" && command_at_once(t))) {
+                command(line);
+                continue;
+            }
+            replay();
+            pending.push_back(line);
+            return;
         }
     }
 
@@ -491,11 +613,13 @@ namespace psion {
             if (search.running) {
                 stat();
             }
+        } else if (cmd == "hard" || cmd == "easy") {
+            xb.ponder = cmd == "hard";
         } else if (cmd == "xboard" || cmd == "accepted" || cmd == "rejected" ||
-                   cmd == "hard" || cmd == "easy" || cmd == "computer" ||
+                   cmd == "computer" ||
                    cmd == "name" || cmd == "rating" || cmd == "ics" ||
                    cmd == "random" || cmd == "draw" || cmd == "?") {
-            // nothing to do: no pondering, no draw offers
+            // nothing to do: no draw offers
         } else {
             return false;
         }
@@ -589,15 +713,27 @@ namespace psion {
             return;
         }
         const std::string &cmd = t[0];
+        // Analysing or pondering: no move of Psion's to wait for.
+        bool waiting = xb.analyzing || search.pondering;
+        std::string m;
         if (cmd == "quit") {
             quit(0);
-        } else if (cmd == "?" && !xb.analyzing) {
-            stop_search();  // the move found is played
+        } else if (cmd == "?") {
+            if (!waiting) {
+                stop_search();  // the move found is played
+            }
+        } else if (search.pondering && pending.empty() && move_command(t, m) &&
+                   m == MoveName(xb.hint)) {
+            ponder_hit();
+        } else if (search.pondering && cmd == "easy") {
+            xb.ponder = false;
+            search.abort = true;
+            stop_search();
         } else if (pending.empty() && command_at_once(t)) {
             // done
         } else if (cmd == "ping" || cmd == "hint" || cmd == "bk") {
-            // Answered after the move; at once in analysis, which has none.
-            if (xb.analyzing && pending.empty()) {
+            // Answered after the move; at once when there is none.
+            if (waiting && pending.empty()) {
                 command(line);
             } else {
                 pending.push_back(line);
@@ -650,6 +786,7 @@ namespace psion {
         set_callbacks();
         xb.post = true;
         xb.analyzing = false;
+        xb.ponder = false;
         xb.own_book = true;
         xb.overhead_ms = 10;
         xb.buffer_ms = (unsigned int)DefaultTimeParams().buffer;
@@ -667,6 +804,11 @@ namespace psion {
             } else if (!xb.analyzing && xb.engine == side_to_move() &&
                        psion_game_status(host_engine) == PSION_GAME_ON) {
                 play_move();
+            } else if (xb.ponder && xb.ponder_due && !xb.analyzing &&
+                       xb.engine != NONE && xb.engine != side_to_move() &&
+                       xb.hint_at == xb.moves.size() &&
+                       psion_game_status(host_engine) == PSION_GAME_ON) {
+                ponder();
             } else if (xb.analyzing && xb.analysis_due) {
                 analyse();
             } else if (ReadInputLine(line, eof)) {

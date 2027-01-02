@@ -324,6 +324,77 @@ class XboardTest(unittest.TestCase):
         self.e.send('hint')
         self.e.expect('Hint: ', 5)
 
+    def start_pondering(self):
+        """Psion (White, st 1) moves and ponders; its expected reply."""
+        self.e.send('force')
+        self.e.send('setboard ' + MIDGAME)
+        self.e.send('post')
+        self.e.send('hard')
+        self.e.send('st 1')
+        self.e.send('go')
+        self.e.expect('move ', 10)
+        self.e.send('hint')
+        return self.e.expect('Hint: ', 5)[0].split()[1]
+
+    def test_ponder_hit(self):
+        expected = self.start_pondering()
+        seen = self.e.silent(1.5)
+        # It searches while waiting, and sends no move.
+        self.assertTrue([s for s in seen if THINKING.match(s)], seen)
+        self.assertFalse([s for s in seen if s.startswith('move')], seen)
+        start = time.time()
+        self.e.send('usermove ' + expected)
+        line, _ = self.e.expect('move ', 10)
+        self.assertRegex(line, MOVE)
+        self.assertLess(time.time() - start, 1.5)
+
+    def test_ponder_miss(self):
+        expected = self.start_pondering()
+        time.sleep(0.5)
+        other = 'h7h6' if expected != 'h7h6' else 'a7a6'
+        self.e.send('usermove ' + other)
+        line, seen = self.e.expect('move ', 10)
+        self.assertRegex(line, MOVE)
+        self.assertNotIn('Illegal move: ' + other, seen)
+        # The game is the one played: the expected move was taken back.
+        self.e.send('force')
+        self.e.send('undo')
+        self.e.send('undo')
+        self.e.send('usermove ' + other)
+        self.assertEqual([s for s in self.e.sync() if not THINKING.match(s)], [])
+
+    def test_ping_and_easy_while_pondering(self):
+        self.start_pondering()
+        time.sleep(0.3)
+        start = time.time()
+        self.e.sync(5, 2)       # answered at once
+        self.assertLess(time.time() - start, 1)
+        self.e.send('easy')
+        self.e.sync(6, 2)
+        self.assertEqual(self.e.silent(1), [])
+
+    def test_force_while_pondering(self):
+        expected = self.start_pondering()
+        time.sleep(0.3)
+        self.e.send('force')
+        self.e.send('usermove ' + expected)
+        seen = self.e.sync(7, 3)
+        self.assertFalse([s for s in seen if s.startswith('move')], seen)
+        self.assertEqual(self.e.silent(1), [])
+
+    def test_ponder_on_book_move(self):
+        # In the book the ponder search ends at once; its move is held.
+        self.e.send('hard')
+        self.e.send('usermove e2e4')
+        self.e.expect('move ', 10)
+        self.e.send('hint')
+        expected = self.e.expect('Hint: ', 5)[0].split()[1]
+        time.sleep(0.5)
+        start = time.time()
+        self.e.send('usermove ' + expected)
+        self.e.expect('move ', 5)
+        self.assertLess(time.time() - start, 0.5)
+
     def test_unknown_command(self):
         self.e.send('frobnicate')
         self.assertEqual(self.e.sync(), ['Error (unknown command): frobnicate'])

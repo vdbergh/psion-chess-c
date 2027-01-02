@@ -58,9 +58,10 @@ set over `new`.
 | `result` | The game is over: Psion stops playing it. |
 | `quit` | Ends the program. |
 
-`xboard`, `accepted`, `rejected`, `hard`, `easy`, `computer`, `name`,
-`rating`, `ics`, `random` and `draw` are accepted and ignored. Psion
-doesn't ponder and doesn't offer or accept draws. Any other command gets
+`hard` and `easy` switch pondering on and off (off at the start).
+`xboard`, `accepted`, `rejected`, `computer`, `name`, `rating`, `ics`,
+`random` and `draw` are accepted and ignored. Psion doesn't offer or
+accept draws. Any other command gets
 `Error (unknown command): ...`.
 
 ## Playing
@@ -79,6 +80,29 @@ the game is over as the engine sees it. That is `1-0 {White mates}`,
 `0-1 {Black mates}`, or `1/2-1/2 {...}` for stalemate, threefold
 repetition, the fifty-move rule and insufficient material. A game that is
 over is not searched.
+
+## Pondering
+
+After `hard`, Psion ponders once it has moved: it plays the reply it
+expects (the one `hint` gives) on its board, and searches the position
+after it with the times for its next move, held until the opponent
+moves (`psion_game_time_ponder()`). Thinking output is sent as usual.
+
+- If the opponent plays the expected move, that is a hit: the search
+  goes on as Psion's search for its move (`psion_game_time_ponderhit()`),
+  and the time pondered counts. With `st`, the time starts at the hit.
+- Any other move stops the search. The expected move is taken back, the
+  opponent's move is played, and Psion searches as without pondering.
+- `easy`, and any command that changes the game (`force`, `new`,
+  `result`, `undo`, ...), stop pondering, as they stop a search.
+- A ponder search that ends by itself (a book move, or all searched)
+  keeps its move for a hit, and plays it at once then.
+
+`ping`, `hint`, `bk` and `.` are answered at once while pondering.
+
+Hits need a GUI that sends the opponent's move while Psion ponders, as
+cutechess does. python-chess (and so lichess-bot) sends `easy` before
+the move, so there Psion ponders but never gets a hit.
 
 ## Thinking output
 
@@ -107,7 +131,8 @@ The search runs on the program's main thread; a second thread reads the
 input (`adapter/input.cpp`, shared with the UCI front end). At each
 poll of the search the front end reads the commands that have come in:
 
-- `?` stops the search, and its move is played. `quit` ends the program.
+- `?` stops the search, and its move is played (not when analysing or
+  pondering). `quit` ends the program.
 - Commands that don't touch the game (`post`, `time`, `.`, ...) are
   done at once. `ping`, `hint` and `bk` are answered after the move (in analysis at
   once).
