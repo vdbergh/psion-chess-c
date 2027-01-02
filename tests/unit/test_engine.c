@@ -1879,6 +1879,40 @@ static void test_bad_arguments(void)
     CHECK(faults == 0);
 }
 
+/* psion_engine_callbacks_reset(): every callback NULL again, the ctx kept:
+ * a search after it calls none, and one with a callback set again gets
+ * the ctx given at the start. */
+static int reset_makes, reset_other_ctx;
+static void on_reset_make(void *ctx, uint16_t move)
+{
+    (void)move;
+    reset_other_ctx |= ctx != &reset_makes;
+    reset_makes++;
+}
+static void test_callbacks_reset(void)
+{
+    struct psion_engine *e = psion_engine_new(&reset_makes);
+    CHECK(e != NULL);
+    if (!e)
+        return;
+    struct psion_callbacks *cb = psion_engine_callbacks(e);
+    cb->make = on_reset_make;
+    psion_game_set_book(e, 0);
+    psion_game_time_step(e, 3);
+    struct psion_move found;
+    reset_makes = 0;
+    CHECK(think(e, &found) == 1 && reset_makes > 0);
+    psion_engine_callbacks_reset(e);
+    static const struct psion_callbacks none;
+    CHECK(memcmp(cb, &none, sizeof none) == 0);
+    reset_makes = 0;
+    CHECK(think(e, &found) == 1 && reset_makes == 0);
+    cb->make = on_reset_make;
+    CHECK(think(e, &found) == 1 && reset_makes > 0);
+    CHECK(!reset_other_ctx);
+    psion_engine_free(e);
+}
+
 int main(void)
 {
     struct psion_engine *eng = psion_engine_new(NULL);
@@ -1886,6 +1920,7 @@ int main(void)
         return 1;
     set_host(eng, &host);
     test_two_engines(eng);
+    test_callbacks_reset();
     test_king_next_to_king(eng);
     test_king_captured(eng);
     test_time_rules(eng);

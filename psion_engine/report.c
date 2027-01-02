@@ -10,6 +10,7 @@
 #include "words.h"
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 
 void engine_fault(struct psion_engine *eng, const char *what)
 {
@@ -36,6 +37,11 @@ void plain_fault(const char *what)
 }
 
 struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng) { return &eng->sr.cb; }
+
+void psion_engine_callbacks_reset(struct psion_engine *eng)
+{
+    memset(&eng->sr.cb, 0, sizeof eng->sr.cb);
+}
 
 /* Only in a search (the clock on): not for the game's moves, nor Psion's
  * scoring of the user's moves while it waits (strict). */

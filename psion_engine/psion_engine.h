@@ -263,6 +263,8 @@ struct psion_callbacks {
 };
 /* The engine's own callbacks, for the host to set. */
 struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng);
+/* All the callbacks NULL again, as in a new engine (the ctx stays). */
+void psion_engine_callbacks_reset(struct psion_engine *eng);
 
 #ifdef __cplusplus
 }
