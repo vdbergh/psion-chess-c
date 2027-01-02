@@ -33,8 +33,9 @@ A complete example is [`tests/unit/example.c`](../tests/unit/example.c).
 A typical search:
 
 ```c
-struct psion_engine *eng = psion_engine_new();
-psion_set_host(eng, &host, ctx);           /* the callbacks */
+struct psion_engine *eng = psion_engine_new(ctx);
+psion_engine_callbacks(eng)->poll = on_poll;  /* the callbacks used */
+psion_engine_reports(eng)->line = on_line;
 psion_game_set_position(eng, setup);
 for (int i = 0; i < n; i++)
     psion_game_play(eng, &moves[i]);
@@ -75,8 +76,10 @@ used.
 
 ## Creating an engine
 
-`struct psion_engine *psion_engine_new(void)`
-: Creates the engine and sets up the start position. Returns `NULL` if the
+`struct psion_engine *psion_engine_new(void *ctx)`
+: Creates the engine and sets up the start position. The pointer `ctx`
+  (opaque to the engine) is passed to every callback, so that the caller
+  can preserve state across them; it may be `NULL`. Returns `NULL` if the
   memory allocation fails.
 
 `void psion_engine_free(struct psion_engine *eng)`
@@ -262,16 +265,15 @@ struct psion_host {
     void (*fault)(void *ctx, const char *what);
     psion_ms (*time)(void *ctx);
 };
-void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
+struct psion_host *psion_engine_callbacks(struct psion_engine *eng);
 ```
 
-For a callback that isn't implemented, the corresponding field should be
-set to NULL. A freshly created engine implements no callbacks. The `host`
-pointer should remain valid for the duration of the engine's life. The
-callbacks may only call `psion_game_move_now()`,
-`psion_game_time_ponderhit()` and the functions that read its state. The
-pointer argument `ctx` (opaque to the engine) allows the host to preserve
-state across api calls.
+`psion_engine_callbacks()` returns the engine's own `struct psion_host`.
+In a freshly created engine all its fields are NULL: the caller sets the
+ones it implements, and a NULL field is not called. Each callback gets
+the `ctx` given to `psion_engine_new()`. The callbacks may only call
+`psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions
+that read its state.
 
 `poll`
 : Called regularly during a search and at least once an iteration. It is
@@ -318,12 +320,13 @@ struct psion_reports {
     void (*fail_low)(void *ctx, uint16_t low);
     void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
-void psion_set_reports(struct psion_engine *eng, const struct psion_reports *reports, void *ctx);
+struct psion_reports *psion_engine_reports(struct psion_engine *eng);
 ```
 
-Callbacks triggered by events during the search. A NULL field means that
-the corresponding callback is not used. Calling `psion_set_reports()` with
-`reports = NULL` turns off reporting.
+Callbacks triggered by events during the search. `psion_engine_reports()`
+returns the engine's own `struct psion_reports`, all NULL in a freshly
+created engine; the caller sets the ones it uses. A NULL field means that
+the corresponding callback is not used.
 
 `iteration`
 : The start of an iteration with its score window.

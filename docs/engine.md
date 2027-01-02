@@ -117,15 +117,16 @@ the adapter uses them:
 - **During a search:** the engine polls the adapter where Psion read
   its keyboard (`struct psion_host`'s `poll`: there the adapter reads its input, and stops
   the search with `psion_game_move_now()`), and
-  reports what it does (`struct psion_reports`, with a context of its
-  own, `psion_set_reports()`: an iteration or a
+  reports what it does (`struct psion_reports`, in the engine,
+  `psion_engine_reports()`: an iteration or a
   root move begun, a new best line, a fail low or high).
   The adapter runs Psion's clock (the `time` callback, its own time in ms),
   and reads the search's state: the step, the deepest ply, the board,
   the nodes (`psion_game_nodes()`: the search's moves made; with `--strict`
   Psion's count, `psion_board_zero_writes()`).
-- **Out:** the calls of `struct psion_host`, set per engine with a
-  context (`psion_set_host()`): the poll, each move made in a search
+- **Out:** the calls of `struct psion_host`, in the engine
+  (`psion_engine_callbacks()`), each with the context given to
+  `psion_engine_new()`: the poll, each move made in a search
   (`make`: there the adapter also stops a search that does not poll), the
   time (`time`), and a notice of a case where Lang's code would go wrong and
   the engine went its own way (`notice`, only with `--strict`, as an

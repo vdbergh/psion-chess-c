@@ -118,11 +118,13 @@ namespace psion {
         }
     }
 
-    static const struct psion_reports analysis = {
-        on_iteration, on_root_move, queue_pv, on_fail_low, on_fail_high};
-
     void Nodes_Start() {
-        psion_set_reports(host_engine, &analysis, nullptr);
+        struct psion_reports *r = psion_engine_reports(host_engine);
+        r->iteration = on_iteration;
+        r->root_move = on_root_move;
+        r->line = queue_pv;
+        r->fail_low = on_fail_low;
+        r->fail_high = on_fail_high;
     }
 
     bool Nodes_TakePv(ReportedLine &pv) {

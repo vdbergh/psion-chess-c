@@ -324,15 +324,15 @@ namespace psion {
         if (!host_start()) {
             return false;
         }
-        // The engine's calls out (one engine: no context needed); no clock
-        // with $PSION_DETERMINISTIC.
-        static const struct psion_host calls = {ev_poll, ev_make, notice_hook,
-                                                 host_fault, time_hook};
-        static const struct psion_host no_clock = {ev_poll, ev_make,
-                                                    notice_hook, host_fault,
-                                                    nullptr};
-        psion_set_host(host_engine, deterministic() ? &no_clock : &calls,
-                       nullptr);
+        // The engine's calls out; no clock with $PSION_DETERMINISTIC.
+        struct psion_host *calls = psion_engine_callbacks(host_engine);
+        calls->poll = ev_poll;
+        calls->make = ev_make;
+        calls->notice = notice_hook;
+        calls->fault = host_fault;
+        if (!deterministic()) {
+            calls->time = time_hook;
+        }
         Nodes_Start();
         game_state.start = StandardStart();
         game_state.moves.clear();

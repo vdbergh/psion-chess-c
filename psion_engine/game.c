@@ -457,11 +457,8 @@ static int set_position(struct psion_engine *eng, const struct psion_setup *setu
     }
     psion_stack_reset(eng);
     if (stepped) {
-        /* The double step: part of the set-up, not a move of the host's. */
-        const struct psion_host *host = eng->sr.host;
-        eng->sr.host = NULL;
+        /* The double step: part of the set-up. */
         int played = psion_game_play(eng, &step);
-        eng->sr.host = host;
         if (played < 0)
             return -1;
     }
@@ -619,8 +616,8 @@ static void book_reply(const struct psion_engine *eng, struct psion_move *move)
     if (!copy)
         return;
     memcpy(copy, eng, sizeof *copy);
-    copy->sr.host = NULL;
-    copy->sr.reports = NULL;
+    memset(&copy->sr.host, 0, sizeof copy->sr.host);
+    memset(&copy->sr.reports, 0, sizeof copy->sr.reports);
     play_found(copy);
     if (!copy->drawn) {
         uint16_t list = user_moves(copy);
@@ -895,9 +892,14 @@ static void clock_at(struct psion_engine *eng, psion_ms now)
 
 void read_clock(struct psion_engine *eng)
 {
-    const struct psion_host *host = eng->sr.host;
-    if (host && host->time)
-        clock_at(eng, host->time(eng->sr.host_ctx));
+    /* A time callback other than the last read: a new clock, whose first
+     * reading counts no time. */
+    if (eng->sr.host.time != eng->clock_of) {
+        eng->clock_of = eng->sr.host.time;
+        eng->clock_known = 0;
+    }
+    if (eng->sr.host.time)
+        clock_at(eng, eng->sr.host.time(eng->sr.ctx));
 }
 
 /* A poll of the search, where Psion read its keyboard. The adapter reads its

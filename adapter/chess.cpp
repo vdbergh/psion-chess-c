@@ -152,7 +152,7 @@ namespace psion {
     // are legal. In the default mode: Psion's own draw does not end its
     // games.
     static struct psion_engine *new_rules_engine() {
-        return psion_engine_new();
+        return psion_engine_new(nullptr);
     }
 
     static struct psion_engine *rules_engine() {

@@ -190,10 +190,13 @@ struct psion_searcher {
      * known (plies_known; in a new game, and after a set-up position with
      * its plies). */
     int plies_base, plies_known;
-    /* psion_engine/report.c: the adapter's handlers of the reports, and
-     * its calls out (struct psion_host), each with its context. */
-    const struct psion_reports *reports;
-    void *reports_ctx;
+    /* psion_engine/report.c: the host's handlers of the reports, and its
+     * calls out (struct psion_host), all NULL in a new engine
+     * (psion_engine_reports(), psion_engine_callbacks()); and its context,
+     * for all of them (psion_engine_new()). */
+    struct psion_reports reports;
+    struct psion_host host;
+    void *ctx;
     /* The position the search began from, as FEN letters by square (for
      * the moves reported: psion_engine/words.h). */
     char root[64];
@@ -203,8 +206,6 @@ struct psion_searcher {
         struct psion_move first, second;
     } lines[256];
     int n_lines, last_line, last_has_second;   /* the last line's, or -1 */
-    const struct psion_host *host;
-    void *host_ctx;
     unsigned noticed;               /* the notices given (NOTICE_*), once each
                                        per search or set-up */
 };
@@ -212,15 +213,15 @@ struct psion_searcher {
 /* The host's calls (struct psion_host), if set. */
 static inline void host_poll(struct psion_searcher *sr)
 {
-    if (sr->host && sr->host->poll)
-        sr->host->poll(sr->host_ctx);
+    if (sr->host.poll)
+        sr->host.poll(sr->ctx);
 }
 /* Each move made (out of line: inlined into make, the call slows it). */
 void host_make(struct psion_searcher *sr, uint16_t move);
 static inline void host_notice(struct psion_searcher *sr, const char *what)
 {
-    if (sr->host && sr->host->notice)
-        sr->host->notice(sr->host_ctx, what);
+    if (sr->host.notice)
+        sr->host.notice(sr->ctx, what);
 }
 /* The notices of the cases where Lang's code would go wrong and the port's
  * does not: strict only, an audit trail of where the engine departs from

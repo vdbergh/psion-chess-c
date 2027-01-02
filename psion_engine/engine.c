@@ -11,11 +11,12 @@
 
 /* All 0, as Psion's start-up leaves the engine's memory, but for these
  * (words of FFFFh, or bytes). */
-struct psion_engine *psion_engine_new(void)
+struct psion_engine *psion_engine_new(void *ctx)
 {
     struct psion_engine *eng = calloc(1, sizeof(struct psion_engine));
     if (!eng)
         return NULL;
+    eng->sr.ctx = ctx;                  /* for every callback; none set yet */
     psion_sorted(eng)[0] = 0xFFFF;      /* stops the sub-search's sort */
     eng->sr.time_cap = PSION_NO_CAP;
     eng->sr.mode_level = 0x0D;          /* infinite (psion_game_time_infinite()) */

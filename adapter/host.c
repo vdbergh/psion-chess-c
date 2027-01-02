@@ -10,7 +10,7 @@ struct psion_engine *host_engine;
 int host_start(void)
 {
     if (!host_engine)
-        host_engine = psion_engine_new();
+        host_engine = psion_engine_new(NULL);   /* one engine: no context */
     return host_engine != 0;
 }
 

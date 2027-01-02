@@ -67,16 +67,18 @@ static uint8_t square(const char *s)
 
 int main(void)
 {
-    struct psion_engine *eng = psion_engine_new();
+    /* The callbacks' context: the search's state. */
+    struct search s = {NULL, 200000, 0};
+    struct psion_engine *eng = psion_engine_new(&s);
     if (!eng)
         return 1;
+    s.eng = eng;
     psion_game_set_book(eng, 0);        /* search, even in the book */
 
-    struct search s = {eng, 200000, 0};
-    static const struct psion_host host = {NULL, on_make, NULL, on_fault};
-    static const struct psion_reports reports = {NULL, NULL, on_line, NULL, NULL};
-    psion_set_host(eng, &host, &s);
-    psion_set_reports(eng, &reports, &s);
+    /* The callbacks used; the others stay NULL. */
+    psion_engine_callbacks(eng)->make = on_make;
+    psion_engine_callbacks(eng)->fault = on_fault;
+    psion_engine_reports(eng)->line = on_line;
 
     static const char *uci[] = {"e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"};
     struct psion_move moves[6];

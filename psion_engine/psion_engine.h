@@ -19,13 +19,13 @@ extern "C" {
 
 /* An engine: all its data (psion_engine/vars_engine.h), passed to every call.
  * psion_engine_new() makes one, at the start of a new game (NULL if there
- * is no memory). */
+ * is no memory), with the host's context: passed to every callback. */
 struct psion_engine;
 
 /* The engine's time unit: usually wall-clock milliseconds, but only by
  * convention. 32 bits, so a clock may wrap. */
 typedef uint32_t psion_ms;
-struct psion_engine *psion_engine_new(void);
+struct psion_engine *psion_engine_new(void *ctx);
 void psion_engine_free(struct psion_engine *eng);
 
 /* The game (psion_engine/game.c): the operations between which the adapter
@@ -222,14 +222,14 @@ struct psion_reports {
     void (*fail_low)(void *ctx, uint16_t low);
     void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
-/* The reports' handlers (NULL: none; a member NULL is not called), each
- * called with ctx. */
-void psion_set_reports(struct psion_engine *eng, const struct psion_reports *a, void *ctx);
+/* The engine's handlers of the reports, all NULL in a new engine: the host
+ * sets those it has (a member NULL is not called). */
+struct psion_reports *psion_engine_reports(struct psion_engine *eng);
 /* The writes of 0 to the search board since the start: two per node. */
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
 /* The engine's calls out to its host (the adapter), each with the ctx given
- * to psion_set_host(); a member NULL is not called. Several engines in one
+ * to psion_engine_new(); a member NULL is not called. Several engines in one
  * process are told apart by their ctx. */
 struct psion_host {
     /* A poll of the search (where Psion read its keyboard): the host reads
@@ -254,8 +254,9 @@ struct psion_host {
      * engine calls abort(). */
     void (*fault)(void *ctx, const char *what);
     /* The host's time now (Psion's timer interrupt): a monotonic clock in
-     * psion_ms, which may wrap. The engine reads it when the host is set,
-     * at each poll (before poll is called) and at a ponderhit; the time
+     * psion_ms, which may wrap. The engine reads it at each poll (before
+     * poll is called) and at a ponderhit (a callback's first reading
+     * counts no time); the time
      * passed since the last reading goes on Psion's clock (none if the time
      * went back). In a search it is the search's time; otherwise the wait
      * for the user's move (when strict Psion counts its random number up
@@ -263,7 +264,9 @@ struct psion_host {
      * there is no clock: only infinite and fixed searches are meaningful. */
     psion_ms (*time)(void *ctx);
 };
-void psion_set_host(struct psion_engine *eng, const struct psion_host *host, void *ctx);
+/* The engine's calls out, all NULL in a new engine: the host sets those it
+ * has. */
+struct psion_host *psion_engine_callbacks(struct psion_engine *eng);
 
 #ifdef __cplusplus
 }

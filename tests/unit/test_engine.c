@@ -59,6 +59,19 @@ static void on_make(void *ctx, uint16_t move)
 static psion_ms on_time(void *ctx) { (void)ctx; return (psion_ms)(makes / 100); }
 static const struct psion_host host = { 0, on_make, on_notice, on_fault, on_time };
 
+/* The engine's callbacks or reports set as a whole from a struct (or all
+ * cleared, NULL), as the tests switch between them. */
+static void set_host(struct psion_engine *e, const struct psion_host *h)
+{
+    static const struct psion_host none;
+    *psion_engine_callbacks(e) = h ? *h : none;
+}
+static void set_reports(struct psion_engine *e, const struct psion_reports *r)
+{
+    static const struct psion_reports none;
+    *psion_engine_reports(e) = r ? *r : none;
+}
+
 /* The index of a square (0 = a8, ..., 63 = h1), and its code on the board
  * (the file in bits 1..3, the rank from the 8th in bits 5..7). */
 /* psion_game_think(), its move in *move, the whole result in last_think:
@@ -284,14 +297,14 @@ static void on_ctx_make(void *ctx, uint16_t move) { (void)move; ++*(int *)ctx; }
 static void test_two_engines(struct psion_engine *eng)
 {
     (void)eng;
-    struct psion_engine *a = psion_engine_new(), *b = psion_engine_new();
+    int moves_a = 0, moves_b = 0;
+    struct psion_engine *a = psion_engine_new(&moves_a), *b = psion_engine_new(&moves_b);
     CHECK(a && b);
     if (!a || !b)
         return;
-    int moves_a = 0, moves_b = 0;
     static const struct psion_host counting = { 0, on_ctx_make, 0, on_fault };
-    psion_set_host(a, &counting, &moves_a);
-    psion_set_host(b, &counting, &moves_b);
+    set_host(a, &counting);
+    set_host(b, &counting);
     psion_game_new(a);
     psion_game_new(b);
     psion_game_set_book(a, 0);
@@ -508,11 +521,11 @@ static void on_stop_make(void *ctx, uint16_t move)
  * 76 entries (seven queens). */
 static void test_list_notices(void)
 {
-    struct psion_engine *e = psion_engine_new();
+    struct psion_engine *e = psion_engine_new(NULL);
     CHECK(e != 0);
     if (!e)
         return;
-    psion_set_host(e, &host, 0);
+    set_host(e, &host);
     /* In the default mode: no notice. */
     psion_game_set_strict(e, 0);
     psion_game_set_position(e, NULL);
@@ -563,7 +576,7 @@ static void test_no_poll(struct psion_engine *eng)
     for (const char *p = game; *p; p += 5)
         m[n++] = move_of(p);
     static const struct psion_host stop = {on_stop_poll, on_stop_make, on_notice, on_fault};
-    psion_set_host(eng, &stop, 0);
+    set_host(eng, &stop);
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
         psion_game_set_strict(eng, strict);
@@ -585,7 +598,7 @@ static void test_no_poll(struct psion_engine *eng)
         }
     }
     psion_game_set_strict(eng, 1);
-    psion_set_host(eng, &host, 0);
+    set_host(eng, &host);
 }
 
 /* The search's end (psion_think.end): the book's move; king against king at the
@@ -608,7 +621,7 @@ static void test_search_end(struct psion_engine *eng)
     static const struct psion_host stop = {on_stop_poll, on_stop_make, 0, on_fault};
     poll_stops = eng;
     for (int strict = 0; strict < 2; strict++) {
-        psion_set_host(eng, strict ? &stop : &never, 0);
+        set_host(eng, strict ? &stop : &never);
         psion_game_set_strict(eng, strict);
         struct psion_setup s = setup_of(kings, 2, 1, 0, "");
         CHECK(psion_game_set_position(eng, &s) == 0);
@@ -619,7 +632,7 @@ static void test_search_end(struct psion_engine *eng)
         CHECK(last_think.end == (strict ? PSION_END_STOPPED : PSION_END_COMPLETE));
         CHECK(strict || psion_game_iteration(eng) == 0x1B);
     }
-    psion_set_host(eng, &host, 0);
+    set_host(eng, &host);
 
     /* Stalemate: no move, no search. */
     static const char *stalemate[] = {"Kf7", "Qg6", "kh8"};
@@ -681,7 +694,7 @@ static void test_moves_out(struct psion_engine *eng)
 
     /* The game's special moves: a double step, en passant, castling and an
      * underpromotion, and the position they give. */
-    psion_set_host(eng, 0, 0);
+    set_host(eng, 0);
     psion_game_set_strict(eng, 0);
     static const char *pieces[] = {"Ke1", "Rh1", "Pb7", "Pe2", "ka5", "pd4"};
     struct psion_setup s = setup_of(pieces, 6, 1, PSION_CASTLE_WK, "");
@@ -703,7 +716,7 @@ static void test_moves_out(struct psion_engine *eng)
     s = setup_of(promote, 3, 1, 0, "");
     CHECK(psion_game_set_position(eng, &s) == 0);
     static const struct psion_reports first = {0, 0, on_first, 0, 0};
-    psion_set_reports(eng, &first, 0);
+    set_reports(eng, &first);
     CHECK(psion_game_time_step(eng, 3) == 0);    /* one iteration, step 3 */
     lines = 0;
     struct psion_move found;
@@ -712,8 +725,8 @@ static void test_moves_out(struct psion_engine *eng)
     b8q.promotion = 'Q';
     CHECK(same_move(found, b8q));
     CHECK(lines > 0 && same_move(line_first, b8q));
-    psion_set_reports(eng, 0, 0);
-    psion_set_host(eng, &host, 0);
+    set_reports(eng, 0);
+    set_host(eng, &host);
     psion_game_set_strict(eng, 1);
 }
 
@@ -734,11 +747,11 @@ static void test_fault_callback(void)
     static const struct psion_host jumping = {0, 0, 0, on_fault_jump};
     int ctx;
     for (int k = 0; k < 3; k++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(&ctx);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &jumping, &ctx);
+        set_host(e, &jumping);
         fault_what = 0;
         fault_ctx = 0;
         if (!setjmp(fault_jump)) {
@@ -763,11 +776,11 @@ static void test_illegal_moves(void)
     static const char *rook[] = {"Ke1", "rd8", "kh8"};
     static const char *pin[] = {"Ke1", "Be2", "re8", "kh8"};
     for (int strict = 0; strict < 2; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &host, 0);
+        set_host(e, &host);
         psion_game_set_strict(e, strict);
         struct psion_setup s = setup_of(rook, 3, 1, 0, ""), back;
         struct psion_move m = move_of("e1d1");
@@ -809,11 +822,11 @@ static void test_game_status(void)
     static const char *fools[] = {"f2f3", "e7e5", "g2g4", "d8h4"};
     static const char *knights[] = {"g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"};
     for (int strict = 0; strict < 2; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &host, 0);
+        set_host(e, &host);
         psion_game_set_strict(e, strict);
         CHECK(psion_game_status(e) == PSION_GAME_ON);
         struct psion_move game[8];
@@ -845,8 +858,8 @@ static void test_game_status(void)
         unsigned long long nodes[2][2];
         struct psion_move found[2][2];
         for (int ask = 0; ask < 2; ask++) {
-            struct psion_engine *a = psion_engine_new();
-            psion_set_host(a, &host, 0);
+            struct psion_engine *a = psion_engine_new(NULL);
+            set_host(a, &host);
             psion_game_set_strict(a, strict);
             psion_game_set_book(a, 0);
             psion_game_time_step(a, 7);
@@ -895,11 +908,11 @@ static void test_rules_draw(void)
     static const char *castle[] = {"Ke1", "Rh1", "ka8"};
     static const char *mate[] = {"Kg1", "Ra1", "kh8", "pg7", "ph7"};
     for (int strict = 0; strict < 2; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &host, 0);
+        set_host(e, &host);
         psion_game_set_strict(e, strict);
         CHECK(play_line(e, 0, rooks, 10) == 10);
         CHECK(psion_game_status(e) == (strict ? PSION_GAME_REPETITION : PSION_GAME_ON));
@@ -968,11 +981,11 @@ static void test_rules_draw_cases(void)
         "f5f4", "f4f3", "f3f2", "f2f1", "f1g1", "g1g2", "g2g3", "g3g4", "g4g5", "g5g6",
         "g6h6", "h6h5", "h5h4", "h4h3", "h3g4", "g4f5", "f5e6", "e6d5", "d5c4", "c4b3"};
     static const char *ending[] = {"kh8", "Ph2", "Ka1", "Rb1"};
-    struct psion_engine *e = psion_engine_new();
+    struct psion_engine *e = psion_engine_new(NULL);
     CHECK(e != 0);
     if (!e)
         return;
-    psion_set_host(e, &host, 0);
+    set_host(e, &host);
     psion_game_set_strict(e, 0);
     CHECK(play_line(e, 0, knights, 8) == 8 && psion_game_status(e) == PSION_GAME_REPETITION);
     CHECK(play_line(e, 0, knights, 7) == 7 && psion_game_status(e) == PSION_GAME_ON);
@@ -1051,8 +1064,8 @@ static void on_line_check(void *ctx, uint16_t score, const struct psion_move *mo
         all[k] = line_game[k];
     for (int k = 0; k < n; k++)
         all[line_game_n + k] = moves[k];
-    struct psion_engine *e = psion_engine_new();
-    psion_set_host(e, &host, 0);
+    struct psion_engine *e = psion_engine_new(NULL);
+    set_host(e, &host);
     line_count++;
     if (n < 1 || set_game(e, 0, all, line_game_n + n) != line_game_n + n)
         line_bad++;
@@ -1065,9 +1078,9 @@ static void test_legal_lines(void)
     for (int strict = 0; strict < 2; strict++) {
         line_count = line_bad = 0;
         for (int game = 0; game < 3; game++) {
-            struct psion_engine *e = psion_engine_new();
-            psion_set_host(e, &host, 0);
-            psion_set_reports(e, &reports, 0);
+            struct psion_engine *e = psion_engine_new(NULL);
+            set_host(e, &host);
+            set_reports(e, &reports);
             psion_game_set_strict(e, strict);
             line_game_n = 0;
             while (line_game_n < 40 && psion_game_status(e) == PSION_GAME_ON) {
@@ -1119,9 +1132,9 @@ static void test_think_result(void)
     for (int strict = 0; strict < 2; strict++) {
         int books = 0, ponders = 0, thinks = 0, book_replies = 0;
         for (int game = 0; game < 3; game++) {
-            struct psion_engine *e = psion_engine_new();
-            psion_set_host(e, &host, 0);
-            psion_set_reports(e, &reports, 0);
+            struct psion_engine *e = psion_engine_new(NULL);
+            set_host(e, &host);
+            set_reports(e, &reports);
             psion_game_set_strict(e, strict);
             for (int ply = 0; ply < 30 && psion_game_status(e) == PSION_GAME_ON; ply++) {
                 psion_game_clear_killers(e);
@@ -1150,7 +1163,7 @@ static void test_think_result(void)
                         /* The book's reply: legal after the move, and the
                          * game untouched by finding it. */
                         before = after;
-                        struct psion_engine *c = psion_engine_new();
+                        struct psion_engine *c = psion_engine_new(NULL);
                         psion_game_set_strict(c, 0);
                         CHECK(set_game(c, &before, &r.move, 1) == 1);
                         CHECK(psion_game_play(c, &r.ponder) == 0);
@@ -1196,9 +1209,9 @@ static void test_play_on(void)
                                  23427, 15737, 35369, 36430, 2000, 25000, 700, 9000};
     for (int strict = 0; strict < 2; strict++)
         for (int other = 0; other < 2; other++) {
-            struct psion_engine *e = psion_engine_new();
+            struct psion_engine *e = psion_engine_new(NULL);
             stop_engine = e;
-            psion_set_host(e, &stop_host, NULL);
+            set_host(e, &stop_host);
             psion_game_set_strict(e, strict);
             psion_game_set_book(e, 0);
             int played = 0;
@@ -1219,7 +1232,7 @@ static void test_play_on(void)
                 if (other && ply % 2) {
                     struct psion_setup p;
                     psion_game_get_position(e, &p);
-                    struct psion_engine *t = psion_engine_new();
+                    struct psion_engine *t = psion_engine_new(NULL);
                     psion_game_set_strict(t, 0);
                     for (int k = 0; k < 64 * 64; k++) {
                         struct psion_move c = {(uint8_t)(k / 64), (uint8_t)(k % 64), 0};
@@ -1244,11 +1257,11 @@ static void test_play_on(void)
 static void test_wrong_input(void)
 {
     static const char *pieces[] = {"Ke1", "Ra1", "ke8"};
-    struct psion_engine *e = psion_engine_new();
+    struct psion_engine *e = psion_engine_new(NULL);
     CHECK(e != 0);
     if (!e)
         return;
-    psion_set_host(e, &host, 0);
+    set_host(e, &host);
     psion_game_set_strict(e, 0);
     struct psion_setup s = setup_of(pieces, 3, 1, PSION_CASTLE_WQ, "");
     struct psion_setup p;
@@ -1292,7 +1305,7 @@ static void test_wrong_input(void)
      * search moves are cleared by a new position and by a move: White's
      * moves, kept for Black, would leave no move. */
     for (int strict = 0; strict <= 1; strict++) {
-        e = psion_engine_new();
+        e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
@@ -1329,7 +1342,7 @@ static void test_beginner(void)
         for (unsigned seed = 1; seed <= 16; seed++) {
             struct psion_move m[2];
             for (int again = 0; again < 2; again++) {
-                struct psion_engine *e = psion_engine_new();
+                struct psion_engine *e = psion_engine_new(NULL);
                 CHECK(e != 0);
                 if (!e)
                     return;
@@ -1362,7 +1375,7 @@ static void test_same_book_move(void)
     for (int strict = 0; strict <= 1; strict++) {
         int differ = 0;
         for (uint16_t seed = 1; seed <= 40; seed++) {
-            struct psion_engine *e = psion_engine_new();
+            struct psion_engine *e = psion_engine_new(NULL);
             CHECK(e != 0);
             if (!e)
                 return;
@@ -1406,12 +1419,12 @@ static void test_poll_before_search(void)
     for (int strict = 0; strict <= 1; strict++) {
         unsigned iteration[2];
         for (int jump = 0; jump <= 1; jump++) {
-            struct psion_engine *e = psion_engine_new();
+            struct psion_engine *e = psion_engine_new(NULL);
             CHECK(e != 0);
             if (!e)
                 return;
             poll_now = 0;
-            psion_set_host(e, &polling, 0);     /* the clock's first reading */
+            set_host(e, &polling);     /* the clock's first reading */
             psion_game_set_strict(e, strict);
             psion_game_set_book(e, 0);
             poll_engine = e;
@@ -1499,12 +1512,12 @@ static void on_root(void *ctx, const struct psion_move *move)
 static void test_root_moves(void)
 {
     for (int strict = 0; strict <= 1; strict++) {
-        struct psion_engine *e = psion_engine_new(), *check = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL), *check = psion_engine_new(NULL);
         CHECK(e && check);
         if (!e || !check)
             return;
         static const struct psion_reports reporting = { 0, on_root, 0, 0, 0 };
-        psion_set_reports(e, &reporting, 0);
+        set_reports(e, &reporting);
         psion_game_set_strict(e, strict);
         psion_game_set_book(e, 0);
         psion_game_time_step(e, 5);
@@ -1522,7 +1535,7 @@ static void test_root_moves(void)
             distinct += !dup;
         }
         CHECK(distinct == 20);
-        psion_set_reports(e, 0, 0);
+        set_reports(e, 0);
         psion_engine_free(check);
         psion_engine_free(e);
     }
@@ -1538,11 +1551,11 @@ static const struct psion_host make_counting = { 0, on_count_make, on_quiet, on_
 static void test_make_in_search_only(void)
 {
     for (int strict = 0; strict <= 1; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &make_counting, 0);
+        set_host(e, &make_counting);
         psion_game_set_strict(e, strict);
         psion_game_set_book(e, 0);
         struct psion_move mv[2] = { move_of("e2e4"), move_of("e7e5") }, m3 = move_of("g1f3");
@@ -1593,12 +1606,12 @@ static const struct psion_host pondering = { on_ponder_poll, 0, on_quiet, on_fau
 static void test_ponder(void)
 {
     for (int strict = 0; strict <= 1; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
         ponder_now = 0;
-        psion_set_host(e, &pondering, 0);
+        set_host(e, &pondering);
         psion_game_set_strict(e, strict);
         psion_game_set_book(e, 0);
         ponder_engine = e;
@@ -1645,7 +1658,7 @@ static void test_fresh_killers(void)
     for (int strict = 0; strict <= 1; strict++) {
         uint64_t nodes[2];
         for (int before = 0; before <= 1; before++) {
-            struct psion_engine *e = psion_engine_new();
+            struct psion_engine *e = psion_engine_new(NULL);
             CHECK(e != 0);
             if (!e)
                 return;
@@ -1673,11 +1686,11 @@ static void test_fresh_killers(void)
 static void test_psions_move(void)
 {
     for (int strict = 0; strict <= 1; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &host, 0);
+        set_host(e, &host);
         psion_game_set_strict(e, strict);
         psion_game_set_book(e, 0);
         psion_game_time_step(e, 5);
@@ -1737,11 +1750,11 @@ static void test_material_draw(void)
         {{"Ke1", "ke8", "qd8"}, 3, 0},
     };
     for (int strict = 0; strict < 2; strict++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
-        psion_set_host(e, &host, 0);
+        set_host(e, &host);
         psion_game_set_strict(e, strict);
         for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
             struct psion_setup s = setup_of(cases[i].pieces, cases[i].n, 1, 0, "");
@@ -1786,12 +1799,12 @@ static void test_bad_arguments(void)
     static const int fixed_n[3] = {1, 3, 3};
     int faults = 0;
     for (int i = 0; i < 400; i++) {
-        struct psion_engine *e = psion_engine_new();
+        struct psion_engine *e = psion_engine_new(NULL);
         CHECK(e != 0);
         if (!e)
             return;
         bad_engine = e;
-        psion_set_host(e, &counting, 0);
+        set_host(e, &counting);
         psion_game_set_strict(e, bad_r(4) == 0);
         if (setjmp(fault_jump)) {
             faults++;
@@ -1854,10 +1867,10 @@ static void test_bad_arguments(void)
 
 int main(void)
 {
-    struct psion_engine *eng = psion_engine_new();
+    struct psion_engine *eng = psion_engine_new(NULL);
     if (!eng)
         return 1;
-    psion_set_host(eng, &host, 0);
+    set_host(eng, &host);
     test_two_engines(eng);
     test_king_next_to_king(eng);
     test_king_captured(eng);

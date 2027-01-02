@@ -39,6 +39,7 @@ struct psion_engine {
                                to the levels at the next search's start */
     uint32_t clock_last;    /* the host's time callback: its last reading */
     int clock_known;        /*   (once called) */
+    psion_ms (*clock_of)(void *ctx);    /* the callback read: another, a new clock */
     int psion_drawn;        /* the draw by the last move for
                                psion_game_status(): strict Psion's
                                (PSION_GAME_REPETITION or _FIFTY), else the
