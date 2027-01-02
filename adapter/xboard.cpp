@@ -330,11 +330,20 @@ namespace psion {
              "name=0 pause=0 nps=0 debug=0 memory=0 smp=0\n",
              PSION_VERSION);
         send("feature option=\"OwnBook -check %d\"\n", xb.own_book ? 1 : 0);
-        send("feature option=\"Move Overhead -spin %u 0 %u\"\n", xb.overhead_ms,
+        // Names without spaces: python-chess (and so lichess-bot) ends a
+        // name at the first space.
+        send("feature option=\"MoveOverhead -spin %u 0 %u\"\n", xb.overhead_ms,
              MAX_OPTION_MS);
-        send("feature option=\"Clock Buffer -spin %u 0 %u\"\n", xb.buffer_ms,
+        send("feature option=\"ClockBuffer -spin %u 0 %u\"\n", xb.buffer_ms,
              MAX_OPTION_MS);
         send("feature done=1\n");
+    }
+
+    // An option's name as given, without its spaces: "Move Overhead" is
+    // MoveOverhead too.
+    static bool is_option(std::string name, const char *option) {
+        name.erase(std::remove(name.begin(), name.end(), ' '), name.end());
+        return SameOptionName(name, option);
     }
 
     // "option NAME=VALUE".
@@ -353,12 +362,12 @@ namespace psion {
         char *end;
         long v = strtol(value.c_str(), &end, 10);
         bool number = !value.empty() && !*end && v >= 0;
-        if (SameOptionName(name, "OwnBook") && number && v <= 1) {
+        if (is_option(name, "OwnBook") && number && v <= 1) {
             xb.own_book = v == 1;
-        } else if (SameOptionName(name, "Move Overhead") && number &&
+        } else if (is_option(name, "MoveOverhead") && number &&
                    v <= (long)MAX_OPTION_MS) {
             xb.overhead_ms = (unsigned int)v;
-        } else if (SameOptionName(name, "Clock Buffer") && number &&
+        } else if (is_option(name, "ClockBuffer") && number &&
                    v <= (long)MAX_OPTION_MS) {
             xb.buffer_ms = (unsigned int)v;
         } else {
