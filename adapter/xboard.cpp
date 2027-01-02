@@ -66,6 +66,10 @@ namespace psion {
         long long st_ms;        // -1 without st
         int sd;
         long long time_ms, otim_ms;
+        // The options (as the UCI controller's of the same names).
+        bool own_book;
+        unsigned int overhead_ms;   // Move Overhead
+        unsigned int buffer_ms;     // Clock Buffer
         // The reply Psion expects after its last move, for "hint".
         struct psion_move hint;
         size_t hint_at;         // the game's moves when it is valid
@@ -86,7 +90,7 @@ namespace psion {
     // Commands for after the search, in order.
     static std::deque<std::string> pending;
 
-    static const unsigned int MOVE_OVERHEAD_MS = 10;
+    static const unsigned int MAX_OPTION_MS = 5000;
     static const unsigned int OWN_TM_SLACK_MS = 30;
     static const int OWN_TM_MAX = 300;
 
@@ -223,7 +227,7 @@ namespace psion {
             }
             psion_game_time_infinite(host_engine);
             search.stop_at = (unsigned int)std::max(
-                t - (long long)MOVE_OVERHEAD_MS, (long long)MIN_THINK_MS);
+                t - (long long)xb.overhead_ms, (long long)MIN_THINK_MS);
             return;
         }
         if (xb.time_ms < 0) {
@@ -247,17 +251,18 @@ namespace psion {
         }
         GoParams params = ParseGo(Tokenize(g.c_str()));
         TimeParams tp = DefaultTimeParams();
+        tp.buffer = (int)xb.buffer_ms;
         long long allocated = ClockTime(params, white, tp, move);
         tp.max = OWN_TM_MAX;
-        unsigned int target = ScaledThinkTime(allocated, mine, MOVE_OVERHEAD_MS, tp, 100);
-        unsigned int limit = MaxThinkTime(allocated, mine, MOVE_OVERHEAD_MS, tp);
+        unsigned int target = ScaledThinkTime(allocated, mine, xb.overhead_ms, tp, 100);
+        unsigned int limit = MaxThinkTime(allocated, mine, xb.overhead_ms, tp);
         psion_game_time_given(host_engine, target, limit);
         search.stop_at = MoveNowTime(limit, 0) + OWN_TM_SLACK_MS;
     }
 
     static void think(struct psion_think &result) {
         psion_game_set_random(host_engine, next_random());
-        psion_game_set_book(host_engine, !xb.analyzing);
+        psion_game_set_book(host_engine, xb.own_book && !xb.analyzing);
         set_time();
         search.running = true;
         search.stop_sent = false;
@@ -322,8 +327,46 @@ namespace psion {
         send("feature myname=\"Psion Chess 2.13 (C %s)\" variants=\"normal\" "
              "setboard=1 usermove=1 ping=1 playother=1 analyze=1 time=1 "
              "san=0 draw=0 sigint=0 sigterm=0 reuse=1 colors=0 ics=0 "
-             "name=0 pause=0 nps=0 debug=0 memory=0 smp=0 done=1\n",
+             "name=0 pause=0 nps=0 debug=0 memory=0 smp=0\n",
              PSION_VERSION);
+        send("feature option=\"OwnBook -check %d\"\n", xb.own_book ? 1 : 0);
+        send("feature option=\"Move Overhead -spin %u 0 %u\"\n", xb.overhead_ms,
+             MAX_OPTION_MS);
+        send("feature option=\"Clock Buffer -spin %u 0 %u\"\n", xb.buffer_ms,
+             MAX_OPTION_MS);
+        send("feature done=1\n");
+    }
+
+    // "option NAME=VALUE".
+    static void option(const std::string &line) {
+        size_t start = line.find("option") + 6;
+        size_t eq = line.find('=', start);
+        std::string name, value;
+        if (eq != std::string::npos) {
+            name = line.substr(start, eq - start);
+            value = line.substr(eq + 1);
+            name.erase(0, name.find_first_not_of(" \t"));
+            name.erase(name.find_last_not_of(" \t") + 1);
+            value.erase(0, value.find_first_not_of(" \t"));
+            value.erase(value.find_last_not_of(" \t\r\n") + 1);
+        }
+        char *end;
+        long v = strtol(value.c_str(), &end, 10);
+        bool number = !value.empty() && !*end && v >= 0;
+        if (SameOptionName(name, "OwnBook") && number && v <= 1) {
+            xb.own_book = v == 1;
+        } else if (SameOptionName(name, "Move Overhead") && number &&
+                   v <= (long)MAX_OPTION_MS) {
+            xb.overhead_ms = (unsigned int)v;
+        } else if (SameOptionName(name, "Clock Buffer") && number &&
+                   v <= (long)MAX_OPTION_MS) {
+            xb.buffer_ms = (unsigned int)v;
+        } else {
+            std::string given = line.substr(start);
+            given.erase(0, given.find_first_not_of(" \t"));
+            given.erase(given.find_last_not_of(" \t\r\n") + 1);
+            send("Error (bad option): %s\n", given.c_str());
+        }
     }
 
     // Seconds ("30", "1.5") or minutes:seconds ("5", "0:30" for level's
@@ -469,6 +512,8 @@ namespace psion {
             quit(hand_over());
         } else if (cmd == "protover") {
             features();
+        } else if (cmd == "option") {
+            option(line);
         } else if (cmd == "new") {
             new_game();
         } else if (cmd == "variant") {
@@ -598,6 +643,9 @@ namespace psion {
         set_callbacks();
         xb.post = true;
         xb.analyzing = false;
+        xb.own_book = true;
+        xb.overhead_ms = 10;
+        xb.buffer_ms = (unsigned int)DefaultTimeParams().buffer;
         xb.mps = 0;
         xb.base_ms = xb.inc_ms = 0;
         xb.st_ms = -1;

@@ -20,6 +20,19 @@ The features announced after `protover 2`: `setboard=1 usermove=1
 ping=1 playother=1 analyze=1 time=1 san=0 draw=0 sigint=0 sigterm=0
 reuse=1 colors=0 done=1`. Only the variant `normal` is supported.
 
+The options, as the UCI options of the same names ([README](../README.md#uci-options)),
+set with `option NAME=VALUE`:
+
+- `OwnBook` (check, default 1): whether Psion plays its book's moves.
+  Analysis never uses the book.
+- `Move Overhead` (spin, ms, 0 to 5000, default 10): the time kept back
+  for each move for the GUI and the network.
+- `Clock Buffer` (spin, ms, 0 to 5000, default 100): the time Psion tries
+  to leave on the clock after each search.
+
+A bad name or value gets `Error (bad option): ...`. The options stay
+set over `new`.
+
 | Command | What it does |
 |---|---|
 | `new` | A new game from the start position. Psion plays Black, the depth limit is cleared and the clocks are reset to the time control. |

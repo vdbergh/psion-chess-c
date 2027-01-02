@@ -88,8 +88,8 @@ class XboardTest(unittest.TestCase):
         self.e = Engine()
         self.e.send('xboard')
         self.e.send('protover 2')
-        line, _ = self.e.expect('feature ', 10)
-        self.features = line
+        _, seen = self.e.expect('feature done=1', 10)
+        self.features = ' '.join(seen)
         self.e.send('new')
 
     def tearDown(self):
@@ -97,9 +97,38 @@ class XboardTest(unittest.TestCase):
 
     def test_features(self):
         for f in ('setboard=1', 'usermove=1', 'ping=1', 'analyze=1',
-                  'time=1', 'san=0', 'done=1'):
+                  'time=1', 'san=0', 'option="OwnBook -check 1"',
+                  'option="Move Overhead -spin 10 0 5000"',
+                  'option="Clock Buffer -spin 100 0 5000"'):
             self.assertIn(f, self.features)
         self.assertEqual(self.e.sync(), [])
+
+    def test_options(self):
+        for o in ('OwnBook=0', 'Move Overhead=20', 'Clock Buffer=0'):
+            self.e.send('option ' + o)
+        self.assertEqual(self.e.sync(), [])
+        for o in ('OwnBook=2', 'Move Overhead=-1', 'Clock Buffer=x',
+                  'Hash=16', 'OwnBook'):
+            self.e.send('option ' + o)
+            self.assertEqual(self.e.sync(), ['Error (bad option): ' + o])
+
+    def test_own_book_off(self):
+        self.e.send('option OwnBook=0')
+        self.e.send('post')
+        self.e.send('st 1')
+        self.e.send('usermove e2e4')
+        _, seen = self.e.expect('move ', 10)
+        self.assertTrue([s for s in seen if THINKING.match(s)], seen)
+
+    def test_move_overhead(self):
+        self.e.send('option Move Overhead=600')
+        self.e.send('force')
+        self.e.send('setboard ' + MIDGAME)
+        self.e.send('st 1')
+        start = time.time()
+        self.e.send('go')
+        self.e.expect('move ', 10)
+        self.assertLess(time.time() - start, 0.8)
 
     def test_book_reply(self):
         self.e.send('usermove e2e4')
@@ -246,6 +275,7 @@ class XboardTest(unittest.TestCase):
         self.e.expect('stat01: ', 5)
         self.e.sync(4, 2)       # answered during the analysis
         # A move: the analysis goes on from the new position.
+        # (Analysis searches without the book, whatever OwnBook says.)
         self.e.send('usermove c4d5')
         seen = self.e.silent(1.5)
         thinking = [s for s in seen if THINKING.match(s)]
@@ -314,7 +344,7 @@ class UciHandOverTest(unittest.TestCase):
         try:
             e.send('xboard')
             e.send('protover 2')
-            e.expect('feature ', 10)
+            e.expect('feature done=1', 10)
             e.send('uci')
             e.expect('uciok', 10)
             e.send('position startpos moves e2e4')
