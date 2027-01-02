@@ -4,7 +4,7 @@
 #   make check        unit tests of the adapter's chess logic and files
 #   make sanitize     the unit tests under the address and undefined-
 #                     behaviour sanitizers, in build-sanitize/
-#   make integration  UCI tests against ./psion
+#   make integration  UCI and xboard tests against ./psion
 #   make ref          build the reference: psion-uci with
 #                     validation/reference.patch, in ref/psion-uci
 #   make validate     check the port against the reference (docs/uci.md)
@@ -63,8 +63,8 @@ endif
 ENGINE_FLAGS = -Werror=incompatible-pointer-types
 
 IO_OBJS = $(BUILD)/adapter/host.o
-UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o \
-	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o
+UCI_OBJS = $(BUILD)/adapter/main.o $(BUILD)/adapter/uci.o $(BUILD)/adapter/xboard.o \
+	$(BUILD)/adapter/nodes.o $(BUILD)/adapter/chess.o $(BUILD)/adapter/input.o
 
 all: psion$(EXE)
 
@@ -156,6 +156,7 @@ sanitize:
 
 integration: psion$(EXE)
 	python3 -I tests/uci_test.py "$(strip $(RUN) $(abspath psion$(EXE)))"
+	python3 -I tests/xboard_test.py "$(strip $(RUN) $(abspath psion$(EXE)))"
 
 # The reference for the validation: a clone of psion-uci (from
 # $(PSION_UCI), by default the one next to this repository) at the

@@ -1,5 +1,5 @@
 # Builds the engine for Linux, Windows and macOS, runs the unit tests and
-# the UCI integration tests, and validates the port against psion-uci
+# the UCI and xboard integration tests, and validates the port against psion-uci
 # (make validate, docs/uci.md). The port carries the data it needs; only
 # the reference, psion-uci, needs Psion Chess itself: it is downloaded
 # from the Internet Archive, cached, and installed with the reference's
@@ -81,7 +81,9 @@ jobs:
         run: tar xzf psion-chess-c-linux-x86_64.tar.gz
 
       - name: Integration tests
-        run: python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
+        run: |
+          python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
+          python3 -I tests/xboard_test.py "$PWD/$PACKAGE/psion"
 
       # The log has the engine's diagnostics, not Psion's files.
       - uses: actions/upload-artifact@v4
@@ -225,7 +227,9 @@ jobs:
           python -I source/tests/equiv.py --stateless "$PACKAGE/psion.exe"
 
       - name: Integration tests
-        run: python -I source/tests/uci_test.py "$PACKAGE/psion.exe"
+        run: |
+          python -I source/tests/uci_test.py "$PACKAGE/psion.exe"
+          python -I source/tests/xboard_test.py "$PACKAGE/psion.exe"
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -290,7 +294,9 @@ jobs:
           tests/equiv.py --stateless "$PWD/$PACKAGE/psion"
 
       - name: Integration tests
-        run: python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
+        run: |
+          python3 -I tests/uci_test.py "$PWD/$PACKAGE/psion"
+          python3 -I tests/xboard_test.py "$PWD/$PACKAGE/psion"
 
       - uses: actions/upload-artifact@v4
         if: failure()

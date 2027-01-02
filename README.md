@@ -8,7 +8,7 @@
 Psion Chess (Richard Lang, 1985) was one of the strongest chess programs
 of its time. This project is the chess engine of Psion Chess 2.13 for
 MS-DOS, translated to portable C, with a front end that speaks the standard UCI
-protocol.
+and xboard protocols.
 On current hardware it is about 500 times faster
 than when it ran on the hardware of its days.
 
@@ -52,6 +52,14 @@ not affected by this restriction. See [Building](#building).
 `go` `wtime`, `btime`, `winc`, `binc`, `movestogo`, `movetime`, `depth`,
 `nodes`, `mate`, `infinite`, `ponder` (the first limit reached ends the
 search), `searchmoves` (then the book is not used), `ponderhit`, `stop`, `setoption`, `debug on|off` and `quit`.
+
+### xboard
+
+Until it receives `uci`, the engine speaks the xboard protocol (CECP
+version 2), so it also works in XBoard, WinBoard and other xboard GUIs.
+It plays games with a clock, a fixed time or depth, sends thinking
+output, analyses (`analyze`) and takes positions (`setboard`). See
+[docs/xboard.md](docs/xboard.md) for the commands.
 
 ### UCI options
 
@@ -249,10 +257,10 @@ are linked together at the end (see
 | Directory | Contents |
 |---|---|
 | `psion_engine/` | Lang's engine in C, rewritten by hand (`movegen.c`, `evaluate.c`, `sliders.c`, `evalend.c`, `attacks.c`, `attacked.c`, `escape.c`, `rootlist.c`, `helpers.c`, `schedule.c`, `lines.c`, `ply.c`, `tables.c`, `kings.c`, `pawns.c`, `repeat.c`, `makemove.c`, `plies.c`, `search.c`, `board.c`, `book.c`, `setup.c`, `report.c`, `words.c`), the game (`game.c`), its memory (`engine.c`) and data (`data.c`, from `tools/gendata.py`), and its interface header |
-| `adapter/` | The UCI front end, the functions the engine calls and the engine itself (`host.c`) |
+| `adapter/` | The xboard and UCI front ends, the functions the engine calls and the engine itself (`host.c`) |
 | `tools/` | Extraction and the data generator (`make data`); the code map and the lifter are at the tag `port-tools` |
 | `tests/`, `validation/` | Tests, and the patches for the reference |
-| `docs/` | The engine as it is: [architecture](docs/engine.md), [the engine's interface](docs/api.md), [UCI front end](docs/uci.md), [strict mode](docs/strict-mode.md), [Lang's tables](docs/data-tables.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
+| `docs/` | The engine as it is: [architecture](docs/engine.md), [the engine's interface](docs/api.md), [UCI front end](docs/uci.md), [xboard front end](docs/xboard.md), [strict mode](docs/strict-mode.md), [Lang's tables](docs/data-tables.md), [strength](docs/strength.md), [Psion's bugs](docs/bugs.md) |
 | `docs/porting/` | How the port was made: [plan](docs/porting/plan.md), [code map](docs/porting/code-map.md), [addresses](docs/porting/addresses.md), [lifter](docs/porting/lifter.md), [harness](docs/porting/harness.md), [stack use](docs/porting/stack.md), [data](docs/porting/data.md) |
 
 `adapter/chess.cpp` and `chess.h` come from psion-uci, and

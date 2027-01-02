@@ -1,4 +1,4 @@
-// psion: Psion Chess 2.13 (1985) as a UCI engine, the engine running in C
+// psion: Psion Chess 2.13 (1985) as an xboard and UCI engine, the engine running in C
 // (psion_engine/) instead of under DOSBox. The command line as psion-uci's, less
 // its options for the emulated PC. Written for this project.
 #include <stdio.h>
@@ -9,13 +9,14 @@
 #include <io.h>
 #endif
 #include "uci.h"
+#include "xboard.h"
 #include "version.h"
 
 static void usage(FILE *f) {
     fprintf(f, "usage: psion [options]\n"
                "\n"
                "  -V, --verbose   write diagnostics to stderr\n"
-               "  --strict        play exactly as Psion 2.13 (and psion-uci):\n"
+               "  --strict        with UCI, play exactly as Psion 2.13 (and psion-uci):\n"
                "                  state kept between searches, 8-move PVs,\n"
                "                  Psion's own draw rules and bugs\n"
                "  -v, --version   print the version and exit\n"
@@ -51,5 +52,6 @@ int main(int argc, char *argv[]) {
             return 2;
         }
     }
-    return psion::UciMain();
+    // xboard until the first "uci" (xboard.cpp).
+    return psion::XboardMain();
 }

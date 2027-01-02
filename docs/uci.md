@@ -9,7 +9,8 @@ default it differs where listed under "Differences from psion-uci",
 below. It leaves out psion-uci's options for the emulated PC (`Cycles`,
 `Speed`, `UCI_LimitStrength`, `UCI_Elo`, `--cycles`, `--speed`,
 `--elo-options`), and `-d`: it needs none of Psion's files. It adds
-`OwnBook` and `go searchmoves`.
+`OwnBook` and `go searchmoves`. The program speaks xboard until it
+receives `uci` ([xboard.md](xboard.md)).
 
 ## Psion's data
 
