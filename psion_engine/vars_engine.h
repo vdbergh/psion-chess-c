@@ -95,7 +95,7 @@ static inline uint16_t *path_word(struct psion_engine *eng, unsigned j)
  * board from scratch, the evaluation's tables, a new game, and Psion's
  * user's turn, as psion-uci starts. */
 void game_start(struct psion_engine *eng);
-/* psion_engine/game.c: the host's time read (struct psion_host's time), if
+/* psion_engine/game.c: the host's time read (struct psion_callbacks' time), if
  * it has one, onto Psion's clock. */
 void read_clock(struct psion_engine *eng);
 

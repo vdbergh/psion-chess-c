@@ -95,7 +95,7 @@ screen:
   (docs/api.md).
 - **The analysis** comes from psion-uci's `nodes.cpp`, which there sits
   in a DOSBox page handler that sees Psion's writes. Here the search
-  reports what happens (`struct psion_reports`, `psion_engine/report.c`): an
+  reports what happens (`struct psion_callbacks`, `psion_engine/report.c`): an
   iteration begun, with its step and window; a root move begun; a new
   best line at the root; a fail low or high. The deepest ply reached
   (seldepth) the adapter asks for (`psion_game_deepest()`). For its own
@@ -290,7 +290,7 @@ modes:
   the side whose king is gone;
 - the move generator (`psion_engine/movegen.c`) ends that side's list without
   king moves;
-- the engine reports it (`struct psion_host`'s `notice`), and the UCI program sends
+- the engine reports it (`struct psion_callbacks`' `notice`), and the UCI program sends
   `info string Psion: a king was captured in the search ...` (the engine
   gives each kind of notice once per search).
 

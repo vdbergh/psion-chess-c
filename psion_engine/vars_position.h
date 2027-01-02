@@ -16,7 +16,7 @@
 #include <string.h>
 
 /* A case the engine can't go on from: the host's fault callback (struct
- * psion_host), with the engine found from what the caller has; without
+ * psion_callbacks), with the engine found from what the caller has; without
  * one, or if it returns, abort() (psion_engine/report.c). */
 struct psion_position;
 struct psion_searcher;

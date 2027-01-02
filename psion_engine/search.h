@@ -51,7 +51,7 @@ void store_move(struct psion_searcher *sr, uint16_t ply, uint16_t entry);
 void long_line_bound(struct psion_searcher *sr, uint16_t ply, uint16_t move);  /* new_bound()'s */
 
 /* psion_engine/report.c: what the search reports to the adapter (see
- * struct psion_reports). */
+ * struct psion_callbacks). */
 void iteration_begins(struct psion_searcher *sr);
 void root_move_begins(struct psion_searcher *sr, uint16_t entry);
 void line_found(struct psion_searcher *sr);      /* a new best line at the root */

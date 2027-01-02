@@ -1,4 +1,4 @@
-/* The adapter's engine, and its fault callback (struct psion_host). Written for this project. */
+/* The adapter's engine, and its fault callback (struct psion_callbacks). Written for this project. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>

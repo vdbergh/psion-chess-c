@@ -7,7 +7,7 @@ extern "C" {
 #endif
 
 /* The engine (host_start() makes it). The UCI program has one; the engine's
- * calls out (struct psion_host) are set by uci.cpp. */
+ * calls out (struct psion_callbacks) are set by uci.cpp. */
 extern struct psion_engine *host_engine;
 
 /* Makes the engine and starts a new game (psion_game_...() go on from

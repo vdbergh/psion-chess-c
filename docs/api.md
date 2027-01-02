@@ -35,7 +35,7 @@ A typical search:
 ```c
 struct psion_engine *eng = psion_engine_new(ctx);
 psion_engine_callbacks(eng)->poll = on_poll;  /* the callbacks used */
-psion_engine_reports(eng)->line = on_line;
+psion_engine_callbacks(eng)->line = on_line;
 psion_game_set_position(eng, setup);
 for (int i = 0; i < n; i++)
     psion_game_play(eng, &moves[i]);
@@ -255,25 +255,32 @@ management to a single search.
 
 ## Callbacks
 
-### The host
-
 ```c
-struct psion_host {
+struct psion_callbacks {
+    /* the host */
     void (*poll)(void *ctx);
     void (*make)(void *ctx, uint16_t move);
     void (*notice)(void *ctx, const char *what);
     void (*fault)(void *ctx, const char *what);
     psion_ms (*time)(void *ctx);
+    /* the reports */
+    void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
+    void (*root_move)(void *ctx, const struct psion_move *move);
+    void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
+    void (*fail_low)(void *ctx, uint16_t low);
+    void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
-struct psion_host *psion_engine_callbacks(struct psion_engine *eng);
+struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng);
 ```
 
-`psion_engine_callbacks()` returns the engine's own `struct psion_host`.
-In a freshly created engine all its fields are NULL: the caller sets the
-ones it implements, and a NULL field is not called. Each callback gets
-the `ctx` given to `psion_engine_new()`. The callbacks may only call
-`psion_game_move_now()`, `psion_game_time_ponderhit()` and the functions
-that read its state.
+`psion_engine_callbacks()` returns the engine's own `struct
+psion_callbacks`. In a freshly created engine all its fields are NULL: the
+caller sets the ones it implements, and a NULL field is not called. Each
+callback gets the `ctx` given to `psion_engine_new()`. The callbacks may
+only call `psion_game_move_now()`, `psion_game_time_ponderhit()` and the
+functions that read its state.
+
+### The host
 
 `poll`
 : Called regularly during a search and at least once an iteration. It is
@@ -312,21 +319,7 @@ that read its state.
 
 ### The reports
 
-```c
-struct psion_reports {
-    void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
-    void (*root_move)(void *ctx, const struct psion_move *move);
-    void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
-    void (*fail_low)(void *ctx, uint16_t low);
-    void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
-};
-struct psion_reports *psion_engine_reports(struct psion_engine *eng);
-```
-
-Callbacks triggered by events during the search. `psion_engine_reports()`
-returns the engine's own `struct psion_reports`, all NULL in a freshly
-created engine; the caller sets the ones it uses. A NULL field means that
-the corresponding callback is not used.
+Callbacks triggered by events during the search.
 
 `iteration`
 : The start of an iteration with its score window.

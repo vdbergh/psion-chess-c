@@ -30,7 +30,7 @@
  * is gone: for the side that moved, E000h if it took the king, 2000h if its
  * own king is gone (scores are biased by 8000h). The results are those of the
  * normal end (the move's flags 0), and the adapter is told (struct
- * psion_host's notice). */
+ * psion_callbacks' notice). */
 static void king_captured(struct psion_searcher *sr, struct eval *e, int black_king)
 {
     host_notice_once(sr, NOTICE_KING, "a king was captured in the search (Psion 2.13 allows a king "

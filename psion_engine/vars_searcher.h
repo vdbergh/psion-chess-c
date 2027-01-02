@@ -190,12 +190,10 @@ struct psion_searcher {
      * known (plies_known; in a new game, and after a set-up position with
      * its plies). */
     int plies_base, plies_known;
-    /* psion_engine/report.c: the host's handlers of the reports, and its
-     * calls out (struct psion_host), all NULL in a new engine
-     * (psion_engine_reports(), psion_engine_callbacks()); and its context,
+    /* psion_engine/report.c: the host's callbacks (struct psion_callbacks),
+     * all NULL in a new engine (psion_engine_callbacks()); and its context,
      * for all of them (psion_engine_new()). */
-    struct psion_reports reports;
-    struct psion_host host;
+    struct psion_callbacks cb;
     void *ctx;
     /* The position the search began from, as FEN letters by square (for
      * the moves reported: psion_engine/words.h). */
@@ -210,18 +208,18 @@ struct psion_searcher {
                                        per search or set-up */
 };
 
-/* The host's calls (struct psion_host), if set. */
+/* The host's calls (struct psion_callbacks), if set. */
 static inline void host_poll(struct psion_searcher *sr)
 {
-    if (sr->host.poll)
-        sr->host.poll(sr->ctx);
+    if (sr->cb.poll)
+        sr->cb.poll(sr->ctx);
 }
 /* Each move made (out of line: inlined into make, the call slows it). */
 void host_make(struct psion_searcher *sr, uint16_t move);
 static inline void host_notice(struct psion_searcher *sr, const char *what)
 {
-    if (sr->host.notice)
-        sr->host.notice(sr->ctx, what);
+    if (sr->cb.notice)
+        sr->cb.notice(sr->ctx, what);
 }
 /* The notices of the cases where Lang's code would go wrong and the port's
  * does not: strict only, an audit trail of where the engine departs from

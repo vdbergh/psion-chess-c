@@ -5,7 +5,7 @@
 #include "host.h"
 
 /*
- * What the engine reports of a search (struct psion_reports in
+ * What the engine reports of a search (struct psion_callbacks in
  * psion_engine/psion_engine.h, set by Nodes_Start()), kept for the UCI side.
  *
  * The nodes are counted as in psion-uci's nodes.cpp (the same author).
@@ -80,7 +80,7 @@ namespace psion {
         push_pv();
     }
 
-    // The engine's reports (struct psion_reports).
+    // The engine's reports (struct psion_callbacks).
     static void on_iteration(void *, uint8_t step, uint16_t low, uint16_t) {
         // Psion repeats its last iteration at level Infinite: one that
         // goes on.
@@ -119,7 +119,7 @@ namespace psion {
     }
 
     void Nodes_Start() {
-        struct psion_reports *r = psion_engine_reports(host_engine);
+        struct psion_callbacks *r = psion_engine_callbacks(host_engine);
         r->iteration = on_iteration;
         r->root_move = on_root_move;
         r->line = queue_pv;

@@ -325,7 +325,7 @@ namespace psion {
             return false;
         }
         // The engine's calls out; no clock with $PSION_DETERMINISTIC.
-        struct psion_host *calls = psion_engine_callbacks(host_engine);
+        struct psion_callbacks *calls = psion_engine_callbacks(host_engine);
         calls->poll = ev_poll;
         calls->make = ev_make;
         calls->notice = notice_hook;

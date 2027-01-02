@@ -205,33 +205,16 @@ void psion_game_time_ponderhit(struct psion_engine *eng);
 /* The most moves of a line the search reports. */
 #define PSION_LINE_MAX 20
 
-/* What the search reports to the adapter (psion_engine/report.c), as it happens.
- * Scores are for the side to move, 24 a pawn, biased by 8000h. */
-struct psion_reports {
-    /* An iteration begins: its step, and the window of its scores. */
-    void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
-    /* A root move is searched below the root (not those the search
-     * scores at the root alone, as many are at the shallow steps): the
-     * move. */
-    void (*root_move)(void *ctx, const struct psion_move *move);
-    /* A new best line at the root: its score, and its n moves
-     * (PSION_LINE_MAX at most), legal from the root position. */
-    void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
-    /* No root move got above the window's lower end, or this one reached its
-     * upper end: the iteration is searched again without that end. */
-    void (*fail_low)(void *ctx, uint16_t low);
-    void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
-};
-/* The engine's handlers of the reports, all NULL in a new engine: the host
- * sets those it has (a member NULL is not called). */
-struct psion_reports *psion_engine_reports(struct psion_engine *eng);
 /* The writes of 0 to the search board since the start: two per node. */
 unsigned long long psion_board_zero_writes(struct psion_engine *eng);
 
-/* The engine's calls out to its host (the adapter), each with the ctx given
- * to psion_engine_new(); a member NULL is not called. Several engines in one
- * process are told apart by their ctx. */
-struct psion_host {
+/* The engine's callbacks: its calls out to its host (the adapter), and what
+ * the search reports as it happens (psion_engine/report.c). Each gets the
+ * ctx given to psion_engine_new(), which tells several engines in one
+ * process apart. A member NULL is not called; all are NULL in a new engine,
+ * and the host sets those it has. Scores are for the side to move, 24 a
+ * pawn, biased by 8000h. */
+struct psion_callbacks {
     /* A poll of the search (where Psion read its keyboard): the host reads
      * its input there, and stops the search with psion_game_move_now(). */
     void (*poll)(void *ctx);
@@ -263,10 +246,23 @@ struct psion_host {
      * while it waits), counted at the poll before a search. Without it
      * there is no clock: only infinite and fixed searches are meaningful. */
     psion_ms (*time)(void *ctx);
+    /* The reports of the search. */
+    /* An iteration begins: its step, and the window of its scores. */
+    void (*iteration)(void *ctx, uint8_t step, uint16_t low, uint16_t high);
+    /* A root move is searched below the root (not those the search
+     * scores at the root alone, as many are at the shallow steps): the
+     * move. */
+    void (*root_move)(void *ctx, const struct psion_move *move);
+    /* A new best line at the root: its score, and its n moves
+     * (PSION_LINE_MAX at most), legal from the root position. */
+    void (*line)(void *ctx, uint16_t score, const struct psion_move *moves, int n);
+    /* No root move got above the window's lower end, or this one reached its
+     * upper end: the iteration is searched again without that end. */
+    void (*fail_low)(void *ctx, uint16_t low);
+    void (*fail_high)(void *ctx, uint16_t high, const struct psion_move *move);
 };
-/* The engine's calls out, all NULL in a new engine: the host sets those it
- * has. */
-struct psion_host *psion_engine_callbacks(struct psion_engine *eng);
+/* The engine's own callbacks, for the host to set. */
+struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng);
 
 #ifdef __cplusplus
 }

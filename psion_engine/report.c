@@ -1,7 +1,6 @@
-/* What the search reports to the adapter (struct psion_reports in
- * psion_engine.h): an iteration or a root move begun, a new best line, a
- * fail low or high; the node count; and the host's calls (struct
- * psion_host).
+/* The host's callbacks (struct psion_callbacks in psion_engine.h): what
+ * the search reports (an iteration or a root move begun, a new best line,
+ * a fail low or high), and the engine's calls out; the node count.
  *
  * Written for this project; contains nothing from Psion Chess.
  */
@@ -14,8 +13,8 @@
 
 void engine_fault(struct psion_engine *eng, const char *what)
 {
-    if (eng->sr.host.fault)
-        eng->sr.host.fault(eng->sr.ctx, what);
+    if (eng->sr.cb.fault)
+        eng->sr.cb.fault(eng->sr.ctx, what);
     abort();
 }
 
@@ -36,15 +35,14 @@ void plain_fault(const char *what)
     abort();
 }
 
-struct psion_reports *psion_engine_reports(struct psion_engine *eng) { return &eng->sr.reports; }
-struct psion_host *psion_engine_callbacks(struct psion_engine *eng) { return &eng->sr.host; }
+struct psion_callbacks *psion_engine_callbacks(struct psion_engine *eng) { return &eng->sr.cb; }
 
 /* Only in a search (the clock on): not for the game's moves, nor Psion's
  * scoring of the user's moves while it waits (strict). */
 __attribute__((noinline)) void host_make(struct psion_searcher *sr, uint16_t move)
 {
-    if (sr->host.make && VARS(sr)->clock_on)
-        sr->host.make(sr->ctx, move);
+    if (sr->cb.make && VARS(sr)->clock_on)
+        sr->cb.make(sr->ctx, move);
 }
 
 
@@ -56,34 +54,34 @@ unsigned long long psion_board_zero_writes(struct psion_engine *eng)
 /* An iteration begins, its step and window set. */
 void iteration_begins(struct psion_searcher *sr)
 {
-    if (sr->reports.iteration)
-        sr->reports.iteration(sr->ctx, STATE(sr)->step, VARS(sr)->window_low, (uint16_t)-BOUND(sr, 2));
+    if (sr->cb.iteration)
+        sr->cb.iteration(sr->ctx, STATE(sr)->step, VARS(sr)->window_low, (uint16_t)-BOUND(sr, 2));
 }
 
 /* A root move, made last (its entry), is to be searched. */
 void root_move_begins(struct psion_searcher *sr, uint16_t entry)
 {
-    if (sr->reports.root_move) {
+    if (sr->cb.root_move) {
         struct psion_move m;
         psion_word_move(sr->root, entry_move(sr, entry), &m);
-        sr->reports.root_move(sr->ctx, &m);
+        sr->cb.root_move(sr->ctx, &m);
     }
 }
 
 /* No root move got above the window's lower end. */
 void failed_low(struct psion_searcher *sr)
 {
-    if (sr->reports.fail_low)
-        sr->reports.fail_low(sr->ctx, VARS(sr)->window_low);
+    if (sr->cb.fail_low)
+        sr->cb.fail_low(sr->ctx, VARS(sr)->window_low);
 }
 
 /* The root move at `entry` reached the window's upper end. */
 void failed_high(struct psion_searcher *sr, uint16_t entry)
 {
-    if (sr->reports.fail_high) {
+    if (sr->cb.fail_high) {
         struct psion_move m;
         psion_word_move(sr->root, entry_move(sr, entry), &m);
-        sr->reports.fail_high(sr->ctx, (uint16_t)-BOUND(sr, 2), &m);
+        sr->cb.fail_high(sr->ctx, (uint16_t)-BOUND(sr, 2), &m);
     }
 }
 
@@ -126,6 +124,6 @@ void line_found(struct psion_searcher *sr)
     }
     if (n > 0)
         result_line(sr, moves, n);
-    if (sr->reports.line)
-        sr->reports.line(sr->ctx, SCORE(sr), moves, n);
+    if (sr->cb.line)
+        sr->cb.line(sr->ctx, SCORE(sr), moves, n);
 }

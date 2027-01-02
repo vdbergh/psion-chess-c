@@ -76,9 +76,10 @@ int main(void)
     psion_game_set_book(eng, 0);        /* search, even in the book */
 
     /* The callbacks used; the others stay NULL. */
-    psion_engine_callbacks(eng)->make = on_make;
-    psion_engine_callbacks(eng)->fault = on_fault;
-    psion_engine_reports(eng)->line = on_line;
+    struct psion_callbacks *cb = psion_engine_callbacks(eng);
+    cb->make = on_make;
+    cb->fault = on_fault;
+    cb->line = on_line;
 
     static const char *uci[] = {"e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"};
     struct psion_move moves[6];

@@ -616,8 +616,7 @@ static void book_reply(const struct psion_engine *eng, struct psion_move *move)
     if (!copy)
         return;
     memcpy(copy, eng, sizeof *copy);
-    memset(&copy->sr.host, 0, sizeof copy->sr.host);
-    memset(&copy->sr.reports, 0, sizeof copy->sr.reports);
+    memset(&copy->sr.cb, 0, sizeof copy->sr.cb);
     play_found(copy);
     if (!copy->drawn) {
         uint16_t list = user_moves(copy);
@@ -894,12 +893,12 @@ void read_clock(struct psion_engine *eng)
 {
     /* A time callback other than the last read: a new clock, whose first
      * reading counts no time. */
-    if (eng->sr.host.time != eng->clock_of) {
-        eng->clock_of = eng->sr.host.time;
+    if (eng->sr.cb.time != eng->clock_of) {
+        eng->clock_of = eng->sr.cb.time;
         eng->clock_known = 0;
     }
-    if (eng->sr.host.time)
-        clock_at(eng, eng->sr.host.time(eng->sr.ctx));
+    if (eng->sr.cb.time)
+        clock_at(eng, eng->sr.cb.time(eng->sr.ctx));
 }
 
 /* A poll of the search, where Psion read its keyboard. The adapter reads its
